@@ -55,17 +55,17 @@ MonoBehaviour:
   - {fileID: 7091117577642646442}
   - {fileID: 6746447372287291489}
   triggerRadius: 7
-  chaseSeconds: 6
-  attachmentSeconds: 3
+  chaseSeconds: 7
+  attachmentSeconds: 2.5
   extraAttachmentSeconds: 1.5
-  chaseSpeed: 5.2
-  riderSpeedShare: 1.15
+  chaseSpeed: 6.5
+  riderSpeedShare: 0
   maximumChaseSpeed: 20
   turnInterval: {x: 0.35, y: 0.8}
   wanderRadius: 2.5
   wanderAngle: 65
   separationDistance: 0.8
-  contactRadius: 0.65
+  contactRadius: 0.9
 --- !u!1 &1680630381634810605
 GameObject:
   m_ObjectHideFlags: 0
