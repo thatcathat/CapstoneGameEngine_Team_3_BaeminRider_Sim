@@ -110,8 +110,21 @@ namespace DeliveryRider.Editor
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
-        private static GameObject Load(string model) =>
-            AssetDatabase.LoadAssetAtPath<GameObject>(Models + model + ".fbx") ?? throw new InvalidOperationException("Model missing: " + model);
+        private static GameObject Load(string model) => LoadModel(Models + model + ".fbx");
+
+        // The team's exports carry Blender's default camera and light. Imported, every placed hazard brought its own
+        // camera and light into the game, which drew over the real view and the HUD, so both are switched off here.
+        internal static GameObject LoadModel(string path)
+        {
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter ?? throw new InvalidOperationException("Model missing: " + path);
+            if (importer.importCameras || importer.importLights)
+            {
+                importer.importCameras = false;
+                importer.importLights = false;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
 
         private static MeshRenderer[] Hide(GameObject root, params string[] names)
         {
