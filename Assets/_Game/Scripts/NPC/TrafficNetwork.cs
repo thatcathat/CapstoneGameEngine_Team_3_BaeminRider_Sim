@@ -60,6 +60,9 @@ namespace DeliveryRider
         [Tooltip("Off: always use the seed below, to reproduce a layout.")]
         [SerializeField] private bool randomEachRun = true;
         [SerializeField] private int seed = 7;
+        [Tooltip("A car replacing one thrown by the moving truck appears at least this far from the rider.")]
+        [SerializeField, Min(0f)] private float replacementClearance = 40f;
+        private const float ReplaceRetrySeconds = 2f;
 
         private sealed class JunctionState
         {
@@ -71,6 +74,12 @@ namespace DeliveryRider
         private List<TrafficCar>[] occupants;
         private JunctionState[] states;
         private readonly List<TrafficCar> cars = new List<TrafficCar>();
+        // Cars thrown by the moving truck, until they sink, and the kinds still waiting for a replacement.
+        private readonly List<TrafficCar> wrecks = new List<TrafficCar>();
+        private readonly List<int> pendingKinds = new List<int>();
+        private readonly List<int> spawnLanes = new List<int>();
+        private float spawnLength, kindShareTotal, nextReplaceAt;
+        private System.Random spawnRandom;
 
         public DeliverySession Session => session;
         public int PathCount => paths.Length;
@@ -103,8 +112,46 @@ namespace DeliveryRider
         {
             foreach (var car in cars)
                 if (car != null) { car.gameObject.SetActive(false); Destroy(car.gameObject); }
+            foreach (var wreck in wrecks)
+                if (wreck != null) { wreck.gameObject.SetActive(false); Destroy(wreck.gameObject); }
             cars.Clear();
+            wrecks.Clear();
+            pendingKinds.Clear();
             Spawn();
+        }
+
+        // A car thrown by the moving truck leaves the fleet and every lane and junction queue at once, so no car
+        // waits behind it.
+        public void Wrecked(TrafficCar car)
+        {
+            cars.Remove(car);
+            if (occupants != null) foreach (var lane in occupants) lane.Remove(car);
+            if (states != null) foreach (var state in states) { state.occupants.Remove(car); state.waiting.Remove(car); }
+            if (!wrecks.Contains(car)) wrecks.Add(car);
+        }
+
+        // The wreck is sinking (or fell off the map): a car of the same kind comes in away from the rider.
+        public void WreckGone(TrafficCar car)
+        {
+            if (!wrecks.Remove(car)) return;
+            pendingKinds.Add(car.KindIndex);
+            ReplaceWrecks();
+        }
+
+        private void Update()
+        {
+            if (pendingKinds.Count > 0 && Time.time >= nextReplaceAt) ReplaceWrecks();
+        }
+
+        private void ReplaceWrecks()
+        {
+            nextReplaceAt = Time.time + ReplaceRetrySeconds;
+            if (spawnRandom == null || spawnLanes.Count == 0) return;
+            for (int i = pendingKinds.Count - 1; i >= 0; i--)
+            {
+                int kind = pendingKinds[i] >= 0 && pendingKinds[i] < kinds.Length && kinds[pendingKinds[i]].prefab != null ? pendingKinds[i] : -1;
+                if (TrySpawn(kind, replacementClearance)) pendingKinds.RemoveAt(i);
+            }
         }
 
         // Cars go on lanes only, weighted by lane length, at least minimumSpacing apart. With zones closed, only open
@@ -112,43 +159,53 @@ namespace DeliveryRider
         private void Spawn()
         {
             RefreshOpenPaths();
-            var random = randomEachRun ? new System.Random() : new System.Random(seed);
-            var lanes = new List<int>();
-            float total = 0f, allLanes = 0f;
+            spawnRandom = randomEachRun ? new System.Random() : new System.Random(seed);
+            spawnLanes.Clear();
+            spawnLength = 0f;
+            float allLanes = 0f;
             for (int i = 0; i < paths.Length; i++)
             {
                 if (paths[i].IsConnector || paths[i].length <= 12f) continue;
                 allLanes += paths[i].length;
-                if (IsPathOpen(i)) { lanes.Add(i); total += paths[i].length; }
+                if (IsPathOpen(i)) { spawnLanes.Add(i); spawnLength += paths[i].length; }
             }
-            int count = openPaths == null || allLanes <= 0f ? vehicleCount : Mathf.RoundToInt(vehicleCount * total / allLanes);
-            float shareTotal = 0f;
-            foreach (var kind in kinds) if (kind.prefab != null) shareTotal += kind.share;
-            if (lanes.Count == 0 || shareTotal <= 0f) return;
+            int count = openPaths == null || allLanes <= 0f ? vehicleCount : Mathf.RoundToInt(vehicleCount * spawnLength / allLanes);
+            kindShareTotal = 0f;
+            foreach (var kind in kinds) if (kind.prefab != null) kindShareTotal += kind.share;
+            if (spawnLanes.Count == 0 || kindShareTotal <= 0f) { spawnLanes.Clear(); return; }
 
             int attempts = 0;
-            while (cars.Count < count && attempts++ < count * 40)
-            {
-                float pick = (float)random.NextDouble() * total;
-                int lane = lanes[lanes.Count - 1];
-                foreach (int candidate in lanes) { if (pick < paths[candidate].length) { lane = candidate; break; } pick -= paths[candidate].length; }
-                var kind = PickKind(random, shareTotal);
-                float half = kind.prefab.Length * 0.5f;
-                float distance = half + 2f + (float)random.NextDouble() * Mathf.Max(0f, paths[lane].length - kind.prefab.Length - 4f);
-                bool clear = true;
-                foreach (var other in occupants[lane])
-                    if (Mathf.Abs(other.Distance - distance) < minimumSpacing + (other.Length + kind.prefab.Length) * 0.5f) { clear = false; break; }
-                if (!clear) continue;
-                Sample(lane, distance, out var position, out _);
-                if (session != null && session.Player != null
-                    && (position - session.Player.position).sqrMagnitude < playerClearance * playerClearance) continue;
+            while (cars.Count < count && attempts++ < count * 40) TrySpawn(-1, playerClearance);
+        }
 
-                var car = Instantiate(kind.prefab, transform);
-                car.name = kind.prefab.name + "_" + cars.Count;
-                if (kind.colors != null && kind.colors.Length > 0) car.Paint(kind.colors[random.Next(kind.colors.Length)]);
-                car.Initialize(this, lane, distance, random.Next());
-                cars.Add(car);
-            }
+        // One car on a random open lane spot, at least minimumSpacing from the cars on that lane (and from wrecks) and
+        // clearance from the rider. kindIndex -1 picks a kind by share. The random draws keep their old order (lane,
+        // kind, spot, colour, car seed), so a fixed seed still gives the same opening fleet.
+        private bool TrySpawn(int kindIndex, float clearance)
+        {
+            var random = spawnRandom;
+            float pick = (float)random.NextDouble() * spawnLength;
+            int lane = spawnLanes[spawnLanes.Count - 1];
+            foreach (int candidate in spawnLanes) { if (pick < paths[candidate].length) { lane = candidate; break; } pick -= paths[candidate].length; }
+            if (kindIndex < 0) kindIndex = PickKind(random, kindShareTotal);
+            var kind = kinds[kindIndex];
+            float half = kind.prefab.Length * 0.5f;
+            float distance = half + 2f + (float)random.NextDouble() * Mathf.Max(0f, paths[lane].length - kind.prefab.Length - 4f);
+            foreach (var other in occupants[lane])
+                if (Mathf.Abs(other.Distance - distance) < minimumSpacing + (other.Length + kind.prefab.Length) * 0.5f) return false;
+            Sample(lane, distance, out var position, out _);
+            if (session != null && session.Player != null
+                && (position - session.Player.position).sqrMagnitude < clearance * clearance) return false;
+            foreach (var wreck in wrecks)
+                if (wreck != null && (wreck.transform.position - position).sqrMagnitude < minimumSpacing * minimumSpacing) return false;
+
+            var car = Instantiate(kind.prefab, transform);
+            car.name = kind.prefab.name + "_" + cars.Count;
+            if (kind.colors != null && kind.colors.Length > 0) car.Paint(kind.colors[random.Next(kind.colors.Length)]);
+            car.KindIndex = kindIndex;
+            car.Initialize(this, lane, distance, random.Next());
+            cars.Add(car);
+            return true;
         }
 
         // A lane is open when its start, middle and end are; then branches that cannot reach a circulating route are
@@ -183,16 +240,16 @@ namespace DeliveryRider
 
         public bool IsPathOpen(int path) => path >= 0 && path < paths.Length && (openPaths == null || openPaths[path]);
 
-        private VehicleKind PickKind(System.Random random, float shareTotal)
+        private int PickKind(System.Random random, float shareTotal)
         {
             float pick = (float)random.NextDouble() * shareTotal;
-            foreach (var kind in kinds)
+            for (int i = 0; i < kinds.Length; i++)
             {
-                if (kind.prefab == null) continue;
-                if (pick < kind.share) return kind;
-                pick -= kind.share;
+                if (kinds[i].prefab == null) continue;
+                if (pick < kinds[i].share) return i;
+                pick -= kinds[i].share;
             }
-            return kinds[0];
+            return 0;
         }
 
         public void Sample(int path, float distance, out Vector3 position, out Vector3 forward)

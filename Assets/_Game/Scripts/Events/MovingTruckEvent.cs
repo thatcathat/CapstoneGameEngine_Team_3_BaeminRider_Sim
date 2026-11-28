@@ -54,6 +54,9 @@ namespace DeliveryRider
 
         private RiderMotor rider;
         private MovingTruck truck;
+        // Developer tools tune the truck through its prefab and the one live copy.
+        public MovingTruck TruckPrefab => truckPrefab;
+        public MovingTruck Truck => truck;
         private MovingTruckBed bed;
         private readonly List<MovingTruckCargo> dropped = new List<MovingTruckCargo>();
         private List<int>[] previous;

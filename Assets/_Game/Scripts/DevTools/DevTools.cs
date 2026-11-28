@@ -161,6 +161,13 @@ namespace DeliveryRider
                 values => values.RemoveAll(value => value.PropertyPath == "randomEachRun" || value.PropertyPath == "seed"));
             if (hazardSettings != null && hazards != null) AddHazardParts(tabs[2]);
             Single(tabs[2], "이삿짐 트럭 (1일차 고정 사건)", truckEvent);
+            if (truckEvent != null && truckEvent.TruckPrefab != null)
+            {
+                var truckTarget = new DevTarget("이삿짐 트럭 본체 (주행·충돌·차 날리기)", truckEvent.TruckPrefab,
+                    () => truckEvent.Truck != null ? new UnityEngine.Object[] { truckEvent.Truck } : System.Array.Empty<UnityEngine.Object>());
+                truckTarget.Add(DevValue.Discover(truckEvent.TruckPrefab));
+                tabs[2].Add(truckTarget);
+            }
 
             Single(tabs[3], "차량 배치", traffic);
             if (traffic != null) AddVehicles(tabs[3]);

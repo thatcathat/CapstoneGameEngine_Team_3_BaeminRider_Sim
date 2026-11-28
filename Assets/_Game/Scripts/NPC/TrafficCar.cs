@@ -7,7 +7,7 @@ namespace DeliveryRider
     // waits for junction reservations and for room on the exit lane, and brakes only for the rider in its lane (some cars, by chance, do not).
     // Kinematic; hitting the rider knocks them away (same rule as the former pilot vans).
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
-    public sealed class TrafficCar : MonoBehaviour
+    public sealed partial class TrafficCar : MonoBehaviour
     {
         [Header("Driving (test values)")]
         [SerializeField, Min(0.1f)] private float cruiseSpeed = 12f;
@@ -94,6 +94,7 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
+            if (IsWrecked) { WreckStep(); return; }
             if (network == null || PathIndex < 0) return;
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
@@ -228,6 +229,7 @@ namespace DeliveryRider
         // Bumping props or other people never stops the car; rider contact does unless this car ignores the rider.
         private void OnCollisionEnter(Collision collision)
         {
+            if (IsWrecked) { WreckContact(collision); return; }
             if (!IsRider(collision.rigidbody)) return;
             var rider = collision.rigidbody.GetComponent<RiderMotor>();
             // Every car throws the rider by the same bounce; a car that does not stop may throw again on any contact.
@@ -244,7 +246,7 @@ namespace DeliveryRider
 
         private void OnCollisionStay(Collision collision)
         {
-            if (!IsRider(collision.rigidbody)) return;
+            if (IsWrecked || !IsRider(collision.rigidbody)) return;
             if (IgnoresRider())
             {
                 var rider = collision.rigidbody.GetComponent<RiderMotor>();
@@ -282,7 +284,10 @@ namespace DeliveryRider
             return true;
         }
 
-        private void OnDisable()
+        private void OnDisable() => ReleasePlaces();
+
+        // Gives back the lane and every junction place this car holds or is clearing.
+        private void ReleasePlaces()
         {
             if (network == null) return;
             network.Leave(this, PathIndex);

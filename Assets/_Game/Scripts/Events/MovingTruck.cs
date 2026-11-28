@@ -4,7 +4,9 @@ namespace DeliveryRider
 {
     // The truck of MovingTruckEvent. A kinematic body that drives the traffic lanes without stopping for signals, cars or
     // the rider, and at each junction takes the turn that keeps it near the rider. It throws the rider and walkers aside
-    // like a car that never brakes. Cargo drops from the Rear point.
+    // like a car that never brakes, and sends every traffic car it touches flying, faster the faster it drives (both
+    // bodies are kinematic, so the truck looks for cars itself instead of waiting for a collision). Cargo drops from
+    // the Rear point.
     [RequireComponent(typeof(Rigidbody))]
     public sealed class MovingTruck : MonoBehaviour
     {
@@ -18,6 +20,16 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float hitSpeed = 12f;
         [SerializeField, Min(0f)] private float hitLift = 6f;
         [SerializeField, Min(0.1f)] private float hitRecovery = 1.2f;
+        [Header("Throwing cars (test values)")]
+        [Tooltip("A thrown car's speed forward and away from the truck, per m/s of truck speed.")]
+        [SerializeField, Min(0f)] private float carThrowPerSpeed = 1.6f;
+        [Tooltip("A thrown car's upward speed, per m/s of truck speed.")]
+        [SerializeField, Min(0f)] private float carLiftPerSpeed = 0.9f;
+        [Tooltip("A thrown car's spin in turns per second, picked at random between these.")]
+        [SerializeField] private Vector2 carSpinTurns = new Vector2(1f, 3f);
+        private const float CarReach = 0.4f, ThrowMinimumSpeed = 2f;
+        private readonly Collider[] carHits = new Collider[16];
+        private BoxCollider box;
 
         private Rigidbody body;
         private TrafficNetwork network;
@@ -33,6 +45,7 @@ namespace DeliveryRider
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            box = GetComponent<BoxCollider>();
             body.isKinematic = true;
             body.useGravity = false;
             body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -76,7 +89,32 @@ namespace DeliveryRider
             Velocity = (position - body.position) / dt;
             body.MovePosition(position);
             // Ease the long body through junction connectors instead of snapping to each segment.
-            body.MoveRotation(Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(forward, Vector3.up), turnRate * dt));
+            var rotation = Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(forward, Vector3.up), turnRate * dt);
+            body.MoveRotation(rotation);
+            ThrowCars(position, rotation);
+        }
+
+        // Every car inside the truck's box (a little enlarged) flies off forward and away from the truck, spinning.
+        private void ThrowCars(Vector3 position, Quaternion rotation)
+        {
+            if (box == null || random == null || speed < ThrowMinimumSpeed) return;
+            var scale = transform.lossyScale;
+            var center = position + rotation * Vector3.Scale(box.center, scale);
+            var half = Vector3.Scale(box.size, scale) * 0.5f + Vector3.one * CarReach;
+            int count = Physics.OverlapBoxNonAlloc(center, half, carHits, rotation, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            var ahead = rotation * Vector3.forward;
+            for (int i = 0; i < count; i++)
+            {
+                var other = carHits[i].attachedRigidbody;
+                if (other == null || !other.TryGetComponent<TrafficCar>(out var car) || car.IsWrecked) continue;
+                var away = Vector3.ProjectOnPlane(car.transform.position - position, Vector3.up);
+                if (away.sqrMagnitude < 0.0001f) away = rotation * Vector3.right;
+                var push = (ahead * 0.7f + away.normalized * 0.6f).normalized;
+                var axis = new Vector3((float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f);
+                if (axis.sqrMagnitude < 0.01f) axis = Vector3.right;
+                float turns = Mathf.Lerp(carSpinTurns.x, carSpinTurns.y, (float)random.NextDouble());
+                car.TryThrow(push * (speed * carThrowPerSpeed) + Vector3.up * (speed * carLiftPerSpeed), axis.normalized * (turns * 2f * Mathf.PI));
+            }
         }
 
         // The turn whose lane ends closest to the rider; connectors are short, so the lane after them is what counts.

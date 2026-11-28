@@ -1,0 +1,104 @@
+using UnityEngine;
+
+namespace DeliveryRider
+{
+    // A car thrown by the moving truck (design doc 9.1). It leaves its lane and the junction queues, flies as a heavy
+    // physics body, and knocks over the rider and walkers it reaches fast. Once it has lain still for a while (or has
+    // been flying too long, say caught on a roof) it sinks into the ground like the truck's bed, and the network sends
+    // a fresh car of the same kind somewhere away from the rider.
+    public sealed partial class TrafficCar
+    {
+        [Header("Thrown by the moving truck (test values)")]
+        [Tooltip("Heavy enough that the rider cannot shove the wreck around.")]
+        [SerializeField, Min(1f)] private float wreckMass = 1500f;
+        [Tooltip("Flying at least this fast, the car knocks over the rider and walkers it hits.")]
+        [SerializeField, Min(0f)] private float wreckKnockSpeed = 4f;
+        [Tooltip("Share of the flying car's ground speed the rider or walker is thrown with.")]
+        [SerializeField, Range(0f, 2f)] private float wreckKnockShare = 0.8f;
+        [SerializeField, Min(0f)] private float wreckKnockLift = 4f;
+        [Tooltip("Seconds the wreck must lie still before it sinks.")]
+        [SerializeField, Min(0f)] private float wreckRestSeconds = 5f;
+        [Tooltip("A wreck still moving this long after the hit sinks anyway.")]
+        [SerializeField, Min(1f)] private float wreckMaximumSeconds = 15f;
+        [SerializeField, Min(0.1f)] private float wreckSinkSeconds = 1.5f;
+        private const float RestSpeed = 0.5f, RestSpin = 1f, SinkDepth = 2.5f, LostHeight = -10f;
+        private float wreckedAt, restSince = -1f, sinkFrom = -1f, sinkStartY;
+
+        public bool IsWrecked { get; private set; }
+        // Index into the network's vehicle kinds, so the replacement is the same kind.
+        public int KindIndex { get; set; } = -1;
+
+        public bool TryThrow(Vector3 velocity, Vector3 spin)
+        {
+            if (IsWrecked || network == null || body == null || !isActiveAndEnabled) return false;
+            IsWrecked = true;
+            ReleasePlaces();
+            PathIndex = NextIndex = -1;
+            speed = 0f;
+            if (brakeLights != null) brakeLights.enabled = false;
+            body.isKinematic = false;
+            body.useGravity = true;
+            body.mass = wreckMass;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            body.maxAngularVelocity = Mathf.Max(body.maxAngularVelocity, spin.magnitude + 1f);
+            body.WakeUp();
+            body.linearVelocity = velocity;
+            body.angularVelocity = spin;
+            wreckedAt = Time.time;
+            network.Wrecked(this);
+            return true;
+        }
+
+        private void WreckStep()
+        {
+            if (sinkFrom >= 0f)
+            {
+                float t = (Time.time - sinkFrom) / wreckSinkSeconds;
+                var position = body.position;
+                position.y = sinkStartY - Mathf.Clamp01(t) * SinkDepth;
+                body.MovePosition(position);
+                if (t >= 1f) Destroy(gameObject);
+                return;
+            }
+            if (body.position.y < LostHeight)
+            {
+                if (network != null) network.WreckGone(this);
+                Destroy(gameObject);
+                return;
+            }
+            bool still = body.linearVelocity.sqrMagnitude < RestSpeed * RestSpeed && body.angularVelocity.sqrMagnitude < RestSpin * RestSpin;
+            if (!still) restSince = -1f;
+            else if (restSince < 0f) restSince = Time.time;
+            if (restSince >= 0f && Time.time - restSince >= wreckRestSeconds || Time.time - wreckedAt >= wreckMaximumSeconds) Sink();
+        }
+
+        private void Sink()
+        {
+            sinkFrom = Time.time;
+            sinkStartY = body.position.y;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.isKinematic = true;
+            body.useGravity = false;
+            shape.enabled = false;
+            if (network != null) network.WreckGone(this);
+        }
+
+        // Only the wreck's own speed counts: running into a car lying still does nothing.
+        private void WreckContact(Collision collision)
+        {
+            if (sinkFrom >= 0f || body.isKinematic) return;
+            var velocity = body.linearVelocity;
+            if (velocity.magnitude < wreckKnockSpeed) return;
+            var thrown = Vector3.ProjectOnPlane(velocity, Vector3.up) * wreckKnockShare + Vector3.up * wreckKnockLift;
+            var rider = collision.rigidbody != null ? collision.rigidbody.GetComponent<RiderMotor>() : null;
+            if (rider != null)
+            {
+                rider.TryTrafficCrash(Vector3.ClampMagnitude(thrown, maximumLaunchSpeed), 1.1f);
+                return;
+            }
+            var person = collision.collider.GetComponentInParent<TrafficPedestrian>();
+            if (person != null) person.TryHazardKnock(thrown);
+        }
+    }
+}
