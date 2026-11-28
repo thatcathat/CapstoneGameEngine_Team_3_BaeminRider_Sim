@@ -40,6 +40,7 @@ namespace DeliveryRider.Editor
             data.FindProperty("followCamera").objectReferenceValue = follow;
             data.FindProperty("curvedWorld").objectReferenceValue = follow.GetComponent<CurvedWorld>();
             data.FindProperty("hazards").objectReferenceValue = planner;
+            data.FindProperty("truckEvent").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<MovingTruckEvent>(FindObjectsInactive.Include);
             data.FindProperty("hazardSettings").objectReferenceValue = new SerializedObject(planner).FindProperty("settings").objectReferenceValue;
             data.FindProperty("traffic").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<TrafficNetwork>(FindObjectsInactive.Include);
             data.FindProperty("pedestrians").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<PedestrianNetwork>(FindObjectsInactive.Include);

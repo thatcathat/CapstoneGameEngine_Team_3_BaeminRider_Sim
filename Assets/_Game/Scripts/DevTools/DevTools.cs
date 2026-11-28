@@ -38,6 +38,7 @@ namespace DeliveryRider
         [SerializeField] private ThirdPersonCamera followCamera;
         [SerializeField] private CurvedWorld curvedWorld;
         [SerializeField] private HazardPlanner hazards;
+        [SerializeField] private MovingTruckEvent truckEvent;
         [SerializeField] private HazardSpawnSettings hazardSettings;
         [SerializeField] private TrafficNetwork traffic;
         [SerializeField] private PedestrianNetwork pedestrians;
@@ -159,6 +160,7 @@ namespace DeliveryRider
             Single(tabs[2], "사건 발동 규칙", hazards,
                 values => values.RemoveAll(value => value.PropertyPath == "randomEachRun" || value.PropertyPath == "seed"));
             if (hazardSettings != null && hazards != null) AddHazardParts(tabs[2]);
+            Single(tabs[2], "이삿짐 트럭 (1일차 고정 사건)", truckEvent);
 
             Single(tabs[3], "차량 배치", traffic);
             if (traffic != null) AddVehicles(tabs[3]);
@@ -423,6 +425,12 @@ namespace DeliveryRider
 
         private void DrawTabActions()
         {
+            if (tab == 2 && truckEvent != null)
+            {
+                if (GUILayout.Button("이삿짐 트럭 지금 시작"))
+                    status = truckEvent.StartNow() ? "이삿짐 트럭 사건을 시작했습니다." : "시작할 수 없습니다 (가까운 차로가 없거나 진행 중).";
+                GUILayout.Label("이삿짐 트럭: " + truckEvent.Status, note);
+            }
             if (tab == 2 && hazards != null && hazardSettings != null)
             {
                 GUILayout.Label("배치 시드 (아래 값을 바꾼 뒤 다시 배치)", note);

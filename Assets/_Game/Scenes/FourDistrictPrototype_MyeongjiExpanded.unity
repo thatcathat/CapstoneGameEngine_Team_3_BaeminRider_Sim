@@ -124591,6 +124591,80 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 4400556395901442395, guid: 4864e17bb348b42469ee958c8e0542c6, type: 3}
   m_PrefabInstance: {fileID: 3226659159875296296}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &782358373
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 782358375}
+  - component: {fileID: 782358374}
+  m_Layer: 0
+  m_Name: MovingTruckEvent
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &782358374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 782358373}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 124d29957cdc5aa40bb844b911001d7d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.MovingTruckEvent
+  session: {fileID: 421427440}
+  traffic: {fileID: 160504038}
+  truckPrefab: {fileID: 4185424529695402592, guid: 5cefac0296d81814fb97299f1c7f70d7, type: 3}
+  boxPrefab: {fileID: 2154113105049212353, guid: a879c92d32a00cc4da9c72d2a790acf7, type: 3}
+  furniturePrefabs:
+  - {fileID: 1506248875250816228, guid: b79bf67c399c6d3409285008f98ce826, type: 3}
+  - {fileID: 6476293136415575397, guid: 39e1f105aea77264ebd4b09b620ccef2, type: 3}
+  - {fileID: 3580869811501287281, guid: c38f7ca93f131844eb9c57b0db4eca6a, type: 3}
+  bedPrefab: {fileID: 5412041377755416111, guid: 6e5cfb9b704abba43818f0bca320faaa, type: 3}
+  font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
+  card: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
+  eventDay: 1
+  startAfterSeconds: 150
+  warningSeconds: 8
+  eventSeconds: 110
+  furnitureFrom: 35
+  bedFrom: 70
+  boxInterval: {x: 2.5, y: 3.5}
+  furnitureInterval: {x: 6, y: 8}
+  startDistance: {x: 40, y: 60}
+  laneReach: 25
+  truckSpeed: 9
+  dropBackSpeed: 2.5
+  dropUpSpeed: 2
+  dropSideSpeed: 1
+  dropSpin: 3
+  leaveSeconds: 8
+  bonus: 1000
+  cleanupDelay: 2
+  sinkSeconds: 2
+--- !u!4 &782358375
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 782358373}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &782559643
 GameObject:
   m_ObjectHideFlags: 0
@@ -181636,6 +181710,7 @@ MonoBehaviour:
   followCamera: {fileID: 1684003830}
   curvedWorld: {fileID: 1684003833}
   hazards: {fileID: 32693207}
+  truckEvent: {fileID: 782358374}
   hazardSettings: {fileID: 11400000, guid: c66b4ebd32bedfd4781784f0e9c0c6d6, type: 2}
   traffic: {fileID: 160504038}
   pedestrians: {fileID: 667766425}
@@ -264751,6 +264826,7 @@ MonoBehaviour:
   beacon: {fileID: 1505993699}
   ring: {fileID: 1505993698}
   beaconLabel: {fileID: 1427522735}
+  truckEvent: {fileID: 782358374}
 --- !u!114 &1881883248
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -298914,3 +298990,4 @@ SceneRoots:
   - {fileID: 1418932197}
   - {fileID: 1329885788}
   - {fileID: 52582247}
+  - {fileID: 782358375}

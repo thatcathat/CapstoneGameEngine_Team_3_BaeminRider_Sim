@@ -78,6 +78,8 @@ namespace DeliveryRider
         public bool IsDayClosed => DayPhase != WorkDayPhase.Working || HasDayStarted && Time.timeAsDouble >= dayStartedAt + dayDuration;
         public double DayRemainingSeconds => HasDayStarted ? Math.Max(0d, dayStartedAt + dayDuration - Time.timeAsDouble) : dayDuration;
         public double DayProgress => dayDuration <= 0d ? 1d : 1d - DayRemainingSeconds / dayDuration;
+        // Game time since leaving home; pauses and the call screen stop it like the day clock.
+        public double DayElapsedSeconds => HasDayStarted ? Time.timeAsDouble - dayStartedAt : 0d;
         public double OrderRemainingSeconds => ActiveOrder == null ? 0d : HasPickedUp ? Math.Max(0d, orderDeadline - Time.timeAsDouble) : activeTimeLimit;
         public double OrderOverdueSeconds => ActiveOrder == null || !HasPickedUp ? 0d : Math.Max(0d, Time.timeAsDouble - orderDeadline);
         public bool IsOrderLate => ActiveOrder != null && HasPickedUp && Time.timeAsDouble > orderDeadline;
@@ -498,6 +500,14 @@ namespace DeliveryRider
             // 정산 화면에서 멈춘 시간을 다시 흐르게 한 뒤 전역 매니저에게 씬 전환을 맡긴다.
             Time.timeScale = 1f;
             SceneController.Instance.NextScene(Progress.IsEnded ? ESceneType.Title : destination);
+        }
+
+        // A fixed event's goal pays straight into today's cash, settled with the deliveries.
+        public void AwardEventBonus(int amount)
+        {
+            if (amount <= 0 || IsSettled) return;
+            Cash += amount;
+            Notify();
         }
 
         private void Notify()

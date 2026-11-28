@@ -114,6 +114,17 @@ namespace DeliveryRider
             { "maximumDistance", "최대 거리" }, { "reward", "보상" }, { "lateRatio", "지각 보상 비율" }, { "startingDebt", "시작 빚" },
             { "livingCost", "생활비" }, { "inlinePrice", "인라인 가격" }, { "inlineSaleDay", "인라인 판매 일차" },
             { "inlineSpeedMultiplier", "인라인 속도 배율" }, { "inlineAccelerationMultiplier", "인라인 가속 배율" },
+            // Moving truck fixed event
+            { "MovingTruckEvent.eventDay", "일어나는 일차" }, { "MovingTruckEvent.startAfterSeconds", "하루 시작 뒤 대기(초)" },
+            { "MovingTruckEvent.warningSeconds", "전조 시간(초)" }, { "MovingTruckEvent.eventSeconds", "사건 시간(초)" },
+            { "MovingTruckEvent.furnitureFrom", "큰 가구 시작(초)" }, { "MovingTruckEvent.bedFrom", "침대 시작(초)" },
+            { "MovingTruckEvent.boxInterval", "상자 간격(초)" }, { "MovingTruckEvent.furnitureInterval", "가구 간격(초)" },
+            { "MovingTruckEvent.startDistance", "트럭 출발 거리(m)" }, { "MovingTruckEvent.laneReach", "라이더와 차로 최대 거리(m)" },
+            { "MovingTruckEvent.truckSpeed", "트럭 속도" }, { "MovingTruckEvent.dropBackSpeed", "짐 뒤로 던지는 속도" },
+            { "MovingTruckEvent.dropUpSpeed", "짐 위로 던지는 속도" }, { "MovingTruckEvent.dropSideSpeed", "짐 옆으로 흩어지는 속도" },
+            { "MovingTruckEvent.dropSpin", "짐 회전" }, { "MovingTruckEvent.leaveSeconds", "트럭이 떠나는 시간(초)" },
+            { "MovingTruckEvent.bonus", "목표 보상(원)" }, { "MovingTruckEvent.cleanupDelay", "짐 정리 대기(초)" },
+            { "MovingTruckEvent.sinkSeconds", "짐 가라앉는 시간(초)" },
         };
 
         public static string Find(string type, string field)
