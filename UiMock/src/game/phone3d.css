@@ -1,0 +1,79 @@
+/* The 3D hand-held phone (Phone3DScreen). Positions are stage pixels; the springs in motion.ts write each frame's
+   transform straight onto .world, .phone3d and .note3d. Thickness is a stack of slightly darker plates behind
+   the front, which keeps the rounded corners when the phone turns. */
+
+/* The game picture, three screens wide so the camera can turn; it repeats sideways. */
+.world {
+  position: absolute;
+  left: -1920px;
+  top: -70px;
+  width: 5760px;
+  height: 1220px;
+  /* One picture is 2169 px wide at this height; this centres a copy on the screen at camera turn 0. */
+  background: url('/game.png') repeat-x 1795px 0 / auto 100%;
+  will-change: transform;
+}
+
+.rig {
+  position: absolute;
+  inset: 0;
+  perspective: 2400px;
+  /* Looking at the phone's visible top. */
+  perspective-origin: 79% 84%;
+  pointer-events: none;
+}
+
+.phone3d {
+  position: absolute;
+  left: 1280px;
+  top: 0;
+  width: 470px;
+  height: 990px;
+  /* Turns about its top bar, the part that shows while it is down, so the card riding on top stays on it. */
+  transform-origin: 50% 9%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  pointer-events: auto;
+}
+
+.phone3d-plate {
+  position: absolute;
+  inset: 0;
+  border-radius: 62px;
+  background: #1b1f23;
+  transform: translateZ(var(--depth));
+}
+
+.phone3d-front {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+  border-radius: 62px;
+  background: #15181b;
+  box-shadow: inset 0 0 0 2px #31373e;
+  transform: translateZ(10px);
+}
+
+/* A flat card floating a little above the phone's top edge, in the phone's plane (user sketch, 2026-11-29). */
+.note3d {
+  position: absolute;
+  left: 18px;
+  width: 434px;
+  bottom: calc(100% + 80px);
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+
+/* The direction arrow turns with the camera. */
+.nav-arrow {
+  transform: rotate(var(--arrow-angle));
+  transition: transform 0.08s linear;
+}
+
+.stage-input {
+  cursor: grab;
+  touch-action: none;
+}
+.stage-input:active { cursor: grabbing; }

@@ -1,0 +1,63 @@
+{
+  "name": "rider",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#12e0c6",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-on-accent",
+      "value": "#000000",
+      "source": "token"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#ffffff",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#111111",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "font-weight",
+      "value": "700",
+      "source": "property",
+      "on": "button",
+      "when": "variant:primary"
+    },
+    {
+      "thing": "corners",
+      "value": "round",
+      "source": "dial",
+      "on": "card"
+    },
+    {
+      "thing": "corners",
+      "value": "round",
+      "source": "dial",
+      "on": "button",
+      "when": "size:lg"
+    },
+    {
+      "thing": "font",
+      "value": "Pretendard",
+      "source": "dial",
+      "on": "heading"
+    },
+    {
+      "thing": "font",
+      "value": "Pretendard",
+      "source": "dial",
+      "on": "body"
+    }
+  ],
+  "lifted": [],
+  "palette": "4695888f27b742227e8d29cd26ea0c3c2fb7a1ba7f4ea3cd547d281fed0513c4"
+}
