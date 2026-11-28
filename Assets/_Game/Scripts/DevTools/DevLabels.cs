@@ -114,6 +114,7 @@ namespace DeliveryRider
             { "maximumDistance", "최대 거리" }, { "reward", "보상" }, { "lateRatio", "지각 보상 비율" }, { "startingDebt", "시작 빚" },
             { "livingCost", "생활비" }, { "inlinePrice", "인라인 가격" }, { "inlineSaleDay", "인라인 판매 일차" },
             { "inlineSpeedMultiplier", "인라인 속도 배율" }, { "inlineAccelerationMultiplier", "인라인 가속 배율" },
+            { "MusclemanHazard.routeRetrySeconds", "경로 없을 때 다시 찾는 간격(초)" },
             // Moving truck fixed event
             { "MovingTruckEvent.eventDay", "일어나는 일차" }, { "MovingTruckEvent.startAfterSeconds", "하루 시작 뒤 대기(초)" },
             { "MovingTruckEvent.warningSeconds", "전조 시간(초)" }, { "MovingTruckEvent.eventSeconds", "사건 시간(초)" },
