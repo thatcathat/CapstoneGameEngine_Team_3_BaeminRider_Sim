@@ -121,7 +121,7 @@ namespace DeliveryRider
         // shop point), skipping moving bodies such as the recipient and the thief themselves.
         private Vector3 GroundBelow(Vector3 point)
         {
-            int count = Physics.RaycastNonAlloc(point + Vector3.up * 2f, Vector3.down, groundHits, 30f, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(point + Vector3.up * 2f, Vector3.down, groundHits, 30f, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             float nearest = float.PositiveInfinity;
             var ground = point;
             for (int i = 0; i < count; i++)

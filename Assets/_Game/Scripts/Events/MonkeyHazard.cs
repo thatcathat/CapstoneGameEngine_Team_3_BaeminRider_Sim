@@ -131,7 +131,7 @@ namespace DeliveryRider
         private bool Blocked(Vector3 origin, Vector3 step)
         {
             if (step.sqrMagnitude < 0.000001f) return false;
-            int count = Physics.SphereCastNonAlloc(origin, 0.25f, step.normalized, hits, step.magnitude, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(origin, 0.25f, step.normalized, hits, step.magnitude, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var hit = hits[i];
@@ -148,7 +148,7 @@ namespace DeliveryRider
             float distance = delta.magnitude;
             if (distance < 0.001f) return target;
             int count = Physics.SphereCastNonAlloc(home + Vector3.up * 0.65f, 0.25f, delta / distance,
-                hits, distance, ~0, QueryTriggerInteraction.Ignore);
+                hits, distance, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             float reach = distance;
             for (int i = 0; i < count; i++)
                 if (hits[i].collider.attachedRigidbody == null && hits[i].normal.y <= 0.6f)

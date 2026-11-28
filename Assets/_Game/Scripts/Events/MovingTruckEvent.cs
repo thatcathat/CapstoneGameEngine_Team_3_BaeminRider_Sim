@@ -185,6 +185,7 @@ namespace DeliveryRider
             for (int i = 0; i < traffic.PathCount; i++)
             {
                 var path = traffic.Path(i);
+                if (!traffic.IsPathOpen(i)) continue;
                 for (float s = 0f; s <= path.length; s += 2f)
                 {
                     traffic.Sample(i, s, out var position, out _);
@@ -227,7 +228,7 @@ namespace DeliveryRider
             for (int i = 0; i < previous.Length; i++) previous[i] = new List<int>();
             for (int i = 0; i < traffic.PathCount; i++)
                 foreach (int next in traffic.Path(i).next)
-                    if (next >= 0 && next < previous.Length) previous[next].Add(i);
+                    if (next >= 0 && next < previous.Length && traffic.IsPathOpen(i)) previous[next].Add(i);
         }
 
         private void Run()

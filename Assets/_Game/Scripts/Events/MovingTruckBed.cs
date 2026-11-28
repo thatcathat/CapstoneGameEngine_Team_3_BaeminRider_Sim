@@ -99,6 +99,9 @@ namespace DeliveryRider
                     current = Mathf.MoveTowards(current, speed * 0.3f, acceleration * 2f * dt);
                 }
                 else current = Mathf.MoveTowards(current, speed, acceleration * dt);
+                // Repeated turns let the length drift, and the wall check needs a unit direction.
+                heading = Vector3.ProjectOnPlane(heading, Vector3.up);
+                heading = heading.sqrMagnitude > 1e-4f ? heading.normalized : transform.forward;
             }
             var position = body.position + heading * current * dt;
             position.y = Ground(position);
@@ -123,7 +126,7 @@ namespace DeliveryRider
         // Walls and other fixed things at bed height; curbs, the rider, cargo and walkers do not count.
         private bool Blocked(Vector3 direction, float distance)
         {
-            int count = Physics.SphereCastNonAlloc(body.position + Vector3.up * 1f, 0.45f, direction, hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(body.position + Vector3.up * 1f, 0.45f, direction.normalized, hits, distance, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var c = hits[i].collider;

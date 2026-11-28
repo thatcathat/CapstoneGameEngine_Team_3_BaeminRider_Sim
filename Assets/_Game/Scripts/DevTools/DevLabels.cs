@@ -115,6 +115,14 @@ namespace DeliveryRider
             { "livingCost", "생활비" }, { "inlinePrice", "인라인 가격" }, { "inlineSaleDay", "인라인 판매 일차" },
             { "inlineSpeedMultiplier", "인라인 속도 배율" }, { "inlineAccelerationMultiplier", "인라인 가속 배율" },
             { "MusclemanHazard.routeRetrySeconds", "경로 없을 때 다시 찾는 간격(초)" },
+            // Zone unlock and distance reward
+            { "useDistanceReward", "거리 보상 사용" }, { "rewardBase", "기본 보상" }, { "rewardPerMeter", "m당 보상" },
+            { "zoneOrder", "구역 해금 순서" }, { "openCountByDay", "일차별 열린 구역 수" },
+            { "minimumDistanceByOpenCount", "열린 구역 수별 최소 거리" }, { "reuseExclusionDistance", "집 재사용 제외 거리" },
+            { "zoneMaskResolution", "닫힌 구역 음영 해상도" }, { "closedZoneShade", "닫힌 구역 음영 색" },
+            { "zoneHopSpeed", "닫힌 구역 복귀 속도" }, { "zoneHopSeconds", "닫힌 구역 복귀 시간" }, { "zoneHopHeight", "복귀 호 높이" },
+            { "zoneHopHeightPerMeter", "복귀 호 m당 높이" }, { "zoneHopKeptSpeed", "복귀 뒤 유지 속도 비율" },
+            { "zoneCheckSeconds", "닫힌 구역 검사 간격" },
             // Moving truck fixed event
             { "MovingTruckEvent.eventDay", "일어나는 일차" }, { "MovingTruckEvent.startAfterSeconds", "하루 시작 뒤 대기(초)" },
             { "MovingTruckEvent.warningSeconds", "전조 시간(초)" }, { "MovingTruckEvent.eventSeconds", "사건 시간(초)" },

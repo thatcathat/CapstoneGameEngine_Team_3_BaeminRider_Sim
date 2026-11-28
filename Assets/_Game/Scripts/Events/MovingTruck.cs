@@ -89,6 +89,8 @@ namespace DeliveryRider
             float bestDistance = float.MaxValue;
             foreach (int option in current.next)
             {
+                // Closed zones are off limits to the truck as to every car.
+                if (!network.IsPathOpen(option)) continue;
                 float score = EndDistance(option);
                 foreach (int after in network.Path(option).next) score = Mathf.Min(score, EndDistance(after));
                 if (score < bestDistance) { bestDistance = score; best = option; }

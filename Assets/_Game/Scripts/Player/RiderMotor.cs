@@ -143,7 +143,7 @@ namespace DeliveryRider
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
         public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval)
         {
-            if (session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
+            if (zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
             hazardChainCount = 0;
@@ -176,7 +176,7 @@ namespace DeliveryRider
             if (repeatContact)
             {
                 // Each melon is consumed on contact, so a new melon can restart the accident reaction.
-                if (source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
+                if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
                 hazardChainCount = lastHazard != null && Time.time - lastHazardHitAt <= 8f ? hazardChainCount + 1 : 1;
                 lastHazard = source;
                 lastHazardHitAt = Time.time;
@@ -213,7 +213,7 @@ namespace DeliveryRider
 
         private bool AcceptHazard(UnityEngine.Object source, bool allowJumpRecontact = false)
         {
-            if (source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
+            if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             bool chain = lastHazard != null && lastHazard != source && Time.time - lastHazardHitAt <= 8;
             if (Time.time - lastHazardHitAt < 0.35f) return false;
             bool jumpRecontact = allowJumpRecontact && source == lastHazard && normalJumpActive && playerJump;
@@ -286,6 +286,7 @@ namespace DeliveryRider
         {
             if (session.IsSettled)
             {
+                CancelZoneHop();
                 slipOwner = null;
                 trafficRecoveryActive = false;
                 groundedForHazards = false;
@@ -348,6 +349,7 @@ namespace DeliveryRider
             }
             KnockPedestriansAhead();
             if (TickReaction()) return;
+            if (TryReturnFromClosedZone()) return;
             var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;
             var right = Vector3.ProjectOnPlane(view.right, Vector3.up).normalized;
             var direction = session.CanMove ? forward * movement.y + right * movement.x : Vector3.zero;
@@ -398,7 +400,7 @@ namespace DeliveryRider
                 body.linearVelocity = tangent;
                 // Cancel gravity only while grounded; airborne accident impulses remain untouched.
                 body.AddForce(-Physics.gravity, ForceMode.Acceleration);
-                if (session.CanMove && (safeRecovery == null || safeRecovery.IsSafe(body.position))) spawn = body.position;
+                if (session.CanMove && SpawnAllowedHere) spawn = body.position;
             }
             else body.linearVelocity = new Vector3(horizontal.x, current.y, horizontal.z);
             if (direction.sqrMagnitude > 0.01f)

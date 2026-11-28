@@ -68,7 +68,7 @@ namespace DeliveryRider
         }
         private bool Clear(Vector3 direction, float distance)
         {
-            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 0.65f, 0.25f, direction, obstacles, distance, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 0.65f, 0.25f, direction, obstacles, distance, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             if (count == obstacles.Length) return false;
             for (int i = 0; i < count; i++)
             {

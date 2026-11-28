@@ -47,15 +47,18 @@ namespace DeliveryRider
             // Prefabs are instantiated under an inactive parent so they can be fitted before they wake.
             var staging = new GameObject("HazardStaging");
             staging.SetActive(false);
+            // Settings hold whole-map counts; with zones closed, the open part of the map keeps the same hazards per metre.
+            var openRoads = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+            float openShare = openRoads.OpenRoadShare(ground.Roads);
             for (int priority = 0; priority < 3; priority++)
                 foreach (var kind in settings.Kinds)
                 {
                     int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
                     if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
-                    int want = kind.Count(day), count = 0;
+                    int want = HazardZoneFilter.ScaleCount(kind.Count(day), openShare), count = 0;
                     shuffled.Clear();
                     for (int i = 0; i < candidates.Candidates.Count; i++)
-                        if (candidates.Candidates[i].type == kind.type) shuffled.Add(i);
+                        if (candidates.Candidates[i].type == kind.type && CandidateOpen(candidates.Candidates[i], openRoads)) shuffled.Add(i);
                     for (int i = shuffled.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]); }
                     foreach (int index in shuffled)
                     {
@@ -71,6 +74,11 @@ namespace DeliveryRider
                 }
             Destroy(staging);
         }
+
+        // Nothing goes into a closed zone or against its wall; a pigeon thief also needs room to flee before the wall.
+        private static bool CandidateOpen(HazardCandidate candidate, HazardZoneFilter openRoads)
+            => openRoads.PointOpen(candidate.position) && (candidate.type != "theft"
+                || PigeonSnatchHazard.OpenEscapePoints(candidate, openRoads, PigeonSnatchHazard.MinimumEscapePoints) >= PigeonSnatchHazard.MinimumEscapePoints);
 
         // Developer tools: replaces today's hazards with a fresh layout from the current settings. Switching a hazard
         // off first runs its teardown (chicken control and slips end; a pigeon holding food sends the rider back to

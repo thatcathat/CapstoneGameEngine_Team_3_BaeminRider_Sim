@@ -4,7 +4,7 @@
 
 - `Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity`
 - 원본 `FourDistrictPrototype` 씬은 보존한다.
-- 2026-10-30부터 이 씬이 기준 게임 씬이다(사용자 결정). 타이틀 씬의 `SceneController` 게임 씬 이름을 이 씬으로 바꿔, 타이틀에서 시작하거나 다음 날로 넘어가면 여기로 들어온다. 예전 4구역 씬은 직접 열어 Play할 수 있다.
+- 2026-10-30부터 2026-11-28까지 이 씬이 기준 게임 씬이었다(사용자 결정). 2026-11-29부터는 넓은 맵 씬(`FourDistrictPrototype_MyeongjiExpanded`)이 기준이고, 타이틀 씬의 `SceneController` 게임 씬 이름도 그쪽으로 바꿨다(사용자 결정). 이 씬과 예전 4구역 씬은 타이틀의 시작 맵 변경 버튼으로 고르거나 직접 열어 Play할 수 있다.
 - 배치 단계 백업: `FourDistrictPrototype_Myeongji_LayoutBackup.unity`
 - 맵 프리팹: `Assets/_Game/Prefabs/Myeongji/MyeongjiMap.prefab`
 - 크기 135 × 119m, 건물 52채. Blender 1m = Unity 1m.
@@ -252,8 +252,19 @@ E01~E13 13채를 4/4/5채로 나누어 저장. 상가3채(E01/E06/E12), 아치�
 - 브랜치에서 가져온 파일: `Ground_Expanded`, `Ground_ExpandedMarkings`, `MyeongjiMapExpansion.prefab`(건물 169채·가로등 109개, 스크립트 없음). GUID가 같아서 나중에 브랜치를 합쳐도 겹치지 않는다.
 - 브랜치는 공용 `MyeongjiMap.prefab`을 고쳤지만 여기서는 씬 안의 오버라이드로만 했다: 바닥 메시·충돌 메시 교체, 도색 추가, 가로등 2개 이동. 기준 씬은 바뀌지 않는다.
 - 맵 테두리 벽 4개(`MapBoundary`)는 브랜치와 같은 자리다. 브랜치의 새 `ZoneBarrier` 레이어 대신 Ignore Raycast 레이어에 둬서 라이더는 막고 카메라는 통과한다.
-- 이 씬만 시야 끝 250m이고, 다음 날에도 이 씬으로 돌아오도록 `gameSceneName`을 바꿨으며, 빌드 설정에 추가했다. 타이틀은 그대로 기준 씬으로 간다.
-- 가져오지 않은 것: 규칙, 밸런스, 새 함정, 구역 벽과 해금, 옮긴 가게·문·집, 경로표, 지도, 차량·행인 경로, 함정 후보.
+- 이 씬만 시야 끝 250m이고, 다음 날에도 이 씬으로 돌아오도록 `gameSceneName`을 바꿨으며, 빌드 설정에 추가했다. 2026-11-29부터 이 씬이 기준 게임 씬이며 타이틀도 이 씬으로 간다(사용자 결정).
+- 가져오지 않은 것(2026-11-05 기준): 규칙, 밸런스, 새 함정, 구역 벽과 해금, 옮긴 가게·문·집, 경로표, 지도, 차량·행인 경로, 함정 후보. 이 가운데 구역 해금·거리 보상과 게임 배치는 2026-11-29에 가져왔다(아래).
+
+### 2026-11-29 넓은 맵 게임 배치 가져오기
+이 씬을 기준 게임 씬으로 바꾸면서(사용자 결정), 브랜치가 넓은 맵용으로 구운 게임 배치를 `Assets/_Game/Editor/ExpandedLayoutImport.cs`의 `Apply`로 옮겼다. 브랜치의 베이커는 다시 돌리지 않고, 브랜치 씬 임시 복사본(`git show origin/html-tuning:Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity > Assets/HtmlTuningReference.unity`)에서 구운 결과만 복사한 뒤 복사본은 휴지통으로 옮겼다.
+- 위치: `MyeongjiLocations` 아래 변환을 경로 이름으로 맞춰 33곳 이동. 라이더와 첫 카메라 위치도 브랜치대로(C 구역 집 앞).
+- 도로 선: `layout_expanded.json`으로 새 길 59개를 조회용(RoadSurface·렌더러 꺼짐)으로 추가해 77개. 끝점·폭·종류가 브랜치와 같은지 확인한다.
+- 경로표: 공용 `MyeongjiRouteTable.asset`은 작은 씬이 쓰므로 새 `MyeongjiRouteTableExpanded.asset`에 `route_table_expanded.json`을 넣었다. 가게·문 44곳이 모두 경로표의 구역 안에 있다.
+- 차량·행인: 차로·교차로·신호 정지선(신호등은 이름으로 다시 연결)과 행인 길 696개, 행인 수 110을 그대로 복사. 브랜치는 손으로 고친 원래 202개 길을 다시 굽지 않고, 새 차도가 가로지르는 곳만 잘라 새 길을 이어 붙였다. 차량 수는 60.
+- 함정 후보: 브랜치 `MyeongjiHazardCandidatesExpanded.asset`(GUID 유지). 브랜치에 없는 원숭이(소화전 자리)·고양이 복서(닭 자리)는 main 설치기 규칙으로 추가해 23,484곳. 브랜치 전용 종류(`cat`·`clone`·`dog`·`falling`)는 main 설정에 없어 쓰이지 않는다.
+- 지도: 새 `Art/Myeongji/Map/MyeongjiMap_Expanded.png`(공용 그림과 같은 가져오기 설정)와 범위 (-90,-150)·290×235.
+- 그대로 둔 것: 라이더·경제·함정 수 등 main에서 맞춘 값, 작은 명지대 씬과 공용 자산.
+- 검사(Play 아님): `Delivery Rider/Checks/Zone Unlock`으로 일차별 콜·함정 자리·열린 차로·닫힌 구역 복귀를 확인, 누락 스크립트 0.
 - 검사(Play 아님): 옛 보행·차량 경로와 위치 45곳이 새 건물·가로등 범위에 겹치지 않음, 새 땅 지점에서 바닥 충돌 확인, 누락 스크립트 0.
 - 한계: 기준 씬의 맵 프리팹을 고치면 그 변경은 이 씬에도 들어오지만, 씬 자체에 저장되는 변경은 다시 옮겨야 한다.
 

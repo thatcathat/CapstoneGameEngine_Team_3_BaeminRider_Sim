@@ -183,7 +183,7 @@ namespace DeliveryRider
             foreach (float angle in WallAngles)
             {
                 Vector3 ray = Quaternion.AngleAxis(angle, Vector3.up) * direction;
-                if (!Physics.Raycast(kerb + Vector3.up, ray, out var hit, nearest, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(kerb + Vector3.up, ray, out var hit, nearest, Physics.DefaultRaycastLayers & HazardPhysics.Everything, QueryTriggerInteraction.Ignore)) continue;
                 for (Transform node = hit.transform; node != null; node = node.parent)
                 {
                     if (!node.name.StartsWith("Building", System.StringComparison.OrdinalIgnoreCase) && node.name != "NeighborhoodBuildings") continue;
