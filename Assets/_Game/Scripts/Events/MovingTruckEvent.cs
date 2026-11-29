@@ -17,6 +17,8 @@ namespace DeliveryRider
         [SerializeField] private DeliverySession session;
         [SerializeField] private TrafficNetwork traffic;
         [SerializeField] private MovingTruck truckPrefab;
+        [Tooltip("On: the rider's phone shows the messages as notifications and this event's own card stays hidden.")]
+        [SerializeField] private bool announceOnPhone;
         [SerializeField] private MovingTruckCargo boxPrefab;
         [SerializeField] private MovingTruckCargo[] furniturePrefabs = System.Array.Empty<MovingTruckCargo>();
         [SerializeField] private MovingTruckBed bedPrefab;
@@ -364,8 +366,12 @@ namespace DeliveryRider
             bannerRoot.SetActive(false);
         }
 
+        // Each message also goes to listeners (the rider's phone shows it as a notification, 2026-11-29).
+        public event System.Action<string> Announced;
+
         private void Banner(string text, float seconds)
         {
+            Announced?.Invoke(text);
             if (bannerText == null) return;
             bannerText.text = text;
             bannerUntil = Time.time + seconds;
@@ -377,7 +383,7 @@ namespace DeliveryRider
             if (bannerRoot == null) return;
             bool timed = Time.time < bannerUntil;
             if (!timed && goal != null && bannerText.text != goal) bannerText.text = goal;
-            bool show = (timed || goal != null) && !session.IsPaused && !session.IsSettled && !session.IsMapOpen;
+            bool show = !announceOnPhone && (timed || goal != null) && !session.IsPaused && !session.IsSettled && !session.IsMapOpen;
             if (bannerRoot.activeSelf != show) bannerRoot.SetActive(show);
         }
     }

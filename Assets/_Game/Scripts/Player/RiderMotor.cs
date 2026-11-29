@@ -38,6 +38,9 @@ namespace DeliveryRider
         public event System.Action SafePositionRestored;
         // Raised when an authored hazard actually hits (crash or slip); used for chain ignition.
         public event System.Action<UnityEngine.Object> HazardHit;
+        // The other accidents, with what caused them: cars, the moving truck and thrown people knocking the rider down,
+        // chickens clinging on and the monkey carrying the rider off. The phone names them; RunStats counts HazardHit only.
+        public event System.Action<UnityEngine.Object> Mishap;
         private readonly RaycastHit[] groundHits = new RaycastHit[16];
         private readonly RaycastHit[] bodyHits = new RaycastHit[16];
         private CapsuleCollider capsule;
@@ -63,8 +66,7 @@ namespace DeliveryRider
         private InputAction look;
         private InputAction pause;
         private InputAction map;
-        private InputAction callFirst;
-        private InputAction callSecond;
+        private InputAction call;
         private InputAction punch;
         private InputAction jump;
         private Vector2 movement;
@@ -86,6 +88,8 @@ namespace DeliveryRider
             if (firstAttachment) nextChickenHopAt = Time.time + Mathf.Max(0.1f, chickenHopInterval);
             float duration = firstAttachment ? initialSeconds : extraSeconds;
             chickenAttachedUntil = Mathf.Max(Time.time, chickenAttachedUntil) + Mathf.Max(0.1f, duration);
+            // More birds landing only lengthen the same clinging.
+            if (firstAttachment) Mishap?.Invoke(source);
             return true;
         }
 
@@ -136,28 +140,30 @@ namespace DeliveryRider
         }
         public bool IsRecovering => trafficRecoveryActive;
 
-        public bool TryTrafficCrash(Vector3 impulse, float recoverySeconds)
-            => TryContactCrash(impulse, recoverySeconds);
+        public bool TryTrafficCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
+            => TryContactCrash(impulse, recoverySeconds, source);
 
         // A car that does not stop may hit the rider again while still down; each such hit relaunches
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
-        public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval)
+        public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval, UnityEngine.Object source = null)
         {
             if (zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
             hazardChainCount = 0;
             ApplyContactCrash(velocity, recoverySeconds);
+            Mishap?.Invoke(source);
             return true;
         }
 
         // Contact hazards share a short recovery.
-        public bool TryContactCrash(Vector3 impulse, float recoverySeconds)
+        public bool TryContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
             if (session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
             lastHazard = null;
             hazardChainCount = 0;
             ApplyContactCrash(impulse, recoverySeconds);
+            Mishap?.Invoke(source);
             return true;
         }
 
@@ -253,8 +259,8 @@ namespace DeliveryRider
             look = gameplay.AddAction("Look", InputActionType.Value, "<Mouse>/delta");
             pause = gameplay.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
             map = gameplay.AddAction("Map", InputActionType.Button, "<Keyboard>/m");
-            callFirst = gameplay.AddAction("CallFirst", InputActionType.Button, "<Keyboard>/1");
-            callSecond = gameplay.AddAction("CallSecond", InputActionType.Button, "<Keyboard>/2");
+            // Tab opens and closes the call screen on the phone; calls are accepted by clicking (user decision 2026-11-29).
+            call = gameplay.AddAction("Call", InputActionType.Button, "<Keyboard>/tab");
             punch = gameplay.AddAction("Punch", InputActionType.Button, "<Keyboard>/f");
             punch.AddBinding("<Mouse>/leftButton");
             jump = gameplay.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
@@ -295,8 +301,7 @@ namespace DeliveryRider
             }
             else if (session.IsMapOpen && IsSlipping) CancelSlip(slipOwner);
             if (pause.WasPressedThisFrame()) session.HandleEscape();
-            else if (callFirst.WasPressedThisFrame()) session.HandleCallKey(0);
-            else if (callSecond.WasPressedThisFrame()) session.HandleCallKey(1);
+            else if (call.WasPressedThisFrame()) session.ToggleCall();
             else if (map.WasPressedThisFrame()) session.ToggleMap();
             movement = session.CanMove && !IsMonkeyCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             airMovement = CanLook && !IsMonkeyCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;

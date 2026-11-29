@@ -100,8 +100,8 @@ namespace DeliveryRider.Editor
                         Check(customer.ReceivePunch(Vector3.forward) && session.Stage == DeliveryStage.Complete && session.CompletedCount == 1, "Punching the recipient completes one delivery");
                         Check(!customer.ReceivePunch(Vector3.forward) && session.CompletedCount == 1, "Repeated punches cannot double count");
                         Check(!session.IsMapOpen, "Completion does not open the call screen automatically");
-                        session.HandleCallKey(0); session.HandleCallKey(0);
-                        Check(session.Stage == DeliveryStage.Pickup && session.CompletedCount == 1, "Key 1 opens and accepts the next call");
+                        session.ToggleCall(); session.TryAcceptOrder(session.Candidates.Count > 0 ? session.Candidates[0] : null);
+                        Check(session.Stage == DeliveryStage.Pickup && session.CompletedCount == 1, "Tab opens the call screen and a click accepts the next call");
                         body.position = new Vector3(0, -12, 0); Next(0.3); break;
                     case 7:
                         Check(body.position.y > 0 && session.Stage == DeliveryStage.Pickup, "Out-of-bounds recovery preserves the order");

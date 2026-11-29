@@ -7296,6 +7296,7 @@ MonoBehaviour:
   session: {fileID: 421427440}
   traffic: {fileID: 160504038}
   truckPrefab: {fileID: 4185424529695402592, guid: 5cefac0296d81814fb97299f1c7f70d7, type: 3}
+  announceOnPhone: 1
   boxPrefab: {fileID: 2154113105049212353, guid: a879c92d32a00cc4da9c72d2a790acf7, type: 3}
   furniturePrefabs:
   - {fileID: 1506248875250816228, guid: b79bf67c399c6d3409285008f98ce826, type: 3}
@@ -22027,6 +22028,7 @@ MonoBehaviour:
   playerClearance: 10
   randomEachRun: 1
   seed: 7
+  replacementClearance: 40
 --- !u!4 &160504039
 Transform:
   m_ObjectHideFlags: 0
@@ -128751,7 +128753,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &943428004
 RectTransform:
   m_ObjectHideFlags: 0
@@ -138739,6 +138741,103 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1040997552}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1041187185
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1041187187}
+  - component: {fileID: 1041187188}
+  m_Layer: 0
+  m_Name: RiderPhone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1041187187
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1041187185}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1041187188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1041187185}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c02139f647bd4c4d9f13abe76faffc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderPhone
+  accidentRepeatSeconds: 4
+  dayEndWarningSeconds: 60
+  mapPicture: {fileID: 2800000, guid: 1c7405650323b8347bc2486ac3c594b3, type: 3}
+  mapMinimum: {x: -10, y: -110}
+  mapSize: {x: 135, y: 119}
+  openPosition: {x: -330, y: 540}
+  openTilt: {x: 0, y: 6, z: 0}
+  stiffness: 120
+  damping: 16
+  turnShift: 0.3
+  turnYaw: 0.025
+  turnRoll: 0.01
+  maxTurnRate: 240
+  pitchShift: 0.25
+  pitchTip: 0.02
+  pitchHold: 1
+  restPitch: 26
+  pitchHoldLimit: 40
+  bobHeight: 4
+  bobRoll: 0.5
+  stepLength: 1.7
+  airLag: 2.5
+  airTilt: 0.3
+  jumpKick: 160
+  jumpTilt: 15
+  landKick: 500
+  landTilt: 35
+  fullLandingSpeed: 8
+  crashKick: 500
+  crashSpin: 120
+  crashShakeSeconds: 0.5
+  crashShake: 8
+  raiseStiffness: 40
+  raiseDamping: 13
+  breathSeconds: 4.5
+  breathLift: 5
+  breathTilt: 0.6
+  noteStiffness: 90
+  noteDamping: 10
+  noteSeconds: 3.5
+  noteGap: 80
+  lateWarningSeconds: 10
+  noteQueueLimit: 4
+  orderViewMotion: 0.35
+  session: {fileID: 421427440}
+  rider: {fileID: 424159419}
+  font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
+  rounded: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
+  lensAngle: 25
+  restPosition: {x: -350, y: -280}
+  restTilt: {x: 5, y: 45, z: 0}
+  hiddenDrop: 420
+  bodyCornerRadius: 62
 --- !u!1 &1041317343
 GameObject:
   m_ObjectHideFlags: 0
@@ -175156,7 +175255,7 @@ MonoBehaviour:
     padding=\"8,8,3,3\"><b>WASD</b></mark> \uC774\uB3D9   \uB9C8\uC6B0\uC2A4 \uC2DC\uC810\n<mark=#1D2B3322
     padding=\"8,8,3,3\"><b>F</b></mark> <mark=#1D2B3322 padding=\"8,8,3,3\"><b>\uD074\uB9AD</b></mark>
     \uC8FC\uBA39   <mark=#1D2B3322 padding=\"8,8,3,3\"><b>Space</b></mark> \uC810\uD504\n<mark=#1D2B3322
-    padding=\"8,8,3,3\"><b>1</b></mark> \uCF5C   <mark=#1D2B3322 padding=\"8,8,3,3\"><b>M</b></mark>
+    padding=\"8,8,3,3\"><b>Tab</b></mark> \uCF5C   <mark=#1D2B3322 padding=\"8,8,3,3\"><b>M</b></mark>
     \uC9C0\uB3C4   <mark=#1D2B3322 padding=\"8,8,3,3\"><b>R</b></mark> \uBCF5\uADC0  
     <mark=#1D2B3322 padding=\"8,8,3,3\"><b>Esc</b></mark> \uC77C\uC2DC\uC815\uC9C0"
   m_isRightToLeft: 0
@@ -182522,7 +182621,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1446042986
 RectTransform:
   m_ObjectHideFlags: 0
@@ -208827,7 +208926,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1681125411
 RectTransform:
   m_ObjectHideFlags: 0
@@ -214505,7 +214604,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1748027481
 RectTransform:
   m_ObjectHideFlags: 0
@@ -227054,6 +227153,7 @@ MonoBehaviour:
   - {fileID: 1121816543}
   - {fileID: 1932247662}
   detailCard: {fileID: 390792390}
+  callsOnPhone: 1
 --- !u!114 &1881883243
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -257030,3 +257130,4 @@ SceneRoots:
   - {fileID: 430257766}
   - {fileID: 71178952}
   - {fileID: 105590156}
+  - {fileID: 1041187187}

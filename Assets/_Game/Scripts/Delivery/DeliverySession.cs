@@ -50,7 +50,11 @@ namespace DeliveryRider
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
         public bool IsMapOpen => mapOpen || IsCallOpen;
         public bool IsCallOpen { get; private set; }
+        // The rider's phone held up on the current order (Tab during a delivery). Unlike the call screen, time runs and
+        // the rider keeps riding; it closes with Tab or Esc, when the map opens, or when the order ends.
+        public bool IsOrderViewOpen => orderViewOpen && ActiveOrder != null && !IsSettled;
         private bool mapOpen;
+        private bool orderViewOpen;
         public Transform Player => player;
         public int CompletedCount { get; private set; }
         public WorkDayPhase DayPhase { get; private set; }
@@ -284,6 +288,7 @@ namespace DeliveryRider
             RefreshDayPhase();
             if (!CanChooseOrder || offer == null || !offer.IsValid || !candidates.Contains(offer)) return false;
             ActiveOrder = offer;
+            orderViewOpen = false;
             // The offers that were not taken are dropped, so the next call screen is built in the zone where this
             // delivery ends rather than offering a stale call from the old zone.
             candidates.Clear();
@@ -334,6 +339,7 @@ namespace DeliveryRider
                 CurrentZone = ActiveOrder.DestinationZone;
             }
             ActiveOrder = null;
+            orderViewOpen = false;
             Stage = DeliveryStage.Complete;
             CompletedCount++;
             if (!late) OnTimeCount++;
@@ -441,6 +447,7 @@ namespace DeliveryRider
             if (IsPaused || IsSettled) return;
             if (IsCallOpen) { CloseCall(); return; }
             mapOpen = !mapOpen;
+            if (mapOpen) orderViewOpen = false;
             Notify();
         }
 
@@ -466,18 +473,27 @@ namespace DeliveryRider
             Notify();
         }
 
-        // Key 1 opens the call screen; inside it, keys 1 and 2 accept that slot.
-        public void HandleCallKey(int slot)
+        // Tab opens the call screen and closes it again; a call is accepted by clicking it. During a delivery Tab holds
+        // the phone up on the current order instead (2026-11-29).
+        public void ToggleCall()
         {
             if (IsPaused || IsSettled) return;
-            if (!IsCallOpen) { if (slot == 0) OpenCall(); return; }
-            if (slot >= 0 && slot < candidates.Count) TryAcceptOrder(candidates[slot]);
+            if (IsCallOpen) { CloseCall(); return; }
+            if (ActiveOrder != null)
+            {
+                orderViewOpen = !orderViewOpen;
+                if (orderViewOpen) mapOpen = false;
+                Notify();
+                return;
+            }
+            OpenCall();
         }
 
         public void HandleEscape()
         {
             if (IsPaused) TogglePause();
             else if (IsCallOpen) CloseCall();
+            else if (IsOrderViewOpen) { orderViewOpen = false; Notify(); }
             else if (mapOpen) ToggleMap();
             else TogglePause();
         }

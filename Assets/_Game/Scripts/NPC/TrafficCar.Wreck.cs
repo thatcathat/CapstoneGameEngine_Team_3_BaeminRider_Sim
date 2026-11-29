@@ -94,7 +94,7 @@ namespace DeliveryRider
             var rider = collision.rigidbody != null ? collision.rigidbody.GetComponent<RiderMotor>() : null;
             if (rider != null)
             {
-                rider.TryTrafficCrash(Vector3.ClampMagnitude(thrown, maximumLaunchSpeed), 1.1f);
+                rider.TryTrafficCrash(Vector3.ClampMagnitude(thrown, maximumLaunchSpeed), 1.1f, this);
                 return;
             }
             var person = collision.collider.GetComponentInParent<TrafficPedestrian>();

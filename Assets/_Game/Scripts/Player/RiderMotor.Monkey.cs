@@ -18,6 +18,7 @@ namespace DeliveryRider
             monkeyDirection = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             jumpQueued = false;
             movement = airMovement = Vector2.zero;
+            Mishap?.Invoke(source);
             return true;
         }
 

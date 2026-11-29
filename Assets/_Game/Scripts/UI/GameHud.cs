@@ -23,6 +23,8 @@ namespace DeliveryRider
         [SerializeField] private UnityEngine.UI.Button[] callCards = System.Array.Empty<UnityEngine.UI.Button>();
         [Tooltip("Holds the detail text; hidden while the call cards show the candidates.")]
         [SerializeField] private GameObject detailCard;
+        [Tooltip("On: the rider's phone shows the call screen, so the big order card only opens for the map (M).")]
+        [SerializeField] private bool callsOnPhone;
         private static readonly Color SelectedCall = new Color32(214, 243, 238, 255);
         private static readonly Color IdleCall = new Color32(243, 245, 244, 255);
         private TMP_Text[] candidateLabels;
@@ -63,13 +65,13 @@ namespace DeliveryRider
         private void Refresh()
         {
             pausePanel.SetActive(session.IsPaused);
-            orderCard.SetActive(!session.IsPaused && session.IsMapOpen);
+            orderCard.SetActive(!session.IsPaused && session.IsMapOpen && !(callsOnPhone && session.IsCallOpen));
             string orderTitle = session.ActiveOrder == null ? null : $"진행 중 주문 #{session.ActiveOrder.Number:000}";
             switch (session.Stage)
             {
                 case DeliveryStage.Available:
-                    objective.text = session.HasDayStarted ? "1  콜 확인" : "집을 나서면 하루가 시작됩니다   ·   1  콜 확인";
-                    cardTitle.text = "지도   ·   1  콜 확인";
+                    objective.text = session.HasDayStarted ? "Tab  콜 확인" : "집을 나서면 하루가 시작됩니다   ·   Tab  콜 확인";
+                    cardTitle.text = "지도   ·   Tab  콜 확인";
                     break;
                 case DeliveryStage.Pickup:
                     objective.text = $"01  {session.ActiveOrder.RestaurantName}에서 음식 받기";
@@ -78,7 +80,7 @@ namespace DeliveryRider
                     objective.text = $"02  {session.ActiveOrder.CustomerName}을(를) 주먹으로 쳐서 전달";
                     cardTitle.text = orderTitle; break;
                 case DeliveryStage.Complete:
-                    objective.text = "배달 완료!   ·   1  다음 콜 확인";
+                    objective.text = "배달 완료!   ·   Tab  다음 콜 확인";
                     cardTitle.text = session.LastResult == null ? "배달 완료!" :
                         $"배달 완료 · {(session.LastResult.WasLate ? "지각" : "정시")} +{session.LastResult.Reward:N0}원";
                     break;
@@ -91,7 +93,7 @@ namespace DeliveryRider
                     cardTitle.text = session.IsChasingFood ? "음식 도난 · 도둑 추격" : "음식 분실 · 음식점 재수령";
                     break;
             }
-            if (session.IsCallOpen) cardTitle.text = callCards.Length > 0 ? $"새 콜 {session.Candidates.Count}건" : "콜 확인   ·   1 / 2  수락";
+            if (session.IsCallOpen) cardTitle.text = callCards.Length > 0 ? $"새 콜 {session.Candidates.Count}건" : "콜 확인   ·   클릭해서 수락";
             if (session.DayPhase == WorkDayPhase.Overtime) cardTitle.text = "영업 종료 · 현재 배달을 마무리하세요";
             if (session.IsSettled) objective.text = "오늘의 영업이 종료되었습니다";
             RefreshCandidates();
@@ -130,7 +132,7 @@ namespace DeliveryRider
             var selectedOrder = session.ActiveOrder ?? (session.IsCallOpen ? session.SelectedOrder : null);
             if (selectedOrder == null)
             {
-                cardBody.text = session.CanOpenCall ? "1 키를 누르면 콜 화면이 열립니다.\n지도를 보는 동안에도 시간은 흐릅니다." : "지도를 보는 동안에도 시간은 흐릅니다.";
+                cardBody.text = session.CanOpenCall ? "Tab 키를 누르면 콜 화면이 열립니다.\n지도를 보는 동안에도 시간은 흐릅니다." : "지도를 보는 동안에도 시간은 흐릅니다.";
                 actionLabel.text = "주문 없음";
                 return;
             }
@@ -167,17 +169,19 @@ namespace DeliveryRider
 
         private void UpdatePrompt()
         {
-            string common = $"{Key("M")} 지도   {Key("Esc")} 일시정지";
+            string common = session.IsOrderViewOpen ? $"{Key("Tab")} {Key("Esc")} 폰 내리기   ·   보는 동안에도 시간이 흐릅니다"
+                : session.ActiveOrder != null ? $"{Key("Tab")} 주문   {Key("M")} 지도   {Key("Esc")} 일시정지"
+                : $"{Key("M")} 지도   {Key("Esc")} 일시정지";
             prompt.text = session.IsSettled ? "오늘의 배달 결과를 확인하세요"
                 : session.IsPaused ? $"{Key("Esc")} 계속하기"
-                : session.IsCallOpen ? $"{Key("1")} {Key("2")} 콜 수락   ·   클릭 자세히 보기   ·   {Key("Esc")} 닫기"
+                : session.IsCallOpen ? $"클릭해서 콜 수락   ·   {Key("Tab")} {Key("Esc")} 닫기"
                 : session.IsMapOpen ? $"{Key("M")} {Key("Esc")} 지도 닫기   ·   지도를 보는 동안에도 시간이 흐릅니다"
                 : session.Stage == DeliveryStage.FoodDropped ? $"떨어진 음식에 닿으면 자동으로 회수합니다   ·   {common}"
                 : session.IsChasingFood ? $"{Key("F")} 음식을 가져간 도둑을 쳐서 회수   ·   {common}"
                 : session.IsRecoveringFood ? $"음식점에 가면 자동으로 다시 받습니다   ·   {common}"
                 : session.Stage == DeliveryStage.Carrying ? $"{Key("F")} {session.ActiveOrder.CustomerName} 쳐서 전달   {Key("Space")} 점프   ·   {common}"
                 : session.Stage == DeliveryStage.Pickup ? $"음식점에 가면 자동으로 수령합니다   ·   {common}"
-                : session.CanOpenCall ? $"{Key("1")} 콜 확인   ·   {common}"
+                : session.CanOpenCall ? $"{Key("Tab")} 콜 확인   ·   {common}"
                 : $"{Key("WASD")} 이동   {Key("F")} 주먹   {Key("Space")} 점프   ·   {common}";
         }
 

@@ -27,6 +27,9 @@ namespace DeliveryRider
         private readonly List<TrafficPedestrian> actors = new List<TrafficPedestrian>();
         private readonly List<Vector3> spawnPoints = new List<Vector3>();
 
+        // The celebrity has just shown up and the fans are rushing in (the rider phone announces it).
+        public static event System.Action Appeared;
+
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot)
         {
             session = owner;
@@ -71,6 +74,7 @@ namespace DeliveryRider
                 SpawnFan(centerPath, centerAlong, point, false, waitingFans + i);
             }
             Physics.SyncTransforms();
+            Appeared?.Invoke();
         }
 
         private TrafficPedestrian SpawnFan(int route, float along, Vector3 spot, bool waiting, int index)

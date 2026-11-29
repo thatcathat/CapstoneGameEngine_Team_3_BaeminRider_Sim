@@ -235,10 +235,10 @@ namespace DeliveryRider
             // Every car throws the rider by the same bounce; a car that does not stop may throw again on any contact.
             if (IgnoresRider())
             {
-                if (TryBounce(rider, collision, speed, out var again)) rider.TryTrafficRelaunch(again, 1.1f, relaunchInterval);
+                if (TryBounce(rider, collision, speed, out var again)) rider.TryTrafficRelaunch(again, 1.1f, relaunchInterval, this);
                 return;
             }
-            if (TryBounce(rider, collision, speed, out var launch)) rider.TryTrafficCrash(launch, 1.1f);
+            if (TryBounce(rider, collision, speed, out var launch)) rider.TryTrafficCrash(launch, 1.1f, this);
             riderDetectedAt = Time.time - riderBrakeDelay;
             speed = 0f;
             contactHoldUntil = Time.time + 0.5f;
@@ -250,7 +250,7 @@ namespace DeliveryRider
             if (IgnoresRider())
             {
                 var rider = collision.rigidbody.GetComponent<RiderMotor>();
-                if (TryBounce(rider, collision, speed, out var launch)) rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval);
+                if (TryBounce(rider, collision, speed, out var launch)) rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this);
                 return;
             }
             speed = 0f;
