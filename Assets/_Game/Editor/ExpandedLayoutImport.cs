@@ -20,7 +20,7 @@ namespace DeliveryRider.Editor
     // (the original walker paths are hand-corrected and must not be rebaked). Tuned values (rider, economy, hazard
     // counts) stay as they are in main; the small Myeongji scene and its shared assets are not touched.
     //   git show origin/html-tuning:Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity > Assets/HtmlTuningReference.unity
-    public static class ExpandedLayoutImport
+    public static partial class ExpandedLayoutImport
     {
         private const string Target = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private const string Reference = "Assets/HtmlTuningReference.unity";
@@ -70,6 +70,9 @@ namespace DeliveryRider.Editor
             {
                 if (reference.IsValid()) EditorSceneManager.CloseScene(reference, true);
             }
+            // Only once the branch scene is closed: its colliders would fail every clearance check.
+            FitMainRules(scene, report);
+            AddMainHazardTypes(report);
             return report.ToString();
         }
 
