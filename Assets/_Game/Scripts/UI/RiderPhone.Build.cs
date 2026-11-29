@@ -83,9 +83,11 @@ namespace DeliveryRider
             BuildCalls();
             BuildOrder();
             BuildNote();
+            BuildWatch(canvasRect);
         }
 
-        // Day and time left on the left, money on the right: the wallet card's job.
+        // Money: cash on the left, debt on the right (the wallet card's job). The day and the time of day are the pocket
+        // watch's (user decision 2026-11-30: the working time is shown only abstractly).
         private void BuildStatusBar()
         {
             var bar = Rect("StatusBar", screenRoot);

@@ -64,6 +64,13 @@
   transform-origin: 50% 100%;
   will-change: transform, opacity;
 }
+/* Raised, the notices list beside the phone's left edge instead, so they cover nothing on its screen. */
+.note3d.is-beside {
+  left: -458px;
+  top: 42px;
+  bottom: auto;
+  transform-origin: 50% 0;
+}
 
 
 /* The direction arrow turns with the camera. */

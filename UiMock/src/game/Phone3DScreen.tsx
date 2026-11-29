@@ -1,9 +1,11 @@
 // The hand-held 3D phone on the 16:9 game screen. Closed, only its top (status bar and navigation strip: an arrow
-// to the shop or the customer, where from and to, the time limit) shows at the bottom right; 1 raises it whole.
+// to the shop or the customer, where from and to, the time limit) shows at the bottom right; Tab raises it whole.
 // Springs make it lag behind camera turns, dip on a jump, thump on landing and shake on a crash. Notifications are
-// flat cards riding on the phone, so they tilt and bounce with it. The phone is the whole HUD: no objective or
-// wallet cards (user decision, 2026-11-29).
-// Simulated input: drag or Left/Right turns the camera, W walks, Space jumps, C crashes, F picks up, G delivers.
+// flat cards riding on the phone, so they tilt and bounce with it; raised, they sit beside its left edge. The phone
+// is the whole HUD: no objective or wallet cards (user decision, 2026-11-29). The left hand holds a pocket watch
+// instead of the sundial (2026-11-30 idea): same springs, bottom-left corner, Tab lifts it in place.
+// Simulated input: drag or Left/Right turns the camera, W walks, Space jumps, C crashes, F picks up, G delivers,
+// T moves the day on.
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from 'react';
 import {AlertTriangle, Bell, Bike, CircleCheck, Clock, HandCoins, Navigation, PackageCheck} from 'lucide-react';
@@ -14,10 +16,12 @@ import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {Token} from '@astryxdesign/core/Token';
 import {day, lateReward, offers, reward, rider, timeLimit, won, zoneNames, type Spot} from '../data';
-import {Body, clamp, type Pose} from './motion';
+import {Body, Spring, clamp, type Pose} from './motion';
+import PocketWatch from './PocketWatch';
 import RiderPhone from './RiderPhone';
 import './stage.css';
 import './phone3d.css';
+import './watch3d.css';
 
 type Phase = 'ringing' | 'toShop' | 'toDoor';
 type Tone = 'call' | 'ok' | 'warn' | 'money';
@@ -33,6 +37,12 @@ const START_YAW = 90;
 const TURN_SPEED = 110, WALK_SPEED = 7, JUMP_SECONDS = 0.65, CRASH_SECONDS = 0.6;
 const PIXELS_PER_DEGREE = 22, PICTURE_WIDTH = 1920 * (1220 / 1080);
 const NOTE_SECONDS = 3.5;
+// The watch mirrors the phone in the left hand. Down, only its top (the sky window) shows; up, it rises in place and
+// grows, staying in the left third so it never meets the notices beside the raised phone.
+const WATCH_CLOSED: Pose = {x: 0, y: 1080 - 150, rx: -6, ry: 14, rz: -13, s: 1};
+const WATCH_OPEN: Pose = {x: 40, y: 690, rx: 2, ry: 8, rz: -4, s: 1.3};
+// One working day in the mock, seconds; past 1 is the evening after closing, then the next day starts.
+const DAY_SECONDS = 150, OVERTIME = 0.12;
 
 const toneIcon = {call: Bell, ok: PackageCheck, warn: AlertTriangle, money: HandCoins};
 const toneCard = {call: 'teal', ok: 'green', warn: 'orange', money: 'yellow'} as const;
@@ -68,6 +78,9 @@ export default function Phone3DScreen() {
   const worldRef = useRef<HTMLElement>(null);
   const phoneRef = useRef<HTMLElement>(null);
   const noteRef = useRef<HTMLElement>(null);
+  const watchRef = useRef<HTMLElement>(null);
+  const chainRef = useRef<HTMLElement>(null);
+  const [workday, setWorkday] = useState({t: 0, number: day.number});
   const [scale, setScale] = useState(0.5);
   const [phase, setPhase] = useState<Phase>('ringing');
   const [isOpen, setIsOpen] = useState(false);
@@ -81,9 +94,13 @@ export default function Phone3DScreen() {
   // Everything the frame loop reads or writes, outside React so a frame never re-renders the page.
   const sim = useRef({
     yaw: START_YAW, yawVelocity: 0, dragDegrees: 0, x: rider.x, z: rider.z, walkTime: 0,
-    jumpTime: -1, crashTime: -1, isOpen: false, isNoteShown: false, keys: new Set<string>(),
+    jumpTime: -1, crashTime: -1, isOpen: false, isNoteShown: false, noteTone: 'call' as Tone, keys: new Set<string>(),
+    dayT: 0, dayNumber: day.number,
   });
   const phone = useRef(new Body(CLOSED_POSE, 120, 13));
+  // A little softer than the phone, so the two hands do not move in lockstep.
+  const watch = useRef(new Body(WATCH_CLOSED, 100, 12));
+  const chain = useRef(new Spring(0, 40, 4));
   // y is the card's drop toward the phone: 0 floating in place, 70 sunk into the phone's top edge.
   const card = useRef(new Body({x: 0, y: 70, rx: 0, ry: 0, rz: 0, s: 0}, 90, 10));
   const noteTimer = useRef<number>(0);
@@ -102,6 +119,7 @@ export default function Phone3DScreen() {
     setNote({id: performance.now(), tone, title, body});
     setIsNoteShown(true);
     sim.current.isNoteShown = true;
+    sim.current.noteTone = tone;
     // Pops up out of the phone's top edge and overshoots a little.
     card.current.springs.s.value = 0.55;
     card.current.kick('y', -700);
@@ -113,14 +131,16 @@ export default function Phone3DScreen() {
     setAccepted(null);
     setPickedAt(null);
     warned.current = false;
-    notify('call', `새 콜 ${offers.length}건이 도착했어요`, '1 을 눌러 콜 확인', true);
+    notify('call', `새 콜 ${offers.length}건이 도착했어요`, 'Tab 을 눌러 콜 확인', true);
   }, [notify]);
 
   useEffect(() => { ring(); }, [ring]);
 
+  // Other notices stay up beside the raised phone; the new-call one goes, since the calls are on screen now.
   const open = useCallback(() => {
     setIsOpen(true);
     sim.current.isOpen = true;
+    if (sim.current.noteTone !== 'call') return;
     setIsNoteShown(false);
     sim.current.isNoteShown = false;
   }, []);
@@ -128,7 +148,7 @@ export default function Phone3DScreen() {
   const close = useCallback(() => {
     setIsOpen(false);
     sim.current.isOpen = false;
-    if (accepted === null) { if (phase === 'ringing') notify('call', `새 콜 ${offers.length}건이 도착했어요`, '1 을 눌러 콜 확인', true); return; }
+    if (accepted === null) { if (phase === 'ringing') notify('call', `새 콜 ${offers.length}건이 도착했어요`, 'Tab 을 눌러 콜 확인', true); return; }
     if (phase === 'ringing') {
       setPhase('toShop');
       notify('ok', '배차 완료', `${offers[accepted].restaurant}으로 가서 음식을 받으세요`);
@@ -161,7 +181,11 @@ export default function Phone3DScreen() {
     s.jumpTime = 0;
     phone.current.kick('y', 260);
     phone.current.kick('rx', 40);
+    watch.current.kick('y', 220);
+    watch.current.kick('rx', 34);
   }, []);
+
+  const passTime = useCallback(() => { sim.current.dayT = Math.min(1 + OVERTIME - 0.01, sim.current.dayT + 0.125); }, []);
 
   const crash = useCallback(() => {
     const s = sim.current;
@@ -173,25 +197,30 @@ export default function Phone3DScreen() {
     p.kick('rz', side * 260);
     p.kick('rx', 160);
     p.kick('ry', -side * 140);
+    const w = watch.current;
+    w.kick('x', -side * 700);
+    w.kick('y', 520);
+    w.kick('rz', -side * 220);
+    w.kick('rx', 130);
+    w.kick('ry', side * 120);
     if (phase === 'toDoor') notify('warn', '사고!', '음식은 무사해요. 일어나서 계속 가세요');
   }, [phase, notify]);
 
-  // Keys mirror the game: 1 opens and accepts, 2 accepts the second call, Esc puts the phone away.
+  // Keys mirror the game: Tab raises and lowers the phone and the watch, Esc lowers them; 1 and 2 pick a call.
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      if ([' ', 'ArrowLeft', 'ArrowRight'].includes(key)) event.preventDefault();
+      if ([' ', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(key)) event.preventDefault();
       if (event.repeat) { sim.current.keys.add(key); return; }
       sim.current.keys.add(key);
       if (key === ' ') jump();
       else if (key === 'c') crash();
       else if (key === 'f') pickUp();
       else if (key === 'g') deliver();
+      else if (key === 't') passTime();
+      else if (key === 'Tab') { if (isOpen) close(); else open(); }
       else if (key === 'Escape') { if (isOpen) close(); }
-      else if (key === '1' || key === '2') {
-        if (!isOpen) { if (key === '1') open(); }
-        else if (phase === 'ringing' && accepted === null) setAccepted(key === '1' ? 0 : 1);
-      }
+      else if ((key === '1' || key === '2') && isOpen && phase === 'ringing' && accepted === null) setAccepted(key === '1' ? 0 : 1);
     };
     const up = (event: KeyboardEvent) => {
       sim.current.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
@@ -199,7 +228,7 @@ export default function Phone3DScreen() {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [isOpen, phase, accepted, open, close, jump, crash, pickUp, deliver]);
+  }, [isOpen, phase, accepted, open, close, jump, crash, pickUp, deliver, passTime]);
 
   // The frame loop: camera, walking, jump and crash feed the springs, which write the transforms.
   useEffect(() => {
@@ -231,6 +260,9 @@ export default function Phone3DScreen() {
           phone.current.kick('y', 900);
           phone.current.kick('rx', -90);
           phone.current.kick('rz', (Math.random() - 0.5) * 60);
+          watch.current.kick('y', 760);
+          watch.current.kick('rx', -76);
+          watch.current.kick('rz', (Math.random() - 0.5) * 50);
         } else lift = Math.sin(Math.PI * p);
       }
       let shake = 0;
@@ -260,6 +292,27 @@ export default function Phone3DScreen() {
           + `rotateX(${pose.rx}deg) rotateY(${pose.ry}deg) rotateZ(${pose.rz + jitter() * 2}deg)`;
       }
 
+      // The watch: the same sway, bob and lift, mirrored, and its chain swinging behind it like a pendulum.
+      const watchBase = s.isOpen ? WATCH_OPEN : WATCH_CLOSED;
+      watch.current.step({
+        x: watchBase.x - sway * 0.45,
+        y: watchBase.y + lift * 34 + step * 6,
+        rx: watchBase.rx + lift * 5,
+        ry: watchBase.ry - sway * 0.06,
+        rz: watchBase.rz + sway * 0.02 - (walking ? Math.sin(s.walkTime * Math.PI * 2 + 0.8) * 1.2 : 0),
+        s: watchBase.s,
+      }, dt);
+      const w = watch.current.pose;
+      if (watchRef.current) {
+        watchRef.current.style.transform = `translate3d(${w.x + jitter() * 12}px, ${w.y + jitter() * 8}px, 0) `
+          + `rotateX(${w.rx}deg) rotateY(${w.ry}deg) rotateZ(${w.rz + jitter() * 2}deg) scale(${w.s})`;
+      }
+      chain.current.step(clamp(-watch.current.springs.x.velocity * 0.04 - (w.rz - watchBase.rz) * 0.6, -28, 28), dt);
+      chainRef.current?.style.setProperty('--chain', `${chain.current.value}deg`);
+
+      s.dayT += dt / DAY_SECONDS;
+      if (s.dayT > 1 + OVERTIME) { s.dayT = 0; s.dayNumber += 1; }
+
       // The card follows the phone's tilt a little late, so it reads as a separate sheet on top of it.
       const cardTarget: Pose = {
         x: 0, y: s.isNoteShown ? 0 : 70, rx: pose.rx - base.rx, ry: pose.ry - base.ry, rz: pose.rz - base.rz,
@@ -282,7 +335,7 @@ export default function Phone3DScreen() {
       navClock += dt;
       if (navClock > 0.1) { navClock = 0; setNav({yaw: s.yaw, x: s.x, z: s.z}); }
       tickClock += dt;
-      if (tickClock > 0.25) { tickClock = 0; setNow(performance.now()); }
+      if (tickClock > 0.25) { tickClock = 0; setNow(performance.now()); setWorkday({t: s.dayT, number: s.dayNumber}); }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
@@ -308,7 +361,7 @@ export default function Phone3DScreen() {
     ? <Token label={remaining > 0 ? clock(remaining) : `지각 +${clock(remaining)}`} size="md" color={remaining <= 0 ? 'red' : remaining <= 20 ? 'orange' : 'green'} icon={<Icon icon={Clock} size="sm" />} />
     : phase === 'toShop'
       ? <Token label="받으면 시작" size="md" color="gray" icon={<Icon icon={Clock} size="sm" />} />
-      : <Token label={day.remaining} size="md" color="gray" icon={<Icon icon={Clock} size="sm" />} />;
+      : null;
 
   // The strip that stays visible when the phone is down.
   const strip = (
@@ -326,7 +379,7 @@ export default function Phone3DScreen() {
           <Text type="supporting" color="secondary" maxLines={1} hasTabularNumbers>
             {phase === 'toShop' ? `가게까지 ${Math.round(distance)}m · 음식 받기`
               : phase === 'toDoor' && offer ? `${zoneNames[offer.destinationZone]} · ${Math.round(distance)}m`
-              : '1 을 눌러 콜 확인'}
+              : 'Tab 을 눌러 콜 확인'}
           </Text>
         </VStack>
       </StackItem>
@@ -339,12 +392,13 @@ export default function Phone3DScreen() {
     <VStack gap={3}>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <Text type="supporting" color="secondary">
-          화면을 끌거나 ←/→ 카메라 · W 걷기 · Space 점프 · C 사고 · 1 폰 열기·수락 · Esc 닫기 · F 음식 받기 · G 배달 완료
+          화면을 끌거나 ←/→ 카메라 · W 걷기 · Space 점프 · C 사고 · Tab 폰·시계 들기 · 1/2 콜 고르기 · F 음식 받기 · G 배달 완료 · T 시간 흐르기
         </Text>
         <HStack gap={2} wrap="wrap">
           <Button label="점프" size="sm" onClick={jump} />
           <Button label="사고" size="sm" onClick={crash} />
-          <Button label={isOpen ? '폰 닫기' : '폰 열기'} size="sm" onClick={isOpen ? close : open} />
+          <Button label={isOpen ? '내리기 (Tab)' : '들기 (Tab)'} size="sm" onClick={isOpen ? close : open} />
+          <Button label="시간 흐르기 (T)" size="sm" onClick={passTime} />
           <Button label="음식 받기" size="sm" onClick={pickUp} isDisabled={phase !== 'toShop'} />
           <Button label="배달 완료" size="sm" onClick={deliver} isDisabled={phase !== 'toDoor'} />
         </HStack>
@@ -355,6 +409,12 @@ export default function Phone3DScreen() {
         onPointerMove={event => { if (event.buttons & 1) sim.current.dragDegrees += event.movementX * 0.25 / scale * 0.5; }}>
         <VStack gap={0} className="stage" style={{'--stage-scale': scale, background: '#6b7480'} as CSSProperties}>
           <VStack ref={worldRef} gap={0} className="world" />
+
+          <VStack gap={0} className="rig rig-left">
+            <VStack ref={watchRef} gap={0} className="watch3d">
+              <PocketWatch dayT={workday.t} dayNumber={workday.number} isOpen={isOpen} chainRef={chainRef} />
+            </VStack>
+          </VStack>
 
           <VStack gap={0} className="rig">
             <VStack ref={phoneRef} gap={0} className="phone3d">
@@ -370,7 +430,7 @@ export default function Phone3DScreen() {
                   top={strip}
                 />
               </VStack>
-              <VStack ref={noteRef} gap={0} className="note3d">
+              <VStack ref={noteRef} gap={0} className={isOpen ? 'note3d is-beside' : 'note3d'}>
                 {note && <NoteCard note={note} />}
               </VStack>
             </VStack>

@@ -21,7 +21,8 @@ function pinStyle(spot: Spot): CSSProperties {
 function StatusBar() {
   return (
     <HStack hAlign="between" vAlign="center" paddingInline={6} paddingBlockStart={4} paddingBlockEnd={1}>
-      <Text type="label" weight="bold">2:14</Text>
+      {/* No clock: the time of day is the watch's job (user decision 2026-11-30). */}
+      <Text type="label" weight="bold" hasTabularNumbers>{`빚 ${won(day.debt)}`}</Text>
       <HStack gap={1} vAlign="center">
         <Icon icon={Signal} size="sm" />
         <Icon icon={Wifi} size="sm" />

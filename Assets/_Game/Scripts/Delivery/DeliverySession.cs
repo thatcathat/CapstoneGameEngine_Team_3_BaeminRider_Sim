@@ -86,6 +86,8 @@ namespace DeliveryRider
         public double DayProgress => dayDuration <= 0d ? 1d : 1d - DayRemainingSeconds / dayDuration;
         // Game time since leaving home; pauses and the call screen stop it like the day clock.
         public double DayElapsedSeconds => HasDayStarted ? Time.timeAsDouble - dayStartedAt : 0d;
+        // The working day's length; the rider's pocket watch turns its disc by the share of it gone.
+        public double DayLengthSeconds => dayDuration;
         public double OrderRemainingSeconds => ActiveOrder == null ? 0d : HasPickedUp ? Math.Max(0d, orderDeadline - Time.timeAsDouble) : activeTimeLimit;
         public double OrderOverdueSeconds => ActiveOrder == null || !HasPickedUp ? 0d : Math.Max(0d, Time.timeAsDouble - orderDeadline);
         public bool IsOrderLate => ActiveOrder != null && HasPickedUp && Time.timeAsDouble > orderDeadline;

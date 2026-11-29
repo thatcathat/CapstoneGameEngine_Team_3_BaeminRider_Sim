@@ -103,13 +103,16 @@ namespace DeliveryRider
 
             // While the big map, a pause or the settlement covers the screen the stack fades out and its clocks stop,
             // so what came in meanwhile still gets read.
-            notesHidden = session.IsPaused || session.IsSettled || session.IsMapOpen;
+            // IsMapOpen is also true on the call screen; there the stack stays, listed beside the raised phone.
+            notesHidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !session.IsCallOpen;
             if (notesHidden)
             {
                 foreach (var note in noteStack) note.hideAt += dt;
                 return;
             }
-            bool callWaiting = session.CanOpenCall && !session.IsCallOpen && order == null;
+            // The new-call card stays on the call screen too, listed beside the raised phone like any other notice
+            // (user request 2026-11-30: Tab while waiting for a call should look like Tab while delivering).
+            bool callWaiting = session.CanOpenCall && order == null;
             bool callShown = false;
             for (int i = noteStack.Count - 1; i >= 0; i--)
             {

@@ -12,14 +12,21 @@ namespace DeliveryRider.Editor
     // Puts the rider's phone (RiderPhone, built at runtime) into the Myeongji scenes and switches off the HUD cards it
     // replaces: the objective card at the top left and the wallet card at the top right (user decision 2026-11-29).
     // The call screen moves onto the phone (GameHud.callsOnPhone), so the big order card opens only for the map (M).
-    // The other HUD parts (sundial and order clock, key prompt, destination marker) stay. Safe to run again: a phone
-    // already in the scene keeps its tuned values.
+    // The sundial and the order clock under it (DayClocks) give way to the phone's pocket watch and timer chip
+    // (2026-11-30), and the key prompt at the bottom is switched off. The destination marker stays. Safe to run again:
+    // a phone already in the scene keeps its tuned values.
     public static class RiderPhoneInstaller
     {
         private const string FontPath = "Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset";
         private const string RoundedPath = "Assets/_Game/Art/UI/RoundedCard.png";
         private static readonly string[] Scenes = { GameScenes.Paths[2], GameScenes.Paths[1] };
-        private static readonly string[] ReplacedHud = { "ObjectiveBarShadow", "ObjectiveBar", "WalletShadow", "Wallet" };
+        // The sundial and the order timer under it (DayClocks) give way to the pocket watch and the phone's timer chip.
+        // The key prompt at the bottom (Controls) goes too, and is not moved onto the phone (user decision 2026-11-30);
+        // the pause menu still lists the keys.
+        private static readonly string[] ReplacedHud = { "ObjectiveBarShadow", "ObjectiveBar", "WalletShadow", "Wallet", "DayClocks", "Controls" };
+        // Parts the scripts on UI switch on when needed in play (the map card: GameHud; the destination marker:
+        // DestinationGuide). Saved off, so the Game view before Play shows no empty cards (user request 2026-11-30).
+        private static readonly string[] ShownAtRuntime = { "OrderCard", "DestinationIndicator" };
 
         [MenuItem("Delivery Rider/Apply Rider Phone")]
         public static void Apply()
@@ -96,7 +103,7 @@ namespace DeliveryRider.Editor
 
             var ui = scene.GetRootGameObjects().First(g => g.name == "UI").transform;
             var off = new StringBuilder();
-            foreach (string name in ReplacedHud)
+            foreach (string name in ReplacedHud.Concat(ShownAtRuntime))
             {
                 var part = ui.Find(name);
                 if (part == null) { off.Append($" {name}(none)"); continue; }

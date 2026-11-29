@@ -12,8 +12,8 @@ namespace DeliveryRider
             if (run != null)
             {
                 long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
-                statusLeft.text = $"{run.Day}일차 · 영업 {Clock(session.DayRemainingSeconds)}";
-                statusRight.text = $"{cash:N0}원 · 빚 {run.Debt:N0}";
+                statusLeft.text = $"보유 {cash:N0}원";
+                statusRight.text = $"빚 {run.Debt:N0}원";
             }
             headerRight.text = $"오늘 {session.Cash:N0}원 · {session.CompletedCount}건";
 
@@ -30,7 +30,8 @@ namespace DeliveryRider
                     : session.DayPhase == WorkDayPhase.Overtime ? "영업 종료"
                     : session.CanOpenCall ? "새 콜 대기 중" : "콜 없음";
                 subtitle.text = session.CanOpenCall ? "Tab 을 눌러 콜 확인" : "";
-                Timer(Clock(session.DayRemainingSeconds), SoftGray, Ink);
+                // No order, no chip: the time left in the day is the pocket watch's, and only abstractly.
+                timerChip.gameObject.SetActive(false);
                 return;
             }
 
@@ -67,6 +68,7 @@ namespace DeliveryRider
 
         private void Timer(string text, Color fill, Color ink)
         {
+            timerChip.gameObject.SetActive(true);
             timerText.text = text;
             timerText.color = ink;
             timerChip.color = fill;
