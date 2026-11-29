@@ -94,6 +94,8 @@ namespace DeliveryRider.Editor
             var hud = new SerializedObject(Find<GameHud>());
             hud.FindProperty("callsOnPhone").boolValue = true;
             hud.FindProperty("mapOnPhone").boolValue = true;
+            // The pause screen is the receipt (2026-11-30); the old pause card stays closed.
+            hud.FindProperty("pauseOnReceipt").boolValue = true;
             hud.ApplyModifiedPropertiesWithoutUndo();
             // The moving truck's messages become phone notifications; its own card under the sundial stays hidden.
             var truck = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MovingTruckEvent>(true)).FirstOrDefault();
@@ -112,6 +114,20 @@ namespace DeliveryRider.Editor
                 if (part == null) { off.Append($" {name}(none)"); continue; }
                 if (part.gameObject.activeSelf) { part.gameObject.SetActive(false); off.Append(" " + name); }
             }
+
+            var receiptRoot = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "PauseReceipt");
+            if (receiptRoot == null)
+            {
+                receiptRoot = new GameObject("PauseReceipt");
+                SceneManager.MoveGameObjectToScene(receiptRoot, scene);
+            }
+            var receipt = receiptRoot.GetComponent<PauseReceipt>();
+            if (receipt == null) receipt = receiptRoot.AddComponent<PauseReceipt>();
+            var receiptData = new SerializedObject(receipt);
+            receiptData.FindProperty("session").objectReferenceValue = session;
+            receiptData.FindProperty("font").objectReferenceValue = font;
+            receiptData.FindProperty("rounded").objectReferenceValue = rounded;
+            receiptData.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (save && !EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save " + scene.path);

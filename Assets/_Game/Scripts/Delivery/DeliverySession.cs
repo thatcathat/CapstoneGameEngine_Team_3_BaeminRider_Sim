@@ -47,6 +47,8 @@ namespace DeliveryRider
         }
         public DeliveryStage Stage { get; private set; }
         public bool IsPaused { get; private set; }
+        // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
+        public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
         public bool IsMapOpen => mapOpen || IsCallOpen;
         public bool IsCallOpen { get; private set; }
@@ -438,7 +440,15 @@ namespace DeliveryRider
             RefreshDayPhase();
             if (IsSettled) return;
             IsPaused = !IsPaused;
+            IsPauseSettingsOpen = false;
             ApplyTimeScale();
+            Notify();
+        }
+
+        public void SetPauseSettingsOpen(bool open)
+        {
+            if (!IsPaused || IsPauseSettingsOpen == open) return;
+            IsPauseSettingsOpen = open;
             Notify();
         }
 
@@ -494,7 +504,8 @@ namespace DeliveryRider
 
         public void HandleEscape()
         {
-            if (IsPaused) TogglePause();
+            if (IsPaused && IsPauseSettingsOpen) SetPauseSettingsOpen(false);
+            else if (IsPaused) TogglePause();
             else if (IsCallOpen) CloseCall();
             else if (IsOrderViewOpen) { orderViewOpen = false; Notify(); }
             else if (mapOpen) ToggleMap();

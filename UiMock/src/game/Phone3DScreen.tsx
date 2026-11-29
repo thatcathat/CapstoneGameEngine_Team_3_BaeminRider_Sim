@@ -4,8 +4,9 @@
 // flat cards riding on the phone, so they tilt and bounce with it; raised, they sit beside its left edge. The phone
 // is the whole HUD: no objective or wallet cards (user decision, 2026-11-29). The left hand holds a pocket watch
 // instead of the sundial (2026-11-30 idea): same springs, bottom-left corner, Tab lifts it in place.
+// Esc pauses: the game dims and a mid-day receipt slides up, with settings on its back (PauseReceipt.tsx).
 // Simulated input: drag or Left/Right turns the camera, W walks, Space jumps, C crashes, F picks up, G delivers,
-// T moves the day on.
+// T moves the day on, Esc pauses.
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from 'react';
 import {AlertTriangle, Bell, Bike, CircleCheck, Clock, HandCoins, Navigation, PackageCheck} from 'lucide-react';
@@ -17,7 +18,8 @@ import {Text} from '@astryxdesign/core/Text';
 import {Token} from '@astryxdesign/core/Token';
 import {day, lateReward, offers, reward, rider, timeLimit, won, zoneNames, type Spot} from '../data';
 import {Body, Spring, clamp, type Pose} from './motion';
-import PocketWatch from './PocketWatch';
+import PauseReceipt, {type Delivery, type Settings} from './PauseReceipt';
+import PocketWatch, {phaseName} from './PocketWatch';
 import RiderPhone from './RiderPhone';
 import './stage.css';
 import './phone3d.css';
@@ -43,6 +45,14 @@ const WATCH_CLOSED: Pose = {x: 0, y: 1080 - 150, rx: -6, ry: 14, rz: -13, s: 1};
 const WATCH_OPEN: Pose = {x: 40, y: 690, rx: 2, ry: 8, rz: -4, s: 1.3};
 // One working day in the mock, seconds; past 1 is the evening after closing, then the next day starts.
 const DAY_SECONDS = 150, OVERTIME = 0.12;
+// Paused, the phone and the watch drop out of view, as in the game.
+const PAUSE_DROP = 460;
+// Today so far in the mock, before any delivery made on screen.
+const EARLIER: Delivery[] = [
+  {number: 12, shop: '가게 1', customer: '민지', pay: 2700, isLate: false},
+  {number: 13, shop: '가게 2', customer: '도윤', pay: 1600, isLate: true},
+];
+const DEFAULT_SETTINGS: Settings = {sensitivity: 100, shake: 100, isFullscreen: true, volume: 100};
 
 const toneIcon = {call: Bell, ok: PackageCheck, warn: AlertTriangle, money: HandCoins};
 const toneCard = {call: 'teal', ok: 'green', warn: 'orange', money: 'yellow'} as const;
@@ -90,12 +100,17 @@ export default function Phone3DScreen() {
   const [nav, setNav] = useState({yaw: START_YAW, x: rider.x, z: rider.z});
   const [note, setNote] = useState<Note | null>(null);
   const [isNoteShown, setIsNoteShown] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [pausePage, setPausePage] = useState<'receipt' | 'settings'>('receipt');
+  const [isConfirmingQuit, setIsConfirmingQuit] = useState(false);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [deliveries, setDeliveries] = useState<Delivery[]>(EARLIER);
 
   // Everything the frame loop reads or writes, outside React so a frame never re-renders the page.
   const sim = useRef({
     yaw: START_YAW, yawVelocity: 0, dragDegrees: 0, x: rider.x, z: rider.z, walkTime: 0,
     jumpTime: -1, crashTime: -1, isOpen: false, isNoteShown: false, noteTone: 'call' as Tone, keys: new Set<string>(),
-    dayT: 0, dayNumber: day.number,
+    dayT: 0, dayNumber: day.number, isPaused: false, sensitivity: 1, shake: 1,
   });
   const phone = useRef(new Body(CLOSED_POSE, 120, 13));
   // A little softer than the phone, so the two hands do not move in lockstep.
@@ -169,6 +184,7 @@ export default function Phone3DScreen() {
     const isLate = (performance.now() - pickedAt) / 1000 > timeLimit(offer.distance);
     const pay = isLate ? lateReward(reward(offer.distance)) : reward(offer.distance);
     notify('money', `배달 완료 +${won(pay)}`, isLate ? '지각이라 60%만 받았어요' : '정시 배달!');
+    setDeliveries(list => [...list, {number: offer.number, shop: offer.restaurant, customer: offer.customer, pay, isLate}]);
     setPhase('ringing');
     setAccepted(null);
     setPickedAt(null);
@@ -179,11 +195,40 @@ export default function Phone3DScreen() {
     const s = sim.current;
     if (s.jumpTime >= 0) return;
     s.jumpTime = 0;
-    phone.current.kick('y', 260);
-    phone.current.kick('rx', 40);
-    watch.current.kick('y', 220);
-    watch.current.kick('rx', 34);
+    phone.current.kick('y', 260 * s.shake);
+    phone.current.kick('rx', 40 * s.shake);
+    watch.current.kick('y', 220 * s.shake);
+    watch.current.kick('rx', 34 * s.shake);
   }, []);
+
+  // Esc: everything stops, the receipt slides up; Esc again goes back a page, then back to the game.
+  const pause = useCallback(() => {
+    setIsPaused(true);
+    sim.current.isPaused = true;
+    setPausePage('receipt');
+    setIsConfirmingQuit(false);
+  }, []);
+
+  const resume = useCallback(() => {
+    setIsPaused(false);
+    sim.current.isPaused = false;
+    setIsConfirmingQuit(false);
+  }, []);
+
+  const changeSettings = useCallback((next: Settings) => {
+    setSettings(next);
+    sim.current.sensitivity = next.sensitivity / 100;
+    sim.current.shake = next.shake / 100;
+  }, []);
+
+  // Back to title asks once more; in the mock it starts the day over.
+  const quit = useCallback(() => {
+    if (!isConfirmingQuit) { setIsConfirmingQuit(true); return; }
+    resume();
+    sim.current.dayT = 0;
+    setDeliveries(EARLIER);
+    ring();
+  }, [isConfirmingQuit, resume, ring]);
 
   const passTime = useCallback(() => { sim.current.dayT = Math.min(1 + OVERTIME - 0.01, sim.current.dayT + 0.125); }, []);
 
@@ -191,18 +236,18 @@ export default function Phone3DScreen() {
     const s = sim.current;
     s.crashTime = 0;
     const side = Math.random() < 0.5 ? -1 : 1;
-    const p = phone.current;
-    p.kick('x', side * 900);
-    p.kick('y', 650);
-    p.kick('rz', side * 260);
-    p.kick('rx', 160);
-    p.kick('ry', -side * 140);
+    const p = phone.current, k = s.shake;
+    p.kick('x', side * 900 * k);
+    p.kick('y', 650 * k);
+    p.kick('rz', side * 260 * k);
+    p.kick('rx', 160 * k);
+    p.kick('ry', -side * 140 * k);
     const w = watch.current;
-    w.kick('x', -side * 700);
-    w.kick('y', 520);
-    w.kick('rz', -side * 220);
-    w.kick('rx', 130);
-    w.kick('ry', side * 120);
+    w.kick('x', -side * 700 * k);
+    w.kick('y', 520 * k);
+    w.kick('rz', -side * 220 * k);
+    w.kick('rx', 130 * k);
+    w.kick('ry', side * 120 * k);
     if (phase === 'toDoor') notify('warn', '사고!', '음식은 무사해요. 일어나서 계속 가세요');
   }, [phase, notify]);
 
@@ -212,6 +257,10 @@ export default function Phone3DScreen() {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if ([' ', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(key)) event.preventDefault();
       if (event.repeat) { sim.current.keys.add(key); return; }
+      if (isPaused) {
+        if (key === 'Escape') { if (pausePage === 'settings') setPausePage('receipt'); else resume(); }
+        return;
+      }
       sim.current.keys.add(key);
       if (key === ' ') jump();
       else if (key === 'c') crash();
@@ -219,7 +268,7 @@ export default function Phone3DScreen() {
       else if (key === 'g') deliver();
       else if (key === 't') passTime();
       else if (key === 'Tab') { if (isOpen) close(); else open(); }
-      else if (key === 'Escape') { if (isOpen) close(); }
+      else if (key === 'Escape') { if (isOpen) close(); else pause(); }
       else if ((key === '1' || key === '2') && isOpen && phase === 'ringing' && accepted === null) setAccepted(key === '1' ? 0 : 1);
     };
     const up = (event: KeyboardEvent) => {
@@ -228,7 +277,7 @@ export default function Phone3DScreen() {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [isOpen, phase, accepted, open, close, jump, crash, pickUp, deliver, passTime]);
+  }, [isOpen, phase, accepted, open, close, jump, crash, pickUp, deliver, passTime, isPaused, pausePage, pause, resume]);
 
   // The frame loop: camera, walking, jump and crash feed the springs, which write the transforms.
   useEffect(() => {
@@ -238,12 +287,13 @@ export default function Phone3DScreen() {
       last = time;
       const s = sim.current;
       const turn = (s.keys.has('ArrowRight') || s.keys.has('e') ? 1 : 0) - (s.keys.has('ArrowLeft') || s.keys.has('q') ? 1 : 0);
-      const turned = turn * TURN_SPEED * dt + s.dragDegrees;
+      // Paused, nothing moves: no camera, no walking, no time of day.
+      const turned = s.isPaused ? 0 : (turn * TURN_SPEED * dt + s.dragDegrees) * s.sensitivity;
       s.dragDegrees = 0;
       s.yaw += turned;
       s.yawVelocity += (turned / Math.max(dt, 0.001) - s.yawVelocity) * (1 - Math.exp(-dt * 10));
 
-      const walking = s.keys.has('w') && !s.isOpen;
+      const walking = s.keys.has('w') && !s.isOpen && !s.isPaused;
       if (walking) {
         const r = (s.yaw * Math.PI) / 180;
         s.x += Math.sin(r) * WALK_SPEED * dt;
@@ -278,7 +328,7 @@ export default function Phone3DScreen() {
       const step = walking ? Math.sin(s.walkTime * Math.PI * 4) : 0;
       const target: Pose = {
         x: base.x - sway * 0.55,
-        y: base.y + lift * 38 + step * 7,
+        y: base.y + lift * 38 + step * 7 + (s.isPaused ? PAUSE_DROP : 0),
         rx: base.rx + lift * 6,
         ry: base.ry - sway * 0.07,
         rz: base.rz + sway * 0.025 + (walking ? Math.sin(s.walkTime * Math.PI * 2) * 1.4 : 0),
@@ -286,7 +336,7 @@ export default function Phone3DScreen() {
       };
       phone.current.step(target, dt);
       const pose = phone.current.pose;
-      const jitter = () => (Math.random() - 0.5) * 2 * shake;
+      const jitter = () => (Math.random() - 0.5) * 2 * shake * s.shake;
       if (phoneRef.current) {
         phoneRef.current.style.transform = `translate3d(${pose.x + jitter() * 14}px, ${pose.y + jitter() * 10}px, 0) `
           + `rotateX(${pose.rx}deg) rotateY(${pose.ry}deg) rotateZ(${pose.rz + jitter() * 2}deg)`;
@@ -296,7 +346,7 @@ export default function Phone3DScreen() {
       const watchBase = s.isOpen ? WATCH_OPEN : WATCH_CLOSED;
       watch.current.step({
         x: watchBase.x - sway * 0.45,
-        y: watchBase.y + lift * 34 + step * 6,
+        y: watchBase.y + lift * 34 + step * 6 + (s.isPaused ? PAUSE_DROP : 0),
         rx: watchBase.rx + lift * 5,
         ry: watchBase.ry - sway * 0.06,
         rz: watchBase.rz + sway * 0.02 - (walking ? Math.sin(s.walkTime * Math.PI * 2 + 0.8) * 1.2 : 0),
@@ -310,7 +360,7 @@ export default function Phone3DScreen() {
       chain.current.step(clamp(-watch.current.springs.x.velocity * 0.04 - (w.rz - watchBase.rz) * 0.6, -28, 28), dt);
       chainRef.current?.style.setProperty('--chain', `${chain.current.value}deg`);
 
-      s.dayT += dt / DAY_SECONDS;
+      if (!s.isPaused) s.dayT += dt / DAY_SECONDS;
       if (s.dayT > 1 + OVERTIME) { s.dayT = 0; s.dayNumber += 1; }
 
       // The card follows the phone's tilt a little late, so it reads as a separate sheet on top of it.
@@ -399,14 +449,15 @@ export default function Phone3DScreen() {
           <Button label="사고" size="sm" onClick={crash} />
           <Button label={isOpen ? '내리기 (Tab)' : '들기 (Tab)'} size="sm" onClick={isOpen ? close : open} />
           <Button label="시간 흐르기 (T)" size="sm" onClick={passTime} />
+          <Button label="일시정지 (Esc)" size="sm" onClick={isPaused ? resume : pause} />
           <Button label="음식 받기" size="sm" onClick={pickUp} isDisabled={phase !== 'toShop'} />
           <Button label="배달 완료" size="sm" onClick={deliver} isDisabled={phase !== 'toDoor'} />
         </HStack>
       </HStack>
 
       <VStack ref={fitRef} className="stage-fit stage-input" gap={0}
-        onPointerDown={event => { (event.target as HTMLElement).setPointerCapture?.(event.pointerId); }}
-        onPointerMove={event => { if (event.buttons & 1) sim.current.dragDegrees += event.movementX * 0.25 / scale * 0.5; }}>
+        onPointerDown={event => { if (!isPaused) (event.target as HTMLElement).setPointerCapture?.(event.pointerId); }}
+        onPointerMove={event => { if (!isPaused && event.buttons & 1) sim.current.dragDegrees += event.movementX * 0.25 / scale * 0.5; }}>
         <VStack gap={0} className="stage" style={{'--stage-scale': scale, background: '#6b7480'} as CSSProperties}>
           <VStack ref={worldRef} gap={0} className="world" />
 
@@ -435,6 +486,26 @@ export default function Phone3DScreen() {
               </VStack>
             </VStack>
           </VStack>
+
+          <VStack gap={0} className={isPaused ? 'pause-dim is-on' : 'pause-dim'} />
+          <PauseReceipt
+            isOpen={isPaused}
+            page={pausePage}
+            dayNumber={workday.number}
+            phase={phaseName(workday.t)}
+            deliveries={deliveries}
+            running={offer ? `진행 중 #${String(offer.number).padStart(3, '0')} ${offer.restaurant} → ${offer.customer}님 · ${phase === 'toDoor' ? `${remaining > 0 ? clock(remaining) : '지각'} 멈춤` : '받기 전'}` : null}
+            cash={day.cash + deliveries.slice(EARLIER.length).reduce((sum, d) => sum + d.pay, 0)}
+            debt={day.debt}
+            settings={settings}
+            isConfirmingQuit={isConfirmingQuit}
+            onSettings={changeSettings}
+            onResume={resume}
+            onOpenSettings={() => setPausePage('settings')}
+            onBack={() => setPausePage('receipt')}
+            onQuit={quit}
+            onCancelQuit={() => setIsConfirmingQuit(false)}
+          />
         </VStack>
       </VStack>
       <Text type="supporting" color="secondary">

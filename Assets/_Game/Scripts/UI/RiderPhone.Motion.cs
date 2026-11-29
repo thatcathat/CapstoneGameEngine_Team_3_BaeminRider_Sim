@@ -81,13 +81,15 @@ namespace DeliveryRider
         // How much of the riding motion shows: none on the call screen or the map (IsMapOpen covers both), a share while
         // held up on the order.
         private float KickShare => session == null ? 1f : session.IsMapOpen ? 0f : session.IsOrderViewOpen ? orderViewMotion : 1f;
+        // Jolts (jumps, landings, crashes, bumps) also follow the player's shake setting; the hand's own sway does not.
+        private float KickScale => KickShare * GameSettings.ShakeScale;
 
         private void OnJumped(float _)
         {
-            poseVelocity[1] -= jumpKick * KickShare;
-            poseVelocity[2] += jumpTilt * KickShare;
-            KickWatch(1, -jumpKick * KickShare);
-            KickWatch(2, jumpTilt * KickShare);
+            poseVelocity[1] -= jumpKick * KickScale;
+            poseVelocity[2] += jumpTilt * KickScale;
+            KickWatch(1, -jumpKick * KickScale);
+            KickWatch(2, jumpTilt * KickScale);
         }
 
         private void OnReactionChanged(RiderReactionState state)
@@ -96,7 +98,7 @@ namespace DeliveryRider
             if (state == RiderReactionState.Normal) accidentCauses.Clear();
             if (state != RiderReactionState.Airborne) return;
             float side = Random.value < 0.5f ? -1f : 1f;
-            float share = KickShare;
+            float share = KickScale;
             poseVelocity[0] += side * crashKick * share;
             poseVelocity[1] -= crashKick * 0.72f * share;
             poseVelocity[2] += crashSpin * 0.6f * share;
@@ -114,7 +116,7 @@ namespace DeliveryRider
         // A bump that does not throw the rider still jolts the phone a little.
         private void OnContactImpact(float strength)
         {
-            float share = Mathf.Clamp01(strength / 12f) * KickShare;
+            float share = Mathf.Clamp01(strength / 12f) * KickScale;
             poseVelocity[0] += (Random.value - 0.5f) * crashKick * 0.4f * share;
             poseVelocity[4] += (Random.value - 0.5f) * crashSpin * 0.4f * share;
             KickWatch(0, (Random.value - 0.5f) * crashKick * 0.4f * share);
@@ -148,7 +150,7 @@ namespace DeliveryRider
             {
                 if (airTime > 0.15f)
                 {
-                    float strength = Mathf.Clamp01(-fallSpeed / fullLandingSpeed) * KickShare;
+                    float strength = Mathf.Clamp01(-fallSpeed / fullLandingSpeed) * KickScale;
                     poseVelocity[1] -= landKick * strength;
                     poseVelocity[2] -= landTilt * strength;
                     poseVelocity[4] += (Random.value - 0.5f) * landTilt * 0.4f * strength;
@@ -191,7 +193,7 @@ namespace DeliveryRider
             target[4] = -sway * turnRoll - Mathf.Sin(stepPhase * 0.5f) * bobRoll * stride + Mathf.Sin(breathPhase * 0.5f + 1.3f) * breathTilt * 0.5f * calm;
             Step(pose, poseVelocity, target, stiffness, damping, dt);
 
-            float shake = Mathf.Clamp01((shakeUntil - Time.unscaledTime) / Mathf.Max(0.01f, crashShakeSeconds));
+            float shake = Mathf.Clamp01((shakeUntil - Time.unscaledTime) / Mathf.Max(0.01f, crashShakeSeconds)) * GameSettings.ShakeScale;
             Vector3 jitter = shake > 0f ? new Vector3(Random.Range(-1f, 1f), Random.Range(-0.7f, 0.7f), 0f) * crashShake * shake : Vector3.zero;
             phone.anchoredPosition3D = new Vector3(basePosition.x + pose[0], basePosition.y + pose[1], 0f) + jitter;
             phone.localRotation = Quaternion.Euler(baseTilt.x + pose[2], baseTilt.y + pose[3], baseTilt.z + pose[4] + Random.Range(-0.15f, 0.15f) * crashShake * shake);

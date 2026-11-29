@@ -231,7 +231,8 @@ namespace DeliveryRider
             return session.IsSettled ? 1f + overtimeTurn : Mathf.Clamp(share, 0f, 1f + overtimeTurn);
         }
 
-        private static string WatchPhaseName(float share, bool started)
+        // Also the pause receipt's name for the time of day.
+        internal static string WatchPhaseName(float share, bool started)
             => !started ? "출발 전" : share < 0.25f ? "아침" : share < 0.5f ? "점심" : share < 0.75f ? "오후" : share < 1f ? "저녁" : "영업 종료";
 
         private void RefreshWatch(float held)
