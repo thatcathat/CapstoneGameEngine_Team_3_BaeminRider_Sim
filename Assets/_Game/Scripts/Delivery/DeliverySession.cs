@@ -442,12 +442,13 @@ namespace DeliveryRider
             Notify();
         }
 
-        // The map keeps the day running; only the call screen stops time.
+        // The map keeps the day running; only the call screen stops time. M on the call screen goes straight on to the
+        // map, as Tab on the map goes straight on to the calls (user report 2026-11-30: it used to only close the calls).
         public void ToggleMap()
         {
             RefreshDayPhase();
             if (IsPaused || IsSettled) return;
-            if (IsCallOpen) { CloseCall(); return; }
+            if (IsCallOpen) CloseCall();
             mapOpen = !mapOpen;
             if (mapOpen) orderViewOpen = false;
             Notify();
