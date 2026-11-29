@@ -46,6 +46,7 @@ namespace DeliveryRider
             cameraData.renderShadows = false;
 
             var canvasRect = Rect("PhoneCanvas", transform);
+            canvasArea = canvasRect;
             var canvas = canvasRect.gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = phoneCamera;
@@ -82,6 +83,7 @@ namespace DeliveryRider
             BuildHeader();
             BuildCalls();
             BuildOrder();
+            BuildMap();
             BuildNote();
             BuildWatch(canvasRect);
         }

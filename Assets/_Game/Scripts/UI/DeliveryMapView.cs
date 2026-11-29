@@ -26,6 +26,9 @@ namespace DeliveryRider
         private TMP_Text[] pickupLabels;
         private readonly Transform[] shownShops = new Transform[3];
 
+        // The map with its markers; the rider phone moves it onto its own screen for the big map (RiderPhone.Map.cs).
+        public RectTransform MapArea => mapArea;
+
         private void Awake()
         {
             closeButton.onClick.AddListener(session.ToggleMap);

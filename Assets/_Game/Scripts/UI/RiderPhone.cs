@@ -85,6 +85,7 @@ namespace DeliveryRider
             // Unscaled: the call screen stops game time, and the phone should still settle while it is open.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             RefreshScreen();
+            RefreshMapScreen();
             RefreshCalls();
             RefreshOrder();
             RefreshNotes(dt);

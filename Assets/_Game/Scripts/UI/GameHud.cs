@@ -25,6 +25,8 @@ namespace DeliveryRider
         [SerializeField] private GameObject detailCard;
         [Tooltip("On: the rider's phone shows the call screen, so the big order card only opens for the map (M).")]
         [SerializeField] private bool callsOnPhone;
+        [Tooltip("On: the rider's phone shows the big map (M) on its side, so the map card never opens.")]
+        [SerializeField] private bool mapOnPhone;
         private static readonly Color SelectedCall = new Color32(214, 243, 238, 255);
         private static readonly Color IdleCall = new Color32(243, 245, 244, 255);
         private TMP_Text[] candidateLabels;
@@ -65,7 +67,7 @@ namespace DeliveryRider
         private void Refresh()
         {
             pausePanel.SetActive(session.IsPaused);
-            orderCard.SetActive(!session.IsPaused && session.IsMapOpen && !(callsOnPhone && session.IsCallOpen));
+            orderCard.SetActive(!session.IsPaused && session.IsMapOpen && !(callsOnPhone && session.IsCallOpen) && !mapOnPhone);
             string orderTitle = session.ActiveOrder == null ? null : $"진행 중 주문 #{session.ActiveOrder.Number:000}";
             switch (session.Stage)
             {

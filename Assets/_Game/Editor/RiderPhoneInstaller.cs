@@ -88,9 +88,12 @@ namespace DeliveryRider.Editor
             var picture = mapArea != null ? mapArea.Find("MapGeometryBackground")?.GetComponent<UnityEngine.UI.RawImage>() : null;
             if (picture == null || picture.texture == null) throw new InvalidOperationException("The map view has no MapGeometryBackground picture.");
             data.FindProperty("mapPicture").objectReferenceValue = picture.texture;
+            // The big map (M) turns the phone on its side and shows this map view on it (2026-11-30).
+            data.FindProperty("mapView").objectReferenceValue = Find<DeliveryMapView>();
             data.ApplyModifiedPropertiesWithoutUndo();
             var hud = new SerializedObject(Find<GameHud>());
             hud.FindProperty("callsOnPhone").boolValue = true;
+            hud.FindProperty("mapOnPhone").boolValue = true;
             hud.ApplyModifiedPropertiesWithoutUndo();
             // The moving truck's messages become phone notifications; its own card under the sundial stays hidden.
             var truck = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MovingTruckEvent>(true)).FirstOrDefault();

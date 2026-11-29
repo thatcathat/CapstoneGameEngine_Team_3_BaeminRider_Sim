@@ -20924,6 +20924,11 @@ MonoBehaviour:
   mapSize: {x: 290, y: 235}
   openPosition: {x: -330, y: 540}
   openTilt: {x: 0, y: 6, z: 0}
+  mapOnPhone: 1
+  mapView: {fileID: 1881883248}
+  mapLift: 60
+  mapTilt: {x: 0, y: 0, z: 90}
+  mapScale: 1.55
   stiffness: 120
   damping: 16
   turnShift: 0.3
@@ -325217,6 +325222,7 @@ MonoBehaviour:
   - {fileID: 1932247662}
   detailCard: {fileID: 390792390}
   callsOnPhone: 1
+  mapOnPhone: 1
 --- !u!114 &1881883243
 MonoBehaviour:
   m_ObjectHideFlags: 0

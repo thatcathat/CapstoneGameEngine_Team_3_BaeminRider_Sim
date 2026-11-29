@@ -78,8 +78,9 @@ namespace DeliveryRider
             lastPitch = worldCamera != null ? Mathf.DeltaAngle(0f, worldCamera.transform.eulerAngles.x) : restPitch;
         }
 
-        // How much of the riding motion shows: none on the call screen, a share while held up on the order.
-        private float KickShare => session == null ? 1f : session.IsCallOpen ? 0f : session.IsOrderViewOpen ? orderViewMotion : 1f;
+        // How much of the riding motion shows: none on the call screen or the map (IsMapOpen covers both), a share while
+        // held up on the order.
+        private float KickShare => session == null ? 1f : session.IsMapOpen ? 0f : session.IsOrderViewOpen ? orderViewMotion : 1f;
 
         private void OnJumped(float _)
         {
@@ -159,15 +160,19 @@ namespace DeliveryRider
                 fallSpeed = 0f;
             }
 
-            // The call screen and the order screen raise it; the big map (M) would be covered by it, so it steps aside.
+            // The call screen and the order screen raise it; the big map (M) turns it on its side in the middle
+            // (RiderPhone.Map.cs). With the map left as a card in the middle, the phone steps aside for it instead.
             bool raised = session.IsCallOpen || session.IsOrderViewOpen;
-            bool hidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !raised;
+            bool hidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !raised && !mapOnPhone;
             openVelocity += (-raiseStiffness * (openAmount - (raised ? 1f : 0f)) - raiseDamping * openVelocity) * dt;
             openAmount += openVelocity * dt;
+            float turned = TurnForMap(dt);
             // The call screen stops game time, but the rider's last speed and the camera would still read as moving:
             // held up in front of the rider, the phone ignores them and only breathes (user feedback 2026-11-29).
             // Held up on the order the rider is still riding, so a share of the motion stays.
             float held = Mathf.Clamp01(openAmount);
+            // Held up or turned for the map, it only breathes.
+            float calm = Mathf.Max(held, turned);
             float keep = KickShare;
             sway *= keep;
             nod *= keep;
@@ -175,14 +180,15 @@ namespace DeliveryRider
             stride *= keep;
             rising *= keep;
             breathPhase += dt * Mathf.PI * 2f / breathSeconds;
-            var basePosition = Vector2.LerpUnclamped(restPosition, openPosition, openAmount);
-            var baseTilt = Vector3.LerpUnclamped(restTilt, openTilt, openAmount);
+            var basePosition = Vector2.LerpUnclamped(Vector2.LerpUnclamped(restPosition, openPosition, openAmount), MapPosition, mapAmount);
+            var baseTilt = Vector3.LerpUnclamped(Vector3.LerpUnclamped(restTilt, openTilt, openAmount), mapTilt, mapAmount);
+            phone.localScale = Vector3.one * Mathf.LerpUnclamped(1f, mapScale, mapAmount);
             target[0] = -sway * turnShift;
             target[1] = (hidden ? -hiddenDrop : 0f) - Mathf.Clamp(rising, -8f, 8f) * airLag + Mathf.Abs(Mathf.Sin(stepPhase)) * -bobHeight * stride
-                + Mathf.Sin(breathPhase) * breathLift * held + nod * pitchShift + hold;
-            target[2] = Mathf.Clamp(rising, -8f, 8f) * airTilt + Mathf.Sin(breathPhase - 0.8f) * breathTilt * held - nod * pitchTip;
+                + Mathf.Sin(breathPhase) * breathLift * calm + nod * pitchShift + hold;
+            target[2] = Mathf.Clamp(rising, -8f, 8f) * airTilt + Mathf.Sin(breathPhase - 0.8f) * breathTilt * calm - nod * pitchTip;
             target[3] = sway * turnYaw;
-            target[4] = -sway * turnRoll - Mathf.Sin(stepPhase * 0.5f) * bobRoll * stride + Mathf.Sin(breathPhase * 0.5f + 1.3f) * breathTilt * 0.5f * held;
+            target[4] = -sway * turnRoll - Mathf.Sin(stepPhase * 0.5f) * bobRoll * stride + Mathf.Sin(breathPhase * 0.5f + 1.3f) * breathTilt * 0.5f * calm;
             Step(pose, poseVelocity, target, stiffness, damping, dt);
 
             float shake = Mathf.Clamp01((shakeUntil - Time.unscaledTime) / Mathf.Max(0.01f, crashShakeSeconds));
