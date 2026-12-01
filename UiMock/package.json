@@ -1,0 +1,35 @@
+{
+  "name": "delivery-rider-ui-mock",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Web mock-ups of the game's phone app screens, built with Astryx, before rebuilding them in Unity.",
+  "scripts": {
+    "dev": "vite --port 5174 --strictPort",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --port 5174 --strictPort",
+    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-butter": "0.7.17",
+    "@astryxdesign/theme-chocolate": "0.7.17",
+    "@astryxdesign/theme-matcha": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
+    "@astryxdesign/theme-stone": "0.7.17",
+    "@fontsource/pretendard": "5.3.0",
+    "@stylexjs/stylex": "0.19.2",
+    "lucide-react": "1.83.0",
+    "pretendard": "1.3.9",
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.17",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

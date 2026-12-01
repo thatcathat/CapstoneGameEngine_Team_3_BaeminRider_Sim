@@ -88,8 +88,10 @@ namespace DeliveryRider
             lastTarget = position;
             UpdateGround(position);
             var look = motor.CameraLook;
-            yaw += look.x * sensitivity;
-            pitch = Mathf.Clamp(pitch - look.y * sensitivity, minimumPitch, Mathf.Max(minimumPitch, maximumPitch));
+            // The player's mouse sensitivity setting scales the tuned value (GameSettings, pause receipt).
+            float turn = sensitivity * GameSettings.LookScale;
+            yaw += look.x * turn;
+            pitch = Mathf.Clamp(pitch - look.y * turn, minimumPitch, Mathf.Max(minimumPitch, maximumPitch));
             var rotation = Quaternion.Euler(pitch, yaw, 0f);
             var desiredFocus = position + Vector3.up * targetHeight;
             focus = Vector3.SmoothDamp(focus, desiredFocus, ref focusVelocity, followSmoothTime, Mathf.Infinity, dt);
@@ -107,7 +109,7 @@ namespace DeliveryRider
             if (shakeRemaining > 0f)
             {
                 shakeRemaining = Mathf.Max(0f, shakeRemaining - dt);
-                float amplitude = shakeAmplitude * shakeStrength * (shakeRemaining / Mathf.Max(0.01f, shakeDuration))
+                float amplitude = shakeAmplitude * GameSettings.ShakeScale * shakeStrength * (shakeRemaining / Mathf.Max(0.01f, shakeDuration))
                     * Mathf.Clamp01(currentDistance / Mathf.Max(0.1f, distance));
                 candidate += rotation * new Vector3(Mathf.Sin(Time.time * 113f), Mathf.Sin(Time.time * 157f), 0f) * amplitude;
             }

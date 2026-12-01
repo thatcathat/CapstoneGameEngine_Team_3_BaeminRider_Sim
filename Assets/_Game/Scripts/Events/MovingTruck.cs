@@ -154,7 +154,7 @@ namespace DeliveryRider
             var rider = other.GetComponentInParent<RiderMotor>();
             if (rider != null)
             {
-                rider.TryTrafficCrash(push * hitSpeed + Vector3.up * hitLift, hitRecovery);
+                rider.TryTrafficCrash(push * hitSpeed + Vector3.up * hitLift, hitRecovery, this);
                 return;
             }
             var person = other.GetComponentInParent<TrafficPedestrian>();

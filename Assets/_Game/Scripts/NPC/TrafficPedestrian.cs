@@ -392,7 +392,7 @@ namespace DeliveryRider
             }
             else if (chainDepth > 0 && flightSpeed >= riderHitMinimumSpeed && collision.rigidbody.TryGetComponent<RiderMotor>(out var rider)
                 && Vector3.Dot(horizontal, rider.transform.position - body.position) > 0f)
-                rider.TryContactCrash(horizontal / flightSpeed * Mathf.Min(flightSpeed, 4f) + Vector3.up * 2f, 1.1f);
+                rider.TryContactCrash(horizontal / flightSpeed * Mathf.Min(flightSpeed, 4f) + Vector3.up * 2f, 1.1f, this);
         }
 
         private void OnCollisionStay(Collision collision)

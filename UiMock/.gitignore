@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.log
+# Theme editor pictures, rebuilt by 'npx astryx experimental theme editor show <name> --png'.
+themes/*/*.png
+themes/*/*.html

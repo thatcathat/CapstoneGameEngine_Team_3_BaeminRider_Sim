@@ -1,0 +1,59 @@
+/* The pause receipt (PauseReceipt.tsx). Like the phone, these are stage pixels on the 1920 x 1080 game screen: the
+   slot rises from below the bottom edge, the card turns over for settings, the paper runs on past the bottom of the
+   screen and its top is torn (clip-path from the component). The content inside is zoomed 1.6x like the other HUD
+   layers. */
+
+.pause-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 45%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.pause-dim.is-on { opacity: 1; }
+
+.receipt-slot {
+  position: absolute;
+  left: calc(50% - 260px);
+  /* The paper goes on below the screen's bottom edge, still coming out of the printer. */
+  bottom: -180px;
+  width: 520px;
+  perspective: 2400px;
+  /* Pulled out of a printer: up from under the screen's bottom edge, a little overshoot. */
+  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.06);
+}
+.receipt-slot.is-away {
+  transform: translateY(calc(100% + 40px));
+  pointer-events: none;
+}
+
+/* Both faces share one grid cell, so the card is as tall as the taller face and turns about its middle. */
+.receipt-card {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.45s ease;
+}
+.receipt-card.is-turned { transform: rotateY(180deg); }
+
+.receipt-face {
+  grid-area: 1 / 1;
+  background: #f7f3ea;
+  backface-visibility: hidden;
+}
+.receipt-face.is-back { transform: rotateY(180deg); }
+
+.receipt-content {
+  zoom: 1.6;
+  width: calc(520px / 1.6);
+  padding: 20px 22px calc(180px / 1.6 + 24px);
+}
+
+/* A dashed tear line between the receipt's sections. */
+.receipt-rule {
+  height: 0;
+  border-top: 2px dashed rgb(0 0 0 / 22%);
+  margin-block: 2px;
+}
+
+.receipt-key { width: 50%; }

@@ -285,7 +285,7 @@ namespace DeliveryRider.Editor
             var list = Text.Make(controls, heading != null ? heading.GetComponent<TMP_Text>().font : null);
             list.Component.text = "<size=85%><color=#5B6B70>조작</color></size>\n"
                 + $"{DarkKey("WASD")} 이동   마우스 시점\n{DarkKey("F")} {DarkKey("클릭")} 주먹   {DarkKey("Space")} 점프\n"
-                + $"{DarkKey("1")} 콜   {DarkKey("M")} 지도   {DarkKey("R")} 복귀   {DarkKey("Esc")} 일시정지";
+                + $"{DarkKey("Tab")} 콜   {DarkKey("M")} 지도   {DarkKey("R")} 복귀   {DarkKey("Esc")} 일시정지";
             list.Set(15f, Ink, TextAlignmentOptions.Center, false, 11f);
             Undo.RecordObject(list.Component, "HUD style");
             list.Component.lineSpacing = 18f;

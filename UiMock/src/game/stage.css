@@ -1,0 +1,87 @@
+/* The 16:9 game screen: a fixed 1920x1080 stage scaled to the window, the game picture behind, and the HUD,
+   the new-call notice and the phone on top. A game screen is laid out in screen pixels, so this file draws only
+   those layers, the phone's body and the map pins; everything inside them is Astryx components. */
+
+.stage-fit {
+  position: relative;
+  width: 100%;
+  /* Whole screen visible: no taller than the window below the page header and controls. */
+  max-width: calc((100vh - 190px) * 16 / 9);
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-container);
+}
+
+.stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  transform: scale(var(--stage-scale, 0.5));
+  background: url('/game.png') center / cover;
+}
+
+.stage-layer {
+  position: absolute;
+}
+
+/* Web components are sized for a phone or a desk; on a 1080p game screen text needs about 1.6x that. Each layer
+   is placed in screen pixels and its content scaled inside it, so the offsets above stay true. */
+.hud-zoom { zoom: 1.6; }
+.hud-objective { left: 36px; top: 30px; width: 600px; }
+.hud-clock { left: 50%; top: 26px; transform: translateX(-50%); }
+.hud-wallet { right: 36px; top: 30px; width: 330px; transition: opacity 0.2s; }
+.hud-prompt { left: 50%; bottom: 30px; transform: translateX(-50%); }
+.is-faded { opacity: 0; }
+
+/* Slides in from the right edge when a call arrives and the phone is down. */
+.notice {
+  right: 36px;
+  top: 150px;
+  width: 460px;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+.notice.is-away { transform: translateX(120%); opacity: 0; }
+
+/* Held in the right hand: rises from below the screen edge. */
+.phone {
+  right: 96px;
+  top: 60px;
+  width: 470px;
+  height: 990px;
+  padding: 12px;
+  border-radius: 62px;
+  background: #15181b;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 45%), inset 0 0 0 2px #2b3036;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.phone.is-down { transform: translateY(1040px) rotate(4deg); }
+
+/* The app is laid out like a 357 x 773 phone and drawn 1.25x, so its text reads on a game screen. */
+.phone-screen {
+  zoom: 1.25;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 40px;
+  background: var(--color-background-body);
+}
+
+.phone-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* The map with pins placed by world position (see mapPercent in data.ts). */
+.map-pane { position: relative; flex: none; }
+.map-pane img { display: block; width: 100%; }
+.pin {
+  position: absolute;
+  left: var(--pin-left);
+  top: var(--pin-top);
+  transform: translate(-50%, -50%);
+  transition: opacity 0.2s;
+}
+.pin.is-muted { opacity: 0.35; }
