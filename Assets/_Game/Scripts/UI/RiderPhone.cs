@@ -21,7 +21,7 @@ namespace DeliveryRider
         [Header("Placement (test values, 1920 x 1080 reference pixels)")]
         [Tooltip("Lens of the phone's own camera. About 25 degrees matches the web mock's perspective.")]
         [SerializeField, Range(10f, 60f)] private float lensAngle = 25f;
-        [Tooltip("Where the phone's centre sits, measured from the bottom right corner of the screen; only its top shows.")]
+        [Tooltip("The bottom right corner spot (only the phone's top showing): where it comes from when the rider's right hand is off the screen. Normally it rests in the hand (RiderPhone.Hands.cs).")]
         [SerializeField] private Vector2 restPosition = new Vector2(-350f, -280f);
         [Tooltip("Resting tilt: x tips the top toward the player (negative), y turns it sideways (positive = right side forward), z rolls it (negative = clockwise). Defaults are the user's own tuning (2026-11-29).")]
         [SerializeField] private Vector3 restTilt = new Vector3(5f, 45f, 0f);
@@ -40,6 +40,9 @@ namespace DeliveryRider
             if (rider == null) rider = FindFirstObjectByType<RiderMotor>();
             Build();
             ResetMotion();
+            // The phone and the watch in the rider's hands are made only in play: in edit mode they would sit on the
+            // scene's rider (RiderPhone.Hands.cs).
+            if (Application.isPlaying) BuildHeld();
         }
 
         private void Start() => AttachToWorldCamera();
@@ -75,6 +78,9 @@ namespace DeliveryRider
 
         private void OnDestroy()
         {
+            DestroyHeld();
+            DestroyTailSprite();
+            DestroyArrowSprites();
             if (worldCamera != null && phoneCamera != null)
                 worldCamera.GetUniversalAdditionalCameraData().cameraStack.Remove(phoneCamera);
         }

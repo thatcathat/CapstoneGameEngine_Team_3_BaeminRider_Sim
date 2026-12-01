@@ -20919,11 +20919,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderPhone
   dayEndWarningSeconds: 60
+  arrowBubbleSize: 112
+  arrowShare: 0.62
+  arrowTailLean: 30
+  bubbleScale: 0.7
+  bubbleRadius: 120
+  bubbleGap: 10
+  bubbleJitter: 10
+  bubbleTilt: 3
+  bubbleBodyClear: {x: 80, y: 320, z: 30}
+  bubbleTailLength: 20
+  bubbleTailWidth: 44
   mapPicture: {fileID: 2800000, guid: f9dca49c7fa6ccb42a5ea0956ddefb8e, type: 3}
   mapMinimum: {x: -90, y: -150}
   mapSize: {x: 290, y: 235}
   openPosition: {x: -330, y: 540}
   openTilt: {x: 0, y: 6, z: 0}
+  rightHand: {x: 0.62, y: 0, z: 0.08}
+  leftHand: {x: -0.62, y: 0, z: 0.08}
+  heldSize: 2
+  heldTilt: {x: 45, y: 0, z: 0}
+  handScale: 0.03
+  handTilt: {x: 5, y: 20, z: 0}
+  glowSeconds: 1.5
   mapOnPhone: 1
   mapView: {fileID: 1881883248}
   mapLift: 60
@@ -20961,7 +20979,7 @@ MonoBehaviour:
   breathTilt: 0.6
   noteStiffness: 90
   noteDamping: 10
-  noteSeconds: 3.5
+  noteSeconds: 5
   noteGap: 80
   noteSpacing: 12
   noteSideGap: 24
@@ -325391,6 +325409,7 @@ MonoBehaviour:
   ring: {fileID: 1505993698}
   beaconLabel: {fileID: 1427522735}
   truckEvent: {fileID: 782358374}
+  ringDistance: 20
 --- !u!114 &1881883248
 MonoBehaviour:
   m_ObjectHideFlags: 0

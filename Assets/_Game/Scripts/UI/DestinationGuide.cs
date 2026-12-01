@@ -15,6 +15,8 @@ namespace DeliveryRider
         [SerializeField] private TMP_Text beaconLabel;
         [Tooltip("The moving-truck event; while it runs a second marker in the same style points at the truck, then the bed.")]
         [SerializeField] private MovingTruckEvent truckEvent;
+        [Tooltip("The ground ring and its words show only this close to the target, in metres. Farther off, the arrow bubble by the rider points the way (RiderPhone.Arrow.cs).")]
+        [SerializeField, Min(0f)] private float ringDistance = 20f;
         private int previousMeters = -1;
         private DeliveryStage previousStage;
         private bool previousChasing;
@@ -34,21 +36,22 @@ namespace DeliveryRider
         private void UpdateDelivery()
         {
             var target = session.Target;
-            bool visible = target != null;
+            // The screen marker over the target is off (user decision 2026-12-01): the arrow bubble by the rider shows
+            // the way, and the ring only shows close by, to find the spot. The marker stays in the scene, hidden, as
+            // the truck marker's template.
+            indicator.gameObject.SetActive(false);
+            bool visible = target != null && session.TargetDistance <= ringDistance;
             beacon.gameObject.SetActive(visible);
-            indicator.gameObject.SetActive(visible && !session.IsMapOpen && !session.IsPaused);
             if (!visible) return;
             // The ring and label are not drawn with the curved shader, so the whole beacon follows the bent ground.
             var ground = GroundBelow(target.position) + Vector3.up * 0.08f;
             beacon.SetPositionAndRotation(CurvedWorld.Bend(ground), CurvedWorld.Tilt(ground));
-            Place(indicator, arrow, target.position + Vector3.up * 2f);
             int meters = Mathf.CeilToInt(session.TargetDistance);
             if (meters != previousMeters || previousStage != session.Stage || previousChasing != session.IsChasingFood)
             {
                 bool pickup = session.Stage == DeliveryStage.Pickup || (session.IsRecoveringFood && !session.IsChasingFood);
                 var color = session.IsChasingFood ? new Color32(211, 132, 255, 255) : pickup ? new Color32(255, 191, 64, 255) : new Color32(40, 197, 177, 255);
                 bool dropped = session.Stage == DeliveryStage.FoodDropped;
-                distanceLabel.text = (dropped ? "떨어진 음식" : session.IsChasingFood ? "도둑" : session.IsRecoveringFood ? "재수령" : pickup ? "수령" : "전달") + $" {meters}m";
                 ring.startColor = ring.endColor = color;
                 beaconLabel.color = color;
                 beaconLabel.text = dropped ? "닿아서 음식 회수" : session.IsChasingFood ? "주먹으로 쳐서 음식 회수" : session.IsRecoveringFood ? "여기서 음식 다시 받기" : pickup ? "여기서 음식 수령" : "주먹으로 쳐서 전달";

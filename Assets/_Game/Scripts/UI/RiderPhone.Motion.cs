@@ -182,9 +182,14 @@ namespace DeliveryRider
             stride *= keep;
             rising *= keep;
             breathPhase += dt * Mathf.PI * 2f / breathSeconds;
-            var basePosition = Vector2.LerpUnclamped(Vector2.LerpUnclamped(restPosition, openPosition, openAmount), MapPosition, mapAmount);
-            var baseTilt = Vector3.LerpUnclamped(Vector3.LerpUnclamped(restTilt, openTilt, openAmount), mapTilt, mapAmount);
-            phone.localScale = Vector3.one * Mathf.LerpUnclamped(1f, mapScale, mapAmount);
+            // In the hand it is the right hand's spot on screen, tiny; brought out, the Tab or the map pose. Tab and map
+            // add up, so going from one straight to the other never passes back through the hand (RiderPhone.Hands.cs).
+            outAmount = Mathf.Clamp01(held + turned);
+            mapShare = held + turned > 0.001f ? turned / (held + turned) : 0f;
+            var basePosition = Vector2.LerpUnclamped(PhoneHandPosition, Vector2.LerpUnclamped(openPosition, MapPosition, mapShare), outAmount);
+            var baseTilt = Vector3.LerpUnclamped(PhoneHandTilt, Vector3.LerpUnclamped(openTilt, mapTilt, mapShare), outAmount);
+            float scale = Mathf.LerpUnclamped(handScale, Mathf.LerpUnclamped(1f, mapScale, mapShare), outAmount);
+            phone.localScale = Vector3.one * scale;
             target[0] = -sway * turnShift;
             target[1] = (hidden ? -hiddenDrop : 0f) - Mathf.Clamp(rising, -8f, 8f) * airLag + Mathf.Abs(Mathf.Sin(stepPhase)) * -bobHeight * stride
                 + Mathf.Sin(breathPhase) * breathLift * calm + nod * pitchShift + hold;
@@ -195,21 +200,31 @@ namespace DeliveryRider
 
             float shake = Mathf.Clamp01((shakeUntil - Time.unscaledTime) / Mathf.Max(0.01f, crashShakeSeconds)) * GameSettings.ShakeScale;
             Vector3 jitter = shake > 0f ? new Vector3(Random.Range(-1f, 1f), Random.Range(-0.7f, 0.7f), 0f) * crashShake * shake : Vector3.zero;
-            phone.anchoredPosition3D = new Vector3(basePosition.x + pose[0], basePosition.y + pose[1], 0f) + jitter;
-            phone.localRotation = Quaternion.Euler(baseTilt.x + pose[2], baseTilt.y + pose[3], baseTilt.z + pose[4] + Random.Range(-0.15f, 0.15f) * crashShake * shake);
+            // In the hand the rider's body already carries it: the hand-held springs only show once it is out.
+            float o = outAmount;
+            phone.anchoredPosition3D = new Vector3(basePosition.x + pose[0] * o, basePosition.y + pose[1] * o, 0f) + jitter * o;
+            phone.localRotation = Quaternion.Euler(baseTilt.x + pose[2] * o, baseTilt.y + pose[3] * o,
+                baseTilt.z + (pose[4] + Random.Range(-0.15f, 0.15f) * crashShake * shake) * o);
 
             // The stack follows the phone's tilt a beat late, so it reads as its own sheets above the phone.
             cardTarget[1] = pose[2];
             cardTarget[2] = pose[3];
             cardTarget[3] = pose[4];
             Step(card, cardVelocity, cardTarget, noteStiffness, noteDamping, dt);
-            // Raised, the stack slides beside the phone's left edge, its first card a little below the phone's top.
+            // Out, the stack rides on the phone: above its top edge, or beside its left edge when raised, in its plane and
+            // a beat behind its tilt. In the hand, the layer is the rider's head on screen, flat to the screen, where the
+            // bubbles gather (RiderPhone.Bubbles.cs).
             float sideX = -(PhoneWidth + NoteWidth) / 2f - noteSideGap, sideY = -noteSideTop - NoteHeight;
-            noteLayer.anchoredPosition3D = new Vector3(sideX * held, Mathf.Lerp(noteGap, sideY, held), -24f);
-            noteLayer.localRotation = Quaternion.Euler(card[1] - pose[2] + 3f, card[2] - pose[3], card[3] - pose[4]);
-            LayoutNotes(held, dt);
+            var onPhone = new Vector3(sideX * held, PhoneHeight / 2f + Mathf.Lerp(noteGap, sideY, held), -24f);
+            var lag = Quaternion.Euler(card[1] - pose[2] + 3f, card[2] - pose[3], card[3] - pose[4]);
+            var head = HeadOnCanvas();
+            noteLayer.position = Vector3.LerpUnclamped(canvasArea.TransformPoint(head), phone.TransformPoint(onPhone), outAmount);
+            noteLayer.rotation = Quaternion.SlerpUnclamped(canvasArea.rotation, phone.rotation * lag, outAmount);
+            noteLayer.localScale = Vector3.one * Mathf.LerpUnclamped(1f, scale, outAmount);
+            LayoutNotes(held, dt, head, PhoneHandFromCentre());
             RefreshWatch(held);
             MoveWatch(dt, sway, nod, hold, stride, Mathf.Clamp(rising, -8f, 8f), hidden, shake, held);
+            ShowHeld(dt);
         }
 
         private static void Step(float[] value, float[] velocity, float[] goal, float k, float c, float dt)

@@ -24,6 +24,8 @@ namespace DeliveryRider
         private static readonly float[] PlateDepths = { 26f, 22f, 18f, 14f, 10f, 6f, 2f, -2f, -6f };
 
         private RectTransform phone, screenRoot, noteLayer, arrowGlyph;
+        // The phone's own body (plates and front); hidden while it is in the hand, unlike the notices on it.
+        private readonly System.Collections.Generic.List<GameObject> phoneBody = new System.Collections.Generic.List<GameObject>();
         private TMP_Text statusLeft, statusRight, title, subtitle, arrowText, timerText, headerRight;
         private Image arrowBox, timerChip;
         private int uiLayer;
@@ -69,10 +71,12 @@ namespace DeliveryRider
             {
                 var plate = Panel("Plate", phone, EdgeColor, bodyCornerRadius);
                 Stretch(plate.rectTransform, 0f);
+                phoneBody.Add(plate.gameObject);
                 plate.rectTransform.localPosition += Vector3.forward * depth;
             }
             var front = Panel("Front", phone, BodyColor, bodyCornerRadius);
             Stretch(front.rectTransform, 0f);
+            phoneBody.Add(front.gameObject);
             front.rectTransform.localPosition += Vector3.forward * -10f;
             var screen = Panel("Screen", front.rectTransform, ScreenColor, Mathf.Max(8f, bodyCornerRadius - Bezel));
             Stretch(screen.rectTransform, Bezel);
@@ -144,8 +148,10 @@ namespace DeliveryRider
         // cannot cover the call screen's buttons.
         private void BuildNote()
         {
-            noteLayer = Rect("Notes", phone);
-            noteLayer.anchorMin = noteLayer.anchorMax = new Vector2(0.5f, 1f);
+            // On the canvas itself: at the rider's head for bubbles, carried beside the phone in its plane when it is out
+            // (Move places it).
+            noteLayer = Rect("Notes", canvasArea);
+            noteLayer.anchorMin = noteLayer.anchorMax = new Vector2(0.5f, 0.5f);
             noteLayer.pivot = new Vector2(0.5f, 0f);
             noteLayer.sizeDelta = new Vector2(NoteWidth, NoteHeight);
             noteLayerGroup = noteLayer.gameObject.AddComponent<CanvasGroup>();
@@ -155,6 +161,7 @@ namespace DeliveryRider
             noteStack.Clear();
             noteFading.Clear();
             for (int i = 0; i < 4; i++) notePool.Add(BuildNoteCard(i));
+            arrowNote = BuildArrowNote();
         }
 
         private NoteCard BuildNoteCard(int index)
@@ -164,8 +171,18 @@ namespace DeliveryRider
             note.root.pivot = new Vector2(0.5f, 0f);
             note.root.sizeDelta = new Vector2(NoteWidth, NoteHeight);
             note.group = note.root.gameObject.AddComponent<CanvasGroup>();
+            // The bubble's tail, behind the card so its top hides under the bottom edge (RiderPhone.Bubbles.cs draws and
+            // places it).
+            note.tailImage = Rect("Tail", note.root).gameObject.AddComponent<Image>();
+            note.tailImage.color = ScreenColor;
+            note.tailImage.raycastTarget = false;
+            note.tail = note.tailImage.rectTransform;
+            note.tail.anchorMin = note.tail.anchorMax = new Vector2(0.5f, 0f);
+            note.tail.pivot = new Vector2(0.5f, 1f);
+            FitTail(note);
             var card = Panel("Card", note.root, ScreenColor, 24f);
             Stretch(card.rectTransform, 0f);
+            note.card = card;
             note.iconBox = Panel("Icon", card.rectTransform, Mint, 16f);
             Place(note.iconBox.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, -30f), new Vector2(78f, 30f));
             note.icon = Label("Glyph", note.iconBox.rectTransform, 24f, Ink, true, TextAlignmentOptions.Center);

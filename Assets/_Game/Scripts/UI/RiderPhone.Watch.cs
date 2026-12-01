@@ -16,7 +16,7 @@ namespace DeliveryRider
     {
         [Header("Pocket watch (test values, 1920 x 1080 reference pixels)")]
         [SerializeField] private bool showWatch = true;
-        [Tooltip("Where the watch's centre sits, measured from the bottom left corner of the screen; only its top shows.")]
+        [Tooltip("Only the watch's top showing at the bottom left, from the corner: its pose while the map is out, and where it comes from when the left hand is off the screen.")]
         [SerializeField] private Vector2 watchRestPosition = new Vector2(330f, -10f);
         [Tooltip("Resting tilt, mirrored from the phone's: negative y turns its left side toward the player. Default is the user's own tuning (2026-11-30).")]
         [SerializeField] private Vector3 watchRestTilt = new Vector3(15f, -45f, 0f);
@@ -267,12 +267,17 @@ namespace DeliveryRider
                 + Mathf.Sin(breathPhase * 0.5f + 0.4f) * breathTilt * 0.5f * held;
             Step(watchPose, watchVelocity, watchTarget, watchStiffness, watchDamping, dt);
 
-            var basePosition = Vector2.LerpUnclamped(watchRestPosition, watchOpenPosition, openAmount);
-            var baseTilt = Vector3.LerpUnclamped(watchRestTilt, watchOpenTilt, openAmount);
+            // From the left hand on screen up to its raised pose for Tab, or only its top for the map, where the
+            // turned phone would cover a fully raised watch (RiderPhone.Hands.cs).
+            var raisedPosition = Vector2.LerpUnclamped(watchOpenPosition, watchRestPosition, mapShare);
+            var raisedTilt = Vector3.LerpUnclamped(watchOpenTilt, watchRestTilt, mapShare);
+            var basePosition = Vector2.LerpUnclamped(WatchHandPosition, raisedPosition, outAmount);
+            var baseTilt = Vector3.LerpUnclamped(WatchHandTilt, raisedTilt, outAmount);
+            float o = outAmount;
             Vector3 jitter = shake > 0f ? new Vector3(Random.Range(-1f, 1f), Random.Range(-0.7f, 0.7f), 0f) * crashShake * 0.8f * shake : Vector3.zero;
-            watch.anchoredPosition3D = new Vector3(basePosition.x + watchPose[0], basePosition.y + watchPose[1], 0f) + jitter;
-            watch.localRotation = Quaternion.Euler(baseTilt.x + watchPose[2], baseTilt.y + watchPose[3], baseTilt.z + watchPose[4]);
-            watch.localScale = Vector3.one * Mathf.LerpUnclamped(1f, watchOpenScale, openAmount);
+            watch.anchoredPosition3D = new Vector3(basePosition.x + watchPose[0] * o, basePosition.y + watchPose[1] * o, 0f) + jitter * o;
+            watch.localRotation = Quaternion.Euler(baseTilt.x + watchPose[2] * o, baseTilt.y + watchPose[3] * o, baseTilt.z + watchPose[4] * o);
+            watch.localScale = Vector3.one * Mathf.LerpUnclamped(handScale, Mathf.LerpUnclamped(watchOpenScale, 1f, mapShare), outAmount);
 
             // The chain keeps hanging down while the watch rolls, and swings back when it is jerked sideways.
             float chainGoal = Mathf.Clamp(-watchVelocity[0] * 0.04f - (baseTilt.z + watchPose[4]), -40f, 40f);

@@ -138786,11 +138786,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderPhone
   dayEndWarningSeconds: 60
+  bubbleScale: 0.7
+  bubbleRadius: 120
+  bubbleGap: 10
+  bubbleJitter: 10
+  bubbleTilt: 3
+  bubbleBodyClear: {x: 80, y: 320, z: 30}
   mapPicture: {fileID: 2800000, guid: 1c7405650323b8347bc2486ac3c594b3, type: 3}
   mapMinimum: {x: -10, y: -110}
   mapSize: {x: 135, y: 119}
   openPosition: {x: -330, y: 540}
   openTilt: {x: 0, y: 6, z: 0}
+  rightHand: {x: 0.62, y: 0, z: 0.08}
+  leftHand: {x: -0.62, y: 0, z: 0.08}
+  heldSize: 2
+  heldTilt: {x: 45, y: 0, z: 0}
+  handScale: 0.03
+  handTilt: {x: 5, y: 20, z: 0}
+  glowSeconds: 1.5
   mapOnPhone: 1
   mapView: {fileID: 1881883248}
   mapLift: 60
@@ -138828,7 +138841,7 @@ MonoBehaviour:
   breathTilt: 0.6
   noteStiffness: 90
   noteDamping: 10
-  noteSeconds: 3.5
+  noteSeconds: 5
   noteGap: 80
   noteSpacing: 12
   noteSideGap: 24
