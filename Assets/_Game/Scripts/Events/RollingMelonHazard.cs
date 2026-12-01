@@ -23,8 +23,9 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float burstLift = 1.2f;
         [SerializeField, Range(0.1f, 10f)] private float waveSeconds = 10f;
         [SerializeField, Min(0.1f)] private float tumbleSeconds = 0.1f;
-        [Tooltip("Extra horizontal speed when another melon hits the rider while rolling or getting up.")]
-        [SerializeField, Min(0f)] private float downedPushSpeed = 1.5f;
+        [Tooltip("A melon knocks the rider away from it at this speed and lift (html-tuning flight C).")]
+        [SerializeField, Min(0f)] private float hitSpeed = 7f;
+        [SerializeField, Min(0f)] private float hitLift = 6.75f;
         [SerializeField, Min(0f)] private float rearmSeconds = 10f;
         [SerializeField, Min(0f)] private float rearmDistance = 8f;
         // A compact three-level pyramid: nine on the ground, four above, one on top.
@@ -99,14 +100,10 @@ namespace DeliveryRider
         public void Contact(RollingMelon melon, RiderMotor target)
         {
             if (phase != Phase.Rolling || melon == null || target != rider || session.IsMapOpen || session.IsSettled) return;
-            var push = Vector3.zero;
-            if (rider.ReactionState == RiderReactionState.Rolling || rider.ReactionState == RiderReactionState.GettingUp)
-            {
-                var away = Vector3.ProjectOnPlane(rider.transform.position - melon.transform.position, Vector3.up);
-                if (away.sqrMagnitude < 0.0001f) away = -rider.transform.forward;
-                push = away.normalized * downedPushSpeed;
-            }
-            rider.TryHazardTumble(melon, tumbleSeconds, true, push);
+            var away = Vector3.ProjectOnPlane(rider.transform.position - melon.transform.position, Vector3.up);
+            if (away.sqrMagnitude < 0.0001f) away = -rider.transform.forward;
+            // Each melon is its own source, so the next one can hit again once the 0.35 s hit gap has passed.
+            rider.TryHazardCrash(melon, away.normalized * hitSpeed + Vector3.up * hitLift, tumbleSeconds);
         }
 
         private void ResetWave()

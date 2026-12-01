@@ -432,14 +432,14 @@ MonoBehaviour:
   localEnd: {x: -6, y: 0, z: 0}
   approachCenter: {x: 0, y: 1, z: 0}
   approachSize: {x: 12, y: 3, z: 16}
+  approachReach: 30
   maximumLeadDistance: 50
   arrivalMargin: 0.3
-  waitingSpacing: 0.7
   walkSpeed: 2.6
   spacing: 1.1
   hitRadius: 0.7
-  bounceImpulse: 6.5
-  bounceLift: 3
+  bounceImpulse: 18.8
+  bounceLift: 15.6
   recoverySeconds: 0.8
 --- !u!1 &2631520743083561295
 GameObject:

@@ -9,6 +9,8 @@ namespace DeliveryRider
         [SerializeField] private float detectionRadius = 5f, speedMultiplier = 1.3f, leash = 20f, attackRange = 1.3f;
         [SerializeField] private Vector2 attackDelay = new Vector2(0.6f, 1.8f);
         [SerializeField] private float windup = 0.45f, strikeDuration = 0.15f, recovery = 0.8f;
+        [Tooltip("The punch throws the rider this fast forward and up (the HTML cat boxer's jab, flight C).")]
+        [SerializeField, Min(0f)] private float strikeForward = 11f, strikeUp = 5.5f;
         [SerializeField] private float circleSpeedMultiplier = 0.8f, retreatSpeedMultiplier = 0.4f;
         [SerializeField] private float spacingDistance = 1.7f, spacingTolerance = 0.35f;
         [SerializeField, Min(0.1f)] private float acceleration = 18f, deceleration = 24f;
@@ -173,7 +175,7 @@ namespace DeliveryRider
                 var fist = hand == 0 ? leftHand : rightHand;
                 fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
-                { struck = true; rider.TryHazardCrash(this, strikeDirection * 6f + Vector3.up * 2f, 0.6f); }
+                { struck = true; rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f); }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
             }
             else if (phase == Phase.Recover)

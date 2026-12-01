@@ -76280,7 +76280,8 @@ MonoBehaviour:
   wallReflection: 0.5
   floorReflection: 0.35
   minimumBounceSpeed: 5
-  maximumFloorBounces: 2
+  maximumFloorBounces: 4
+  airGravityScale: 2.24
   contactInterval: 0.12
   rollDeceleration: 8
   getUpSpeed: 1.5

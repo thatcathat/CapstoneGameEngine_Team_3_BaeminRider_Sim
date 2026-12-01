@@ -151,6 +151,7 @@ namespace DeliveryRider
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
             hazardChainCount = 0;
+            velocity.y *= contactLiftScale;
             ApplyContactCrash(velocity, recoverySeconds);
             Mishap?.Invoke(source);
             return true;
@@ -162,6 +163,7 @@ namespace DeliveryRider
             if (session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
             lastHazard = null;
             hazardChainCount = 0;
+            impulse.y *= contactLiftScale;
             ApplyContactCrash(impulse, recoverySeconds);
             Mishap?.Invoke(source);
             return true;

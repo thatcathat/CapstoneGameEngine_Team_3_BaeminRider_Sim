@@ -21,6 +21,7 @@ namespace DeliveryRider
         [SerializeField, Min(0)] private float slopeAcceleration = 8;
         [SerializeField, Min(0.1f)] private float maximumLifetime = 8;
         [SerializeField, Min(0)] private float impulse = 6;
+        [SerializeField, Min(0)] private float upwardImpulse = 2.5f;
         [SerializeField, Min(0.1f)] private float recoverySeconds = 1.1f;
         [SerializeField, Min(0)] private float rearmSeconds = 8;
         [SerializeField] private LayerMask collisionMask = ~0;
@@ -178,7 +179,7 @@ namespace DeliveryRider
             {
                 hitThisCycle = true;
                 Vector3 push = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-                rider.TryHazardCrash(this, push * impulse + Vector3.up * 2.5f, recoverySeconds);
+                rider.TryHazardCrash(this, push * impulse + Vector3.up * upwardImpulse, recoverySeconds);
             }
             return obstruction <= distance;
         }

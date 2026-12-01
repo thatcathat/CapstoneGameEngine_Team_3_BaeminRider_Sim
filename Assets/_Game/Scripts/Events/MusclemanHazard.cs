@@ -21,6 +21,10 @@ namespace DeliveryRider
         [Header("Sideways shove (test values)")]
         [SerializeField, Min(0f)] private float shoveSpeed = 8f;
         [SerializeField, Min(0f)] private float pedestrianLift = 1f;
+        [Tooltip("The rider is also thrown forward with the runner, keeps this share of their own speed, and is lifted (html-tuning flight C).")]
+        [SerializeField, Min(0f)] private float shoveForward = 4f;
+        [SerializeField, Min(0f)] private float shoveRiderShare = 0.3f;
+        [SerializeField, Min(0f)] private float shoveLift = 6.5f;
         [SerializeField, Min(0.1f)] private float recoverySeconds = 0.6f;
         [Tooltip("A rider touching the trigger where no sidewalk route exists is tried again after this long, not every physics step.")]
         [SerializeField, Min(0.02f)] private float routeRetrySeconds = 0.25f;
@@ -259,7 +263,11 @@ namespace DeliveryRider
             var right = Vector3.Cross(Vector3.up, forward).normalized;
             float side = Vector3.Dot(body.position - runner.position, right) >= 0f ? 1f : -1f;
             var sideways = right * (side * shoveSpeed);
-            if (player != null) player.TryHazardTumble(this, recoverySeconds, true, sideways);
+            if (player != null)
+            {
+                var carried = Vector3.ProjectOnPlane(player.Velocity, Vector3.up) * shoveRiderShare;
+                player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds);
+            }
             else if (body.TryGetComponent<TrafficPedestrian>(out var pedestrian)) pedestrian.TryHazardKnock(sideways + Vector3.up * pedestrianLift);
         }
 

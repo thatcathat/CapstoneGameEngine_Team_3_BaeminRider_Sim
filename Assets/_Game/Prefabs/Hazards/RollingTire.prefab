@@ -77,7 +77,8 @@ MonoBehaviour:
   maximumSpeed: 7
   slopeAcceleration: 8
   maximumLifetime: 8
-  impulse: 6
+  impulse: 20
+  upwardImpulse: 13
   recoverySeconds: 1.1
   rearmSeconds: 8
   collisionMask:

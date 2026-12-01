@@ -165,9 +165,13 @@ MonoBehaviour:
   disappearAfterTurn: 1
   runnerHeight: 3
   runnerRadius: 0.75
-  shoveSpeed: 16
+  shoveSpeed: 10
   pedestrianLift: 2
+  shoveForward: 4
+  shoveRiderShare: 0.3
+  shoveLift: 6.5
   recoverySeconds: 0.6
+  routeRetrySeconds: 0.25
 --- !u!1 &8370717909306833683
 GameObject:
   m_ObjectHideFlags: 0
