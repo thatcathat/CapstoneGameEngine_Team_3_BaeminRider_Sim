@@ -1,0 +1,914 @@
+{
+  "source": "C:/Users/우성/OneDrive/문서/카카오톡 받은 파일/배달_체험판_3D_원래.html",
+  "sampleRate": 48000,
+  "channels": 1,
+  "bits": 16,
+  "soundDefinitions": 73,
+  "files": [
+    {
+      "key": "launch",
+      "arg": 10,
+      "suffix": "약",
+      "label": "날아오름",
+      "file": "launch_soft.wav",
+      "duration": 0.5959375,
+      "peak": 0.03969532251358032,
+      "originalFile": "01_날아오름_약_launch.wav"
+    },
+    {
+      "key": "launch",
+      "arg": 22,
+      "suffix": "중",
+      "label": "날아오름",
+      "file": "launch_medium.wav",
+      "duration": 0.7260416666666667,
+      "peak": 0.04033135622739792,
+      "originalFile": "02_날아오름_중_launch.wav"
+    },
+    {
+      "key": "launch",
+      "arg": 34,
+      "suffix": "강",
+      "label": "날아오름",
+      "file": "launch_hard.wav",
+      "duration": 0.7260416666666667,
+      "peak": 0.04161866009235382,
+      "originalFile": "03_날아오름_강_launch.wav"
+    },
+    {
+      "key": "bounce",
+      "arg": 5,
+      "suffix": "약",
+      "label": "튕김",
+      "file": "bounce_soft.wav",
+      "duration": 0.34460416666666666,
+      "peak": 0.02156892791390419,
+      "originalFile": "04_튕김_약_bounce.wav"
+    },
+    {
+      "key": "bounce",
+      "arg": 15,
+      "suffix": "강",
+      "label": "튕김",
+      "file": "bounce_hard.wav",
+      "duration": 0.34460416666666666,
+      "peak": 0.03957713022828102,
+      "originalFile": "05_튕김_강_bounce.wav"
+    },
+    {
+      "key": "wall",
+      "arg": null,
+      "suffix": "",
+      "label": "벽_충돌",
+      "file": "wall_hit.wav",
+      "duration": 0.3158958333333333,
+      "peak": 0.043770190328359604,
+      "originalFile": "06_벽_충돌_wall.wav"
+    },
+    {
+      "key": "land",
+      "arg": 1,
+      "suffix": "약",
+      "label": "착지",
+      "file": "land_soft.wav",
+      "duration": 0.34460416666666666,
+      "peak": 0.01651439629495144,
+      "originalFile": "07_착지_약_land.wav"
+    },
+    {
+      "key": "land",
+      "arg": 2,
+      "suffix": "강",
+      "label": "착지",
+      "file": "land_hard.wav",
+      "duration": 0.416,
+      "peak": 0.050533127039670944,
+      "originalFile": "08_착지_강_land.wav"
+    },
+    {
+      "key": "jump",
+      "arg": null,
+      "suffix": "",
+      "label": "점프",
+      "file": "jump.wav",
+      "duration": 0.306,
+      "peak": 0.01560258213430643,
+      "originalFile": "09_점프_jump.wav"
+    },
+    {
+      "key": "hop",
+      "arg": null,
+      "suffix": "",
+      "label": "연속_점프",
+      "file": "double_hop.wav",
+      "duration": 0.376,
+      "peak": 0.059807199984788895,
+      "originalFile": "10_연속_점프_hop.wav"
+    },
+    {
+      "key": "slide",
+      "arg": null,
+      "suffix": "",
+      "label": "미끄러짐",
+      "file": "slide.wav",
+      "duration": 0.814375,
+      "peak": 0.030126433819532394,
+      "originalFile": "11_미끄러짐_slide.wav"
+    },
+    {
+      "key": "stun",
+      "arg": null,
+      "suffix": "",
+      "label": "기절",
+      "file": "stun.wav",
+      "duration": 0.866,
+      "peak": 0.04097787290811539,
+      "originalFile": "12_기절_stun.wav"
+    },
+    {
+      "key": "pickup",
+      "arg": null,
+      "suffix": "",
+      "label": "음식_수령",
+      "file": "food_pickup.wav",
+      "duration": 0.526,
+      "peak": 0.04846182465553284,
+      "originalFile": "13_음식_수령_pickup.wav"
+    },
+    {
+      "key": "deliver",
+      "arg": null,
+      "suffix": "",
+      "label": "배달_완료",
+      "file": "delivery_complete.wav",
+      "duration": 0.8059583333333333,
+      "peak": 0.11944540590047836,
+      "originalFile": "14_배달_완료_deliver.wav"
+    },
+    {
+      "key": "late",
+      "arg": null,
+      "suffix": "",
+      "label": "지각_배달",
+      "file": "delivery_late.wav",
+      "duration": 0.876,
+      "peak": 0.04301217198371887,
+      "originalFile": "15_지각_배달_late.wav"
+    },
+    {
+      "key": "fooddrop",
+      "arg": null,
+      "suffix": "",
+      "label": "음식_떨어뜨림",
+      "file": "food_drop.wav",
+      "duration": 0.495875,
+      "peak": 0.019857704639434814,
+      "originalFile": "16_음식_떨어뜨림_fooddrop.wav"
+    },
+    {
+      "key": "foodget",
+      "arg": null,
+      "suffix": "",
+      "label": "음식_회수",
+      "file": "food_recover.wav",
+      "duration": 0.426,
+      "peak": 0.0635405108332634,
+      "originalFile": "17_음식_회수_foodget.wav"
+    },
+    {
+      "key": "tick",
+      "arg": 7,
+      "suffix": "일반",
+      "label": "시간_경고",
+      "file": "timer_tick_normal.wav",
+      "duration": 0.211,
+      "peak": 0.00942244939506054,
+      "originalFile": "18_시간_경고_일반_tick.wav"
+    },
+    {
+      "key": "tick",
+      "arg": 3,
+      "suffix": "긴급",
+      "label": "시간_경고",
+      "file": "timer_tick_urgent.wav",
+      "duration": 0.211,
+      "peak": 0.009648919105529785,
+      "originalFile": "19_시간_경고_긴급_tick.wav"
+    },
+    {
+      "key": "arp",
+      "arg": 2,
+      "suffix": "2연쇄",
+      "label": "연쇄_효과",
+      "file": "combo_2.wav",
+      "duration": 0.420875,
+      "peak": 0.05333694815635681,
+      "originalFile": "20_연쇄_효과_2연쇄_arp.wav"
+    },
+    {
+      "key": "arp",
+      "arg": 3,
+      "suffix": "3연쇄",
+      "label": "연쇄_효과",
+      "file": "combo_3.wav",
+      "duration": 0.486,
+      "peak": 0.05882345139980316,
+      "originalFile": "21_연쇄_효과_3연쇄_arp.wav"
+    },
+    {
+      "key": "arp",
+      "arg": 4,
+      "suffix": "4연쇄",
+      "label": "연쇄_효과",
+      "file": "combo_4.wav",
+      "duration": 0.551,
+      "peak": 0.06217152997851372,
+      "originalFile": "22_연쇄_효과_4연쇄_arp.wav"
+    },
+    {
+      "key": "arp",
+      "arg": 5,
+      "suffix": "5연쇄",
+      "label": "연쇄_효과",
+      "file": "combo_5.wav",
+      "duration": 0.6159583333333334,
+      "peak": 0.061557624489068985,
+      "originalFile": "23_연쇄_효과_5연쇄_arp.wav"
+    },
+    {
+      "key": "arp",
+      "arg": 6,
+      "suffix": "6연쇄",
+      "label": "연쇄_효과",
+      "file": "combo_6.wav",
+      "duration": 0.681,
+      "peak": 0.06174203008413315,
+      "originalFile": "24_연쇄_효과_6연쇄_arp.wav"
+    },
+    {
+      "key": "arp",
+      "arg": 7,
+      "suffix": "7연쇄",
+      "label": "연쇄_효과",
+      "file": "combo_7.wav",
+      "duration": 0.746,
+      "peak": 0.06231796741485596,
+      "originalFile": "25_연쇄_효과_7연쇄_arp.wav"
+    },
+    {
+      "key": "horn",
+      "arg": null,
+      "suffix": "",
+      "label": "트럭_경적",
+      "file": "truck_horn.wav",
+      "duration": 0.936,
+      "peak": 0.0878644809126854,
+      "originalFile": "26_트럭_경적_horn.wav"
+    },
+    {
+      "key": "닭",
+      "arg": 0,
+      "suffix": "울음",
+      "label": "닭",
+      "file": "chicken_cluck.wav",
+      "duration": 0.666,
+      "peak": 0.05582559481263161,
+      "originalFile": "27_닭_울음_닭.wav"
+    },
+    {
+      "key": "닭",
+      "arg": 1,
+      "suffix": "쪼기",
+      "label": "닭",
+      "file": "chicken_peck.wav",
+      "duration": 0.246,
+      "peak": 0.011728833429515362,
+      "originalFile": "28_닭_쪼기_닭.wav"
+    },
+    {
+      "key": "오",
+      "arg": null,
+      "suffix": "",
+      "label": "오리",
+      "file": "duck.wav",
+      "duration": 0.5458333333333333,
+      "peak": 0.08467379212379456,
+      "originalFile": "29_오리_오.wav"
+    },
+    {
+      "key": "개",
+      "arg": null,
+      "suffix": "",
+      "label": "개",
+      "file": "dog_bark.wav",
+      "duration": 0.446,
+      "peak": 0.09815316647291183,
+      "originalFile": "30_개_개.wav"
+    },
+    {
+      "key": "고",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이",
+      "file": "cat_meow.wav",
+      "duration": 0.6646041666666667,
+      "peak": 0.17301997542381287,
+      "originalFile": "31_고양이_고.wav"
+    },
+    {
+      "key": "문",
+      "arg": null,
+      "suffix": "",
+      "label": "문_충돌",
+      "file": "door_hit.wav",
+      "duration": 0.426,
+      "peak": 0.04814140126109123,
+      "originalFile": "32_문_충돌_문.wav"
+    },
+    {
+      "key": "근",
+      "arg": null,
+      "suffix": "",
+      "label": "근육맨_충돌",
+      "file": "muscleman_hit.wav",
+      "duration": 0.396,
+      "peak": 0.09731435775756836,
+      "originalFile": "33_근육맨_충돌_근.wav"
+    },
+    {
+      "key": "맨",
+      "arg": null,
+      "suffix": "",
+      "label": "맨홀_분출",
+      "file": "manhole_burst.wav",
+      "duration": 0.9255,
+      "peak": 0.07103535532951355,
+      "originalFile": "34_맨홀_분출_맨.wav"
+    },
+    {
+      "key": "소",
+      "arg": null,
+      "suffix": "",
+      "label": "소화전",
+      "file": "hydrant_spray.wav",
+      "duration": 1.0759375,
+      "peak": 0.12127227336168289,
+      "originalFile": "35_소화전_소.wav"
+    },
+    {
+      "key": "빨",
+      "arg": null,
+      "suffix": "",
+      "label": "맨홀_흡입",
+      "file": "manhole_suction.wav",
+      "duration": 1.126,
+      "peak": 0.04325554892420769,
+      "originalFile": "36_맨홀_흡입_빨.wav"
+    },
+    {
+      "key": "낙",
+      "arg": null,
+      "suffix": "",
+      "label": "낙하물",
+      "file": "falling_object_hit.wav",
+      "duration": 0.4060416666666667,
+      "peak": 0.06268428266048431,
+      "originalFile": "37_낙하물_낙.wav"
+    },
+    {
+      "key": "타",
+      "arg": null,
+      "suffix": "",
+      "label": "타이어_충돌",
+      "file": "tire_hit.wav",
+      "duration": 0.5957291666666666,
+      "peak": 0.04333069548010826,
+      "originalFile": "38_타이어_충돌_타.wav"
+    },
+    {
+      "key": "떼",
+      "arg": null,
+      "suffix": "",
+      "label": "새떼",
+      "file": "bird_flock.wav",
+      "duration": 0.6658125,
+      "peak": 0.027885328978300095,
+      "originalFile": "39_새떼_떼.wav"
+    },
+    {
+      "key": "비",
+      "arg": null,
+      "suffix": "",
+      "label": "비둘기",
+      "file": "pigeon.wav",
+      "duration": 0.4658125,
+      "peak": 0.03678371012210846,
+      "originalFile": "40_비둘기_비.wav"
+    },
+    {
+      "key": "라",
+      "arg": null,
+      "suffix": "",
+      "label": "라이더",
+      "file": "rider_pass.wav",
+      "duration": 0.436,
+      "peak": 0.014609274454414845,
+      "originalFile": "41_라이더_라.wav"
+    },
+    {
+      "key": "주",
+      "arg": null,
+      "suffix": "",
+      "label": "주문_사건",
+      "file": "order_event.wav",
+      "duration": 0.536,
+      "peak": 0.052074234932661057,
+      "originalFile": "42_주문_사건_주.wav"
+    },
+    {
+      "key": "phone",
+      "arg": null,
+      "suffix": "",
+      "label": "재촉_전화",
+      "file": "phone_ring.wav",
+      "duration": 0.916,
+      "peak": 0.07812637835741043,
+      "originalFile": "43_재촉_전화_phone.wav"
+    },
+    {
+      "key": "트",
+      "arg": null,
+      "suffix": "",
+      "label": "이삿짐_충돌",
+      "file": "moving_cargo_hit.wav",
+      "duration": 0.4055,
+      "peak": 0.06044519692659378,
+      "originalFile": "44_이삿짐_충돌_트.wav"
+    },
+    {
+      "key": "swish",
+      "arg": null,
+      "suffix": "",
+      "label": "주먹_헛스윙",
+      "file": "punch_swing.wav",
+      "duration": 0.30604166666666666,
+      "peak": 0.004913525190204382,
+      "originalFile": "45_주먹_헛스윙_swish.wav"
+    },
+    {
+      "key": "pow",
+      "arg": null,
+      "suffix": "",
+      "label": "주먹_타격",
+      "file": "punch_hit.wav",
+      "duration": 0.34460416666666666,
+      "peak": 0.06400122493505478,
+      "originalFile": "46_주먹_타격_pow.wav"
+    },
+    {
+      "key": "custfly",
+      "arg": null,
+      "suffix": "",
+      "label": "손님_날아감",
+      "file": "customer_launch.wav",
+      "duration": 1.136,
+      "peak": 0.06486562639474869,
+      "originalFile": "47_손님_날아감_custfly.wav"
+    },
+    {
+      "key": "fanfare",
+      "arg": null,
+      "suffix": "",
+      "label": "팁_팡파르",
+      "file": "tip_fanfare.wav",
+      "duration": 0.766,
+      "peak": 0.04395664855837822,
+      "originalFile": "48_팁_팡파르_fanfare.wav"
+    },
+    {
+      "key": "scream",
+      "arg": null,
+      "suffix": "",
+      "label": "비명",
+      "file": "scream.wav",
+      "duration": 0.576,
+      "peak": 0.05475829169154167,
+      "originalFile": "49_비명_scream.wav"
+    },
+    {
+      "key": "spring",
+      "arg": null,
+      "suffix": "",
+      "label": "트램펄린",
+      "file": "trampoline.wav",
+      "duration": 0.676,
+      "peak": 0.046259764581918716,
+      "originalFile": "50_트램펄린_spring.wav"
+    },
+    {
+      "key": "fan",
+      "arg": null,
+      "suffix": "",
+      "label": "환풍기",
+      "file": "vent_fan.wav",
+      "duration": 1.0759375,
+      "peak": 0.023771094158291817,
+      "originalFile": "51_환풍기_fan.wav"
+    },
+    {
+      "key": "shout",
+      "arg": null,
+      "suffix": "",
+      "label": "외치기",
+      "file": "shout.wav",
+      "duration": 0.5857916666666667,
+      "peak": 0.07270869612693787,
+      "originalFile": "52_외치기_shout.wav"
+    },
+    {
+      "key": "dive",
+      "arg": null,
+      "suffix": "",
+      "label": "다이빙",
+      "file": "dive.wav",
+      "duration": 0.5758958333333334,
+      "peak": 0.007392126601189375,
+      "originalFile": "53_다이빙_dive.wav"
+    },
+    {
+      "key": "throw",
+      "arg": null,
+      "suffix": "",
+      "label": "던지기",
+      "file": "throw.wav",
+      "duration": 0.33575,
+      "peak": 0.010518512688577175,
+      "originalFile": "54_던지기_throw.wav"
+    },
+    {
+      "key": "crash",
+      "arg": null,
+      "suffix": "",
+      "label": "차량_충돌",
+      "file": "vehicle_crash.wav",
+      "duration": 0.4957916666666667,
+      "peak": 0.23469555377960205,
+      "originalFile": "55_차량_충돌_crash.wav"
+    },
+    {
+      "key": "차",
+      "arg": null,
+      "suffix": "",
+      "label": "자동차",
+      "file": "car_hit.wav",
+      "duration": 0.4957916666666667,
+      "peak": 0.23469553887844086,
+      "originalFile": "56_자동차_차.wav"
+    },
+    {
+      "key": "버",
+      "arg": null,
+      "suffix": "",
+      "label": "버스",
+      "file": "bus_hit.wav",
+      "duration": 0.646,
+      "peak": 0.2966254949569702,
+      "originalFile": "57_버스_버.wav"
+    },
+    {
+      "key": "킥",
+      "arg": null,
+      "suffix": "",
+      "label": "킥보드",
+      "file": "scooter_hit.wav",
+      "duration": 0.486,
+      "peak": 0.18708762526512146,
+      "originalFile": "58_킥보드_킥.wav"
+    },
+    {
+      "key": "별",
+      "arg": null,
+      "suffix": "",
+      "label": "경찰차",
+      "file": "police_car_hit.wav",
+      "duration": 0.4957916666666667,
+      "peak": 0.24592991173267365,
+      "originalFile": "59_경찰차_별.wav"
+    },
+    {
+      "key": "룡",
+      "arg": null,
+      "suffix": "",
+      "label": "공룡_충돌",
+      "file": "dinosaur_hit.wav",
+      "duration": 1.186,
+      "peak": 0.1467248946428299,
+      "originalFile": "60_공룡_충돌_룡.wav"
+    },
+    {
+      "key": "roar",
+      "arg": null,
+      "suffix": "",
+      "label": "공룡_포효",
+      "file": "dinosaur_roar.wav",
+      "duration": 1.106,
+      "peak": 0.08016727864742279,
+      "originalFile": "61_공룡_포효_roar.wav"
+    },
+    {
+      "key": "stomp",
+      "arg": null,
+      "suffix": "",
+      "label": "공룡_발소리",
+      "file": "dinosaur_stomp.wav",
+      "duration": 0.396,
+      "peak": 0.018026849254965782,
+      "originalFile": "62_공룡_발소리_stomp.wav"
+    },
+    {
+      "key": "boom",
+      "arg": null,
+      "suffix": "",
+      "label": "폭발",
+      "file": "explosion.wav",
+      "duration": 0.8179791666666667,
+      "peak": 0.09574825316667557,
+      "originalFile": "63_폭발_boom.wav"
+    },
+    {
+      "key": "siren",
+      "arg": null,
+      "suffix": "",
+      "label": "사이렌",
+      "file": "police_siren.wav",
+      "duration": 0.766,
+      "peak": 0.024732325226068497,
+      "originalFile": "64_사이렌_siren.wav"
+    },
+    {
+      "key": "tires",
+      "arg": false,
+      "suffix": "무리",
+      "label": "굴러오는_타이어",
+      "file": "rolling_tires_group.wav",
+      "duration": 1.1333333333333333,
+      "peak": 0.05927782133221626,
+      "originalFile": "65_굴러오는_타이어_무리_tires.wav"
+    },
+    {
+      "key": "tires",
+      "arg": true,
+      "suffix": "대형",
+      "label": "굴러오는_타이어",
+      "file": "rolling_tires_large.wav",
+      "duration": 1.286,
+      "peak": 0.09605013579130173,
+      "originalFile": "66_굴러오는_타이어_대형_tires.wav"
+    },
+    {
+      "key": "cheer",
+      "arg": null,
+      "suffix": "",
+      "label": "인파_환호",
+      "file": "crowd_cheer.wav",
+      "duration": 1.2760625,
+      "peak": 0.03017912246286869,
+      "originalFile": "67_인파_환호_cheer.wav"
+    },
+    {
+      "key": "roof",
+      "arg": null,
+      "suffix": "",
+      "label": "지붕_착지",
+      "file": "roof_land.wav",
+      "duration": 0.376,
+      "peak": 0.04710213094949722,
+      "originalFile": "68_지붕_착지_roof.wav"
+    },
+    {
+      "key": "beep",
+      "arg": null,
+      "suffix": "",
+      "label": "자동차_경적",
+      "file": "car_horn.wav",
+      "duration": 0.326,
+      "peak": 0.012295465916395187,
+      "originalFile": "69_자동차_경적_beep.wav"
+    },
+    {
+      "key": "busHorn",
+      "arg": null,
+      "suffix": "",
+      "label": "버스_경적",
+      "file": "bus_horn.wav",
+      "duration": 0.596,
+      "peak": 0.021401185542345047,
+      "originalFile": "70_버스_경적_busHorn.wav"
+    },
+    {
+      "key": "bell",
+      "arg": null,
+      "suffix": "",
+      "label": "킥보드_벨",
+      "file": "scooter_bell.wav",
+      "duration": 0.4859791666666667,
+      "peak": 0.04178294166922569,
+      "originalFile": "71_킥보드_벨_bell.wav"
+    },
+    {
+      "key": "gong",
+      "arg": null,
+      "suffix": "",
+      "label": "권투_공",
+      "file": "boxing_gong.wav",
+      "duration": 0.9259791666666667,
+      "peak": 0.04977821186184883,
+      "originalFile": "72_권투_공_gong.wav"
+    },
+    {
+      "key": "catjab",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이_잽_예고",
+      "file": "cat_jab_warning.wav",
+      "duration": 0.236,
+      "peak": 0.011187844909727573,
+      "originalFile": "73_고양이_잽_예고_catjab.wav"
+    },
+    {
+      "key": "cathook",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이_훅_예고",
+      "file": "cat_hook_warning.wav",
+      "duration": 0.376,
+      "peak": 0.045025505125522614,
+      "originalFile": "74_고양이_훅_예고_cathook.wav"
+    },
+    {
+      "key": "catupper",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이_어퍼컷_예고",
+      "file": "cat_uppercut_warning.wav",
+      "duration": 0.516,
+      "peak": 0.014271832071244717,
+      "originalFile": "75_고양이_어퍼컷_예고_catupper.wav"
+    },
+    {
+      "key": "cathit",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이_피격",
+      "file": "cat_hit.wav",
+      "duration": 0.406,
+      "peak": 0.06339086592197418,
+      "originalFile": "76_고양이_피격_cathit.wav"
+    },
+    {
+      "key": "catko",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이_KO",
+      "file": "cat_ko.wav",
+      "duration": 1.3259791666666667,
+      "peak": 0.15793344378471375,
+      "originalFile": "77_고양이_KO_catko.wav"
+    },
+    {
+      "key": "catpunch",
+      "arg": null,
+      "suffix": "",
+      "label": "고양이_펀치",
+      "file": "cat_punch.wav",
+      "duration": 0.42460416666666667,
+      "peak": 0.1943276822566986,
+      "originalFile": "78_고양이_펀치_catpunch.wav"
+    },
+    {
+      "key": "gym",
+      "arg": null,
+      "suffix": "",
+      "label": "근육맨_발견",
+      "file": "muscleman_notice.wav",
+      "duration": 0.676,
+      "peak": 0.08732612431049347,
+      "originalFile": "79_근육맨_발견_gym.wav"
+    },
+    {
+      "key": "gymtell",
+      "arg": null,
+      "suffix": "",
+      "label": "근육맨_돌진_예고",
+      "file": "muscleman_charge_warning.wav",
+      "duration": 0.4152708333333333,
+      "peak": 0.018542185425758362,
+      "originalFile": "80_근육맨_돌진_예고_gymtell.wav"
+    },
+    {
+      "key": "gymstep",
+      "arg": null,
+      "suffix": "",
+      "label": "근육맨_발소리",
+      "file": "muscleman_footstep.wav",
+      "duration": 0.296,
+      "peak": 0.024136746302247047,
+      "originalFile": "81_근육맨_발소리_gymstep.wav"
+    },
+    {
+      "key": "gymhuff",
+      "arg": null,
+      "suffix": "",
+      "label": "근육맨_숨소리",
+      "file": "muscleman_breath.wav",
+      "duration": 0.5715416666666666,
+      "peak": 0.009760496206581593,
+      "originalFile": "82_근육맨_숨소리_gymhuff.wav"
+    },
+    {
+      "key": "사",
+      "arg": null,
+      "suffix": "",
+      "label": "화난_사장님",
+      "file": "angry_owner.wav",
+      "duration": 0.556,
+      "peak": 0.042341429740190506,
+      "originalFile": "83_화난_사장님_사.wav"
+    },
+    {
+      "key": "진",
+      "arg": null,
+      "suffix": "",
+      "label": "진상_손님",
+      "file": "rude_customer.wav",
+      "duration": 0.486,
+      "peak": 0.046500399708747864,
+      "originalFile": "84_진상_손님_진.wav"
+    },
+    {
+      "key": "크",
+      "arg": null,
+      "suffix": "",
+      "label": "러닝크루",
+      "file": "running_crew.wav",
+      "duration": 0.49470833333333336,
+      "peak": 0.03715607151389122,
+      "originalFile": "85_러닝크루_크.wav"
+    },
+    {
+      "key": "wind",
+      "label": "바람",
+      "arg": 12,
+      "suffix": "저속",
+      "ambient": true,
+      "file": "wind_slow.wav",
+      "duration": 6,
+      "peak": 0.030717972666025162,
+      "originalFile": "86_바람_저속_wind.wav"
+    },
+    {
+      "key": "wind",
+      "label": "바람",
+      "arg": 28,
+      "suffix": "고속",
+      "ambient": true,
+      "file": "wind_fast.wav",
+      "duration": 6,
+      "peak": 0.10035161674022675,
+      "originalFile": "87_바람_고속_wind.wav"
+    },
+    {
+      "key": "roll",
+      "label": "인라인_주행",
+      "arg": 5,
+      "suffix": "저속",
+      "ambient": true,
+      "file": "inline_roll_slow.wav",
+      "duration": 6,
+      "peak": 0.008613486774265766,
+      "originalFile": "88_인라인_주행_저속_roll.wav"
+    },
+    {
+      "key": "roll",
+      "label": "인라인_주행",
+      "arg": 12,
+      "suffix": "고속",
+      "ambient": true,
+      "file": "inline_roll_fast.wav",
+      "duration": 6,
+      "peak": 0.024812202900648117,
+      "originalFile": "89_인라인_주행_고속_roll.wav"
+    },
+    {
+      "key": "crowd",
+      "label": "인파_웅성임",
+      "arg": 0,
+      "suffix": "",
+      "ambient": true,
+      "file": "crowd_murmur.wav",
+      "duration": 6,
+      "peak": 0.027025531977415085,
+      "originalFile": "90_인파_웅성임_crowd.wav"
+    }
+  ]
+}

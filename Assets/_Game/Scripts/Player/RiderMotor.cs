@@ -141,7 +141,11 @@ namespace DeliveryRider
         public bool IsRecovering => trafficRecoveryActive;
 
         public bool TryTrafficCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
-            => TryContactCrash(impulse, recoverySeconds, source);
+        {
+            if (!TryContactCrash(impulse, recoverySeconds, source)) return false;
+            AudioManager.Instance?.PlaySFX("vehicle_hit");
+            return true;
+        }
 
         // A car that does not stop may hit the rider again while still down; each such hit relaunches
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
@@ -154,6 +158,7 @@ namespace DeliveryRider
             velocity.y *= contactLiftScale;
             ApplyContactCrash(velocity, recoverySeconds);
             Mishap?.Invoke(source);
+            AudioManager.Instance?.PlaySFX("vehicle_hit");
             return true;
         }
 
@@ -399,7 +404,11 @@ namespace DeliveryRider
                 groundedForHazards = false;
                 float lift = jumping ? jumpSpeed : jumpSpeed * Mathf.Sqrt(chickenHopHeightScale);
                 body.linearVelocity = new Vector3(horizontal.x, lift, horizontal.z);
-                if (jumping) Jumped?.Invoke(lift);
+                if (jumping)
+                {
+                    Jumped?.Invoke(lift);
+                    AudioManager.Instance?.PlaySFX("jump");
+                }
             }
             else if (followSlopes && groundedForHazards && TryGround(out var normal))
             {

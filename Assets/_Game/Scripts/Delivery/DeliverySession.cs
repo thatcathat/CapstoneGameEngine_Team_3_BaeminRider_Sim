@@ -325,6 +325,7 @@ namespace DeliveryRider
             }
             Stage = DeliveryStage.Carrying;
             Notify();
+            AudioManager.Instance?.PlaySFX("delivery_start");
             return true;
         }
 

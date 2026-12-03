@@ -44,6 +44,11 @@ namespace DeliveryRider
 
         private void Awake()
         {
+            if (speaker != null)
+            {
+                var audioSettings = Resources.Load<GameAudioSettings>(AudioManager.SettingsResource);
+                if (audioSettings != null) speaker.outputAudioMixerGroup = audioSettings.SfxOutput;
+            }
             if (session == null || session.Player == null || hinge == null || panel == null || panel.transform != hinge)
             {
                 Debug.LogError("Door requires session, hinge and a BoxCollider on the hinge.", this);
