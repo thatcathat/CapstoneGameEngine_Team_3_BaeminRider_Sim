@@ -161,6 +161,8 @@ namespace DeliveryRider
         public void PlaySFX(string id, float delay = 0) => RequestSfx(id, Vector3.zero, false, delay);
         public void PlaySFX3D(string id, Vector3 position, float delay = 0) => RequestSfx(id, position, true, delay);
 
+        private readonly Dictionary<string, float> nextEffectAt = new Dictionary<string, float>();
+
         private void RequestSfx(string id, Vector3 position, bool spatial, float delay)
         {
             if (!initialized) return;
@@ -173,6 +175,7 @@ namespace DeliveryRider
 
         private void Emit(PendingSound request)
         {
+            if (nextEffectAt.TryGetValue(request.Sound.Id, out float next) && Time.unscaledTime < next) return;
             for (int i = 0; i < effects.Length; i++)
             {
                 var source = effects[i];
@@ -189,6 +192,7 @@ namespace DeliveryRider
                 source.volume = sound.Volume * sfxVolume;
                 source.mute = muted;
                 source.Play();
+                nextEffectAt[sound.Id] = Time.unscaledTime + sound.MinimumInterval;
                 return;
             }
             // A full pool drops this request instead of interrupting a playing effect.
@@ -208,6 +212,7 @@ namespace DeliveryRider
 
         public void StopSFX()
         {
+            nextEffectAt.Clear();
             pending.Clear();
             if (effects == null) return;
             foreach (var source in effects) { source.Stop(); source.clip = null; }

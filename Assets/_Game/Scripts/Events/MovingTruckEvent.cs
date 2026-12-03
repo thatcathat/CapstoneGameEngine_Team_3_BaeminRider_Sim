@@ -176,6 +176,7 @@ namespace DeliveryRider
             dropped.Clear();
             goal = null;
             Banner(WarningText, warningSeconds + 2f);
+            AudioManager.Instance?.PlaySFX("truck_warning");
             return true;
         }
 
@@ -266,6 +267,7 @@ namespace DeliveryRider
             var velocity = truck.Velocity * 0.5f + back * dropBackSpeed + Vector3.up * dropUpSpeed + truck.transform.right * Signed() * dropSideSpeed;
             cargo.Launch(velocity, new Vector3(Signed(), Signed(), Signed()) * dropSpin);
             dropped.Add(cargo);
+            AudioManager.Instance?.PlaySFX3D("cargo_throw", cargo.transform.position);
         }
 
         private void DropBed()

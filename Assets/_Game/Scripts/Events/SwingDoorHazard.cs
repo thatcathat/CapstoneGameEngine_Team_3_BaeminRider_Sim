@@ -37,8 +37,6 @@ namespace DeliveryRider
         private int activatedOrder;
         private bool hitThisCycle;
         private HazardSlot slot;
-        private AudioClip warningSound;
-        private AudioClip hitSound;
 
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot) => session = owner;
 
@@ -62,8 +60,6 @@ namespace DeliveryRider
             slot = GetComponent<HazardSlot>();
             initialized = true;
             panel.isTrigger = true; // The visual door cannot pin the player against a wall.
-            warningSound = Tone("Door warning", 660, 0.16f);
-            hitSound = Tone("Door hit", 130, 0.12f);
             SetLamp(false);
         }
 
@@ -90,7 +86,6 @@ namespace DeliveryRider
                         hitThisCycle = false;
                         Enter(Phase.Opening);
                         SetLamp(true);
-                        Play(warningSound);
                     }
                     break;
                 case Phase.Opening:
@@ -143,7 +138,7 @@ namespace DeliveryRider
                 hitThisCycle = true;
                 if (rider.TryHazardCrash(this, push * horizontalImpulse + Vector3.up * upwardImpulse, recoverySeconds))
                 {
-                    Play(hitSound);
+                    AudioManager.Instance?.PlaySFX("door_hit");
                     ContactHit?.Invoke();
                 }
                 break;
@@ -154,28 +149,7 @@ namespace DeliveryRider
         private void SetAngle(float value) => hinge.localRotation = closedRotation * Quaternion.Euler(0, value, 0);
         private void SetLamp(bool on) { if (warningLamp != null) warningLamp.enabled = on; }
         private void ResetPose() { angle = 0; if (initialized && hinge != null) SetAngle(0); SetLamp(false); }
-        private void Play(AudioClip clip) { if (speaker != null && clip != null) speaker.PlayOneShot(clip, 0.3f); }
         private void OnDisable() { ResetPose(); if (speaker != null) speaker.Stop(); }
-        private void OnDestroy()
-        {
-            if (warningSound != null) Destroy(warningSound);
-            if (hitSound != null) Destroy(hitSound);
-        }
-
-        private static AudioClip Tone(string name, float frequency, float seconds)
-        {
-            const int rate = 22050;
-            var samples = new float[Mathf.CeilToInt(rate * seconds)];
-            for (int i = 0; i < samples.Length; i++)
-            {
-                float t = (float)i / rate;
-                float envelope = Mathf.Min(1, t / 0.008f) * (1 - (float)i / samples.Length);
-                samples[i] = Mathf.Sin(t * frequency * Mathf.PI * 2) * envelope * 0.4f;
-            }
-            var clip = AudioClip.Create(name, samples.Length, 1, rate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
 
         private void OnDrawGizmosSelected()
         {

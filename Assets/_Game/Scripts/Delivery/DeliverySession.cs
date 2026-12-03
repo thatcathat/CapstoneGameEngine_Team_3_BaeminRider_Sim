@@ -230,6 +230,7 @@ namespace DeliveryRider
         public bool TryRecoverFood(Transform thief)
         {
             if (!CanMove || !IsChasingFood || recoveryTarget != thief) return false;
+            AudioManager.Instance?.PlaySFX("food_recover");
             recoveryTarget = null;
             awaitingThief = false;
             Stage = DeliveryStage.Carrying;

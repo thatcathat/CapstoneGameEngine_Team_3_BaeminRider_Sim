@@ -65,7 +65,9 @@ namespace DeliveryRider
         public bool ReceivePunch(Vector3 direction)
         {
             if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Wander || phase == Phase.Rest) return false;
-            if (++hits >= 3) ResetCat();
+            hits++;
+            AudioManager.Instance?.PlaySFX3D(hits >= 3 ? "cat_ko" : "cat_hit", transform.position);
+            if (hits >= 3) ResetCat();
             return true;
         }
         private bool Clear(Vector3 direction, float distance)
@@ -137,7 +139,7 @@ namespace DeliveryRider
                 wanderTime -= dt;
                 if (wanderTime <= 0f) { var p = Random.insideUnitCircle * 3f; wanderTarget = home + new Vector3(p.x, 0f, p.y); wanderTime = Random.Range(2f, 4f); }
                 Move(wanderTarget, 1f, false);
-                if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; }
+                if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
                 return;
             }
             if (Flat(transform.position - home).magnitude >= leash) { ResetCat(); return; }
@@ -166,7 +168,7 @@ namespace DeliveryRider
                 if (recoveryGrace > 0f) { phase = SelectFootwork(distance); return; }
                 Move(rider.transform.position + Flat(rider.transform.forward).normalized, rider.Speed * speedMultiplier, true);
                 if (Flat(rider.transform.position - transform.position).magnitude <= attackRange)
-                { phase = Phase.Windup; timer = windup; }
+                { phase = Phase.Windup; timer = windup; AudioManager.Instance?.PlaySFX3D("cat_warning", transform.position); }
             }
             else if (phase == Phase.Windup && timer <= 0f)
             { phase = Phase.Strike; timer = strikeDuration; struck = false; strikeDirection = toward.normalized; }
@@ -175,7 +177,7 @@ namespace DeliveryRider
                 var fist = hand == 0 ? leftHand : rightHand;
                 fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
-                { struck = true; rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f); }
+                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch"); }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
             }
             else if (phase == Phase.Recover)

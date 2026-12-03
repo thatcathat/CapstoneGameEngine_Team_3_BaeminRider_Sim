@@ -57,6 +57,64 @@ namespace DeliveryRider.Editor
             AssetDatabase.SaveAssets();
         }
 
+
+        [MenuItem("Tools/Delivery Rider/Audio/Assign Hazard Sounds")]
+        public static void AssignHazardSounds()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<GameAudioSettings>(SettingsPath);
+            if (settings == null) throw new System.InvalidOperationException("Create audio settings first.");
+            Undo.RecordObject(settings, "Assign hazard sounds");
+            var serialized = new SerializedObject(settings);
+            var effects = serialized.FindProperty("sfx");
+            AssignHazard(effects, "chicken_chase", "chicken_cluck", 1f, 0.5f);
+            AssignHazard(effects, "chicken_attach", "chicken_peck", 1f, 0.15f);
+            AssignHazard(effects, "chicken_bounce", "bounce_soft", 0.7f, 0.2f);
+            AssignHazard(effects, "duck_cross", "duck", 1f, 0.5f);
+            AssignHazard(effects, "duck_hit", "bounce_hard", 1f, 0.15f);
+            AssignHazard(effects, "manhole_burst", "manhole_burst", 1f, 0.15f);
+            AssignHazard(effects, "hydrant_spray", "hydrant_spray", 1f, 0.15f);
+            AssignHazard(effects, "melon_roll", "rolling_tires_group", 0.65f, 0.5f);
+            AssignHazard(effects, "melon_hit", "falling_object_hit", 1f, 0.15f);
+            AssignHazard(effects, "door_hit", "door_hit", 1f, 0.15f);
+            AssignHazard(effects, "tire_roll", "rolling_tires_large", 0.7f, 0.5f);
+            AssignHazard(effects, "tire_hit", "tire_hit", 1f, 0.15f);
+            AssignHazard(effects, "pigeon_swoop", "pigeon", 0.8f, 0.3f);
+            AssignHazard(effects, "food_drop", "food_drop", 1f, 0.15f);
+            AssignHazard(effects, "food_recover", "food_recover", 1f, 0.15f);
+            AssignHazard(effects, "bird_flock", "bird_flock", 1f, 0.5f);
+            AssignHazard(effects, "muscleman_notice", "muscleman_notice", 1f, 0.5f);
+            AssignHazard(effects, "muscleman_step", "muscleman_footstep", 0.35f, 0.2f);
+            AssignHazard(effects, "muscleman_hit", "muscleman_hit", 1f, 0.15f);
+            AssignHazard(effects, "cat_ready", "boxing_gong", 0.7f, 0.5f);
+            AssignHazard(effects, "cat_warning", "cat_jab_warning", 0.8f, 0.15f);
+            AssignHazard(effects, "cat_punch", "cat_punch", 1f, 0.15f);
+            AssignHazard(effects, "cat_hit", "cat_hit", 1f, 0.1f);
+            AssignHazard(effects, "cat_ko", "cat_ko", 1f, 0.2f);
+            AssignHazard(effects, "monkey_jump", "punch_swing", 0.8f, 0.2f);
+            AssignHazard(effects, "monkey_grab", "stun", 0.8f, 0.2f);
+            AssignHazard(effects, "crowd_cheer", "crowd_cheer", 0.8f, 0.5f);
+            AssignHazard(effects, "crowd_ambience", "crowd_murmur", 0.25f, 6f);
+            AssignHazard(effects, "truck_warning", "truck_horn", 1f, 0.5f);
+            AssignHazard(effects, "cargo_throw", "throw", 0.6f, 0.15f);
+            AssignHazard(effects, "cargo_hit", "moving_cargo_hit", 1f, 0.15f);
+            AssignHazard(effects, "bed_hit", "trampoline", 1f, 0.15f);
+            serialized.ApplyModifiedProperties();
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Hazard sounds assigned.");
+        }
+
+        private static void AssignHazard(SerializedProperty entries, string id, string filename, float volume, float interval)
+        {
+            for (int i = 0; i < entries.arraySize; i++)
+                if (entries.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == id)
+                { AssignClip(entries, id, filename); return; } // Preserve later Inspector tuning.
+            AssignClip(entries, id, filename);
+            var entry = entries.GetArrayElementAtIndex(entries.arraySize - 1);
+            entry.FindPropertyRelative("volume").floatValue = volume;
+            entry.FindPropertyRelative("minimumInterval").floatValue = interval;
+        }
+
         private static void AssignClip(SerializedProperty entries, string id, string filename)
         {
             var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/_Game/Sound/SoundEffect/{filename}.wav");

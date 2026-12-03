@@ -80,6 +80,7 @@ namespace DeliveryRider
             if (kind == GroundHazardKind.Melon) { rider.TryHazardSlip(this, transform.forward, slipSeconds); Finish(); return; }
             // No warning: at running speed the rider would be past before a timed burst, so it erupts on touch.
             Enter(Phase.Active);
+            AudioManager.Instance?.PlaySFX3D(kind == GroundHazardKind.Manhole ? "manhole_burst" : "hydrant_spray", transform.position);
             if (warningLamp != null) warningLamp.enabled = true;
             if (effect != null) effect.SetActive(true);
             rider.TryHazardCrash(this, LaunchHorizontal() + transform.up * upwardImpulse, 0.6f);

@@ -89,7 +89,7 @@ namespace DeliveryRider
                 case Phase.Warning:
                     SetLamp(Mathf.Repeat(elapsed, 0.2f) < 0.12f);
                     if (session.IsMapOpen || session.Stage != DeliveryStage.Carrying) { SetLamp(false); Perch(); Enter(Phase.Spent); break; }
-                    if (elapsed >= warningSeconds) { SetLamp(false); swoopFrom = pigeon.transform.position; Enter(Phase.Swoop); }
+                    if (elapsed >= warningSeconds) { SetLamp(false); swoopFrom = pigeon.transform.position; Enter(Phase.Swoop); AudioManager.Instance?.PlaySFX3D("pigeon_swoop", transform.position); }
                     break;
                 case Phase.Swoop:
                     Vector3 head = rider.transform.position + Vector3.up * 0.6f;
@@ -97,6 +97,7 @@ namespace DeliveryRider
                     if (elapsed < swoopSeconds) break;
                     if (session.TryLoseFood(pigeon.transform))
                     {
+                        AudioManager.Instance?.PlaySFX("food_drop");
                         pigeon.Initialize(session, escapeRoute, flySpeed, escapeSeconds);
                         Enter(Phase.Flying);
                     }

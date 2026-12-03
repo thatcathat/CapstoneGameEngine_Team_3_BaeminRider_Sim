@@ -83,7 +83,7 @@ namespace DeliveryRider
                         jumpTarget = ClipJumpTarget(Ground(rider.transform.position + lead));
                         heading = Flat(jumpTarget - jumpStart).normalized;
                         if (heading.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(heading);
-                        elapsed = 0f; phase = Phase.Jumping; Pose(true);
+                        elapsed = 0f; phase = Phase.Jumping; Pose(true); AudioManager.Instance?.PlaySFX3D("monkey_jump", transform.position);
                     }
                     break;
                 case Phase.Jumping:
@@ -100,7 +100,7 @@ namespace DeliveryRider
                         var center = Vector3.Lerp(before, next, (float)i / steps) + Vector3.up * 0.65f;
                         if (riderShape != null && (riderShape.ClosestPoint(center) - center).sqrMagnitude <= contactRadius * contactRadius
                             && rider.TryBeginMonkeyCarry(this, heading, carrySeconds))
-                        { phase = Phase.Carrying; elapsed = turnAt = 0f; Pose(true); return; }
+                        { phase = Phase.Carrying; elapsed = turnAt = 0f; Pose(true); AudioManager.Instance?.PlaySFX("monkey_grab"); return; }
                     }
                     transform.position = next;
                     if (t >= 1f) phase = Phase.Returning;

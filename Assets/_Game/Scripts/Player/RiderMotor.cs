@@ -394,6 +394,7 @@ namespace DeliveryRider
             if (chickenHop)
             {
                 nextChickenHopAt = Time.time + Mathf.Max(0.1f, chickenHopInterval);
+                AudioManager.Instance?.PlaySFX("chicken_bounce");
                 float angle = Random.Range(0f, Mathf.PI * 2f);
                 horizontal = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Speed;
             }

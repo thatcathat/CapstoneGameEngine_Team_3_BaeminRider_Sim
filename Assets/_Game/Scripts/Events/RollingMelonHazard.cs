@@ -86,6 +86,7 @@ namespace DeliveryRider
         private void BeginWave()
         {
             phase = Phase.Rolling;
+            AudioManager.Instance?.PlaySFX3D("melon_roll", transform.position);
             elapsed = 0f;
             float startAngle = Random.Range(0f, 360f);
             for (int i = 0; i < active; i++)
@@ -103,7 +104,7 @@ namespace DeliveryRider
             var away = Vector3.ProjectOnPlane(rider.transform.position - melon.transform.position, Vector3.up);
             if (away.sqrMagnitude < 0.0001f) away = -rider.transform.forward;
             // Each melon is its own source, so the next one can hit again once the 0.35 s hit gap has passed.
-            rider.TryHazardCrash(melon, away.normalized * hitSpeed + Vector3.up * hitLift, tumbleSeconds);
+            if (rider.TryHazardCrash(melon, away.normalized * hitSpeed + Vector3.up * hitLift, tumbleSeconds)) AudioManager.Instance?.PlaySFX("melon_hit");
         }
 
         private void ResetWave()

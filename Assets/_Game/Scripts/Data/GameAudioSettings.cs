@@ -16,6 +16,8 @@ namespace DeliveryRider
             [SerializeField, Range(0.1f, 3)] private float pitch = 1;
             [SerializeField, Min(0.01f)] private float minDistance = 2;
             [SerializeField, Min(0.01f)] private float maxDistance = 35;
+            [SerializeField, Min(0)] private float minimumInterval;
+            public float MinimumInterval => Mathf.Max(0, minimumInterval);
             public string Id => id;
             public AudioClip Clip => clip;
             public float Volume => Mathf.Clamp01(volume);

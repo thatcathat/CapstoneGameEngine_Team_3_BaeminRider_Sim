@@ -26,12 +26,14 @@ MonoBehaviour:
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: Arcade 80s era_SlimeyFox
     clip: {fileID: 8300000, guid: 3b9c8743cb22ce94f84c0db3493224c5, type: 3}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   sfx:
   - id: player_hit
     clip: {fileID: 0}
@@ -39,45 +41,277 @@ MonoBehaviour:
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: delivery_start
     clip: {fileID: 8300000, guid: 6c3f33c8efdfc8043b827e8b96b15c27, type: 3}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: delivery_complete
     clip: {fileID: 0}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: event_door
     clip: {fileID: 0}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: event_cat
     clip: {fileID: 0}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: event_pigeon
     clip: {fileID: 0}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: jump
     clip: {fileID: 8300000, guid: e543d287d029bd14f90df851099cb6d9, type: 3}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
   - id: vehicle_hit
     clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
     volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
+    minimumInterval: 0
+  - id: chicken_chase
+    clip: {fileID: 8300000, guid: c8a2aa4b7c8928240b5f6f96876898f0, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: chicken_attach
+    clip: {fileID: 8300000, guid: a7fd2d8fc18b2b649bf94061848da367, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: chicken_bounce
+    clip: {fileID: 8300000, guid: 761ad3a9909f9904e8d11ca2b92f5e60, type: 3}
+    volume: 0.7
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+  - id: duck_cross
+    clip: {fileID: 8300000, guid: 945a9bad1711da042ab1681aa7a3d713, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: duck_hit
+    clip: {fileID: 8300000, guid: ed8d8c755b20b8f43840e0144f3cdc2b, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: manhole_burst
+    clip: {fileID: 8300000, guid: 4ef1a92cd27c94940914754e88f8f2f0, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: hydrant_spray
+    clip: {fileID: 8300000, guid: 69afc4ad750282740a21c111a71bee12, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: melon_roll
+    clip: {fileID: 8300000, guid: 9538a558101ab7b419f198c0594e1c5d, type: 3}
+    volume: 0.65
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: melon_hit
+    clip: {fileID: 8300000, guid: db127d412dbc510459acc9229dc71316, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: door_hit
+    clip: {fileID: 8300000, guid: b7a348b89196dbc418881e4b1a68fd18, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: tire_roll
+    clip: {fileID: 8300000, guid: 016733af328662d4ebb0fd6fad0667c8, type: 3}
+    volume: 0.7
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: tire_hit
+    clip: {fileID: 8300000, guid: 3f7f4543a95560246ac77ccca929abdd, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: pigeon_swoop
+    clip: {fileID: 8300000, guid: 53d0966d7a482dc4da274ac6db052ad6, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.3
+  - id: food_drop
+    clip: {fileID: 8300000, guid: 804a540afe2edd34cb06e7ad34afd620, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: food_recover
+    clip: {fileID: 8300000, guid: 99e4d2543174b144e930a75dc0967e9c, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: bird_flock
+    clip: {fileID: 8300000, guid: d4f6fa65a885e6640ad29486abb36bf4, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: muscleman_notice
+    clip: {fileID: 8300000, guid: fdbd0d126495a194e807fea71e8a97ba, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: muscleman_step
+    clip: {fileID: 8300000, guid: 1f3958a6bb5e3e24f85fe80e653b4d47, type: 3}
+    volume: 0.35
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+  - id: muscleman_hit
+    clip: {fileID: 8300000, guid: ea8d7dcb1130615448ce353d3501b532, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: cat_ready
+    clip: {fileID: 8300000, guid: bd4ab4d8805c809489dabcba71cc68e4, type: 3}
+    volume: 0.7
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: cat_warning
+    clip: {fileID: 8300000, guid: 1d8ea30d9ddab0646b589458944767da, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: cat_punch
+    clip: {fileID: 8300000, guid: 187acd9c6e3b98d48a71559439e307bc, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: cat_hit
+    clip: {fileID: 8300000, guid: 0579424d757b0e54fa57ad3b0d15c5de, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.1
+  - id: cat_ko
+    clip: {fileID: 8300000, guid: 8a1e3158ac144ec46b831f0b2b9b4b38, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+  - id: monkey_jump
+    clip: {fileID: 8300000, guid: 8f81c9bafb400bc4c973f355990daa12, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+  - id: monkey_grab
+    clip: {fileID: 8300000, guid: 9c3c36c91f9c7f4459fcc67b7176ce8f, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+  - id: crowd_cheer
+    clip: {fileID: 8300000, guid: 5e7a24c77f85f694ba8b8ed0a5316428, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: crowd_ambience
+    clip: {fileID: 8300000, guid: b59d6dcfd259ea44989de0da79e48721, type: 3}
+    volume: 0.25
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 6
+  - id: truck_warning
+    clip: {fileID: 8300000, guid: 06447b3b28abc2e44980b29d87e94b36, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5
+  - id: cargo_throw
+    clip: {fileID: 8300000, guid: d6b456605603e1f4ea5deb23fe33583e, type: 3}
+    volume: 0.6
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: cargo_hit
+    clip: {fileID: 8300000, guid: 0b1a5879032808a40b2c2d2a94590bbf, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: bed_hit
+    clip: {fileID: 8300000, guid: c3180265751aab3409fecab92bff481f, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15

@@ -141,6 +141,7 @@ namespace DeliveryRider
             head = 0f;
             contactConsumed = false;
             phase = Phase.Crossing;
+            AudioManager.Instance?.PlaySFX3D("duck_cross", transform.position);
         }
 
         private bool FindEntrance()
@@ -233,6 +234,7 @@ namespace DeliveryRider
                 var push = Vector3.ProjectOnPlane(offset, Vector3.up).normalized;
                 if (push.sqrMagnitude < 0.01f) push = -transform.forward;
                 contactConsumed = rider.TryHazardCrash(this, push * bounceImpulse + Vector3.up * bounceLift, recoverySeconds, allowJumpRecontact: true);
+                if (contactConsumed) AudioManager.Instance?.PlaySFX("duck_hit");
             }
             if (!anyContact) contactConsumed = false;
             if (head - (birds.Length - 1) * spacing > length) Finish();

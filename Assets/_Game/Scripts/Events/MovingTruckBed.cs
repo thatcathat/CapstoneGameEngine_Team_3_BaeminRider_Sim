@@ -159,7 +159,7 @@ namespace DeliveryRider
             var target = collision.collider.GetComponentInParent<RiderMotor>();
             if (target == null) return;
             var away = Vector3.ProjectOnPlane(target.transform.position - body.position, Vector3.up).normalized;
-            target.TryHazardCrash(this, (heading + away).normalized * knock + Vector3.up * lift, recovery);
+            if (target.TryHazardCrash(this, (heading + away).normalized * knock + Vector3.up * lift, recovery)) AudioManager.Instance?.PlaySFX("bed_hit");
         }
     }
 }

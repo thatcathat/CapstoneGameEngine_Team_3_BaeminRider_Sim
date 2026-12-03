@@ -179,7 +179,7 @@ namespace DeliveryRider
             {
                 hitThisCycle = true;
                 Vector3 push = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-                rider.TryHazardCrash(this, push * impulse + Vector3.up * upwardImpulse, recoverySeconds);
+                if (rider.TryHazardCrash(this, push * impulse + Vector3.up * upwardImpulse, recoverySeconds)) AudioManager.Instance?.PlaySFX("tire_hit");
             }
             return obstruction <= distance;
         }
@@ -190,7 +190,7 @@ namespace DeliveryRider
             Vector3 half = approachSize * 0.5f;
             return Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
         }
-        private void Enter(Phase value) { phase = value; elapsed = 0; }
+        private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Rolling) AudioManager.Instance?.PlaySFX3D("tire_roll", transform.position); }
         private void SetLamp(bool on) { if (warningLamp != null) warningLamp.enabled = on; }
         private void ResetWheel() { spin = 0; wheel.localPosition = localPath[0]; wheel.localRotation = initialRotation; wheel.gameObject.SetActive(true); }
         private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); SetLamp(false); wheel.gameObject.SetActive(false); }

@@ -106,6 +106,7 @@ namespace DeliveryRider
                         elapsed = 0f;
                         for (int i = 0; i < birds.Length; i++) turnAt[i] = 0f;
                         phase = Phase.Chasing;
+                        AudioManager.Instance?.PlaySFX3D("chicken_chase", transform.position);
                     }
                     break;
                 case Phase.Chasing:
@@ -175,7 +176,7 @@ namespace DeliveryRider
                 float t = flatStep.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(feet - before, flatStep) / flatStep.sqrMagnitude) : 0f;
                 if (Near(Vector3.Lerp(before, position, t), contactRadius) && !rider.IsRecovering)
                 {
-                    if (rider.TryAttachChicken(this, attachmentSeconds, extraAttachmentSeconds)) { attached[i] = true; hasAttachedBirds = true; }
+                    if (rider.TryAttachChicken(this, attachmentSeconds, extraAttachmentSeconds)) { attached[i] = true; hasAttachedBirds = true; AudioManager.Instance?.PlaySFX("chicken_attach"); }
                 }
             }
         }

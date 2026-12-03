@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // One gathering per placed location each day. Fans remain and keep cheering after they arrive.
+    // Each gathering lasts ten gameplay seconds and rearms after the rider leaves.
     public sealed class CelebrityCrowdHazard : MonoBehaviour, IPlacedHazard
     {
         public const float FanDistance = 2f;
@@ -24,6 +24,11 @@ namespace DeliveryRider
         private float centerAlong, retryAt;
         private Transform celebrity;
         private bool appeared;
+        private bool waitingForExit;
+        private float activeSeconds;
+        private const float GatheringDuration = 10f;
+        [SerializeField, Min(6f)] private float ambienceInterval = 8f;
+        private float nextAmbienceAt;
         private readonly List<TrafficPedestrian> actors = new List<TrafficPedestrian>();
         private readonly List<Vector3> spawnPoints = new List<Vector3>();
 
@@ -42,6 +47,11 @@ namespace DeliveryRider
             slot = GetComponent<HazardSlot>();
             if (session == null || network == null || network.Prefab == null ||
                 !FindCenter(network, transform.position, out centerPath, out centerAlong)) { enabled = false; return; }
+            SpawnWaitingFans();
+        }
+
+        private void SpawnWaitingFans()
+        {
             for (int i = 0; i < waitingFans; i++)
                 SpawnFan(centerPath, centerAlong, WaitingSpot(transform.position, transform.rotation, i), true, i);
             Physics.SyncTransforms();
@@ -56,6 +66,36 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (session == null || network == null || session.IsPaused) return;
+            if (appeared)
+            {
+                activeSeconds += Time.deltaTime;
+                if (activeSeconds >= GatheringDuration)
+                {
+                    ClearActors();
+                    appeared = false;
+                    activeSeconds = 0f;
+                    retryAt = 0f;
+                    nextAmbienceAt = 0f;
+                    spawnPoints.Clear();
+                    waitingForExit = true;
+                    return;
+                }
+            }
+            if (waitingForExit)
+            {
+                var exitOffset = session.Player.position - transform.position;
+                if (Mathf.Abs(exitOffset.y) <= 4f &&
+                    Vector3.ProjectOnPlane(exitOffset, Vector3.up).sqrMagnitude <= triggerRadius * triggerRadius) return;
+                waitingForExit = false;
+                SpawnWaitingFans();
+            }
+            if (appeared && session != null && !session.IsPaused && !session.IsSettled && !session.IsMapOpen
+                && Time.time >= nextAmbienceAt && Vector3.Distance(session.Player.position, transform.position) < 15f)
+            {
+                nextAmbienceAt = Time.time + ambienceInterval;
+                AudioManager.Instance?.PlaySFX3D("crowd_ambience", transform.position);
+            }
             if (appeared || network == null || !enabled || Time.time < retryAt || session.IsPaused || session.IsSettled || session.IsMapOpen
                 || slot != null && !slot.StrikeAllowed) return;
             var offset = session.Player.position - transform.position;
@@ -64,6 +104,7 @@ namespace DeliveryRider
             Physics.SyncTransforms();
             if (!FindSpawnPoints()) { retryAt = Time.time + 1f; return; }
             appeared = true;
+            activeSeconds = 0f;
             var star = SpawnActor(centerPath, centerAlong, transform.position, false, celebrityCoat, 1f, 1f, 100);
             star.name = "Celebrity";
             celebrity = star.transform;
@@ -75,6 +116,8 @@ namespace DeliveryRider
             }
             Physics.SyncTransforms();
             Appeared?.Invoke();
+            nextAmbienceAt = Time.time + 2f;
+            AudioManager.Instance?.PlaySFX3D("crowd_cheer", transform.position);
         }
 
         private TrafficPedestrian SpawnFan(int route, float along, Vector3 spot, bool waiting, int index)
@@ -169,10 +212,13 @@ namespace DeliveryRider
             return route >= 0;
         }
 
-        private void OnDisable()
+        private void OnDisable() => ClearActors();
+
+        private void ClearActors()
         {
             foreach (var actor in actors) if (actor != null) { actor.gameObject.SetActive(false); Destroy(actor.gameObject); }
             actors.Clear();
+            celebrity = null;
         }
     }
 }

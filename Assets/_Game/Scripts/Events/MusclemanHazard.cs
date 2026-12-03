@@ -207,8 +207,12 @@ namespace DeliveryRider
             runner.SetPositionAndRotation(feet, Quaternion.LookRotation(forward));
             runner.gameObject.SetActive(true);
             phase = Phase.Running;
+            AudioManager.Instance?.PlaySFX3D("muscleman_notice", runner.position);
             return true;
         }
+
+        [SerializeField, Min(0.1f)] private float footstepSeconds = 0.35f;
+        private float nextFootstepAt;
 
         private void Advance()
         {
@@ -238,6 +242,11 @@ namespace DeliveryRider
             sidewalks.Sample(path, distance, out var feet, out var forward);
             runner.SetPositionAndRotation(feet, Quaternion.LookRotation(forward));
             ShoveAlong(before, feet, forward);
+            if (Time.time >= nextFootstepAt && (feet - before).sqrMagnitude > 0.0001f && Vector3.Distance(feet, rider.transform.position) < 20f)
+            {
+                nextFootstepAt = Time.time + footstepSeconds;
+                AudioManager.Instance?.PlaySFX3D("muscleman_step", feet);
+            }
         }
 
         private void ShoveAlong(Vector3 from, Vector3 to, Vector3 forward)
@@ -266,7 +275,7 @@ namespace DeliveryRider
             if (player != null)
             {
                 var carried = Vector3.ProjectOnPlane(player.Velocity, Vector3.up) * shoveRiderShare;
-                player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds);
+                if (player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds)) AudioManager.Instance?.PlaySFX("muscleman_hit");
             }
             else if (body.TryGetComponent<TrafficPedestrian>(out var pedestrian)) pedestrian.TryHazardKnock(sideways + Vector3.up * pedestrianLift);
         }

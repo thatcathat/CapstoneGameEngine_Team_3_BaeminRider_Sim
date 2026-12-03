@@ -84,7 +84,7 @@ namespace DeliveryRider
             // Consume this encounter even when another flock already obscures the screen: no duration stacking.
             contactConsumed = true;
             nextContactAt = Time.time + contactCooldown;
-            session.TryObscureWithPigeons(obscureSeconds);
+            if (session.TryObscureWithPigeons(obscureSeconds)) AudioManager.Instance?.PlaySFX("bird_flock");
         }
     }
 }

@@ -76,7 +76,7 @@ namespace DeliveryRider
             var rider = other.GetComponentInParent<RiderMotor>();
             if (rider != null)
             {
-                rider.TryHazardCrash(this, push * knock + Vector3.up * lift, recovery);
+                if (rider.TryHazardCrash(this, push * knock + Vector3.up * lift, recovery)) AudioManager.Instance?.PlaySFX("cargo_hit");
                 return;
             }
             var person = other.GetComponentInParent<TrafficPedestrian>();
