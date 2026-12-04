@@ -12,7 +12,7 @@ namespace DeliveryRider
             if (run != null)
             {
                 long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
-                statusLeft.text = $"보유 {cash:N0}원";
+                statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
                 statusRight.text = $"빚 {run.Debt:N0}원";
             }
             headerRight.text = $"오늘 {session.Cash:N0}원 · {session.CompletedCount}건";
@@ -30,7 +30,7 @@ namespace DeliveryRider
                     : session.DayPhase == WorkDayPhase.Overtime ? "영업 종료"
                     : session.CanOpenCall ? "새 콜 대기 중" : "콜 없음";
                 subtitle.text = session.CanOpenCall ? "Tab 을 눌러 콜 확인" : "";
-                // No order, no chip: the time left in the day is the pocket watch's, and only abstractly.
+                // No order, no chip: the time left in the day is the sundial's, and only abstractly.
                 timerChip.gameObject.SetActive(false);
                 return;
             }
@@ -54,6 +54,10 @@ namespace DeliveryRider
                 Timer(Clock(left), left <= 20d ? Orange : Mint, Ink);
             }
         }
+
+        // The pause receipt's name for the time of day, from the share of the working day gone.
+        internal static string PhaseName(float share, bool started)
+            => !started ? "출발 전" : share < 0.25f ? "아침" : share < 0.5f ? "점심" : share < 0.75f ? "오후" : share < 1f ? "저녁" : "영업 종료";
 
         // Degrees from the camera's flat forward to the target, positive to the right.
         private float TargetBearing(Vector3 target)

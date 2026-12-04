@@ -1,0 +1,139 @@
+/* The top of the game screen (user decision 2026-12-04): the compass bar in the middle and the hanging sundial at
+   the top left. Stage pixels, like stage.css. */
+
+.compass {
+  left: 50%;
+  top: 18px;
+  width: 720px;
+  height: 52px;
+  transform: translateX(-50%);
+  transition: opacity 0.25s;
+}
+.compass.is-hidden { opacity: 0; }
+
+/* Dark and see-through so it hides little of the sky; it fades out at both ends. */
+.compass-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgb(14 18 22 / 52%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 90px, #000 630px, transparent 720px);
+  mask-image: linear-gradient(90deg, transparent 0, #000 90px, #000 630px, transparent 720px);
+}
+
+.compass-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2880px;
+  height: 100%;
+  will-change: transform;
+}
+
+.compass-tick {
+  position: absolute;
+  left: var(--at);
+  bottom: 12px;
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 45%);
+  transform: translateX(-50%);
+}
+.compass-tick.is-mid { height: 18px; bottom: 9px; background: rgb(255 255 255 / 70%); }
+
+.compass-letter {
+  position: absolute;
+  left: var(--at);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+}
+/* zoom goes on the text, not the placed box: zoom would scale its left and top too. */
+.compass-letter > * { color: inherit; zoom: 1.6; }
+.compass-letter.is-north { color: #ff7a6b; }
+
+/* Where the camera looks: a small notch at the top middle. */
+.compass-center {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 10px solid #fff;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 50%));
+}
+
+.compass-markers { position: absolute; inset: 0; pointer-events: none; }
+
+/* Moved by the frame loop (translateX); the dot is centred on that x. */
+.compass-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 100%;
+  align-items: center;
+  will-change: transform;
+}
+.compass-pin { height: 100%; }
+.compass-dot {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--marker);
+  color: #fff;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 92%), 0 2px 6px rgb(0 0 0 / 40%);
+  zoom: 1;
+}
+.compass-dot svg { width: 20px; height: 20px; }
+
+/* Out of the strip's sight: a chevron on the side it lies, the dot a little faded. */
+/* The Icon puts its class on the svg itself; .compass-pin in front outranks the Icon's own size. */
+.compass-pin .compass-chevron {
+  display: none;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  color: #fff;
+  stroke-width: 3;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 60%));
+}
+.compass-marker[data-edge='left'] .compass-chevron.is-left,
+.compass-marker[data-edge='right'] .compass-chevron.is-right { display: block; }
+/* The shown chevron widens the pin by its 26 px and pushes the dot 13 px inward; pull it back so the dot stays on
+   the strip's end and the chevron sits outside it. */
+.compass-marker[data-edge='left'] .compass-pin { transform: translateX(-13px); }
+.compass-marker[data-edge='right'] .compass-pin { transform: translateX(13px); }
+.compass-marker[data-edge='left'] .compass-dot,
+.compass-marker[data-edge='right'] .compass-dot { opacity: 0.8; }
+
+/* Hangs under the strip, in the marker's colour. */
+.compass-label {
+  position: absolute;
+  top: 58px;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--marker);
+  color: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+.compass-label > * { color: inherit; zoom: 1.5; }
+
+/* The day dial hanging from the top edge, at the top left (as the old Unity sundial, moved from the middle). */
+.sundial-hanging {
+  left: 36px;
+  top: 0;
+  width: 260px;
+  height: 112px;
+}
+.sundial-hanging canvas { display: block; width: 260px; height: 112px; }

@@ -12468,7 +12468,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &110680207
 RectTransform:
   m_ObjectHideFlags: 0
@@ -12487,11 +12487,11 @@ RectTransform:
   - {fileID: 28940860}
   m_Father: {fileID: 1881883246}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 260, y: 160}
-  m_Pivot: {x: 0.5, y: 1}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 36, y: 0}
+  m_SizeDelta: {x: 260, y: 112}
+  m_Pivot: {x: 0, y: 1}
 --- !u!114 &110680208
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -26537,7 +26537,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &204431663
 RectTransform:
   m_ObjectHideFlags: 0
@@ -53105,6 +53105,7 @@ MonoBehaviour:
   minimumBounceSpeed: 5
   maximumFloorBounces: 4
   airGravityScale: 2.24
+  contactLiftScale: 2.24
   contactInterval: 0.12
   rollDeceleration: 8
   getUpSpeed: 1.5
@@ -138787,9 +138788,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderPhone
   dayEndWarningSeconds: 60
-  arrowBubbleSize: 112
-  arrowShare: 0.62
-  arrowTailLean: 30
   bubbleScale: 0.7
   bubbleRadius: 120
   bubbleGap: 10
@@ -138804,7 +138802,6 @@ MonoBehaviour:
   openPosition: {x: -330, y: 540}
   openTilt: {x: 0, y: 6, z: 0}
   rightHand: {x: 0.62, y: 0, z: 0.08}
-  leftHand: {x: -0.62, y: 0, z: 0.08}
   heldSize: 2
   heldTilt: {x: 45, y: 0, z: 0}
   handScale: 0.03
@@ -138854,18 +138851,6 @@ MonoBehaviour:
   noteSideTop: 42
   lateWarningSeconds: 10
   orderViewMotion: 0.35
-  showWatch: 1
-  watchRestPosition: {x: 330, y: -10}
-  watchRestTilt: {x: 15, y: -45, z: 0}
-  watchOpenPosition: {x: 330, y: 250}
-  watchOpenTilt: {x: 0, y: -6, z: 0}
-  watchOpenScale: 1.3
-  watchStiffness: 100
-  watchDamping: 15
-  watchKickShare: 0.85
-  chainStiffness: 40
-  chainDamping: 4
-  overtimeTurn: 0.12
   session: {fileID: 421427440}
   rider: {fileID: 424159419}
   font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
@@ -173886,7 +173871,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1359457657
 RectTransform:
   m_ObjectHideFlags: 0
@@ -200827,6 +200812,57 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1604262236}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1606198263
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1606198265}
+  - component: {fileID: 1606198264}
+  m_Layer: 0
+  m_Name: CompassBar
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1606198264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606198263}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0df3c0b250e81b64c88bd2c9a4ddb798, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.CompassBar
+  session: {fileID: 421427440}
+  truckEvent: {fileID: 71178951}
+  font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
+  rounded: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
+  top: 18
+  edge: 44
+  fade: 90
+--- !u!4 &1606198265
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606198263}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!23 &1606620934 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 2078150974764198734, guid: 4864e17bb348b42469ee958c8e0542c6, type: 3}
@@ -227359,7 +227395,6 @@ MonoBehaviour:
   beacon: {fileID: 1505993699}
   ring: {fileID: 1505993698}
   beaconLabel: {fileID: 1427522735}
-  truckEvent: {fileID: 71178951}
   ringDistance: 20
 --- !u!114 &1881883248
 MonoBehaviour:
@@ -257225,3 +257260,4 @@ SceneRoots:
   - {fileID: 105590156}
   - {fileID: 1041187187}
   - {fileID: 1705464163}
+  - {fileID: 1606198265}

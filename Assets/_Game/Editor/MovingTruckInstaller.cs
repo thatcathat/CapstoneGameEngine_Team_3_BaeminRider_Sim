@@ -189,7 +189,8 @@ namespace DeliveryRider.Editor
             data.FindProperty("card").objectReferenceValue = card;
             data.ApplyModifiedPropertiesWithoutUndo();
 
-            var guide = UnityEngine.Object.FindFirstObjectByType<DestinationGuide>(FindObjectsInactive.Include);
+            // The compass bar marks the truck while the event runs (Apply Rider Phone adds the bar and links it too).
+            var guide = UnityEngine.Object.FindFirstObjectByType<CompassBar>(FindObjectsInactive.Include);
             if (guide != null)
             {
                 var guideData = new SerializedObject(guide);
@@ -203,7 +204,7 @@ namespace DeliveryRider.Editor
                 toolData.FindProperty("truckEvent").objectReferenceValue = host;
                 toolData.ApplyModifiedPropertiesWithoutUndo();
             }
-            report.AppendLine($"{scene.name}: event wired, lanes {traffic.PathCount}, font {(font != null ? font.name : "none")}, card {(card != null ? card.name : "none")}, dev tools {(tools != null ? "linked" : "missing")}, guide {(guide != null ? "linked" : "missing")}");
+            report.AppendLine($"{scene.name}: event wired, lanes {traffic.PathCount}, font {(font != null ? font.name : "none")}, card {(card != null ? card.name : "none")}, dev tools {(tools != null ? "linked" : "missing")}, compass {(guide != null ? "linked" : "missing")}");
         }
 
         private static GameObject Root(Scene preview, string name)

@@ -71,9 +71,6 @@ namespace DeliveryRider
             System.Array.Clear(poseVelocity, 0, 5);
             System.Array.Clear(card, 0, 5);
             System.Array.Clear(cardVelocity, 0, 5);
-            System.Array.Clear(watchPose, 0, 5);
-            System.Array.Clear(watchVelocity, 0, 5);
-            chainAngle = chainVelocity = 0f;
             lastYaw = worldCamera != null ? worldCamera.transform.eulerAngles.y : 0f;
             lastPitch = worldCamera != null ? Mathf.DeltaAngle(0f, worldCamera.transform.eulerAngles.x) : restPitch;
         }
@@ -88,8 +85,6 @@ namespace DeliveryRider
         {
             poseVelocity[1] -= jumpKick * KickScale;
             poseVelocity[2] += jumpTilt * KickScale;
-            KickWatch(1, -jumpKick * KickScale);
-            KickWatch(2, jumpTilt * KickScale);
         }
 
         private void OnReactionChanged(RiderReactionState state)
@@ -104,12 +99,6 @@ namespace DeliveryRider
             poseVelocity[2] += crashSpin * 0.6f * share;
             poseVelocity[3] += side * crashSpin * 0.55f * share;
             poseVelocity[4] -= side * crashSpin * share;
-            // The other hand is thrown the other way.
-            KickWatch(0, -side * crashKick * share);
-            KickWatch(1, -crashKick * 0.72f * share);
-            KickWatch(2, crashSpin * 0.6f * share);
-            KickWatch(3, -side * crashSpin * 0.55f * share);
-            KickWatch(4, side * crashSpin * share);
             shakeUntil = Time.unscaledTime + crashShakeSeconds;
         }
 
@@ -119,8 +108,6 @@ namespace DeliveryRider
             float share = Mathf.Clamp01(strength / 12f) * KickScale;
             poseVelocity[0] += (Random.value - 0.5f) * crashKick * 0.4f * share;
             poseVelocity[4] += (Random.value - 0.5f) * crashSpin * 0.4f * share;
-            KickWatch(0, (Random.value - 0.5f) * crashKick * 0.4f * share);
-            KickWatch(4, (Random.value - 0.5f) * crashSpin * 0.4f * share);
         }
 
         private void Move(float dt)
@@ -154,9 +141,6 @@ namespace DeliveryRider
                     poseVelocity[1] -= landKick * strength;
                     poseVelocity[2] -= landTilt * strength;
                     poseVelocity[4] += (Random.value - 0.5f) * landTilt * 0.4f * strength;
-                    KickWatch(1, -landKick * strength);
-                    KickWatch(2, -landTilt * strength);
-                    KickWatch(4, (Random.value - 0.5f) * landTilt * 0.4f * strength);
                 }
                 airTime = 0f;
                 fallSpeed = 0f;
@@ -222,8 +206,6 @@ namespace DeliveryRider
             noteLayer.rotation = Quaternion.SlerpUnclamped(canvasArea.rotation, phone.rotation * lag, outAmount);
             noteLayer.localScale = Vector3.one * Mathf.LerpUnclamped(1f, scale, outAmount);
             LayoutNotes(held, dt, head, PhoneHandFromCentre());
-            RefreshWatch(held);
-            MoveWatch(dt, sway, nod, hold, stride, Mathf.Clamp(rising, -8f, 8f), hidden, shake, held);
             ShowHeld(dt);
         }
 

@@ -89,19 +89,18 @@ namespace DeliveryRider
             BuildOrder();
             BuildMap();
             BuildNote();
-            BuildWatch(canvasRect);
         }
 
-        // Money: cash on the left, debt on the right (the wallet card's job). The day and the time of day are the pocket
-        // watch's (user decision 2026-11-30: the working time is shown only abstractly).
+        // The day and cash on the left, debt on the right (the wallet card's job; the day moved here from the pocket
+        // watch, user decision 2026-12-04). The time of day is the sundial's, and only abstractly (2026-11-30).
         private void BuildStatusBar()
         {
             var bar = Rect("StatusBar", screenRoot);
             Band(bar, 0f, 54f);
             statusLeft = Label("Day", bar, 17f, Ink, true, TextAlignmentOptions.MidlineLeft);
-            Place(statusLeft.rectTransform, new Vector2(0f, 0f), new Vector2(0.55f, 1f), new Vector2(30f, 0f), Vector2.zero);
+            Place(statusLeft.rectTransform, new Vector2(0f, 0f), new Vector2(0.64f, 1f), new Vector2(30f, 0f), Vector2.zero);
             statusRight = Label("Money", bar, 17f, Ink, true, TextAlignmentOptions.MidlineRight);
-            Place(statusRight.rectTransform, new Vector2(0.45f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-30f, 0f));
+            Place(statusRight.rectTransform, new Vector2(0.64f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-30f, 0f));
         }
 
         // The arrow to the target, from and to, the distance, and the time limit: the objective card's job.
@@ -161,7 +160,6 @@ namespace DeliveryRider
             noteStack.Clear();
             noteFading.Clear();
             for (int i = 0; i < 4; i++) notePool.Add(BuildNoteCard(i));
-            arrowNote = BuildArrowNote();
         }
 
         private NoteCard BuildNoteCard(int index)

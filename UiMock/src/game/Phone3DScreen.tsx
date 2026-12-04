@@ -2,14 +2,15 @@
 // to the shop or the customer, where from and to, the time limit) shows at the bottom right; Tab raises it whole.
 // Springs make it lag behind camera turns, dip on a jump, thump on landing and shake on a crash. Notifications are
 // flat cards riding on the phone, so they tilt and bounce with it; raised, they sit beside its left edge. The phone
-// is the whole HUD: no objective or wallet cards (user decision, 2026-11-29). The left hand holds a pocket watch
-// instead of the sundial (2026-11-30 idea): same springs, bottom-left corner, Tab lifts it in place.
+// is the whole HUD: no objective or wallet cards (user decision, 2026-11-29). At the top: the compass bar in the
+// middle (CompassBar.tsx) and the hanging sundial at the left (HangingSundial.tsx), which replaced the arrow bubble
+// by the rider and the pocket watch (user decision 2026-12-04); the day number is in the phone's status bar.
 // Esc pauses: the game dims and a mid-day receipt slides up, with settings on its back (PauseReceipt.tsx).
 // Simulated input: drag or Left/Right turns the camera, W walks, Space jumps, C crashes, F picks up, G delivers,
-// T moves the day on, Esc pauses.
+// T moves the day on, K runs the moving-truck event, P drops the phone (preview), Esc pauses.
 
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from 'react';
-import {AlertTriangle, Bell, Bike, CircleCheck, Clock, HandCoins, Navigation, PackageCheck} from 'lucide-react';
+import {AlertTriangle, BedDouble, Bell, Bike, CircleCheck, Clock, HandCoins, House, Navigation, PackageCheck, Store, Truck} from 'lucide-react';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {Icon} from '@astryxdesign/core/Icon';
@@ -17,13 +18,14 @@ import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {Token} from '@astryxdesign/core/Token';
 import {day, lateReward, offers, reward, rider, timeLimit, won, zoneNames, type Spot} from '../data';
-import {Body, Spring, clamp, type Pose} from './motion';
+import {Body, clamp, type Pose} from './motion';
+import CompassBar, {type CompassMarker} from './CompassBar';
+import HangingSundial from './HangingSundial';
 import PauseReceipt, {type Delivery, type Settings} from './PauseReceipt';
-import PocketWatch, {phaseName} from './PocketWatch';
+import {phaseName} from './PocketWatch';
 import RiderPhone from './RiderPhone';
 import './stage.css';
 import './phone3d.css';
-import './watch3d.css';
 
 type Phase = 'ringing' | 'toShop' | 'toDoor';
 type Tone = 'call' | 'ok' | 'warn' | 'money';
@@ -39,13 +41,13 @@ const START_YAW = 90;
 const TURN_SPEED = 110, WALK_SPEED = 7, JUMP_SECONDS = 0.65, CRASH_SECONDS = 0.6;
 const PIXELS_PER_DEGREE = 22, PICTURE_WIDTH = 1920 * (1220 / 1080);
 const NOTE_SECONDS = 3.5;
-// The watch mirrors the phone in the left hand. Down, only its top (the sky window) shows; up, it rises in place and
-// grows, staying in the left third so it never meets the notices beside the raised phone.
-const WATCH_CLOSED: Pose = {x: 0, y: 1080 - 150, rx: -6, ry: 14, rz: -13, s: 1};
-const WATCH_OPEN: Pose = {x: 40, y: 690, rx: 2, ry: 8, rz: -4, s: 1.3};
+// Compass marker colours: the ground ring's, a shade deeper (shop amber, customer teal), and the truck's red orange.
+const TO_SHOP = '#f0a014', TO_CUSTOMER = '#14b4a0', TRUCK = '#e2573b';
+// The moving truck in the mock: it drives east at this speed until its bed falls off (K again).
+const TRUCK_SPEED = 5;
 // One working day in the mock, seconds; past 1 is the evening after closing, then the next day starts.
 const DAY_SECONDS = 150, OVERTIME = 0.12;
-// Paused, the phone and the watch drop out of view, as in the game.
+// Paused, the phone drops out of view, as in the game.
 const PAUSE_DROP = 460;
 // Today so far in the mock, before any delivery made on screen.
 const EARLIER: Delivery[] = [
@@ -88,8 +90,6 @@ export default function Phone3DScreen() {
   const worldRef = useRef<HTMLElement>(null);
   const phoneRef = useRef<HTMLElement>(null);
   const noteRef = useRef<HTMLElement>(null);
-  const watchRef = useRef<HTMLElement>(null);
-  const chainRef = useRef<HTMLElement>(null);
   const [workday, setWorkday] = useState({t: 0, number: day.number});
   const [scale, setScale] = useState(0.5);
   const [phase, setPhase] = useState<Phase>('ringing');
@@ -105,17 +105,18 @@ export default function Phone3DScreen() {
   const [isConfirmingQuit, setIsConfirmingQuit] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [deliveries, setDeliveries] = useState<Delivery[]>(EARLIER);
+  // The moving-truck event: off, the truck driving, or the bed fallen off (its owner waits there).
+  const [truckStage, setTruckStage] = useState<'off' | 'truck' | 'owner'>('off');
+  const [isPhoneDropped, setIsPhoneDropped] = useState(false);
 
   // Everything the frame loop reads or writes, outside React so a frame never re-renders the page.
   const sim = useRef({
     yaw: START_YAW, yawVelocity: 0, dragDegrees: 0, x: rider.x, z: rider.z, walkTime: 0,
     jumpTime: -1, crashTime: -1, isOpen: false, isNoteShown: false, noteTone: 'call' as Tone, keys: new Set<string>(),
     dayT: 0, dayNumber: day.number, isPaused: false, sensitivity: 1, shake: 1,
+    truckStage: 'off' as 'off' | 'truck' | 'owner', truck: {x: 0, z: 0},
   });
   const phone = useRef(new Body(CLOSED_POSE, 120, 13));
-  // A little softer than the phone, so the two hands do not move in lockstep.
-  const watch = useRef(new Body(WATCH_CLOSED, 100, 12));
-  const chain = useRef(new Spring(0, 40, 4));
   // y is the card's drop toward the phone: 0 floating in place, 70 sunk into the phone's top edge.
   const card = useRef(new Body({x: 0, y: 70, rx: 0, ry: 0, rz: 0, s: 0}, 90, 10));
   const noteTimer = useRef<number>(0);
@@ -197,8 +198,6 @@ export default function Phone3DScreen() {
     s.jumpTime = 0;
     phone.current.kick('y', 260 * s.shake);
     phone.current.kick('rx', 40 * s.shake);
-    watch.current.kick('y', 220 * s.shake);
-    watch.current.kick('rx', 34 * s.shake);
   }, []);
 
   // Esc: everything stops, the receipt slides up; Esc again goes back a page, then back to the game.
@@ -232,6 +231,18 @@ export default function Phone3DScreen() {
 
   const passTime = useCallback(() => { sim.current.dayT = Math.min(1 + OVERTIME - 0.01, sim.current.dayT + 0.125); }, []);
 
+  // K: the truck turns up 60 m off to the north-east and drives east; K again drops its bed where it is; K once more
+  // ends the event.
+  const runTruck = useCallback(() => {
+    const s = sim.current;
+    const next = s.truckStage === 'off' ? 'truck' : s.truckStage === 'truck' ? 'owner' : 'off';
+    if (next === 'truck') s.truck = {x: s.x + 40, z: s.z + 45};
+    s.truckStage = next;
+    setTruckStage(next);
+  }, []);
+
+  const dropPhone = useCallback(() => setIsPhoneDropped(value => !value), []);
+
   const crash = useCallback(() => {
     const s = sim.current;
     s.crashTime = 0;
@@ -242,16 +253,10 @@ export default function Phone3DScreen() {
     p.kick('rz', side * 260 * k);
     p.kick('rx', 160 * k);
     p.kick('ry', -side * 140 * k);
-    const w = watch.current;
-    w.kick('x', -side * 700 * k);
-    w.kick('y', 520 * k);
-    w.kick('rz', -side * 220 * k);
-    w.kick('rx', 130 * k);
-    w.kick('ry', side * 120 * k);
     if (phase === 'toDoor') notify('warn', '사고!', '음식은 무사해요. 일어나서 계속 가세요');
   }, [phase, notify]);
 
-  // Keys mirror the game: Tab raises and lowers the phone and the watch, Esc lowers them; 1 and 2 pick a call.
+  // Keys mirror the game: Tab raises and lowers the phone, Esc lowers it; 1 and 2 pick a call.
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -267,6 +272,8 @@ export default function Phone3DScreen() {
       else if (key === 'f') pickUp();
       else if (key === 'g') deliver();
       else if (key === 't') passTime();
+      else if (key === 'k') runTruck();
+      else if (key === 'p') dropPhone();
       else if (key === 'Tab') { if (isOpen) close(); else open(); }
       else if (key === 'Escape') { if (isOpen) close(); else pause(); }
       else if ((key === '1' || key === '2') && isOpen && phase === 'ringing' && accepted === null) setAccepted(key === '1' ? 0 : 1);
@@ -277,7 +284,7 @@ export default function Phone3DScreen() {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [isOpen, phase, accepted, open, close, jump, crash, pickUp, deliver, passTime, isPaused, pausePage, pause, resume]);
+  }, [isOpen, phase, accepted, open, close, jump, crash, pickUp, deliver, passTime, runTruck, dropPhone, isPaused, pausePage, pause, resume]);
 
   // The frame loop: camera, walking, jump and crash feed the springs, which write the transforms.
   useEffect(() => {
@@ -310,9 +317,6 @@ export default function Phone3DScreen() {
           phone.current.kick('y', 900);
           phone.current.kick('rx', -90);
           phone.current.kick('rz', (Math.random() - 0.5) * 60);
-          watch.current.kick('y', 760);
-          watch.current.kick('rx', -76);
-          watch.current.kick('rz', (Math.random() - 0.5) * 50);
         } else lift = Math.sin(Math.PI * p);
       }
       let shake = 0;
@@ -342,25 +346,8 @@ export default function Phone3DScreen() {
           + `rotateX(${pose.rx}deg) rotateY(${pose.ry}deg) rotateZ(${pose.rz + jitter() * 2}deg)`;
       }
 
-      // The watch: the same sway, bob and lift, mirrored, and its chain swinging behind it like a pendulum.
-      const watchBase = s.isOpen ? WATCH_OPEN : WATCH_CLOSED;
-      watch.current.step({
-        x: watchBase.x - sway * 0.45,
-        y: watchBase.y + lift * 34 + step * 6 + (s.isPaused ? PAUSE_DROP : 0),
-        rx: watchBase.rx + lift * 5,
-        ry: watchBase.ry - sway * 0.06,
-        rz: watchBase.rz + sway * 0.02 - (walking ? Math.sin(s.walkTime * Math.PI * 2 + 0.8) * 1.2 : 0),
-        s: watchBase.s,
-      }, dt);
-      const w = watch.current.pose;
-      if (watchRef.current) {
-        watchRef.current.style.transform = `translate3d(${w.x + jitter() * 12}px, ${w.y + jitter() * 8}px, 0) `
-          + `rotateX(${w.rx}deg) rotateY(${w.ry}deg) rotateZ(${w.rz + jitter() * 2}deg) scale(${w.s})`;
-      }
-      chain.current.step(clamp(-watch.current.springs.x.velocity * 0.04 - (w.rz - watchBase.rz) * 0.6, -28, 28), dt);
-      chainRef.current?.style.setProperty('--chain', `${chain.current.value}deg`);
-
       if (!s.isPaused) s.dayT += dt / DAY_SECONDS;
+      if (!s.isPaused && s.truckStage === 'truck') s.truck.x += TRUCK_SPEED * dt;
       if (s.dayT > 1 + OVERTIME) { s.dayT = 0; s.dayNumber += 1; }
 
       // The card follows the phone's tilt a little late, so it reads as a separate sheet on top of it.
@@ -399,6 +386,21 @@ export default function Phone3DScreen() {
   const arrow = target ? bearing(here, target) - nav.yaw : 0;
   const limit = offer ? timeLimit(offer.distance) : 0;
   const remaining = pickedAt === null ? limit : limit - (now - pickedAt) / 1000;
+
+  // The compass: the target in its stage colour with the distance under it, the truck (then its owner by the bed)
+  // with its name. Both are the phone's information: with the phone dropped only the ticks stay.
+  const truckSpot = sim.current.truck;
+  const truckDistance = Math.round(Math.hypot(truckSpot.x - here.x, truckSpot.z - here.z));
+  const markers: CompassMarker[] = isPhoneDropped ? [] : [
+    ...(target ? [{
+      key: 'target', spot: () => target, color: phase === 'toShop' ? TO_SHOP : TO_CUSTOMER,
+      icon: phase === 'toShop' ? Store : House, label: `${Math.round(distance)}m`,
+    }] : []),
+    ...(truckStage !== 'off' ? [{
+      key: 'truck', spot: () => sim.current.truck, color: TRUCK, icon: truckStage === 'truck' ? Truck : BedDouble,
+      label: `${truckStage === 'truck' ? '트럭' : '집주인'} ${truckDistance}m`,
+    }] : []),
+  ];
 
   useEffect(() => {
     if (phase === 'toDoor' && remaining <= 10 && remaining > 0 && !warned.current) {
@@ -442,13 +444,15 @@ export default function Phone3DScreen() {
     <VStack gap={3}>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <Text type="supporting" color="secondary">
-          화면을 끌거나 ←/→ 카메라 · W 걷기 · Space 점프 · C 사고 · Tab 폰·시계 들기 · 1/2 콜 고르기 · F 음식 받기 · G 배달 완료 · T 시간 흐르기
+          화면을 끌거나 ←/→ 카메라 · W 걷기 · Space 점프 · C 사고 · Tab 폰 들기 · 1/2 콜 고르기 · F 음식 받기 · G 배달 완료 · T 시간 흐르기 · K 이삿짐 트럭 · P 폰 떨어뜨림
         </Text>
         <HStack gap={2} wrap="wrap">
           <Button label="점프" size="sm" onClick={jump} />
           <Button label="사고" size="sm" onClick={crash} />
           <Button label={isOpen ? '내리기 (Tab)' : '들기 (Tab)'} size="sm" onClick={isOpen ? close : open} />
           <Button label="시간 흐르기 (T)" size="sm" onClick={passTime} />
+          <Button label={truckStage === 'off' ? '이삿짐 트럭 (K)' : truckStage === 'truck' ? '침대 떨어뜨리기 (K)' : '트럭 끝내기 (K)'} size="sm" onClick={runTruck} />
+          <Button label={isPhoneDropped ? '폰 줍기 (P)' : '폰 떨어뜨림 (P)'} size="sm" onClick={dropPhone} />
           <Button label="일시정지 (Esc)" size="sm" onClick={isPaused ? resume : pause} />
           <Button label="음식 받기" size="sm" onClick={pickUp} isDisabled={phase !== 'toShop'} />
           <Button label="배달 완료" size="sm" onClick={deliver} isDisabled={phase !== 'toDoor'} />
@@ -461,11 +465,8 @@ export default function Phone3DScreen() {
         <VStack gap={0} className="stage" style={{'--stage-scale': scale, background: '#6b7480'} as CSSProperties}>
           <VStack ref={worldRef} gap={0} className="world" />
 
-          <VStack gap={0} className="rig rig-left">
-            <VStack ref={watchRef} gap={0} className="watch3d">
-              <PocketWatch dayT={workday.t} dayNumber={workday.number} isOpen={isOpen} chainRef={chainRef} />
-            </VStack>
-          </VStack>
+          <HangingSundial dayT={workday.t} />
+          <CompassBar source={sim.current} markers={markers} isHidden={isPaused} />
 
           <VStack gap={0} className="rig">
             <VStack ref={phoneRef} gap={0} className="phone3d">
@@ -479,6 +480,7 @@ export default function Phone3DScreen() {
                   onAccept={index => { if (accepted === null) setAccepted(index); }}
                   onClose={close}
                   top={strip}
+                  dayNumber={workday.number}
                 />
               </VStack>
               <VStack ref={noteRef} gap={0} className={isOpen ? 'note3d is-beside' : 'note3d'}>
@@ -509,7 +511,7 @@ export default function Phone3DScreen() {
         </VStack>
       </VStack>
       <Text type="supporting" color="secondary">
-        {isNoteShown ? '알림이 폰 위에 떠 있어요. ' : ''}폰이 닫혀 있어도 상단바의 화살표는 카메라 방향 기준으로 목적지를 가리켜요.
+        {isNoteShown ? '알림이 폰 위에 떠 있어요. ' : ''}위 가운데 컴퍼스 바는 카메라가 보는 방향 기준으로 목적지(가게 주황 · 손님 청록)와 이삿짐 트럭을 보여 줘요. 폰을 떨어뜨리면 눈금만 남아요.
       </Text>
       <HStack gap={2} vAlign="center">
         <Icon icon={Bike} size="sm" />

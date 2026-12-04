@@ -11,8 +11,8 @@ namespace DeliveryRider
     // noteSeconds after it came (5 s, user decision 2026-12-01) and the others move back into its place, with no limit
     // on how many show (user choice 2026-11-29). "New call" stays while a call can be opened. With the phone in the
     // hand they are speech bubbles around the rider (RiderPhone.Bubbles.cs); held up for the call or order screen they
-    // are cards beside the phone's left edge, growing downward from its top (user choice 2026-11-29). The direction
-    // arrow (RiderPhone.Arrow.cs) is one more bubble in the same order while an order lasts.
+    // are cards beside the phone's left edge, growing downward from its top (user choice 2026-11-29). The way to the
+    // target is the compass bar's (CompassBar.cs, user decision 2026-12-04), not a bubble.
     public sealed partial class RiderPhone
     {
         [Header("Notifications (test values)")]
@@ -39,10 +39,7 @@ namespace DeliveryRider
             public CanvasGroup group;
             public Image card, iconBox, tailImage;
             public TMP_Text icon, title, body;
-            // The direction arrow's bubble (RiderPhone.Arrow.cs) has no texts, card or separate tail, but its arrow.
-            public Image glyph;
-            public bool isCall, isNew, isArrow;
-            public Vector2 size = new Vector2(NoteWidth, NoteHeight);
+            public bool isCall, isNew;
             public float hideAt, x, xVelocity, y, yVelocity, scale, scaleVelocity, leaveY, corner = -1f;
             // Its own nudge off the bubble spot and its tilt, picked when it comes.
             public Vector2 nudge;
@@ -120,22 +117,15 @@ namespace DeliveryRider
             // The new-call card stays on the call screen too, listed beside the raised phone like any other notice
             // (user request 2026-11-30: Tab while waiting for a call should look like Tab while delivering).
             bool callWaiting = session.CanOpenCall && order == null;
-            // The direction arrow stays as long as the order, like the new-call card while a call waits.
-            bool pointing = order != null;
-            bool callShown = false, arrowShown = false;
+            bool callShown = false;
             for (int i = noteStack.Count - 1; i >= 0; i--)
             {
                 var note = noteStack[i];
-                bool leave = note.isArrow ? !pointing || arrowShown
-                    : note.isCall ? !callWaiting || callShown
-                    : Time.unscaledTime >= note.hideAt;
+                bool leave = note.isCall ? !callWaiting || callShown : Time.unscaledTime >= note.hideAt;
                 if (leave) Dismiss(i);
-                else if (note.isArrow) arrowShown = true;
                 else if (note.isCall) callShown = true;
             }
             if (callWaiting && !callShown) Push(Tone.Call, "새 콜을 받을 수 있어요", "Tab 을 눌러 콜 확인", true);
-            // After this frame's notices, so on a new order it starts innermost, beside "배차 완료".
-            if (pointing && !arrowShown) PushArrow();
         }
 
         private void Notify(Tone tone, string head, string body) => Push(tone, head, body, false);
@@ -189,24 +179,14 @@ namespace DeliveryRider
         {
             noteLayerGroup.alpha = Mathf.MoveTowards(noteLayerGroup.alpha, notesHidden ? 0f : 1f, dt * 6f);
             float slot = NoteHeight + noteSpacing, o = outAmount, inHand = 1f - outAmount;
-            int cards = 0;
-            // The arrow's own first spot is the second one, beside the head on the phone hand's side (user request
-            // 2026-12-01: where it stood under a single notice). Innermost, it takes that spot and the next bubble the
-            // first, so one notice coming or going does not move it; further notices push it out as usual.
-            bool arrowFirst = noteStack.Count > 0 && noteStack[0].isArrow;
             for (int i = 0; i < noteStack.Count; i++)
             {
                 // A bubble on the i-th spot round the head, or a card in the stack beside the phone (growing downward).
-                // The direction arrow takes its spot like any bubble but has no card: brought out, the phone's own
-                // arrow takes over and the bubble fades where it is.
                 var note = noteStack[i];
-                int place = arrowFirst && i < 2 ? 1 - i : i;
-                var spot = note.isArrow ? TowardHead(BubbleSpot(place), note.size * bubbleScale) : BubbleSpot(place);
-                var centre = KeepOnScreen(spot + note.nudge, head);
-                var bubble = centre - new Vector2(0f, note.size.y * bubbleScale / 2f);
-                var stack = new Vector2(0f, Mathf.Lerp(cards * slot, -cards * slot, held));
-                var goal = note.isArrow ? bubble : Vector2.LerpUnclamped(bubble, stack, o);
-                if (!note.isArrow) cards++;
+                var centre = KeepOnScreen(BubbleSpot(i) + note.nudge, head);
+                var bubble = centre - new Vector2(0f, NoteHeight * bubbleScale / 2f);
+                var stack = new Vector2(0f, Mathf.Lerp(i * slot, -i * slot, held));
+                var goal = Vector2.LerpUnclamped(bubble, stack, o);
                 if (note.isNew)
                 {
                     note.isNew = false;
@@ -217,11 +197,10 @@ namespace DeliveryRider
                 }
                 NoteSpring(ref note.x, ref note.xVelocity, goal.x, dt);
                 NoteSpring(ref note.y, ref note.yVelocity, goal.y, dt);
-                NoteSpring(ref note.scale, ref note.scaleVelocity, note.isArrow ? bubbleScale : Mathf.LerpUnclamped(bubbleScale, 1f, o), dt);
-                note.group.alpha = Mathf.MoveTowards(note.group.alpha, note.isArrow ? inHand : 1f, dt * 6f);
+                NoteSpring(ref note.scale, ref note.scaleVelocity, Mathf.LerpUnclamped(bubbleScale, 1f, o), dt);
+                note.group.alpha = Mathf.MoveTowards(note.group.alpha, 1f, dt * 6f);
                 PlaceNote(note, note.tilt * inHand);
-                if (note.isArrow) AimArrow(note, hand - head);
-                else ShapeNote(note, inHand, hand - head);
+                ShapeNote(note, inHand, hand - head);
             }
             for (int i = noteFading.Count - 1; i >= 0; i--)
             {

@@ -7,7 +7,8 @@ namespace DeliveryRider
     // The rider's phone (UI design 2026-11-29, web mock UiMock "3D 폰"): a 3D phone held at the bottom right that
     // shows only its top while down: the money in its status bar, then the arrow to the current target, where from
     // and to, the distance and the time limit. It replaces the objective card (top left) and the wallet card (top
-    // right); the pocket watch in the other hand (RiderPhone.Watch.cs) replaces the sundial. Its own overlay camera with a narrow lens draws it, so its perspective matches
+    // right). The sundial at the top left tells the time of day and the compass bar at the top middle the way
+    // (CompassBar.cs, user decision 2026-12-04). Its own overlay camera with a narrow lens draws it, so its perspective matches
     // the mock and the world camera's post-processing and fog never touch it. Springs make it lag behind camera turns,
     // bob with speed, dip on a jump, thump on landing and jolt on a crash (RiderPhone.Motion.cs); notifications are
     // flat cards floating above it in its own plane (RiderPhone.Notes.cs). The UI is built at runtime
@@ -40,8 +41,8 @@ namespace DeliveryRider
             if (rider == null) rider = FindFirstObjectByType<RiderMotor>();
             Build();
             ResetMotion();
-            // The phone and the watch in the rider's hands are made only in play: in edit mode they would sit on the
-            // scene's rider (RiderPhone.Hands.cs).
+            // The phone in the rider's hand is made only in play: in edit mode it would sit on the scene's rider
+            // (RiderPhone.Hands.cs).
             if (Application.isPlaying) BuildHeld();
         }
 
@@ -80,7 +81,6 @@ namespace DeliveryRider
         {
             DestroyHeld();
             DestroyTailSprite();
-            DestroyArrowSprites();
             if (worldCamera != null && phoneCamera != null)
                 worldCamera.GetUniversalAdditionalCameraData().cameraStack.Remove(phoneCamera);
         }

@@ -188,7 +188,7 @@ namespace DeliveryRider
             int day = run != null ? run.Day : 1;
             float share = session.HasDayStarted && session.DayLengthSeconds > 0d ? (float)(session.DayElapsedSeconds / session.DayLengthSeconds) : 0f;
             c.Text("라이더콜 중간 정산", 26f, Ink, true, TextAlignmentOptions.Center);
-            c.Text($"{day}일차 · {RiderPhone.WatchPhaseName(share, session.HasDayStarted)} · 일시정지 중", 17f, Faint, false, TextAlignmentOptions.Center);
+            c.Text($"{day}일차 · {RiderPhone.PhaseName(share, session.HasDayStarted)} · 일시정지 중", 17f, Faint, false, TextAlignmentOptions.Center);
             c.Rule();
             c.Text("오늘 배달", 16f, Faint, false, TextAlignmentOptions.Left);
             var results = session.Results;

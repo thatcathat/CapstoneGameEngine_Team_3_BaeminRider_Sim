@@ -18,11 +18,12 @@ function pinStyle(spot: Spot): CSSProperties {
   return {'--pin-left': left, '--pin-top': top} as CSSProperties;
 }
 
-function StatusBar() {
+function StatusBar({dayNumber}: {dayNumber: number}) {
   return (
     <HStack hAlign="between" vAlign="center" paddingInline={6} paddingBlockStart={4} paddingBlockEnd={1}>
-      {/* No clock: the time of day is the watch's job (user decision 2026-11-30). */}
-      <Text type="label" weight="bold" hasTabularNumbers>{`빚 ${won(day.debt)}`}</Text>
+      {/* No clock: the time of day is the sundial's job (user decision 2026-11-30). The day number moved here from
+          the pocket watch when the watch was dropped (user decision 2026-12-04). */}
+      <Text type="label" weight="bold" hasTabularNumbers>{`${dayNumber}일차 · 빚 ${won(day.debt)}`}</Text>
       <HStack gap={1} vAlign="center">
         <Icon icon={Signal} size="sm" />
         <Icon icon={Wifi} size="sm" />
@@ -160,16 +161,17 @@ function TabBar() {
   );
 }
 
-export default function RiderPhone({accepted, onAccept, onClose, top}: {
+export default function RiderPhone({accepted, onAccept, onClose, top, dayNumber = day.number}: {
   accepted: number | null;
   onAccept: (index: number) => void;
   onClose: () => void;
   // Shown right under the status bar: the 3D phone's navigation strip, visible even when the phone is down.
   top?: ReactNode;
+  dayNumber?: number;
 }) {
   return (
     <VStack gap={0} className="phone-screen">
-      <StatusBar />
+      <StatusBar dayNumber={dayNumber} />
       {top}
       <AppBar />
       <MapPane accepted={accepted} />

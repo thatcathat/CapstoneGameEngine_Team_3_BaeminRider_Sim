@@ -17,7 +17,7 @@ namespace DeliveryRider
         [Tooltip("On: the scene's map view moves into the phone, which turns on its side for the map, and the map card in the middle of the screen stays closed (GameHud.mapOnPhone).")]
         [SerializeField] private bool mapOnPhone = true;
         [SerializeField] private DeliveryMapView mapView;
-        [Tooltip("How far above the screen's middle the turned phone sits, so the pocket watch's top stays clear below it.")]
+        [Tooltip("How far above the screen's middle the turned phone sits.")]
         [SerializeField] private float mapLift = 60f;
         [Tooltip("Tilt while showing the map: z 90 lays it on its side with its top to the left.")]
         [SerializeField] private Vector3 mapTilt = new Vector3(0f, 0f, 90f);
