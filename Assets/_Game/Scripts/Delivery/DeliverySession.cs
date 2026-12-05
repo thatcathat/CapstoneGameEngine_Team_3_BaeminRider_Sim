@@ -30,6 +30,7 @@ namespace DeliveryRider
         [Tooltip("Recipient stand points in route table door order.")]
         [SerializeField] private Transform[] doorPoints = Array.Empty<Transform>();
         [SerializeField] private DeliveryResident recipient;
+        public DeliveryResident Recipient => recipient;
         [SerializeField, Min(0f)] private float recipientHeight = 1.08f;
         [SerializeField] private string startZone = "C";
         [Tooltip("District polygons. With them, zones open one by one over the days (economy zone order); without, all are open.")]

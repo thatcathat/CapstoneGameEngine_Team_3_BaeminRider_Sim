@@ -77,8 +77,10 @@ namespace DeliveryRider
         private void OnAccident(Object source) => Accident(CauseOf(source));
 
         // Placed hazards (and the fans a celebrity gathers) carry their slot's type; the rest are known by component.
+        // An angry person's punch comes first: its fans would otherwise read as the celebrity crowd's push.
         private static string CauseOf(Object source)
         {
+            if (source is NpcAnger angry) return angry.Cause;
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
             var slot = go.GetComponentInParent<HazardSlot>();
@@ -119,6 +121,10 @@ namespace DeliveryRider
                 "car" => ("쾅! 차에 부딪혔어요", "라이더님 괜찮으세요? 차도는 조심!"),
                 "wreck" => ("날아온 차에 맞았어요!", "이삿짐 트럭이 날린 차예요"),
                 "pedestrian" => ("날아온 행인과 쾅!", "펀치는 적당히 날려요"),
+                "angry_pedestrian" => ("화난 행인의 반격!", "치고 지나가면 쫓아와요"),
+                "angry_fan" => ("성난 팬들의 응징!", "팬을 건드리면 큰일 나요"),
+                "angry_celebrity" => ("스타의 주먹!", "연예인도 화나면 무서워요"),
+                "angry_recipient" => ("손님이 화났어요!", "음식 없이 때리면 안 되죠"),
                 _ => ("으악! 사고가 났어요", "천천히 일어나요"),
             };
             Notify(Tone.Warn, head, body);

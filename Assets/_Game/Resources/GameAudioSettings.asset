@@ -315,3 +315,17 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+  - id: npc_angry
+    clip: {fileID: 8300000, guid: 1d8ea30d9ddab0646b589458944767da, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.3
+  - id: npc_punch
+    clip: {fileID: 8300000, guid: 187acd9c6e3b98d48a71559439e307bc, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15

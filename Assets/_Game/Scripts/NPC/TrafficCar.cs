@@ -5,7 +5,8 @@ namespace DeliveryRider
 {
     // A road vehicle on the TrafficNetwork: follows lanes and junction connectors, keeps distance to the car ahead,
     // waits for junction reservations and for room on the exit lane, and brakes only for the rider in its lane (some cars, by chance, do not).
-    // Kinematic; hitting the rider knocks them away (same rule as the former pilot vans).
+    // Kinematic; hitting the rider knocks them away (same rule as the former pilot vans). People in its way (walkers, crowd,
+    // the delivery recipient) are thrown by the same bounce and the car drives on (user choice 2026-12-05).
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed partial class TrafficCar : MonoBehaviour
     {
@@ -44,6 +45,7 @@ namespace DeliveryRider
             public float remaining;
         }
         private readonly Collider[] hits = new Collider[16];
+        private readonly Collider[] peopleHits = new Collider[16];
         private readonly List<JunctionClearance> clearingJunctions = new List<JunctionClearance>(2);
         private TrafficNetwork network;
         private Rigidbody body;
@@ -142,6 +144,7 @@ namespace DeliveryRider
             speed = Mathf.MoveTowards(speed, desired, (desired < speed ? braking : acceleration) * step);
             float travel = Mathf.Clamp(Mathf.Min(speed * step, available), 0f, speed * step);
             if (travel < speed * step) speed = travel / step;
+            HitPeopleAhead(travel);
             Advance(travel);
 
             network.Sample(PathIndex, Distance, out var position, out forward);
@@ -257,29 +260,55 @@ namespace DeliveryRider
             contactHoldUntil = Time.time + 0.2f;
         }
 
+        // Walking people are kinematic like the car, so no collision event would ever tell it about them: every step the
+        // car checks the strip its front is about to sweep (this step's travel plus a margin, so a fast car cannot pass
+        // over anyone between two steps) and throws whoever is there. No braking, no stop: only the rider does that.
+        // Non-allocating query; components are looked up only on bodies found in the strip.
+        private void HitPeopleAhead(float travel)
+        {
+            if (speed < 1f) return;
+            var forward = body.rotation * Vector3.forward;
+            float depth = travel + 0.4f;
+            var center = body.position + body.rotation * shape.center + forward * (Length * 0.5f + depth * 0.5f - 0.2f);
+            var half = new Vector3(shape.size.x * 0.5f, shape.size.y * 0.5f, depth * 0.5f);
+            int count = Physics.OverlapBoxNonAlloc(center, half, peopleHits, body.rotation, obstacleMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var other = peopleHits[i].attachedRigidbody;
+                if (other == null || other == body || !other.TryGetComponent<IVehicleHittable>(out var person)) continue;
+                if (!Bounce(other.position, other.isKinematic ? Vector3.zero : other.linearVelocity, other.position - body.position, speed, out var launch)) continue;
+                if (person.TryVehicleHit(launch)) AudioManager.Instance?.PlaySFX3D("vehicle_hit", other.position);
+            }
+        }
+
         // The rider bounces off the car like off a much heavier body whose front is a bonnet sloping up by
         // bonnetAngle: along that sloped normal it leaves at (1 + restitution) times the car's speed plus
         // restitution times any speed it ran in with, so the hit throws it up as well as away; sideSpeedKeep of
         // its motion along the front is kept. Motion away from the car (being pushed) does not soften the
         // bounce, so a pushed rider is thrown clear.
         private bool TryBounce(RiderMotor rider, Collision collision, float carSpeed, out Vector3 launch)
+            => Bounce(rider.transform.position, rider.ContactVelocity,
+                collision.contactCount > 0 ? collision.GetContact(0).normal : Vector3.zero, carSpeed, out launch);
+
+        // The same bounce for anyone: the rider, a walker or the recipient.
+        private bool Bounce(Vector3 target, Vector3 targetVelocity, Vector3 contactNormal, float carSpeed, out Vector3 launch)
         {
             launch = Vector3.zero;
-            var toRider = Vector3.ProjectOnPlane(rider.transform.position - body.position, Vector3.up);
-            var flat = collision.contactCount > 0 ? Vector3.ProjectOnPlane(collision.GetContact(0).normal, Vector3.up) : toRider;
-            if (flat.sqrMagnitude < 0.0001f) flat = toRider;
+            var toTarget = Vector3.ProjectOnPlane(target - body.position, Vector3.up);
+            var flat = Vector3.ProjectOnPlane(contactNormal, Vector3.up);
+            if (flat.sqrMagnitude < 0.0001f) flat = toTarget;
             flat.Normalize();
-            if (Vector3.Dot(flat, toRider) < 0f) flat = -flat;
+            if (Vector3.Dot(flat, toTarget) < 0f) flat = -flat;
             var carVelocity = transform.forward * carSpeed;
-            // A side scrape, or a car crawling, does not throw the rider.
+            // A side scrape, or a car crawling, does not throw anyone.
             if (Vector3.Dot(carVelocity, flat) < 1f) return false;
             float slope = bonnetAngle * Mathf.Deg2Rad;
             var normal = flat * Mathf.Cos(slope) + Vector3.up * Mathf.Sin(slope);
             float carAlong = Vector3.Dot(carVelocity, normal);
-            var riderVelocity = Vector3.ProjectOnPlane(rider.ContactVelocity, Vector3.up);
-            float riderAlong = Vector3.Dot(riderVelocity, normal);
-            float approach = Mathf.Min(riderAlong, 0f);
-            var alongFront = (riderVelocity - normal * riderAlong) * sideSpeedKeep;
+            var ownVelocity = Vector3.ProjectOnPlane(targetVelocity, Vector3.up);
+            float ownAlong = Vector3.Dot(ownVelocity, normal);
+            float approach = Mathf.Min(ownAlong, 0f);
+            var alongFront = (ownVelocity - normal * ownAlong) * sideSpeedKeep;
             launch = Vector3.ClampMagnitude(alongFront + normal * ((1f + restitution) * carAlong - restitution * approach), maximumLaunchSpeed);
             return true;
         }

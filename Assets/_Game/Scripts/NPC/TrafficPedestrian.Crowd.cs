@@ -6,17 +6,23 @@ namespace DeliveryRider
     {
         [SerializeField, Min(0.1f)] private float crowdAcceleration = 30f;
         [SerializeField, Min(0f)] private float crowdStepHeight = 0.3f;
-        private bool crowdMember, crowdFan;
+        private bool crowdMember, crowdFan, walkingHome;
+        private CelebrityCrowdHazard crowd;
         private Transform crowdCenter;
         private Vector3 crowdHome;
         private float crowdPhase, crowdBaseMass, crowdMassMultiplier = 1f;
         public float BodyResistance { get; private set; } = 1f;
 
         // Only collision, tumble and get-up reactions are shared with sidewalk pedestrians.
+        public bool IsCelebrity => crowdMember && !crowdFan;
+
         public void InitializeCrowd(PedestrianNetwork owner, int route, float along, int seed, Material material,
-            Transform center, Vector3 spawnPosition, bool fan, float speedMultiplier, float resistance, float massMultiplier = 1f)
+            Transform center, Vector3 spawnPosition, bool fan, float speedMultiplier, float resistance, float massMultiplier = 1f,
+            CelebrityCrowdHazard gathering = null)
         {
             InitializeState(owner, route, along, seed, material);
+            SetupAnger(fan ? NpcAnger.Kind.Fan : NpcAnger.Kind.Celebrity);
+            crowd = gathering;
             crowdMember = true;
             crowdFan = fan;
             crowdCenter = center;
@@ -104,6 +110,22 @@ namespace DeliveryRider
             var look = Vector3.ProjectOnPlane(crowdCenter.position - body.position, Vector3.up);
             if (look.sqrMagnitude < 0.001f) return;
             body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(look), turnSpeed * Time.fixedDeltaTime));
+        }
+
+        // A calmed celebrity walks back to the centre; a lasting block ends in a snap there (WalkBack).
+        private void WalkHomeToCentre()
+        {
+            walkingHome = true;
+            returnFeet = crowdHome;
+            BeginWalk();
+        }
+
+        private void StandAtCentre()
+        {
+            returning = false;
+            walkingHome = false;
+            lying = false;
+            ApplyPose(Quaternion.identity, BodyCenter);
         }
 
         // Get up where a fan lands, then resume crowd movement without returning to a sidewalk route.

@@ -147,6 +147,23 @@ namespace DeliveryRider
             { "MovingTruckEvent.dropSpin", "짐 회전" }, { "MovingTruckEvent.leaveSeconds", "트럭이 떠나는 시간(초)" },
             { "MovingTruckEvent.bonus", "목표 보상(원)" }, { "MovingTruckEvent.cleanupDelay", "짐 정리 대기(초)" },
             { "MovingTruckEvent.sinkSeconds", "짐 가라앉는 시간(초)" },
+            // Angry people (2026-12-05)
+            { "NpcAnger.pivotHeight", "몸 기준점 높이" }, { "NpcAnger.chaseSpeedShare", "추격 속도 (라이더 달리기 대비)" },
+            { "NpcAnger.chaseAcceleration", "추격 가속도" }, { "NpcAnger.chaseSeconds", "추격 제한 시간(초)" },
+            { "NpcAnger.giveUpDistance", "포기 거리(m)" }, { "NpcAnger.stuckSeconds", "막힘 판정 시간(초)" },
+            { "NpcAnger.stuckProgress", "막힘 판정 거리(m)" }, { "NpcAnger.stepHeight", "넘는 턱 높이" },
+            { "NpcAnger.attackRange", "펀치 사거리(m)" }, { "NpcAnger.windupSeconds", "펀치 예고(초)" },
+            { "NpcAnger.strikeSeconds", "펀치 판정(초)" }, { "NpcAnger.missRecoverySeconds", "빗나간 뒤 회복(초)" },
+            { "NpcAnger.punchForward", "펀치 앞 속도" }, { "NpcAnger.punchUp", "펀치 띄움" },
+            { "NpcAnger.punchRecovery", "맞은 라이더 회복(초)" }, { "NpcAnger.punchHeightLimit", "펀치 높이 차 한도(m)" },
+            { "NpcAnger.angryBody", "화난 몸 색" }, { "NpcAnger.angryHead", "화난 얼굴 색" }, { "NpcAnger.tintAmount", "붉어짐 정도" },
+            { "RiderMotor.angryPunchInterval", "화난 사람 펀치 최소 간격(초)" },
+            { "CelebrityCrowdHazard.angerSpreadCount", "분노 전파 팬 수" }, { "CelebrityCrowdHazard.angerSpreadRadius", "분노 전파 반경(m)" },
+            { "DeliveryResident.recoveryRadius", "자리 복귀 반경(m)" }, { "DeliveryResident.deliveredLaunchSpeed", "배달 완료 날림 속도" },
+            { "DeliveryResident.deliveredLaunchLift", "배달 완료 띄움" }, { "DeliveryResident.flightSeconds", "날아가는 시간(초)" },
+            { "DeliveryResident.shoveSpeed", "밀리는 속도" }, { "DeliveryResident.knockMinimumSpeed", "분노하는 몸 충돌 속도" },
+            { "DeliveryResident.angerLeash", "분노 포기 거리 (문 앞 기준, m)" }, { "DeliveryResident.walkHomeSpeed", "문 앞 복귀 걷기 속도" },
+            { "DeliveryResident.walkHomeSlack", "문 앞 복귀 여유 시간(초)" },
         };
 
         public static string Find(string type, string field)

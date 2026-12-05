@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -59,7 +60,7 @@ namespace DeliveryRider
         private List<DevTarget>[] tabs;
         private readonly List<HazardPart> hazardParts = new List<HazardPart>();
         private readonly List<DevTarget> vehicleTargets = new List<DevTarget>();
-        private DevTarget walkerTarget;
+        private DevTarget walkerTarget, walkerAngerTarget;
         private DevTarget seedTarget;
         private RunStats stats;
         private readonly Dictionary<DevValue, string> controlNames = new Dictionary<DevValue, string>();
@@ -177,9 +178,22 @@ namespace DeliveryRider
                 walkerTarget = new DevTarget("보행자", pedestrians.Prefab, () => pedestrians.Pedestrians);
                 walkerTarget.Add(DevValue.Discover(pedestrians.Prefab));
                 tabs[3].Add(walkerTarget);
+                // Anger of walkers and crowd members (crowds spawn from the same prefab).
+                if (pedestrians.Prefab.Anger != null)
+                {
+                    walkerAngerTarget = new DevTarget("행인·팬·연예인 분노·반격", pedestrians.Prefab.Anger,
+                        () => pedestrians.Pedestrians.Where(p => p != null && p.Anger != null).Select(p => (UnityEngine.Object)p.Anger));
+                    walkerAngerTarget.Add(DevValue.Discover(pedestrians.Prefab.Anger));
+                    tabs[3].Add(walkerAngerTarget);
+                }
             }
 
             Single(tabs[4], "배달 진행", session);
+            if (session != null && session.Recipient != null)
+            {
+                Single(tabs[4], "받는 사람", session.Recipient);
+                Single(tabs[4], "받는 사람 분노·반격", session.Recipient.Anger);
+            }
             Single(tabs[4], "하루 길이", daySettings);
             Single(tabs[4], "경제·보상", session != null ? session.Economy : null);
 
@@ -347,6 +361,7 @@ namespace DeliveryRider
         {
             pedestrians.Respawn();
             if (walkerTarget != null) { walkerTarget.Refresh(); walkerTarget.ReapplyChanges(); }
+            if (walkerAngerTarget != null) { walkerAngerTarget.Refresh(); walkerAngerTarget.ReapplyChanges(); }
             status = $"보행자 {pedestrians.PedestrianCount}명을 다시 배치했습니다.";
         }
 
