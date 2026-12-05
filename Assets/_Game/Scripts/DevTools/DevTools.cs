@@ -335,6 +335,14 @@ namespace DeliveryRider
                 vehicleTargets.Add(target);
                 list.Add(target);
             }
+            // The head-on crash's debris and smoke: one prefab shared by every kind; new crashes use the tuned values.
+            var effect = traffic.Kinds.Select(k => k.prefab != null ? k.prefab.CrashEffect : null).FirstOrDefault(e => e != null);
+            if (effect != null)
+            {
+                var effectTarget = new DevTarget("차량 · 정면충돌 효과", effect, () => new UnityEngine.Object[] { effect });
+                effectTarget.Add(DevValue.Discover(effect));
+                list.Add(effectTarget);
+            }
         }
 
         private IEnumerable<UnityEngine.Object> Cars(string prefix)

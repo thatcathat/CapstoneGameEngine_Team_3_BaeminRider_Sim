@@ -466,6 +466,15 @@ namespace DeliveryRider
 
         // The map keeps the day running; only the call screen stops time. M on the call screen goes straight on to the
         // map, as Tab on the map goes straight on to the calls (user report 2026-11-30: it used to only close the calls).
+        // A car hitting the rider while the map is open closes it, so the rider flies like in any car accident
+        // (user choice 2026-12-05). The call screen stops time, so no car can reach the rider then.
+        public void CloseMapForAccident()
+        {
+            if (!mapOpen) return;
+            mapOpen = false;
+            Notify();
+        }
+
         public void ToggleMap()
         {
             RefreshDayPhase();

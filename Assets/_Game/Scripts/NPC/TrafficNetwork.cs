@@ -35,8 +35,8 @@ namespace DeliveryRider
     }
 
     // Road traffic for the four-district map: lanes and junction connectors baked from the road splines
-    // (Delivery Rider -> Apply Traffic Network), vehicles spawned at start. Junctions are reserved so crossing
-    // flows never meet; cars entering from the same lane through the same connector may follow each other in.
+    // (Delivery Rider -> Apply Traffic Network), vehicles spawned at start. Junctions are reserved per connector so
+    // vehicles whose paths could touch never meet; connectors clear of each other share the junction (2026-12-05).
     public sealed class TrafficNetwork : MonoBehaviour
     {
         [Serializable]
@@ -62,17 +62,42 @@ namespace DeliveryRider
         [SerializeField] private int seed = 7;
         [Tooltip("A car replacing one thrown by the moving truck appears at least this far from the rider.")]
         [SerializeField, Min(0f)] private float replacementClearance = 40f;
+        [Header("Driving (test values)")]
+        [Tooltip("Speed caps on junction connectors are multiplied by this (2026-12-05); lanes keep their own cap.")]
+        [SerializeField, Min(0.1f)] private float connectorSpeedScale = 1.3f;
+        [Header("Junctions (test values)")]
+        [Tooltip("Room (m) added on every side of the largest vehicle when working out which connectors of a junction may be driven at the same time.")]
+        [SerializeField, Min(0f)] private float conflictMargin = 0.2f;
+        [Tooltip("Cars that may follow through on a connector already in use ahead of an earlier car waiting for a crossing one; then the junction turns over.")]
+        [SerializeField, Min(0)] private int platoonFollowers = 2;
         private const float ReplaceRetrySeconds = 2f;
+        // Lanes whose ends meet the other's ends within this distance run as a pair, one per direction.
+        public const float PairReach = 6f;
 
         private sealed class JunctionState
         {
             public readonly List<TrafficCar> occupants = new List<TrafficCar>();
+            // The connector each occupant entry holds, in step with occupants. against marks the hold of an overtaker
+            // crossing on the oncoming connector (2026-12-05), which nobody may share; such a car has two entries.
+            public readonly List<int> connectors = new List<int>();
+            public readonly List<bool> against = new List<bool>();
             public readonly List<TrafficCar> waiting = new List<TrafficCar>();
-            public int connector = -1;
         }
 
         private List<TrafficCar>[] occupants;
         private JunctionState[] states;
+        // Per connector, the connectors of its junction it may not share the junction with (empty for lanes), the
+        // margin they were worked out for, and how many cars in a row went ahead of a waiting crossing car on it.
+        private int[][] conflicts;
+        private float conflictsBuiltFor = -1f;
+        private int[] platoonRun;
+        // Overtaking: each lane's oncoming partner (-1 none) and the sideways gap to it, the cars of the partner lane
+        // passing on this one (safe passes only), how many cars are passing from each lane, and the paths feeding each.
+        private int[] pairs;
+        private float[] pairGaps;
+        private List<TrafficCar>[] crossed;
+        private int[] overtakers;
+        private List<int>[] incoming;
         private readonly List<TrafficCar> cars = new List<TrafficCar>();
         // Cars thrown by the moving truck, until they sink, and the kinds still waiting for a replacement.
         private readonly List<TrafficCar> wrecks = new List<TrafficCar>();
@@ -102,6 +127,291 @@ namespace DeliveryRider
             for (int i = 0; i < occupants.Length; i++) occupants[i] = new List<TrafficCar>();
             states = new JunctionState[junctions.Length];
             for (int i = 0; i < states.Length; i++) states[i] = new JunctionState();
+            pairs = new int[paths.Length];
+            pairGaps = new float[paths.Length];
+            FindPairs(paths, pairs, pairGaps);
+            crossed = new List<TrafficCar>[paths.Length];
+            incoming = new List<int>[paths.Length];
+            for (int i = 0; i < paths.Length; i++) { crossed[i] = new List<TrafficCar>(); incoming[i] = new List<int>(); }
+            for (int i = 0; i < paths.Length; i++)
+                foreach (int next in paths[i].next)
+                    if (next >= 0 && next < paths.Length) incoming[next].Add(i);
+            overtakers = new int[paths.Length];
+            platoonRun = new int[paths.Length];
+            BuildJunctionConflicts();
+        }
+
+        // Rebuilt when the margin is tuned in play (F1); a few hundred connector pairs, a few milliseconds.
+        private void BuildJunctionConflicts()
+        {
+            VehicleFootprint(kinds, out float width, out float length);
+            conflicts = BuildConflicts(paths, width, length, conflictMargin, out _, out _);
+            conflictsBuiltFor = conflictMargin;
+        }
+
+        // The widest and the longest vehicle kind, so one table covers every pair of vehicles.
+        public static void VehicleFootprint(IReadOnlyList<VehicleKind> vehicleKinds, out float width, out float length)
+        {
+            width = 0f;
+            length = 0f;
+            foreach (var kind in vehicleKinds)
+            {
+                if (kind.prefab == null || !kind.prefab.TryGetComponent<BoxCollider>(out var box)) continue;
+                var size = Vector3.Scale(box.size, kind.prefab.transform.localScale);
+                width = Mathf.Max(width, size.x);
+                length = Mathf.Max(length, size.z);
+            }
+            if (width <= 0f) width = 2f;
+            if (length <= 0f) length = 4.5f;
+        }
+
+        // Which connectors of each junction may be driven at the same time (2026-12-05): a vehicle of the given
+        // footprint, grown by margin on every side, is swept along each connector from its start until its rear has
+        // cleared the end (when it gives the junction back). Two connectors conflict when the sweeps touch anywhere, so
+        // connectors that split from or merge into one lane always do. Returns, per path, the connectors it conflicts
+        // with (empty for lanes) and counts the connector pairs and those that may run together.
+        public static int[][] BuildConflicts(IReadOnlyList<TrafficPath> paths, float width, float length, float margin, out int pairCount, out int freeCount)
+        {
+            pairCount = freeCount = 0;
+            int count = paths.Count;
+            var found = new List<int>[count];
+            var spots = new Vector2[count][];
+            var headings = new Vector2[count][];
+            var groups = new Dictionary<int, List<int>>();
+            float tail = length * 0.5f + TrafficCar.JunctionStopMargin;
+            for (int i = 0; i < count; i++)
+            {
+                if (!paths[i].IsConnector) continue;
+                if (!groups.TryGetValue(paths[i].junction, out var group)) groups[paths[i].junction] = group = new List<int>();
+                group.Add(i);
+                Sweep(paths[i], tail, out spots[i], out headings[i]);
+            }
+            float halfWidth = width * 0.5f + margin, halfLength = length * 0.5f + margin;
+            foreach (var group in groups.Values)
+                for (int a = 0; a < group.Count; a++)
+                    for (int b = a + 1; b < group.Count; b++)
+                    {
+                        pairCount++;
+                        int first = group[a], second = group[b];
+                        if (!SweepsTouch(spots[first], headings[first], spots[second], headings[second], halfWidth, halfLength)) { freeCount++; continue; }
+                        (found[first] ??= new List<int>()).Add(second);
+                        (found[second] ??= new List<int>()).Add(first);
+                    }
+            var result = new int[count][];
+            for (int i = 0; i < count; i++) result[i] = found[i] != null ? found[i].ToArray() : Array.Empty<int>();
+            return result;
+        }
+
+        private const float SweepStep = 0.5f;
+
+        // Body centres along the connector every SweepStep, then straight on past its end by tail.
+        private static void Sweep(TrafficPath path, float tail, out Vector2[] spots, out Vector2[] headings)
+        {
+            int steps = Mathf.Max(1, Mathf.CeilToInt((path.length + tail) / SweepStep));
+            spots = new Vector2[steps + 1];
+            headings = new Vector2[steps + 1];
+            for (int s = 0; s <= steps; s++)
+            {
+                float distance = Mathf.Min(s * SweepStep, path.length + tail);
+                SamplePath(path, distance, out var position, out var forward);
+                if (distance > path.length) position += forward * (distance - path.length);
+                var flat = new Vector2(forward.x, forward.z);
+                spots[s] = new Vector2(position.x, position.z);
+                headings[s] = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector2.up;
+            }
+        }
+
+        private static bool SweepsTouch(Vector2[] spotsA, Vector2[] headingsA, Vector2[] spotsB, Vector2[] headingsB, float halfWidth, float halfLength)
+        {
+            float reach = 4f * (halfWidth * halfWidth + halfLength * halfLength);
+            for (int a = 0; a < spotsA.Length; a++)
+                for (int b = 0; b < spotsB.Length; b++)
+                {
+                    var offset = spotsB[b] - spotsA[a];
+                    if (offset.sqrMagnitude <= reach && BoxesTouch(offset, headingsA[a], headingsB[b], halfWidth, halfLength)) return true;
+                }
+            return false;
+        }
+
+        // Two equal rectangles, the second offset from the first (separating axis test on both boxes' axes).
+        private static bool BoxesTouch(Vector2 offset, Vector2 forwardA, Vector2 forwardB, float halfWidth, float halfLength)
+        {
+            var sideA = new Vector2(-forwardA.y, forwardA.x);
+            var sideB = new Vector2(-forwardB.y, forwardB.x);
+            return OverlapOn(forwardA, offset, forwardA, sideA, forwardB, sideB, halfWidth, halfLength)
+                && OverlapOn(sideA, offset, forwardA, sideA, forwardB, sideB, halfWidth, halfLength)
+                && OverlapOn(forwardB, offset, forwardA, sideA, forwardB, sideB, halfWidth, halfLength)
+                && OverlapOn(sideB, offset, forwardA, sideA, forwardB, sideB, halfWidth, halfLength);
+        }
+
+        private static bool OverlapOn(Vector2 axis, Vector2 offset, Vector2 forwardA, Vector2 sideA, Vector2 forwardB, Vector2 sideB, float halfWidth, float halfLength)
+        {
+            float reachA = halfLength * Mathf.Abs(Vector2.Dot(forwardA, axis)) + halfWidth * Mathf.Abs(Vector2.Dot(sideA, axis));
+            float reachB = halfLength * Mathf.Abs(Vector2.Dot(forwardB, axis)) + halfWidth * Mathf.Abs(Vector2.Dot(sideB, axis));
+            return Mathf.Abs(Vector2.Dot(offset, axis)) <= reachA + reachB;
+        }
+
+        // Two connectors of one junction whose vehicles could touch. The same connector is one flow, not a conflict.
+        private bool Conflicts(int connector, int other)
+        {
+            if (connector == other || other < 0) return false;
+            var list = conflicts[connector];
+            for (int i = 0; i < list.Length; i++) if (list[i] == other) return true;
+            return false;
+        }
+
+        // Only a lane's front car asks for the junction: a car behind it holding the junction could never use it.
+        public bool IsLaneHead(TrafficCar car)
+        {
+            foreach (var other in occupants[car.PathIndex])
+                if (other != car && other.Distance > car.Distance && !other.OutOfLine) return false;
+            return true;
+        }
+
+        // A connector whose ends point the same way (a straight through the junction, not a turn).
+        public static bool IsStraight(TrafficPath path)
+        {
+            var points = path.points;
+            if (points.Length < 2) return false;
+            var first = Vector3.ProjectOnPlane(points[1] - points[0], Vector3.up);
+            var last = Vector3.ProjectOnPlane(points[points.Length - 1] - points[points.Length - 2], Vector3.up);
+            return first.sqrMagnitude > 1e-6f && last.sqrMagnitude > 1e-6f && Vector3.Angle(first, last) < StraightAngle;
+        }
+
+        private const float StraightAngle = 20f;
+
+        // No car on the path with its rear before upTo.
+        public bool PathEmptyBefore(int path, float upTo, TrafficCar ignore)
+        {
+            foreach (var other in occupants[path])
+                if (other != ignore && other.Distance - other.Length * 0.5f < upTo) return false;
+            return true;
+        }
+
+        // Pairs each lane with the lane running the other way along the same road: the one whose end is nearest this
+        // lane's start and whose start is nearest this lane's end, both within PairReach, and only when it picks this
+        // lane back. Straight connectors of one junction pair up the same way, so an overtaker can cross on the oncoming
+        // straight. Not baked into the scenes (2026-12-05), so the Myeongji traffic data stays as it is. Returns the
+        // number of paired paths; gaps holds the sideways distance between the two.
+        public static int FindPairs(IReadOnlyList<TrafficPath> lanes, int[] pairs, float[] gaps)
+        {
+            int count = lanes.Count;
+            var choice = new int[count];
+            for (int a = 0; a < count; a++)
+            {
+                choice[a] = -1;
+                pairs[a] = -1;
+                gaps[a] = 0f;
+                var pathA = lanes[a];
+                if (pathA.points.Length < 2 || pathA.IsConnector && !IsStraight(pathA)) continue;
+                var startA = pathA.points[0];
+                var endA = pathA.points[pathA.points.Length - 1];
+                float best = float.PositiveInfinity;
+                for (int b = 0; b < count; b++)
+                {
+                    var pathB = lanes[b];
+                    if (b == a || pathB.points.Length < 2 || pathB.IsConnector != pathA.IsConnector) continue;
+                    if (pathB.IsConnector && (pathB.junction != pathA.junction || !IsStraight(pathB))) continue;
+                    float near = Vector3.Distance(startA, pathB.points[pathB.points.Length - 1]);
+                    float far = Vector3.Distance(endA, pathB.points[0]);
+                    if (near > PairReach || far > PairReach || near + far >= best) continue;
+                    best = near + far;
+                    choice[a] = b;
+                }
+            }
+            int paired = 0;
+            for (int a = 0; a < count; a++)
+            {
+                int b = choice[a];
+                if (b < 0 || choice[b] != a) continue;
+                pairs[a] = b;
+                var pathA = lanes[a];
+                var pathB = lanes[b];
+                gaps[a] = (Vector3.Distance(pathA.points[0], pathB.points[pathB.points.Length - 1])
+                    + Vector3.Distance(pathA.points[pathA.points.Length - 1], pathB.points[0])) * 0.5f;
+                paired++;
+            }
+            return paired;
+        }
+
+        public float SpeedLimit(int path) => paths[path].IsConnector ? paths[path].speedLimit * connectorSpeedScale : paths[path].speedLimit;
+        public int Pair(int lane) => pairs != null && lane >= 0 && lane < pairs.Length ? pairs[lane] : -1;
+        public float PairGap(int lane) => pairGaps != null && lane >= 0 && lane < pairGaps.Length ? pairGaps[lane] : 0f;
+
+        // The spot on the paired lane level with this distance on the lane (the two run opposite ways).
+        public float PairDistance(int lane, float distance)
+        {
+            int pair = Pair(lane);
+            return pair < 0 ? 0f : (1f - Mathf.Clamp01(distance / paths[lane].length)) * paths[pair].length;
+        }
+
+        public void CrossOver(TrafficCar car, int lane) { int pair = Pair(lane); if (pair >= 0 && !crossed[pair].Contains(car)) crossed[pair].Add(car); }
+        public void CrossBack(TrafficCar car, int lane) { int pair = Pair(lane); if (pair >= 0) crossed[pair].Remove(car); }
+
+        public void SetOvertaking(int lane, bool on)
+        {
+            if (overtakers == null || lane < 0 || lane >= overtakers.Length) return;
+            overtakers[lane] = Mathf.Max(0, overtakers[lane] + (on ? 1 : -1));
+        }
+
+        // Somebody is already passing on this road, from either direction.
+        public bool OvertakingNear(int lane)
+        {
+            int pair = Pair(lane);
+            return overtakers[lane] > 0 || pair >= 0 && overtakers[pair] > 0;
+        }
+
+        public bool HasSignalStop(int lane, float from, float to)
+        {
+            foreach (var stop in signalStops)
+                if (stop.path == lane && stop.distance >= from && stop.distance <= to) return true;
+            return false;
+        }
+
+        // The nearest car ahead on the same lane and the bumper-to-bumper gap to it.
+        public bool LeaderAhead(TrafficCar car, out TrafficCar leader, out float gap)
+        {
+            leader = null;
+            gap = float.PositiveInfinity;
+            foreach (var other in occupants[car.PathIndex])
+            {
+                if (other == car || other.Distance <= car.Distance) continue;
+                float between = other.Distance - car.Distance - (other.Length + car.Length) * 0.5f;
+                if (between < gap) { gap = between; leader = other; }
+            }
+            return leader != null;
+        }
+
+        // No other car within span beyond the leader's front on its lane.
+        public bool ClearAhead(TrafficCar leader, float span)
+        {
+            float front = leader.Distance + leader.Length * 0.5f;
+            foreach (var other in occupants[leader.PathIndex])
+                if (other != leader && other.Distance > leader.Distance && other.Distance - other.Length * 0.5f - front < span) return false;
+            return true;
+        }
+
+        // No oncoming car on the paired lane is on the stretch level with from..to, or can drive onto it within seconds
+        // at its own cruise speed; when that reach runs past the start of the paired lane, cars on the paths feeding it
+        // count as well.
+        public bool OncomingClear(int lane, float from, float to, float seconds, TrafficCar self)
+        {
+            int pair = Pair(lane);
+            if (pair < 0) return false;
+            float high = PairDistance(lane, from), low = PairDistance(lane, to);
+            foreach (var other in occupants[pair])
+            {
+                if (other == self) continue;
+                float reach = other.Cruise * seconds + other.Length * 0.5f;
+                if (other.Distance <= high + other.Length * 0.5f && other.Distance >= low - reach) return false;
+            }
+            foreach (int feeder in incoming[pair])
+                foreach (var other in occupants[feeder])
+                {
+                    float toLane = paths[feeder].length - other.Distance;
+                    if (toLane <= other.Cruise * seconds + other.Length * 0.5f - low) return false;
+                }
+            return true;
         }
 
         private void Start() => Spawn();
@@ -126,7 +436,8 @@ namespace DeliveryRider
         {
             cars.Remove(car);
             if (occupants != null) foreach (var lane in occupants) lane.Remove(car);
-            if (states != null) foreach (var state in states) { state.occupants.Remove(car); state.waiting.Remove(car); }
+            if (crossed != null) foreach (var lane in crossed) lane.Remove(car);
+            if (states != null) foreach (var state in states) Release(state, car);
             if (!wrecks.Contains(car)) wrecks.Add(car);
         }
 
@@ -253,8 +564,10 @@ namespace DeliveryRider
         }
 
         public void Sample(int path, float distance, out Vector3 position, out Vector3 forward)
+            => SamplePath(paths[path], distance, out position, out forward);
+
+        private static void SamplePath(TrafficPath p, float distance, out Vector3 position, out Vector3 forward)
         {
-            var p = paths[path];
             var points = p.points;
             distance = Mathf.Clamp(distance, 0f, p.length);
             int i = Array.BinarySearch(p.cumulative, distance);
@@ -287,8 +600,10 @@ namespace DeliveryRider
         public void Enter(TrafficCar car, int path) { if (path >= 0) occupants[path].Add(car); }
         public void Leave(TrafficCar car, int path) { if (path >= 0) occupants[path].Remove(car); }
 
-        // Free space from the car's front bumper to the rear of the nearest car ahead along its planned paths.
-        public float GapAhead(TrafficCar car, float lookAhead)
+        // Free space from the car's front bumper to the rear of the nearest car ahead along its planned paths. ignore is
+        // the car being overtaken (beside, not ahead). A safe overtaker from the paired lane counts too, front to front,
+        // so oncoming cars stop short of it.
+        public float GapAhead(TrafficCar car, float lookAhead, TrafficCar ignore = null)
         {
             float best = lookAhead;
             float offset = 0f;
@@ -298,8 +613,16 @@ namespace DeliveryRider
             {
                 foreach (var other in occupants[path])
                 {
-                    if (other == car) continue;
+                    if (other == car || other == ignore) continue;
                     float ahead = offset + other.Distance - from;
+                    if (ahead <= 0f) continue;
+                    float gap = ahead - (other.Length + car.Length) * 0.5f;
+                    if (gap < best) best = gap;
+                }
+                foreach (var other in crossed[path])
+                {
+                    if (other == car || other.PathIndex < 0) continue;
+                    float ahead = offset + PairDistance(other.PathIndex, other.Distance) - from;
                     if (ahead <= 0f) continue;
                     float gap = ahead - (other.Length + car.Length) * 0.5f;
                     if (gap < best) best = gap;
@@ -318,9 +641,10 @@ namespace DeliveryRider
             return best;
         }
 
-        // The whole car must fit beyond the junction, even when stopped at the next stop line.
-        // A stop line needs only its boundary margin; an actual car ahead needs the following gap.
-        public bool HasEntryRoom(int lane, TrafficCar car, float followingGap, float entryClearance)
+        // The whole car must fit beyond the junction, even when stopped at the next stop line, and behind the cars still
+        // on its own connector (via), which get there first. A stop line needs only its boundary margin; an actual car
+        // ahead needs the following gap.
+        public bool HasEntryRoom(int lane, TrafficCar car, float followingGap, float entryClearance, int via = -1)
         {
             float half = car.Length * 0.5f;
             float stopCenter = paths[lane].length - half - TrafficCar.JunctionStopMargin;
@@ -337,33 +661,107 @@ namespace DeliveryRider
                     if (rear < 0f)
                         stopCenter = Mathf.Min(stopCenter, paths[lane].length + rear - followingGap - half);
                 }
+            if (via >= 0)
+                foreach (var other in occupants[via])
+                    if (other != car) stopCenter -= other.Length + followingGap;
             return stopCenter >= half + entryClearance;
         }
 
-        // A junction admits one connector at a time (several cars may follow on that same connector), first come first served.
-        public bool TryEnterJunction(int junction, TrafficCar car, int connector)
+        // A junction lets several connectors in at once when their vehicles cannot touch (2026-12-05; before, one
+        // connector at a time), first come first served: a car never goes ahead of an earlier waiting car whose
+        // connector conflicts with its own, except as one of up to platoonFollowers cars in a row following through on
+        // a connector already in use. Then the junction turns over to the waiting car.
+        // An overtaker crossing on the oncoming connector also asks for that one, against its flow; it never cuts in.
+        public bool TryEnterJunction(int junction, TrafficCar car, int connector, int against = -1)
         {
+            if (conflictsBuiltFor != conflictMargin) BuildJunctionConflicts();
             var state = states[junction];
-            state.occupants.RemoveAll(c => c == null || !c.isActiveAndEnabled);
-            state.waiting.RemoveAll(c => c == null || !c.isActiveAndEnabled);
+            Prune(state);
             if (state.occupants.Contains(car)) return true;
             if (!state.waiting.Contains(car)) state.waiting.Add(car);
-            // Keep the admitted flow while a vehicle's rear is still clearing this junction.
-            bool sameFlow = state.occupants.Count > 0 && state.connector == connector;
-            bool othersWaiting = state.waiting.Exists(c => c != car && c.NextIndex != connector);
-            bool grant = state.occupants.Count == 0 ? state.waiting[0] == car : sameFlow && !othersWaiting;
-            if (!grant) return false;
+            bool following = false;
+            for (int i = 0; i < state.occupants.Count; i++)
+            {
+                int other = state.connectors[i];
+                bool otherAgainst = state.against[i];
+                if (other == connector && !otherAgainst) following = true;
+                if (Clash(connector, false, other, otherAgainst) || Clash(against, true, other, otherAgainst)) return false;
+            }
+            bool cutsIn = false;
+            foreach (var other in state.waiting)
+            {
+                if (other == car) break;
+                if (Clashes(connector, against, other.NextIndex, other.JunctionAgainst)) { cutsIn = true; break; }
+            }
+            if (cutsIn)
+            {
+                if (against >= 0 || !following || platoonRun[connector] >= platoonFollowers) return false;
+                platoonRun[connector]++;
+            }
+            else platoonRun[connector] = 0;
             state.waiting.Remove(car);
-            state.occupants.Add(car);
-            state.connector = connector;
+            Hold(state, car, connector, false);
+            if (against >= 0) Hold(state, car, against, true);
             return true;
+        }
+
+        // Whether a car asking now for these holds would get them (an overtaker deciding to cross). Changes nothing.
+        public bool CanEnterNow(int junction, int connector, int against)
+        {
+            if (conflictsBuiltFor != conflictMargin) BuildJunctionConflicts();
+            var state = states[junction];
+            Prune(state);
+            for (int i = 0; i < state.occupants.Count; i++)
+                if (Clash(connector, false, state.connectors[i], state.against[i]) || Clash(against, true, state.connectors[i], state.against[i])) return false;
+            foreach (var other in state.waiting)
+                if (Clashes(connector, against, other.NextIndex, other.JunctionAgainst)) return false;
+            return true;
+        }
+
+        // Two holds clash when their connectors conflict, or on one connector when either runs against its flow.
+        private bool Clash(int connector, bool againstFlow, int other, bool otherAgainstFlow)
+        {
+            if (connector < 0 || other < 0) return false;
+            if (connector == other) return againstFlow || otherAgainstFlow;
+            return Conflicts(connector, other);
+        }
+
+        private bool Clashes(int connector, int against, int other, int otherAgainst)
+            => Clash(connector, false, other, false) || Clash(connector, false, otherAgainst, true)
+            || Clash(against, true, other, false) || Clash(against, true, otherAgainst, true);
+
+        private static void Hold(JunctionState state, TrafficCar car, int connector, bool againstFlow)
+        {
+            state.occupants.Add(car);
+            state.connectors.Add(connector);
+            state.against.Add(againstFlow);
+        }
+
+        private static void RemoveHold(JunctionState state, int index)
+        {
+            state.occupants.RemoveAt(index);
+            state.connectors.RemoveAt(index);
+            state.against.RemoveAt(index);
         }
 
         public void LeaveJunction(int junction, TrafficCar car)
         {
             if (junction < 0 || junction >= states.Length) return;
-            states[junction].occupants.Remove(car);
-            states[junction].waiting.Remove(car);
+            Release(states[junction], car);
+        }
+
+        private static void Release(JunctionState state, TrafficCar car)
+        {
+            for (int i = state.occupants.Count - 1; i >= 0; i--)
+                if (state.occupants[i] == car) RemoveHold(state, i);
+            state.waiting.Remove(car);
+        }
+
+        private static void Prune(JunctionState state)
+        {
+            for (int i = state.occupants.Count - 1; i >= 0; i--)
+                if (state.occupants[i] == null || !state.occupants[i].isActiveAndEnabled) RemoveHold(state, i);
+            state.waiting.RemoveAll(c => c == null || !c.isActiveAndEnabled);
         }
 
         private void OnDrawGizmosSelected()

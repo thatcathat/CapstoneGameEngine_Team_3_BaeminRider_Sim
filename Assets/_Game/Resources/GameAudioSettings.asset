@@ -336,3 +336,10 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+  - id: car_head_on
+    clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
+    volume: 1
+    pitch: 0.8
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
