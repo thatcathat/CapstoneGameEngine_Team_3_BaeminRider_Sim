@@ -40,6 +40,7 @@ namespace DeliveryRider
             if (session == null) session = FindFirstObjectByType<DeliverySession>();
             if (rider == null) rider = FindFirstObjectByType<RiderMotor>();
             Build();
+            BuildSituationHud();
             ResetMotion();
             // The phone in the rider's hand is made only in play: in edit mode it would sit on the scene's rider
             // (RiderPhone.Hands.cs).
@@ -60,6 +61,7 @@ namespace DeliveryRider
         private void OnDisable()
         {
             UnsubscribeAlerts();
+            if (situationCanvas != null) situationCanvas.enabled = false;
             if (rider == null) return;
             rider.Jumped -= OnJumped;
             rider.ReactionChanged -= OnReactionChanged;
@@ -95,6 +97,7 @@ namespace DeliveryRider
             RefreshCalls();
             RefreshOrder();
             RefreshNotes(dt);
+            RefreshSituationHud(dt);
             Move(dt);
         }
     }

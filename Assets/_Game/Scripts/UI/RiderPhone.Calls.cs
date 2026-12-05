@@ -20,21 +20,18 @@ namespace DeliveryRider
         [SerializeField] private Vector3 openTilt = new Vector3(0f, 6f, 0f);
 
         private const float MapHeight = 262f;
-        private static readonly Color ShopPin = new Color32(255, 214, 92, 255);
-        private static readonly Color RiderPin = new Color32(66, 133, 244, 255);
 
         private sealed class CallCard
         {
             public GameObject root;
             public TMP_Text order, reward, meta, route, zones, late;
-            public RectTransform shopPin, doorPin;
-            public TMP_Text shopPinText, doorPinText;
         }
 
         private readonly CallCard[] calls = new CallCard[2];
-        private RectTransform callsPanel, mapRect, riderPin;
+        private RectTransform callsPanel, mapRect;
         private GameObject hintPanel;
         private TMP_Text callsTitle;
+        private DeliveryMapSurface callsMapSurface;
 
         // Under the app header: a hint while closed, the calls while open.
         private void BuildCalls()
@@ -61,8 +58,7 @@ namespace DeliveryRider
             Place(mapCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -70f - MapHeight), new Vector2(0f, -70f));
             mapRect = MapPicture(mapCard.rectTransform);
 
-            // The rider's pin first, so the call pins draw over it where they meet.
-            riderPin = Pin("Me", mapRect, RiderPin, "나", Color.white, out _);
+            // The shared map surface draws the rider and numbered call pins.
             for (int i = 0; i < calls.Length; i++) calls[i] = BuildCall(i, 70f + MapHeight + 10f + i * 190f);
         }
 
@@ -93,34 +89,20 @@ namespace DeliveryRider
             });
             call.late = Label("Late", rect, 14f, Muted, false, TextAlignmentOptions.MidlineRight);
             Place(call.late.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-126f, 10f), new Vector2(-16f, 52f));
-            call.shopPin = Pin($"Shop{slot + 1}", mapRect, ShopPin, $"{slot + 1} 가게", Ink, out call.shopPinText);
-            call.doorPin = Pin($"Door{slot + 1}", mapRect, Mint, $"{slot + 1} 손님", Ink, out call.doorPinText);
+            var inspect = MakeButton("InspectMap", rect, ScreenColor, 8f, "지도 보기", 13f, Ink);
+            Place((RectTransform)inspect.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-108f, -75f), new Vector2(-16f, -43f));
+            inspect.onClick.AddListener(() => { session.SelectCandidate(index); callsMapSurface.FocusCurrentRoute(); });
             return call;
         }
 
-        // The map picture, as large as its card allows at the map's own aspect.
+        // Fill the available card and fit the selected route; the surface preserves the map's aspect.
         private RectTransform MapPicture(RectTransform card)
         {
-            var picture = Rect("Map", card).gameObject.AddComponent<RawImage>();
-            picture.texture = mapPicture;
-            picture.raycastTarget = false;
-            var rect = picture.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            float aspect = mapSize.y > 0f ? mapSize.x / mapSize.y : 1f;
-            rect.sizeDelta = new Vector2((MapHeight - 12f) * aspect, MapHeight - 12f);
-            return rect;
-        }
-
-        private RectTransform Pin(string name, RectTransform map, Color fill, string label, Color ink, out TMP_Text text)
-        {
-            var pin = Panel(name, map, fill, 10f);
-            var rect = pin.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(label.Length > 1 ? 62f : 34f, 26f);
-            text = Label("Label", rect, 13f, ink, true, TextAlignmentOptions.Center);
-            text.text = label;
-            Stretch(text.rectTransform, 0f);
-            return rect;
+            var root = Rect("Map", card); Stretch(root, 5f);
+            var role = card.parent == callsPanel ? DeliveryMapSurface.Screen.Calls : DeliveryMapSurface.Screen.Order;
+            var surface = CreateMapSurface(root, role);
+            if (role == DeliveryMapSurface.Screen.Calls) callsMapSurface = surface;
+            return root;
         }
 
         private Button MakeButton(string name, Transform parent, Color fill, float radius, string label, float size, Color ink)
@@ -137,6 +119,8 @@ namespace DeliveryRider
             var text = Label("Label", image.rectTransform, size, ink, true, TextAlignmentOptions.Center);
             text.text = label;
             Stretch(text.rectTransform, 0f);
+            CartoonUiStyle.Display(text);
+            CartoonUiStyle.Button(button);
             return button;
         }
 
@@ -154,32 +138,20 @@ namespace DeliveryRider
                 var call = calls[i];
                 bool has = i < list.Count && list[i] != null;
                 call.root.SetActive(has);
-                call.shopPin.gameObject.SetActive(has);
-                call.doorPin.gameObject.SetActive(has);
                 if (!has) continue;
                 var offer = list[i];
-                call.order.text = $"#{offer.Number:000} · {offer.FoodName}";
+                call.order.text = $"{i + 1}번 · #{offer.Number:000} · {offer.FoodName}";
                 call.meta.text = $"{offer.Distance:0}m · {offer.TimeLimitSeconds:0}초 · {offer.TierLabel}";
                 call.reward.text = $"{offer.OnTimeReward:N0}원";
                 call.route.text = $"{offer.RestaurantName} → {offer.CustomerName}님";
                 call.zones.text = $"{ZoneLabel(offer.PickupZone)} → {ZoneLabel(offer.DestinationZone)}";
                 call.late.text = $"지각 {offer.LateReward:N0}원";
-                if (offer.PickupPoint != null) call.shopPin.anchoredPosition = MapPoint(offer.PickupPoint.position, mapRect);
-                if (offer.DestinationPoint != null) call.doorPin.anchoredPosition = MapPoint(offer.DestinationPoint.position, mapRect);
+                call.root.GetComponent<Image>().color = session.SelectedOrder == offer ? new Color32(230, 242, 219, 255) : ScreenColor;
             }
-            if (session.Player != null) riderPin.anchoredPosition = MapPoint(session.Player.position, mapRect);
         }
 
         private string ZoneLabel(string zone)
             => string.IsNullOrEmpty(zone) ? "" : session.RouteTable != null ? $"{zone} {session.RouteTable.ZoneName(zone)}" : zone;
 
-        // World x/z to the map picture, north up (as DeliveryMapView draws it).
-        private Vector2 MapPoint(Vector3 world, RectTransform map)
-        {
-            var size = map.sizeDelta;
-            float u = mapSize.x > 0f ? (world.x - mapMinimum.x) / mapSize.x : 0.5f;
-            float v = mapSize.y > 0f ? (world.z - mapMinimum.y) / mapSize.y : 0.5f;
-            return new Vector2((Mathf.Clamp01(u) - 0.5f) * size.x, (Mathf.Clamp01(v) - 0.5f) * size.y);
-        }
     }
 }

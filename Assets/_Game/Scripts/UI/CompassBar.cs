@@ -23,6 +23,8 @@ namespace DeliveryRider
         [Header("Placement (test values, 1920 x 1080 reference pixels)")]
         [Tooltip("Gap between the top of the screen and the bar.")]
         [SerializeField, Min(0f)] private float top = 18f;
+        [SerializeField, Range(0.4f, 1f)] private float displayScale = 1f;
+        [SerializeField] private bool hideDeliveryTarget;
         [Tooltip("A marker past the end of the strip stops this far in from it, leaving room for its chevron.")]
         [SerializeField, Min(0f)] private float edge = 44f;
         [Tooltip("How far in from each end the strip fades out.")]
@@ -85,7 +87,7 @@ namespace DeliveryRider
 
             var order = session.ActiveOrder;
             var goal = session.Target;
-            bool pointing = order != null && goal != null;
+            bool pointing = !hideDeliveryTarget && order != null && goal != null;
             if (pointing)
             {
                 bool chasing = session.IsChasingFood;
@@ -157,6 +159,7 @@ namespace DeliveryRider
             bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 1f);
             bar.sizeDelta = new Vector2(Width, Height);
             bar.anchoredPosition = new Vector2(0f, -top);
+            bar.localScale = Vector3.one * displayScale;
             group = bar.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;

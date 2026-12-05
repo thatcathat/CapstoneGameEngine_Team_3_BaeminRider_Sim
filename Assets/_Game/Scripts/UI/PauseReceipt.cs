@@ -28,12 +28,12 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float slideDamping = 15f;
         [SerializeField, Min(0.05f)] private float turnSeconds = 0.4f;
 
-        private static readonly Color PaperColor = new Color32(247, 243, 234, 255);
-        private static readonly Color Ink = new Color32(34, 34, 34, 255);
-        private static readonly Color Faint = new Color32(110, 106, 98, 255);
-        private static readonly Color Mint = new Color32(18, 224, 198, 255);
-        private static readonly Color Gray = new Color32(232, 227, 216, 255);
-        private static readonly Color Warn = new Color32(255, 214, 212, 255);
+        private static readonly Color PaperColor = CartoonUiStyle.Paper;
+        private static readonly Color Ink = CartoonUiStyle.Ink;
+        private static readonly Color Faint = CartoonUiStyle.Muted;
+        private static readonly Color Mint = CartoonUiStyle.Mint;
+        private static readonly Color Gray = CartoonUiStyle.SoftPaper;
+        private static readonly Color Warn = CartoonUiStyle.Coral;
         private static readonly Color WarnInk = new Color32(170, 40, 40, 255);
         private static readonly string[,] Keys =
         {
@@ -135,7 +135,7 @@ namespace DeliveryRider
             // Up from below the screen to where its foot runs off the bottom edge.
             float height = slot.sizeDelta.y;
             slot.anchoredPosition = new Vector2(0f, Mathf.LerpUnclamped(-height - 60f, -belowScreen, shown));
-            dim.color = new Color(0f, 0f, 0f, dimAlpha * Mathf.Clamp01(shown));
+            dim.color = new Color(Ink.r, Ink.g, Ink.b, dimAlpha * Mathf.Clamp01(shown));
 
             // Turned over for the settings: the front shows up to half way, the back after.
             turn = Mathf.MoveTowards(turn, session.IsPauseSettingsOpen ? 1f : 0f, dt / turnSeconds);
@@ -165,6 +165,7 @@ namespace DeliveryRider
             var paper = Rect("Paper", side).gameObject.AddComponent<Image>();
             paper.color = PaperColor;
             paper.raycastTarget = false;
+            CartoonUiStyle.Frame(paper, true, 2.5f);
             Stretch(paper.rectTransform);
             paper.rectTransform.offsetMax = new Vector2(0f, -Teeth);
             paper.rectTransform.SetAsFirstSibling();
@@ -228,13 +229,13 @@ namespace DeliveryRider
             c.Text("설정", 26f, Ink, true, TextAlignmentOptions.Center);
             c.Rule();
             c.Slider("마우스 감도", null, 25, 200, 5, GameSettings.LookPercent, v => $"{v}%", v => GameSettings.LookPercent = v);
-            c.Slider("흔들림 세기", "사고·착지 때 카메라와 폰·회중시계가 흔들리는 정도", 0, 100, 10, GameSettings.ShakePercent,
+            c.Slider("흔들림 세기", "사고·착지 때 카메라와 핸드폰이 흔들리는 정도", 0, 100, 10, GameSettings.ShakePercent,
                 v => v == 0 ? "끔" : $"{v}%", v => GameSettings.ShakePercent = v);
             c.Text("화면 모드", 17f, Ink, true, TextAlignmentOptions.Left);
             bool full = GameSettings.Fullscreen;
             c.TwoButtons("전체 화면", full ? Mint : Gray, Ink, () => { GameSettings.Fullscreen = true; Rebuild(); },
                 "창", full ? Gray : Mint, Ink, () => { GameSettings.Fullscreen = false; Rebuild(); });
-            c.Slider("소리 크기", "지금은 소리가 거의 없어요", 0, 100, 10, GameSettings.VolumePercent, v => $"{v}%", v => GameSettings.VolumePercent = v);
+            c.Slider("소리 크기", null, 0, 100, 10, GameSettings.VolumePercent, v => $"{v}%", v => GameSettings.VolumePercent = v);
             c.Rule();
             c.Text("조작 키", 16f, Faint, false, TextAlignmentOptions.Left);
             string faint = ColorUtility.ToHtmlStringRGB(Faint);
@@ -312,6 +313,7 @@ namespace DeliveryRider
                 label.fontSize = size;
                 label.color = color;
                 label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+                if (bold) CartoonUiStyle.Display(label);
                 label.alignment = align;
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.overflowMode = TextOverflowModes.Ellipsis;
@@ -361,6 +363,7 @@ namespace DeliveryRider
                 colors.selectedColor = Color.white;
                 button.colors = colors;
                 button.onClick.AddListener(() => onClick());
+                CartoonUiStyle.Button(button);
                 Label(rect, label, 19f, ink, true, TextAlignmentOptions.Center);
             }
 
@@ -368,7 +371,7 @@ namespace DeliveryRider
             {
                 var band = Band("Button", height);
                 Pill(band, label, fill, ink, onClick);
-                band.GetComponent<Image>().pixelsPerUnitMultiplier = 48f / (height / 2f);
+                band.GetComponent<Image>().pixelsPerUnitMultiplier = 48f / 12f;
             }
 
             public void TwoButtons(string a, Color fillA, Color inkA, Action onA, string b, Color fillB, Color inkB, Action onB)
@@ -379,13 +382,13 @@ namespace DeliveryRider
                 left.anchorMax = new Vector2(0.5f, 1f);
                 left.offsetMax = new Vector2(-5f, 0f);
                 Pill(left, a, fillA, inkA, onA);
-                left.GetComponent<Image>().pixelsPerUnitMultiplier = 48f / 23f;
+                left.GetComponent<Image>().pixelsPerUnitMultiplier = 48f / 12f;
                 var right = owner.Rect("B", band);
                 Stretch(right);
                 right.anchorMin = new Vector2(0.5f, 0f);
                 right.offsetMin = new Vector2(5f, 0f);
                 Pill(right, b, fillB, inkB, onB);
-                right.GetComponent<Image>().pixelsPerUnitMultiplier = 48f / 23f;
+                right.GetComponent<Image>().pixelsPerUnitMultiplier = 48f / 12f;
             }
 
             // Name and value on one line, an optional note under it, then the bar. Values snap to the step.
@@ -394,6 +397,18 @@ namespace DeliveryRider
                 var head = Band("Setting", 17f * 1.6f);
                 Label(head, name, 17f, Ink, true, TextAlignmentOptions.Left);
                 var shownValue = Label(head, show(value), 17f, Ink, false, TextAlignmentOptions.Right);
+                var badge = owner.Rect("ValueBadge", head).gameObject.AddComponent<Image>();
+                badge.sprite = owner.rounded;
+                badge.type = Image.Type.Sliced;
+                badge.pixelsPerUnitMultiplier = 48f / 6f;
+                badge.color = CartoonUiStyle.Yellow;
+                badge.raycastTarget = false;
+                badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = badge.rectTransform.pivot = new Vector2(1f, 0.5f);
+                badge.rectTransform.sizeDelta = new Vector2(76f, 30f);
+                badge.rectTransform.anchoredPosition = Vector2.zero;
+                badge.transform.SetAsFirstSibling();
+                shownValue.rectTransform.offsetMax = new Vector2(-8f, 0f);
+                CartoonUiStyle.Frame(badge, false, 1.5f);
                 if (note != null) Text(note, 14f, Faint, false, TextAlignmentOptions.Left);
                 var band = Band("Slider", 28f);
                 var slider = band.gameObject.AddComponent<UnityEngine.UI.Slider>();
@@ -422,6 +437,7 @@ namespace DeliveryRider
                 handle.type = Image.Type.Sliced;
                 handle.pixelsPerUnitMultiplier = 48f / 13f;
                 handle.color = Mint;
+                CartoonUiStyle.Frame(handle, false, 1.5f);
                 handle.rectTransform.sizeDelta = new Vector2(26f, 0f);
                 var dot = owner.Rect("Dot", handle.rectTransform).gameObject.AddComponent<Image>();
                 dot.sprite = owner.rounded;

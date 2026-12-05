@@ -12,10 +12,8 @@ namespace DeliveryRider.Editor
     // Puts the rider's phone (RiderPhone, built at runtime) into the Myeongji scenes and switches off the HUD cards it
     // replaces: the objective card at the top left and the wallet card at the top right (user decision 2026-11-29).
     // The call screen moves onto the phone (GameHud.callsOnPhone), so the big order card opens only for the map (M).
-    // The sundial (DayClocks) hangs from the top edge at the top left, without the order clock under it (the phone's
-    // timer chip has that), and the compass bar at the top middle shows the way to the target and the moving truck
-    // (user decision 2026-12-04, replacing the pocket watch and the arrow bubble). The key prompt at the bottom is
-    // switched off. Safe to run again: a phone or compass already in the scene keeps its tuned values.
+    // The HTML HUD uses a compact day cue and top target arrow; the legacy scene keeps its sundial.
+    // The compass and the key prompt are removed. Running this again preserves the phone's tuned values.
     public static class RiderPhoneInstaller
     {
         private const string FontPath = "Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset";
@@ -108,22 +106,8 @@ namespace DeliveryRider.Editor
                 truckData.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // The compass bar, built at runtime like the phone; its root only carries the links and tuned values.
-            var compassRoot = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "CompassBar");
-            bool compassCreated = compassRoot == null;
-            if (compassCreated)
-            {
-                compassRoot = new GameObject("CompassBar");
-                SceneManager.MoveGameObjectToScene(compassRoot, scene);
-            }
-            var compass = compassRoot.GetComponent<CompassBar>();
-            if (compass == null) compass = compassRoot.AddComponent<CompassBar>();
-            var compassData = new SerializedObject(compass);
-            compassData.FindProperty("session").objectReferenceValue = session;
-            compassData.FindProperty("truckEvent").objectReferenceValue = truck;
-            compassData.FindProperty("font").objectReferenceValue = font;
-            compassData.FindProperty("rounded").objectReferenceValue = rounded;
-            compassData.ApplyModifiedPropertiesWithoutUndo();
+            // The current HUD uses its compact target arrow; the compass UI was removed by user request.
+            int removedCompasses = DeliveryComicUiInstaller.RemoveCompass(scene);
 
             var ui = scene.GetRootGameObjects().First(g => g.name == "UI").transform;
             var off = new StringBuilder();
@@ -133,7 +117,14 @@ namespace DeliveryRider.Editor
                 if (part == null) { off.Append($" {name}(none)"); continue; }
                 if (part.gameObject.activeSelf) { part.gameObject.SetActive(false); off.Append(" " + name); }
             }
-            string dial = PlaceSundial(ui);
+            string dial;
+            if (phone.UsesSituationHud)
+            {
+                var clocks = ui.Find("DayClocks");
+                if (clocks != null) clocks.gameObject.SetActive(false);
+                dial = "compact day cue (HTML HUD)";
+            }
+            else dial = PlaceSundial(ui);
 
             var receiptRoot = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "PauseReceipt");
             if (receiptRoot == null)
@@ -151,7 +142,7 @@ namespace DeliveryRider.Editor
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (save && !EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save " + scene.path);
-            return $"[RiderPhone] {scene.name}: phone {(created ? "added" : "updated")}, compass {(compassCreated ? "added" : "updated")}, {dial}, "
+            return $"[RiderPhone] {scene.name}: phone {(created ? "added" : "updated")}, removed {removedCompasses} compass UI, {dial}, "
                 + $"map {AssetDatabase.GetAssetPath(picture.texture)}, calls on the phone; "
                 + $"HUD switched off:{(off.Length == 0 ? " (already off)" : off.ToString())}{(save ? "" : " (not saved)")}.";
         }

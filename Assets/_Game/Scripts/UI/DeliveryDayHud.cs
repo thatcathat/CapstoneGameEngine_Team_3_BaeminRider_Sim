@@ -26,6 +26,17 @@ namespace DeliveryRider
         [SerializeField] private TMP_Text ledger;
         [SerializeField] private UnityEngine.UI.Button buyInline;
         [SerializeField] private UnityEngine.UI.Button repay;
+        [Header("Cartoon settlement layout")]
+        [SerializeField] private RectTransform cartoonCard;
+        [SerializeField] private TMP_Text cartoonIncome;
+        [SerializeField] private GameObject cartoonLedgerPanel;
+        [SerializeField] private GameObject cartoonResultsPanel;
+        [SerializeField] private GameObject cartoonEndingMark;
+        [SerializeField] private GameObject[] cartoonRows = Array.Empty<GameObject>();
+        [SerializeField] private TMP_Text[] cartoonRoutes = Array.Empty<TMP_Text>();
+        [SerializeField] private TMP_Text[] cartoonMetadata = Array.Empty<TMP_Text>();
+        [SerializeField] private TMP_Text[] cartoonRewards = Array.Empty<TMP_Text>();
+        [SerializeField] private TMP_Text[] cartoonNumbers = Array.Empty<TMP_Text>();
         [Header("Look (the HUD style installer sets these for its light cards)")]
         [SerializeField] private Color phaseColor = Color.white;
         [SerializeField] private Color closingPhaseColor = new Color32(255, 195, 79, 255);
@@ -109,14 +120,26 @@ namespace DeliveryRider
             var text = new StringBuilder();
             int start = page * ResultsPerPage;
             int end = Mathf.Min(start + ResultsPerPage, session.Results.Count);
+            bool cartoon = cartoonRows.Length == ResultsPerPage;
+            if (cartoon)
+                for (int i = 0; i < cartoonRows.Length; i++) cartoonRows[i].SetActive(start + i < end);
             for (int i = start; i < end; i++)
             {
                 var result = session.Results[i];
+                if (cartoon)
+                {
+                    int row = i - start;
+                    if (cartoonNumbers.Length == ResultsPerPage) cartoonNumbers[row].text = (i + 1).ToString("00");
+                    cartoonRoutes[row].text = $"{result.Restaurant} → {result.Customer}";
+                    cartoonMetadata[row].text = $"#{result.Number:000} · {(result.WasLate ? "지각" : "정시")} · 소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}";
+                    cartoonRewards[row].text = $"+{result.Reward:N0}원";
+                }
                 text.Append($"#{result.Number:000}  {result.Restaurant} → {result.Customer}\n");
                 text.Append($"{(result.WasLate ? "지각" : "정시")}  ·  소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}  ·  +{result.Reward:N0}원\n");
                 if (i < end - 1) text.Append('\n');
             }
             deliveries.text = session.Results.Count == 0 ? "오늘 완료한 배달이 없습니다.\n다음 도전에서는 주문을 수락해 보세요." : text.ToString();
+            deliveries.gameObject.SetActive(!cartoon || session.Results.Count == 0);
             pageLabel.text = $"{page + 1} / {pages}";
             previousPage.interactable = page > 0;
             nextPage.interactable = page + 1 < pages;
@@ -128,9 +151,10 @@ namespace DeliveryRider
             if (ledger != null)
             {
                 var text = new StringBuilder();
-                text.Append($"오늘 수익  +{session.Cash:N0}원\n");
+                if (cartoonIncome != null) cartoonIncome.text = $"+{session.Cash:N0}원";
+                else text.Append($"오늘 수익  +{session.Cash:N0}원\n");
                 text.Append($"생활비  -{run.LivingCostPaid:N0}원\n");
-                if (run.DebtAddedToday > 0) text.Append($"<color=#FF8A7B>생활비 부족분 빚으로  +{run.DebtAddedToday:N0}원</color>\n");
+                if (run.DebtAddedToday > 0) text.Append($"<color=#994D40>생활비 부족분 빚으로  +{run.DebtAddedToday:N0}원</color>\n");
                 text.Append($"\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
                 ledger.text = text.ToString();
             }
@@ -168,6 +192,27 @@ namespace DeliveryRider
             nextPage.gameObject.SetActive(false);
             pageLabel.text = "";
             SetLabel(backToTitle, "타이틀로");
+            if (cartoonCard != null)
+            {
+                cartoonCard.sizeDelta = new Vector2(640f, 650f);
+                cartoonLedgerPanel.SetActive(false);
+                cartoonResultsPanel.SetActive(false);
+                cartoonEndingMark.SetActive(true);
+                var kicker = cartoonCard.Find("CartoonKicker");
+                if (kicker != null) kicker.gameObject.SetActive(false);
+                heading.alignment = summary.alignment = deliveries.alignment = TextAlignmentOptions.Center;
+                CartoonUiStyle.Box(heading.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -134f), new Vector2(570f, 70f));
+                CartoonUiStyle.Box(summary.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -220f), new Vector2(560f, 60f));
+                deliveries.transform.SetParent(cartoonCard, false);
+                deliveries.gameObject.SetActive(true);
+                deliveries.fontSize = 24f;
+                CartoonUiStyle.Box(deliveries.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -300f), new Vector2(550f, 150f));
+                CartoonUiStyle.Box((RectTransform)backToTitle.transform, new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(450f, 66f));
+                backToTitle.GetComponent<UnityEngine.UI.Image>().color = CartoonUiStyle.Mint;
+                var endingButtonLabel = backToTitle.GetComponentInChildren<TMP_Text>(true);
+                endingButtonLabel.fontSize = endingButtonLabel.fontSizeMax = 28f;
+                endingButtonLabel.fontSizeMin = 22f;
+            }
         }
 
         private static void SetLabel(UnityEngine.UI.Button button, string text)

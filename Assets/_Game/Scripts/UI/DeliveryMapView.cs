@@ -19,6 +19,7 @@ namespace DeliveryRider
         [SerializeField] private RectTransform deliveryConnection;
         [SerializeField] private UnityEngine.UI.Button closeButton;
         [SerializeField] private RectTransform thiefMarker;
+        [SerializeField] private bool useCleanMapStyle;
         private static readonly Color Gold = new Color32(240, 170, 45, 255);
         private static readonly Color Teal = new Color32(40, 197, 177, 255);
         private UnityEngine.UI.Image activeCustomerImage;
@@ -72,9 +73,10 @@ namespace DeliveryRider
                 if (displayedActiveNumber != session.ActiveOrder.Number)
                 {
                     displayedActiveNumber = session.ActiveOrder.Number;
-                    activeCustomerLabel.text = "#" + displayedActiveNumber.ToString("000");
+                    activeCustomerLabel.text = useCleanMapStyle ? "전달지" : "#" + displayedActiveNumber.ToString("000");
                 }
-                activeCustomerImage.color = session.Stage == DeliveryStage.Carrying ? Teal : new Color32(191, 225, 211, 255);
+                activeCustomerImage.color = useCleanMapStyle ? CartoonUiStyle.Mint
+                    : session.Stage == DeliveryStage.Carrying ? Teal : new Color32(191, 225, 211, 255);
             }
             pickupConnection.gameObject.SetActive(shown != null && session.Stage != DeliveryStage.Carrying);
             deliveryConnection.gameObject.SetActive(shown != null);
@@ -108,9 +110,10 @@ namespace DeliveryRider
                 if (!visible) continue;
                 pickupMarkers[i].rectTransform.anchoredPosition = Point(shownShops[i].position);
                 bool selected = shown != null && shown.PickupPoint == shownShops[i];
-                pickupMarkers[i].color = selected ? Gold : new Color32(216, 210, 188, 255);
+                pickupMarkers[i].color = useCleanMapStyle ? CartoonUiStyle.Yellow
+                    : selected ? Gold : new Color32(216, 210, 188, 255);
                 pickupMarkers[i].rectTransform.localScale = Vector3.one * (selected ? 1.12f : 1f);
-                string name = NameOf(shownShops[i]);
+                string name = useCleanMapStyle ? "수령지" : NameOf(shownShops[i]);
                 if (pickupLabels[i] != null && pickupLabels[i].text != name) pickupLabels[i].text = name;
             }
         }

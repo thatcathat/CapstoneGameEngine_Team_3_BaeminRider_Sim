@@ -60,26 +60,26 @@ namespace DeliveryRider
 
         private void Start()
         {
-            var canvas = startButton.GetComponentInParent<Canvas>().rootCanvas;
-            mapButton = Instantiate(startButton, canvas.transform, false);
+            mapButton = Instantiate(startButton, startButton.transform.parent, false);
             mapButton.name = "MapSelectButton";
             mapButton.onClick = new Button.ButtonClickedEvent();
 
             var rect = (RectTransform)mapButton.transform;
-            rect.anchorMin = new Vector2(0.53f, 0.04f);
-            rect.anchorMax = new Vector2(0.97f, 0.15f);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            CartoonUiStyle.Box(rect, new Vector2(0f, 1f), new Vector2(36f, -500f), new Vector2(528f, 76f));
+            mapButton.GetComponent<Image>().color = CartoonUiStyle.SoftPaper;
+            CartoonUiStyle.Button(mapButton);
 
             var label = mapButton.GetComponentInChildren<TMP_Text>();
             label.alignment = TextAlignmentOptions.Center;
             label.enableAutoSizing = true;
             label.fontSizeMin = 10f;
             label.fontSizeMax = 23f;
+            if (startDayLabel != null) label.font = startDayLabel.font;
 
             var controller = SceneController.Instance;
             int index = System.Array.IndexOf(GameScenes, controller.GameSceneName);
-            void RefreshMapLabel() =>
-                label.text = $"시작 맵 변경 ({index + 1}/{GameScenes.Length})\n{controller.GameSceneName}";
+            string[] names = { "연습 골목", "명지대 앞", "명지대 확장 구역" };
+            void RefreshMapLabel() => label.text = "출발 동네 · " + (index >= 0 && index < names.Length ? names[index] : "우리 동네");
 
             mapButton.onClick.AddListener(() =>
             {

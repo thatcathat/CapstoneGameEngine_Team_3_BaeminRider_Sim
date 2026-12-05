@@ -25,14 +25,15 @@ namespace DeliveryRider
 
         // The phone's screen turned a quarter: its long side runs across.
         private const float LandscapeWidth = PhoneHeight - 2f * Bezel, LandscapeHeight = PhoneWidth - 2f * Bezel;
-        private const float MapInfoWidth = 360f;
+        private const float MapInfoWidth = 222f;
         private static readonly Color MapShop = new Color32(240, 170, 45, 255);
         private static readonly Color MapCustomer = new Color32(40, 197, 177, 255);
 
         private RectTransform canvasArea, portraitRoot, mapScreen, mapHost;
         private CanvasGroup portraitGroup, mapGroup;
         private TMP_Text mapStatusLeft, mapStatusRight, mapTitle, mapSubtitle, mapTimerText, mapZones;
-        private Image mapTimerChip;
+        private DeliveryMapSurface mainMapSurface;
+        private TMP_Text mapDistance, mapPhase, mapAction, mapPickup, mapDropoff;
         // 0 the usual portrait phone, 1 on its side showing the map (a damped spring like the raise).
         private float mapAmount, mapVelocity;
         private int zonesDay = -1;
@@ -41,7 +42,6 @@ namespace DeliveryRider
 
         private void BuildMap()
         {
-            // Everything built on the screen so far is the portrait screen, kept in its own order.
             portraitRoot = Rect("Portrait", screenRoot);
             Stretch(portraitRoot, 0f);
             var parts = new List<Transform>();
@@ -51,92 +51,95 @@ namespace DeliveryRider
 
             mapScreen = Rect("Landscape", screenRoot);
             mapScreen.sizeDelta = new Vector2(LandscapeWidth, LandscapeHeight);
-            // Turned against the phone's own turn, so it reads upright once the phone lies on its side.
             mapScreen.localRotation = Quaternion.Euler(0f, 0f, -mapTilt.z);
             mapGroup = mapScreen.gameObject.AddComponent<CanvasGroup>();
             mapGroup.alpha = 0f;
             mapGroup.blocksRaycasts = mapGroup.interactable = false;
 
-            var bar = Rect("StatusBar", mapScreen);
-            Band(bar, 0f, 46f);
-            mapStatusLeft = Label("Cash", bar, 17f, Ink, true, TextAlignmentOptions.MidlineLeft);
-            Place(mapStatusLeft.rectTransform, Vector2.zero, new Vector2(0.5f, 1f), new Vector2(48f, 0f), Vector2.zero);
-            mapStatusRight = Label("Debt", bar, 17f, Ink, true, TextAlignmentOptions.MidlineRight);
-            Place(mapStatusRight.rectTransform, new Vector2(0.5f, 0f), Vector2.one, Vector2.zero, new Vector2(-48f, 0f));
+            var bar = Rect("StatusBar", mapScreen); Band(bar, 0f, 38f);
+            mapStatusLeft = Label("Cash", bar, 13f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Place(mapStatusLeft.rectTransform, Vector2.zero, new Vector2(0.5f, 1f), new Vector2(28f, 0f), Vector2.zero);
+            mapStatusRight = Label("Debt", bar, 13f, Muted, false, TextAlignmentOptions.MidlineRight);
+            Place(mapStatusRight.rectTransform, new Vector2(0.5f, 0f), Vector2.one, Vector2.zero, new Vector2(-28f, 0f));
 
-            // The map card on the left, as wide as the map's own shape allows; the information gets the rest.
-            float aspect = mapSize.y > 0f ? mapSize.x / mapSize.y : 1.234f;
-            float cardHeight = LandscapeHeight - 46f - 24f;
-            float cardWidth = Mathf.Min((cardHeight - 16f) * aspect + 16f, LandscapeWidth - MapInfoWidth - 72f);
-            var mapCard = Panel("MapCard", mapScreen, SoftGray, 22f);
-            Place(mapCard.rectTransform, Vector2.zero, new Vector2(0f, 1f), new Vector2(28f, 24f), new Vector2(28f + cardWidth, -46f));
-            mapHost = Rect("MapHost", mapCard.rectTransform);
-            Stretch(mapHost, 8f);
-
-            var info = Rect("Info", mapScreen);
-            Place(info, Vector2.zero, Vector2.one, new Vector2(28f + cardWidth + 28f, 28f), new Vector2(-40f, -52f));
-            mapTitle = Label("Route", info, 24f, Ink, true, TextAlignmentOptions.TopLeft);
-            Place(mapTitle.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -38f), Vector2.zero);
-            mapSubtitle = Label("Detail", info, 17f, Muted, false, TextAlignmentOptions.TopLeft);
-            Place(mapSubtitle.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -68f), new Vector2(0f, -40f));
-            mapTimerChip = Panel("TimerChip", info, SoftGray, 20f);
-            Place(mapTimerChip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -122f), new Vector2(122f, -80f));
-            mapTimerText = Label("Timer", mapTimerChip.rectTransform, 17f, Ink, true, TextAlignmentOptions.Center);
-            Stretch(mapTimerText.rectTransform, 4f);
-            mapZones = Label("Zones", info, 16f, Muted, false, TextAlignmentOptions.TopLeft);
-            Place(mapZones.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -166f), new Vector2(0f, -140f));
-            var legend = Label("Legend", info, 16f, Ink, false, TextAlignmentOptions.TopLeft);
-            legend.text = $"▲ 나    <color=#{ColorUtility.ToHtmlStringRGB(MapShop)}>●</color> 가게    <color=#{ColorUtility.ToHtmlStringRGB(MapCustomer)}>●</color> 손님";
-            Place(legend.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -200f), new Vector2(0f, -174f));
-            var flowing = Label("TimeRuns", info, 14f, Muted, false, TextAlignmentOptions.BottomLeft);
-            flowing.text = "지도를 보는 동안에도 시간이 흘러요";
-            Place(flowing.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0f, 58f), new Vector2(0f, 82f));
-            var close = MakeButton("Close", info, SoftGray, 20f, "M  닫기", 18f, Ink);
-            Place((RectTransform)close.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(132f, 46f));
+            var heading = Label("Title", mapScreen, 24f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            heading.text = "배달 지도";
+            Place(heading.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -82f), new Vector2(180f, -40f));
+            mapZones = Label("Zones", mapScreen, 12f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Place(mapZones.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(188f, -78f), new Vector2(-150f, -42f));
+            var close = MakeButton("Close", mapScreen, ScreenColor, 10f, "M  닫기", 13f, Ink);
+            Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-100f, -72f), new Vector2(-28f, -44f));
             close.onClick.AddListener(() => session.ToggleMap());
 
-            PutMapOnPhone(aspect);
+            float cardWidth = LandscapeWidth - MapInfoWidth - 76f;
+            var mapCard = Panel("MapCard", mapScreen, new Color32(237, 242, 229, 255), 16f);
+            Place(mapCard.rectTransform, Vector2.zero, new Vector2(0f, 1f), new Vector2(28f, 30f), new Vector2(28f + cardWidth, -92f));
+            mapHost = Rect("MapHost", mapCard.rectTransform); Stretch(mapHost, 5f);
+            mainMapSurface = CreateMapSurface(mapHost, DeliveryMapSurface.Screen.Landscape);
+            // The new surface owns presentation. Preserve the old serialized map for legacy scenes/installers.
+            if (Application.isPlaying && mapOnPhone && mapView != null) mapView.enabled = false;
+
+            var info = Rect("Info", mapScreen);
+            Place(info, Vector2.zero, Vector2.one, new Vector2(28f + cardWidth + 24f, 30f), new Vector2(-28f, -92f));
+            mapPhase = Label("Phase", info, 13f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Band(mapPhase.rectTransform, 0f, 22f);
+            mapTitle = Label("Title", info, 23f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            Band(mapTitle.rectTransform, 24f, 38f);
+            mapSubtitle = Label("Detail", info, 13f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Band(mapSubtitle.rectTransform, 62f, 24f);
+
+            var clockLabel = Label("ClockLabel", info, 11f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            clockLabel.text = "남은 시간";
+            Place(clockLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0.55f, 1f), new Vector2(0f, -112f), new Vector2(0f, -90f));
+            mapTimerText = Label("Clock", info, 27f, MapCustomer, true, TextAlignmentOptions.MidlineLeft);
+            Place(mapTimerText.rectTransform, new Vector2(0f, 1f), new Vector2(0.55f, 1f), new Vector2(0f, -151f), new Vector2(0f, -110f));
+            mapTimerText.enableAutoSizing = true; mapTimerText.fontSizeMin = 15f; mapTimerText.fontSizeMax = 27f;
+            var distanceLabel = Label("DistanceLabel", info, 11f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            distanceLabel.text = "목적지까지";
+            Place(distanceLabel.rectTransform, new Vector2(0.57f, 1f), new Vector2(1f, 1f), new Vector2(0f, -112f), new Vector2(0f, -90f));
+            mapDistance = Label("Distance", info, 27f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            Place(mapDistance.rectTransform, new Vector2(0.57f, 1f), new Vector2(1f, 1f), new Vector2(0f, -151f), new Vector2(0f, -110f));
+            mapPickup = Label("PickupStep", info, 14f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Band(mapPickup.rectTransform, 163f, 32f);
+            mapDropoff = Label("DeliveryStep", info, 15f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            Band(mapDropoff.rectTransform, 202f, 32f);
+            mapAction = Label("Action", info, 12f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Band(mapAction.rectTransform, 242f, 27f);
+            var flowing = Label("TimeRuns", info, 11f, Muted, false, TextAlignmentOptions.BottomLeft);
+            flowing.text = "지도를 보는 동안에도 시간이 흘러요";
+            Place(flowing.rectTransform, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 25f));
         }
 
-        // In play the scene's own map view moves in, with everything it draws (its aspect fitter keeps its shape in
-        // the new host). In edit mode nothing in the scene is touched: a plain map picture stands in for previews.
-        private void PutMapOnPhone(float aspect)
+        private DeliveryMapSurface CreateMapSurface(RectTransform parent, DeliveryMapSurface.Screen role)
         {
-            if (mapView == null) mapView = FindFirstObjectByType<DeliveryMapView>();
-            if (mapOnPhone && Application.isPlaying && mapView != null && mapView.MapArea != null)
-            {
-                mapView.MapArea.SetParent(mapHost, false);
-                return;
-            }
-            var picture = Rect("MapPreview", mapHost).gameObject.AddComponent<RawImage>();
-            picture.texture = mapPicture;
-            picture.raycastTarget = false;
-            var fitter = picture.gameObject.AddComponent<AspectRatioFitter>();
-            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            fitter.aspectRatio = aspect;
+            var root = Rect("NavigationMap", parent); Stretch(root, 0f);
+            var surface = root.gameObject.AddComponent<DeliveryMapSurface>();
+            surface.Initialize(session, mapPicture, mapMinimum, mapSize, font, rounded, situationIcons, role);
+            return surface;
         }
 
-        // Called after RefreshScreen: the strip's own texts, turned onto the landscape screen while it shows.
         private void RefreshMapScreen()
         {
             if (mapScreen == null || mapAmount < 0.01f && !OnMap) return;
-            mapStatusLeft.text = statusLeft.text;
-            mapStatusRight.text = statusRight.text;
-            mapTitle.text = title.text;
-            mapSubtitle.text = subtitle.text;
-            bool chip = timerChip.gameObject.activeSelf;
-            if (mapTimerChip.gameObject.activeSelf != chip) mapTimerChip.gameObject.SetActive(chip);
-            if (chip)
-            {
-                mapTimerText.text = timerText.text;
-                mapTimerText.color = timerText.color;
-                mapTimerChip.color = timerChip.color;
-            }
+            mapStatusLeft.text = statusLeft.text; mapStatusRight.text = statusRight.text;
+            var order = session.ActiveOrder;
+            bool fetching = session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
+            bool recovery = session.IsChasingFood || session.Stage == DeliveryStage.FoodDropped;
+            mapPhase.text = order == null ? "주변 둘러보기" : recovery ? "음식 회수" : fetching ? "수령 전" : session.IsOrderLate ? "지각 · 전달 가능" : "전달 중";
+            mapTitle.text = order == null ? "다음 배달을 준비해요" : recovery ? session.IsChasingFood ? "음식 도둑 추격" : "떨어진 음식 회수"
+                : fetching ? order.RestaurantName + "에서 수령" : order.CustomerName + "님에게 전달";
+            mapSubtitle.text = order == null ? "Tab으로 새 콜을 확인하세요" : recovery ? "음식을 되찾아 배달을 이어가요" : fetching ? ZoneLabel(order.PickupZone) : ZoneLabel(order.DestinationZone);
+            mapDistance.text = order == null ? "—" : Mathf.RoundToInt(session.TargetDistance) + "<size=50%>m</size>";
+            mapTimerText.text = order == null ? "—" : !session.HasPickedUp ? "수령 후 시작" : session.IsOrderLate ? "+" + Clock(session.OrderOverdueSeconds) : Clock(session.OrderRemainingSeconds);
+            mapTimerText.color = session.IsOrderLate ? new Color32(192, 94, 70, 255) : MapCustomer;
+            mapPickup.text = order == null ? "1  가게에서 음식 받기" : (fetching ? "1  수령  " : "✓  수령 완료  ") + order.RestaurantName;
+            mapDropoff.text = order == null ? "2  손님에게 전달하기" : "2  전달  " + order.CustomerName + "님";
+            mapAction.text = order == null ? "드래그로 이동 · 휠로 확대" : session.Stage == DeliveryStage.FoodDropped ? "음식에 닿으면 회수해요" : session.IsChasingFood ? "도둑을 쳐서 음식을 되찾아요" : fetching ? "가게에 도착하면 자동 수령" : "손님을 주먹으로 쳐서 전달";
             int day = session.Progress != null ? session.Progress.Day : 0;
             if (day != zonesDay)
             {
                 zonesDay = day;
-                mapZones.text = session.OpenZones != null && session.OpenZones.Count > 0 ? "오늘 열린 구역 " + string.Join("·", session.OpenZones) : "";
+                mapZones.text = session.OpenZones != null && session.OpenZones.Count > 0 ? "오늘 열린 구역  " + string.Join(" · ", session.OpenZones) : "";
             }
         }
 

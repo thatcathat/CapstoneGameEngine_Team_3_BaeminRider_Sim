@@ -32,6 +32,7 @@ namespace DeliveryRider
         private void UnsubscribeAlerts()
         {
             if (rider != null) { rider.HazardHit -= OnAccident; rider.Mishap -= OnAccident; }
+            ClearComicEffects();
             if (session != null) session.PigeonFlockObscured -= OnPigeonFlock;
             CelebrityCrowdHazard.Appeared -= OnCelebrity;
             if (truckEvent != null) truckEvent.Announced -= OnTruckMessage;
@@ -98,6 +99,7 @@ namespace DeliveryRider
         {
             if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
             if (rider != null && rider.IsRecovering && !accidentCauses.Add(cause)) return;
+            if (enableSituationHud) { ShowComic(ComicForCause(cause)); return; }
             var (head, body) = cause switch
             {
                 "manhole" => ("맨홀 주의!", "쏙 빠졌다 튀어 올랐어요"),
@@ -122,13 +124,27 @@ namespace DeliveryRider
             Notify(Tone.Warn, head, body);
         }
 
-        private void OnCelebrity() => Notify(Tone.Warn, "연예인 등장!", "팬들이 몰려와요, 밀리지 않게 조심!");
+        private void OnCelebrity()
+        {
+            // Appearance alone is not a hit; the crowd's actual impact arrives through OnAccident.
+            if (!enableSituationHud) Notify(Tone.Warn, "연예인 등장!", "팬들이 몰려와요, 밀리지 않게 조심!");
+        }
 
-        private void OnPigeonFlock(float seconds) => Notify(Tone.Warn, "비둘기 떼가 몰려와요!", $"{seconds:0}초 동안 앞이 잘 안 보여요");
+        private void OnPigeonFlock(float seconds)
+        {
+            if (enableSituationHud) ShowComic(ComicKind.Pigeon);
+            else Notify(Tone.Warn, "비둘기 떼가 몰려와요!", $"{seconds:0}초 동안 앞이 잘 안 보여요");
+        }
 
         // The truck event's own lines, as they are.
         private void OnTruckMessage(string text)
         {
+            if (enableSituationHud)
+            {
+                if (text.Contains("보상")) Notify(Tone.Money, "돌발 상황 보상", text);
+                // Truck impacts arrive through OnAccident; announcements do not produce comic reactions.
+                return;
+            }
             var tone = text.Contains("보상") ? Tone.Money : text.Contains("떠났") ? Tone.Done : Tone.Warn;
             Notify(tone, "이삿짐 트럭 대참사", text);
         }

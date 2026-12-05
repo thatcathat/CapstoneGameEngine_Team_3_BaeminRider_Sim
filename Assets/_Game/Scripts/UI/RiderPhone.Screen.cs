@@ -47,7 +47,7 @@ namespace DeliveryRider
                 _ => $"{place} · {meters}m",
             };
             if (!session.HasPickedUp) Timer($"제한 {order.TimeLimitSeconds:0}초", SoftGray, Ink);
-            else if (session.IsOrderLate) Timer("지각 +" + Clock(session.OrderOverdueSeconds), Red, Color.white);
+            else if (session.IsOrderLate) Timer("지각 +" + Clock(session.OrderOverdueSeconds), Red, Ink);
             else
             {
                 double left = session.OrderRemainingSeconds;

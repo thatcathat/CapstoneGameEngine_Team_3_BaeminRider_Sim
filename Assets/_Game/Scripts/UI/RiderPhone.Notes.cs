@@ -30,8 +30,8 @@ namespace DeliveryRider
         private const float NoteWidth = 434f, NoteHeight = 108f;
 
         private enum Tone { Call, Done, Warn, Money }
-        private static readonly Color DoneFill = new Color32(214, 247, 238, 255);
-        private static readonly Color MoneyFill = new Color32(255, 216, 102, 255);
+        private static readonly Color DoneFill = CartoonUiStyle.Mint;
+        private static readonly Color MoneyFill = CartoonUiStyle.Yellow;
 
         private sealed class NoteCard
         {
@@ -68,14 +68,15 @@ namespace DeliveryRider
             if (session.CompletedCount > lastCompleted && session.LastResult != null)
             {
                 var result = session.LastResult;
-                Notify(Tone.Money, $"배달 완료 +{result.Reward:N0}원", result.WasLate ? "늦어서 줄어든 보상이에요" : "정시 배달!");
+                if (enableSituationHud) DeliverySituation(result.Reward, result.WasLate);
+                else Notify(Tone.Money, $"배달 완료 +{result.Reward:N0}원", result.WasLate ? "늦어서 줄어든 보상이에요" : "정시 배달!");
             }
             else if (order != null && order != lastOrder)
             {
                 Notify(Tone.Done, "배차 완료", $"{order.RestaurantName}에서 음식을 받으세요");
                 warnedLate = notedLate = false;
             }
-            else if (order != null && stage != lastStage)
+            else if (!enableSituationHud && order != null && stage != lastStage)
             {
                 if (stage == DeliveryStage.Carrying && lastStage == DeliveryStage.Pickup)
                     Notify(Tone.Done, "음식을 받았어요", $"{order.TimeLimitSeconds:0}초 안에 {order.CustomerName}님에게");
@@ -87,7 +88,7 @@ namespace DeliveryRider
                     Notify(Tone.Warn, session.IsChasingFood ? "음식을 빼앗겼어요" : "음식을 잃어버렸어요",
                         session.IsChasingFood ? "도둑을 쳐서 되찾으세요" : $"{order.RestaurantName}에서 다시 받으세요");
             }
-            else if (order != null && session.HasPickedUp)
+            else if (!enableSituationHud && order != null && session.HasPickedUp)
             {
                 if (!session.IsOrderLate && !warnedLate && session.OrderRemainingSeconds <= lateWarningSeconds)
                 {

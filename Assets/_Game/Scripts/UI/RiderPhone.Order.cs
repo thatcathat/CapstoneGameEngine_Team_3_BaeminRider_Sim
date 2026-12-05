@@ -14,9 +14,9 @@ namespace DeliveryRider
         [Tooltip("Share of the riding motion (camera, stride, jumps) the phone still shows while held up on the order.")]
         [SerializeField, Range(0f, 1f)] private float orderViewMotion = 0.35f;
 
-        private static readonly Color DoneGray = new Color32(208, 213, 218, 255);
-        private RectTransform orderPanel, orderMap, orderShopPin, orderDoorPin, orderTargetPin, orderRiderPin;
-        private TMP_Text orderTitle, orderPay, orderDistance, orderClock, orderTargetText;
+        private static readonly Color DoneGray = new Color32(218, 231, 206, 255);
+        private RectTransform orderPanel, orderMap;
+        private TMP_Text orderTitle, orderPay, orderDistance, orderClock;
         private Image clockChip;
         private OrderStep pickupStep, deliverStep;
 
@@ -44,10 +44,7 @@ namespace DeliveryRider
             var mapCard = Panel("MapCard", orderPanel, SoftGray, 20f);
             Place(mapCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -162f - MapHeight), new Vector2(0f, -162f));
             orderMap = MapPicture(mapCard.rectTransform);
-            orderRiderPin = Pin("Me", orderMap, RiderPin, "나", Color.white, out _);
-            orderShopPin = Pin("Shop", orderMap, ShopPin, "가게", Ink, out _);
-            orderDoorPin = Pin("Door", orderMap, Mint, "손님", Ink, out _);
-            orderTargetPin = Pin("Target", orderMap, Orange, "목표", Ink, out orderTargetText);
+            // The same map surface handles live order, recovery and rider pins.
 
             float infoTop = 162f + MapHeight + 10f;
             var info = Panel("Info", orderPanel, SoftGray, 20f);
@@ -96,24 +93,11 @@ namespace DeliveryRider
             MarkStep(pickupStep, fetching ? StepState.Current : StepState.Done);
             MarkStep(deliverStep, fetching ? StepState.Next : StepState.Current);
 
-            if (order.PickupPoint != null) orderShopPin.anchoredPosition = MapPoint(order.PickupPoint.position, orderMap);
-            if (order.DestinationPoint != null) orderDoorPin.anchoredPosition = MapPoint(order.DestinationPoint.position, orderMap);
-            if (session.Player != null) orderRiderPin.anchoredPosition = MapPoint(session.Player.position, orderMap);
-            // Dropped food or a thief is a target of its own; the shop and the customer have their pins already.
-            var target = session.Target;
-            bool other = target != null && target != order.PickupPoint && target != order.DestinationPoint;
-            orderTargetPin.gameObject.SetActive(other);
-            if (other)
-            {
-                orderTargetText.text = session.IsChasingFood ? "도둑" : "음식";
-                orderTargetPin.anchoredPosition = MapPoint(target.position, orderMap);
-            }
-
             orderPay.text = $"{order.OnTimeReward:N0}원 <size=60%><color=#6B7278>  지각 {order.LateReward:N0}원</color></size>";
             string goal = fetching ? "가게" : stage == DeliveryStage.FoodDropped ? "음식" : session.IsChasingFood ? "도둑" : "손님";
             orderDistance.text = $"{goal}까지 {Mathf.RoundToInt(session.TargetDistance)}m";
-            if (!session.HasPickedUp) { orderClock.text = $"제한 {order.TimeLimitSeconds:0}초"; orderClock.color = Ink; clockChip.color = Color.white; }
-            else if (session.IsOrderLate) { orderClock.text = "지각 +" + Clock(session.OrderOverdueSeconds); orderClock.color = Color.white; clockChip.color = Red; }
+            if (!session.HasPickedUp) { orderClock.text = $"제한 {order.TimeLimitSeconds:0}초"; orderClock.color = Ink; clockChip.color = CartoonUiStyle.Paper; }
+            else if (session.IsOrderLate) { orderClock.text = "지각 +" + Clock(session.OrderOverdueSeconds); orderClock.color = Ink; clockChip.color = Red; }
             else
             {
                 double left = session.OrderRemainingSeconds;

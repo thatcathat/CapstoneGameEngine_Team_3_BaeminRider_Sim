@@ -10,15 +10,15 @@ namespace DeliveryRider
     // header, and the notification card. Sizes are 1920 x 1080 reference pixels, as in the web mock.
     public sealed partial class RiderPhone
     {
-        private static readonly Color BodyColor = new Color32(21, 24, 27, 255);
-        private static readonly Color EdgeColor = new Color32(36, 41, 46, 255);
-        private static readonly Color ScreenColor = Color.white;
-        private static readonly Color Ink = new Color32(17, 17, 17, 255);
-        private static readonly Color Muted = new Color32(107, 114, 120, 255);
-        private static readonly Color Mint = new Color32(18, 224, 198, 255);
-        private static readonly Color SoftGray = new Color32(240, 242, 244, 255);
-        private static readonly Color Orange = new Color32(255, 170, 70, 255);
-        private static readonly Color Red = new Color32(232, 76, 80, 255);
+        private static readonly Color BodyColor = CartoonUiStyle.Yellow;
+        private static readonly Color EdgeColor = CartoonUiStyle.Ink;
+        private static readonly Color ScreenColor = CartoonUiStyle.Paper;
+        private static readonly Color Ink = CartoonUiStyle.Ink;
+        private static readonly Color Muted = CartoonUiStyle.Muted;
+        private static readonly Color Mint = CartoonUiStyle.Mint;
+        private static readonly Color SoftGray = CartoonUiStyle.SoftPaper;
+        private static readonly Color Orange = CartoonUiStyle.Yellow;
+        private static readonly Color Red = CartoonUiStyle.Coral;
         private const float PhoneWidth = 470f, PhoneHeight = 990f, Bezel = 12f;
         // Plates from the back to just behind the front (positive z is away from the player); about 36 px deep.
         private static readonly float[] PlateDepths = { 26f, 22f, 18f, 14f, 10f, 6f, 2f, -2f, -6f };
@@ -133,6 +133,10 @@ namespace DeliveryRider
             var name = Label("AppName", header, 26f, Ink, true, TextAlignmentOptions.MidlineLeft);
             name.text = AppName;
             Place(name.rectTransform, new Vector2(0f, 0f), new Vector2(0.5f, 1f), new Vector2(26f, 0f), Vector2.zero);
+            var underline = Panel("Underline", header, CartoonUiStyle.Yellow, 1f);
+            underline.transform.SetAsFirstSibling();
+            Place(underline.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(23f, 12f), new Vector2(140f, 23f));
+            underline.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -2f);
             var pill = Panel("OnDuty", header, new Color32(214, 247, 238, 255), 16f);
             Place(pill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(142f, -16f), new Vector2(222f, 16f));
             var duty = Label("OnDutyLabel", pill.rectTransform, 15f, new Color32(10, 120, 104, 255), true, TextAlignmentOptions.Center);
@@ -174,6 +178,7 @@ namespace DeliveryRider
             note.tailImage = Rect("Tail", note.root).gameObject.AddComponent<Image>();
             note.tailImage.color = ScreenColor;
             note.tailImage.raycastTarget = false;
+            CartoonUiStyle.Frame(note.tailImage, false, 2f);
             note.tail = note.tailImage.rectTransform;
             note.tail.anchorMin = note.tail.anchorMax = new Vector2(0.5f, 0f);
             note.tail.pivot = new Vector2(0.5f, 1f);
@@ -209,9 +214,11 @@ namespace DeliveryRider
             var image = Rect(name, parent).gameObject.AddComponent<Image>();
             image.sprite = rounded;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = 48f / Mathf.Max(1f, radius);
+            float corner = name is "Plate" or "Front" or "Screen" ? Mathf.Min(radius, 48f) : Mathf.Min(radius, 18f);
+            image.pixelsPerUnitMultiplier = 48f / Mathf.Max(1f, corner);
             image.color = color;
             image.raycastTarget = false;
+            CartoonUiStyle.PhonePanel(image, name);
             return image;
         }
 
@@ -224,6 +231,7 @@ namespace DeliveryRider
             text.fontSize = size;
             text.color = color;
             text.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+            if (CartoonUiStyle.DisplayRole(name)) CartoonUiStyle.Display(text);
             text.alignment = align;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
