@@ -262,10 +262,14 @@ namespace DeliveryRider.Editor
             return material;
         }
 
-        // skydancer_hit borrows the door hit until a clip of its own exists.
+        // skydancer_hit borrows the soft bounce until a clip of its own exists. It borrowed the door hit until the door
+        // hazard and its sound were removed on main (2026-12-05); an entry whose clip went missing is repointed.
+        private const string BorrowedClip = "Assets/_Game/Sound/SoundEffect/bounce_soft.wav";
+
         private static void Audio(StringBuilder report)
         {
             var audio = AssetDatabase.LoadAssetAtPath<GameAudioSettings>(AudioSettings) ?? throw new InvalidOperationException("Missing " + AudioSettings);
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(BorrowedClip) ?? throw new InvalidOperationException("Missing " + BorrowedClip);
             var data = new SerializedObject(audio);
             var list = data.FindProperty("sfx");
             SerializedProperty Find(string id)
@@ -274,20 +278,34 @@ namespace DeliveryRider.Editor
                     if (list.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == id) return list.GetArrayElementAtIndex(i);
                 return null;
             }
-            if (Find("skydancer_hit") != null) { report.Append("skydancer_hit kept; "); return; }
-            var door = Find("door_hit") ?? throw new InvalidOperationException("No sfx door_hit");
-            list.InsertArrayElementAtIndex(list.arraySize);
-            var entry = list.GetArrayElementAtIndex(list.arraySize - 1);
-            entry.FindPropertyRelative("id").stringValue = "skydancer_hit";
-            entry.FindPropertyRelative("clip").objectReferenceValue = door.FindPropertyRelative("clip").objectReferenceValue;
-            entry.FindPropertyRelative("volume").floatValue = door.FindPropertyRelative("volume").floatValue;
-            entry.FindPropertyRelative("pitch").floatValue = 1f;
-            entry.FindPropertyRelative("minDistance").floatValue = 2f;
-            entry.FindPropertyRelative("maxDistance").floatValue = 35f;
-            entry.FindPropertyRelative("minimumInterval").floatValue = 0.15f;
+            var entry = Find("skydancer_hit");
+            if (entry != null && entry.FindPropertyRelative("clip").objectReferenceValue != null) { report.Append("skydancer_hit kept; "); return; }
+            if (entry == null)
+            {
+                list.InsertArrayElementAtIndex(list.arraySize);
+                entry = list.GetArrayElementAtIndex(list.arraySize - 1);
+                entry.FindPropertyRelative("id").stringValue = "skydancer_hit";
+                entry.FindPropertyRelative("volume").floatValue = 1f;
+                entry.FindPropertyRelative("pitch").floatValue = 1f;
+                entry.FindPropertyRelative("minDistance").floatValue = 2f;
+                entry.FindPropertyRelative("maxDistance").floatValue = 35f;
+                entry.FindPropertyRelative("minimumInterval").floatValue = 0.15f;
+            }
+            entry.FindPropertyRelative("clip").objectReferenceValue = clip;
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssetIfDirty(audio);
-            report.Append("skydancer_hit <- door_hit; ");
+            report.Append("skydancer_hit <- bounce_soft; ");
+        }
+
+        // Only the sound step, for when the clip it borrowed is gone (no scene, prefab or candidate changes).
+        [MenuItem("Delivery Rider/Apply Sky Dancer Sound")]
+        public static void ApplySoundMenu() => Debug.Log(ApplySound());
+
+        public static string ApplySound()
+        {
+            var report = new StringBuilder("[SkyDancer] ");
+            Audio(report);
+            return report.ToString();
         }
     }
 }
