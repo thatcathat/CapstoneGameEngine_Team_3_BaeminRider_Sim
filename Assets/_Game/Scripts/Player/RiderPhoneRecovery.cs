@@ -11,6 +11,7 @@ namespace DeliveryRider
         [SerializeField] private RiderPhone presentation;
         [SerializeField] private GameObject droppedPhonePrefab;
         [SerializeField] private LayerMask groundMask = 1;
+        [SerializeField, Range(0f, 1f)] private float phoneDropChance = 0.18f;
         [SerializeField, Min(0.1f)] private float dropDistance = 1.8f;
         [SerializeField, Min(0.1f)] private float pickupRange = 0.9f;
         [SerializeField, Min(0.1f)] private float pickupHeight = 1.65f;
@@ -85,6 +86,7 @@ namespace DeliveryRider
         private void Drop()
         {
             if (!IsAvailable || session == null || session.IsPaused || session.IsSettled || droppedPhonePrefab == null) return;
+            if (Random.value >= phoneDropChance) return;
             if (!FindDropPoint(out var floor, out var normal)) return;
             launchPoint = presentation != null ? presentation.PhoneDropOrigin : transform.position + Vector3.up * 0.3f;
             launchRotation = presentation != null ? presentation.PhoneDropRotation : transform.rotation;

@@ -11,14 +11,13 @@ namespace DeliveryRider.Editor
     // Hazard spawning: builds the hazard prefabs, bakes every candidate place for every type from the scene's road
     // splines into Settings/HazardCandidates.asset, creates Settings/HazardSpawnSettings.asset once (counts are kept
     // afterwards) and wires the scene's HazardPlanner, which spawns random candidates each run.
-    // Re-run after editing roads or buildings. Door and tire prefabs are authored assets and only loaded;
+    // Re-run after editing roads or buildings. Tire prefabs are authored assets and only loaded;
     // the other prefabs are regenerated on every run.
     public static class HazardSlotInstaller
     {
         private const string RootName = "Hazards";
         private const string OldRootName = "HazardSlots";
         private const string PrefabFolder = "Assets/_Game/Prefabs/Hazards/";
-        private const string DoorPrefabPath = PrefabFolder + "SwingDoor.prefab";
         private const string TirePrefabPath = PrefabFolder + "RollingTire.prefab";
         private const string SettingsPath = "Assets/_Game/Settings/HazardSpawnSettings.asset";
         private const string CandidatesPath = "Assets/_Game/Settings/HazardCandidates.asset";
@@ -30,7 +29,7 @@ namespace DeliveryRider.Editor
 
         private sealed class HazardPrefabs
         {
-            public GameObject manhole, hydrant, melon, door, tire, ducks, chickens, pigeon, muscleman, celebrity, monkey;
+            public GameObject manhole, hydrant, melon, tire, ducks, chickens, pigeon, muscleman, celebrity, monkey;
         }
 
         private sealed class Bake
@@ -119,7 +118,6 @@ namespace DeliveryRider.Editor
                 Kind("manhole", prefabs.manhole, HazardRole.Object, 1, 6, 8, 10, 12),
                 Kind("hydrant", prefabs.hydrant, HazardRole.Object, 1, 4, 5, 6, 6),
                 Kind("melon", prefabs.melon, HazardRole.Object, 1, 4, 5, 6, 8),
-                Kind("door", prefabs.door, HazardRole.Object, 1, 3, 4, 5, 6),
                 Kind("muscleman", prefabs.muscleman, HazardRole.Object, 1, 8, 8, 8, 8),
                 Kind("duck", prefabs.ducks, HazardRole.Trigger, 1),
                 Kind("chicken", prefabs.chickens, HazardRole.Trigger, 1),
@@ -193,10 +191,7 @@ namespace DeliveryRider.Editor
                     var melon = Ground(bake.layout, center + right * side * melonOffset);
                     if (fits && ClearPile(bake, melon, along, pileHalf) && !InJunction(bake, road, new Vector2(melon.x, melon.z)))
                         Add(bake, "melon", spot, road, melon, Quaternion.LookRotation(along), side);
-                    // A door needs a wall right behind it at the building line (alleys: the alley edge).
-                    var door = Ground(bake.layout, center + right * side * (road.Alley ? half : half + 3f)) + Vector3.up * 0.03f;
-                    if (Wall(bake, door, right * side))
-                        Add(bake, "door", spot, road, door, Quaternion.LookRotation(side < 0 ? along : -along), side);
+
                     if (road.Alley) continue;
 
                     var hydrant = Ground(bake.layout, center + right * side * (half + 0.6f));
@@ -406,12 +401,10 @@ namespace DeliveryRider.Editor
         {
             var prefabs = new HazardPrefabs
             {
-                door = AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefabPath),
                 tire = AssetDatabase.LoadAssetAtPath<GameObject>(TirePrefabPath),
             };
-            if (prefabs.door == null || prefabs.door.GetComponent<SwingDoorHazard>() == null
-                || prefabs.tire == null || prefabs.tire.GetComponent<RollingTireHazard>() == null)
-                throw new InvalidOperationException("Door and tire prefabs are required in Prefabs/Hazards.");
+            if (prefabs.tire == null || prefabs.tire.GetComponent<RollingTireHazard>() == null)
+                throw new InvalidOperationException("Tire prefabs are required in Prefabs/Hazards.");
             prefabs.manhole = ManholePrefab();
             prefabs.hydrant = HydrantPrefab();
             prefabs.melon = RollingMelonInstaller.CreatePrefab(session, PrefabFolder + "MelonPile.prefab").gameObject;

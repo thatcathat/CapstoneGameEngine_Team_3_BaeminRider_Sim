@@ -73,7 +73,8 @@ namespace DeliveryRider
         {
             if (Finished) return;
             Finished = true;
-            if (session != null) session.RequireReplacement(transform);
+            if (session != null && (!carryingFood || !session.TryDropStolenFood(transform)))
+                session.RequireReplacement(transform);
             gameObject.SetActive(false);
         }
         private void OnDisable()

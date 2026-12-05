@@ -6,7 +6,7 @@ namespace DeliveryRider
 {
     public sealed partial class RiderPhone
     {
-        private enum ComicKind { Collision, Fall, Melon, Door, Water, Chicken, Pigeon, Punch, Truck, Duck, Crowd, Air }
+        private enum ComicKind { Collision, Fall, Melon, Water = 4, Chicken, Pigeon, Punch, Truck, Duck, Crowd, Air }
 
         [Serializable]
         private sealed class ComicSet
@@ -169,7 +169,6 @@ namespace DeliveryRider
             "manhole" => ComicKind.Fall,
             "hydrant" => ComicKind.Water,
             "melon" or "tire" or "bed" => ComicKind.Melon,
-            "door" => ComicKind.Door,
             "duck" => ComicKind.Duck,
             "chicken" => ComicKind.Chicken,
             "pigeonflock" => ComicKind.Pigeon,

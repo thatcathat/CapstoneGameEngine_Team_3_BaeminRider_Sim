@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Pigeon snatch: a perched pigeon swoops on a rider carrying food, grabs it and flies off along the road.
-    // Recovery reuses FoodThief: punch the pigeon to get the food back, or re-collect at the shop if it escapes.
+    // Recovery reuses FoodThief: punch the pigeon, or pick up the food it drops when the chase ends.
     public sealed class PigeonSnatchHazard : MonoBehaviour, IPlacedHazard
     {
         private enum Phase { Ready, Warning, Swoop, Flying, Spent }

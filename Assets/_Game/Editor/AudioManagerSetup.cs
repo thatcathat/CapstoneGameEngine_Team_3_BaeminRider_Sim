@@ -75,7 +75,6 @@ namespace DeliveryRider.Editor
             AssignHazard(effects, "hydrant_spray", "hydrant_spray", 1f, 0.15f);
             AssignHazard(effects, "melon_roll", "rolling_tires_group", 0.65f, 0.5f);
             AssignHazard(effects, "melon_hit", "falling_object_hit", 1f, 0.15f);
-            AssignHazard(effects, "door_hit", "door_hit", 1f, 0.15f);
             AssignHazard(effects, "tire_roll", "rolling_tires_large", 0.7f, 0.5f);
             AssignHazard(effects, "tire_hit", "tire_hit", 1f, 0.15f);
             AssignHazard(effects, "pigeon_swoop", "pigeon", 0.8f, 0.3f);

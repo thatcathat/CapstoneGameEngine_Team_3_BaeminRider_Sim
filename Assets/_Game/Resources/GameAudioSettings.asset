@@ -154,13 +154,6 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
-  - id: door_hit
-    clip: {fileID: 8300000, guid: b7a348b89196dbc418881e4b1a68fd18, type: 3}
-    volume: 1
-    pitch: 1
-    minDistance: 2
-    maxDistance: 35
-    minimumInterval: 0.15
   - id: tire_roll
     clip: {fileID: 8300000, guid: 016733af328662d4ebb0fd6fad0667c8, type: 3}
     volume: 0.7
