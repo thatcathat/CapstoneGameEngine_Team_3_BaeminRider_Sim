@@ -28,7 +28,7 @@ namespace DeliveryRider
             // The screen marker over the target is off (user decision 2026-12-01): the compass bar shows the way
             // (2026-12-04), and the ring only shows close by, to find the spot. The marker stays in the scene, hidden.
             indicator.gameObject.SetActive(false);
-            bool visible = target != null && session.TargetDistance <= ringDistance;
+            bool visible = session.HasPhone && target != null && session.TargetDistance <= ringDistance;
             beacon.gameObject.SetActive(visible);
             if (!visible) return;
             // The ring and label are not drawn with the curved shader, so the whole beacon follows the bent ground.

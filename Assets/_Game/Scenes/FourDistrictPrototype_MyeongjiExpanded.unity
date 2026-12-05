@@ -63481,6 +63481,56 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330034135}
   m_Mesh: {fileID: 4300000, guid: fe41f665d15663446989fc1018164080, type: 2}
+--- !u!1 &330862470
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 330862471}
+  - component: {fileID: 330862472}
+  m_Layer: 0
+  m_Name: PhoneRecoveryGuide
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &330862471
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330862470}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 421427441}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &330862472
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330862470}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d711b8b7236a7e5499d4d2e111968091, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DroppedPhoneGuide
+  session: {fileID: 421427440}
+  recovery: {fileID: 424159426}
+  view: {fileID: 1684003828}
+  font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
+  rounded: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
+  edgePadding: 24
 --- !u!1 &331135959
 GameObject:
   m_ObjectHideFlags: 0
@@ -77232,6 +77282,7 @@ GameObject:
   m_Component:
   - component: {fileID: 421427441}
   - component: {fileID: 421427440}
+  - component: {fileID: 421427442}
   m_Layer: 0
   m_Name: DeliverySession
   m_TagString: Untagged
@@ -77255,6 +77306,7 @@ MonoBehaviour:
   candidateCount: 2
   homeLeaveDistance: 6
   foodBag: {fileID: 120216573}
+  phoneRecovery: {fileID: 424159426}
   accidentFoodDropChance: 0.18
   pickupRange: 2.8
   daySettings: {fileID: 11400000, guid: 38c0843b3ef9d53429a2a97f991b17f5, type: 2}
@@ -77322,9 +77374,23 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 330862471}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &421427442
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421427439}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ba4127aaf11df748aabb392f7c73c9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.PhoneUiGate
+  session: {fileID: 421427440}
 --- !u!1 &421492532
 GameObject:
   m_ObjectHideFlags: 0
@@ -77991,6 +78057,7 @@ GameObject:
   - component: {fileID: 424159419}
   - component: {fileID: 424159425}
   - component: {fileID: 424159424}
+  - component: {fileID: 424159426}
   m_Layer: 2
   m_Name: Player
   m_TagString: Untagged
@@ -78218,6 +78285,29 @@ MonoBehaviour:
   flightSpinRange: {x: 180, y: 540}
   poseSmoothTime: 0.12
   groundVisualClearance: 0.02
+--- !u!114 &424159426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 424159417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7ba49e725f0b974193d99f6232a115d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderPhoneRecovery
+  session: {fileID: 421427440}
+  rider: {fileID: 424159419}
+  presentation: {fileID: 149208147}
+  droppedPhonePrefab: {fileID: 181385283673415754, guid: 143e4f68cb681a645834884a61e1c442, type: 3}
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 1
+  dropDistance: 1.8
+  pickupRange: 0.9
+  pickupHeight: 1.65
+  minimumFlightSeconds: 0.6
 --- !u!1 &424226308
 GameObject:
   m_ObjectHideFlags: 0

@@ -133,6 +133,7 @@ namespace DeliveryRider
 
         private void Push(Tone tone, string head, string body, bool isCall)
         {
+            if (session != null && !session.HasPhone) return;
             NoteCard note = null;
             foreach (var free in notePool)
                 if (!free.root.gameObject.activeSelf) { note = free; break; }

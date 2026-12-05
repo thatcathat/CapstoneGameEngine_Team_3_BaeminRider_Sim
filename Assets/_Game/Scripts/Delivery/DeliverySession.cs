@@ -15,6 +15,7 @@ namespace DeliveryRider
         [Tooltip("The day clock starts once the player walks this far from the start point. 0 starts it immediately.")]
         [SerializeField, Min(0f)] private float homeLeaveDistance = 6f;
         [SerializeField] private GameObject foodBag;
+        [SerializeField] private RiderPhoneRecovery phoneRecovery;
         [SerializeField, Range(0f, 1f)] private float accidentFoodDropChance = 0.18f;
         private BoxCollider droppedBag;
         private CapsuleCollider riderCapsule;
@@ -50,11 +51,12 @@ namespace DeliveryRider
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
-        public bool IsMapOpen => mapOpen || IsCallOpen;
+        public bool HasPhone => phoneRecovery == null || phoneRecovery.IsAvailable;
+        public bool IsMapOpen => HasPhone && (mapOpen || IsCallOpen);
         public bool IsCallOpen { get; private set; }
         // The rider's phone held up on the current order (Tab during a delivery). Unlike the call screen, time runs and
         // the rider keeps riding; it closes with Tab or Esc, when the map opens, or when the order ends.
-        public bool IsOrderViewOpen => orderViewOpen && ActiveOrder != null && !IsSettled;
+        public bool IsOrderViewOpen => HasPhone && orderViewOpen && ActiveOrder != null && !IsSettled;
         private bool mapOpen;
         private bool orderViewOpen;
         public Transform Player => player;
@@ -100,7 +102,7 @@ namespace DeliveryRider
         public DeliveryOrderOffer ActiveOrder { get; private set; }
         public DeliveryOrderOffer LastCompletedOrder { get; private set; }
         public float AcceptedAt { get; private set; }
-        public bool CanOpenCall => !IsPaused && !IsSettled && !IsDayClosed && ActiveOrder == null && (Stage == DeliveryStage.Available || Stage == DeliveryStage.Complete);
+        public bool CanOpenCall => HasPhone && !IsPaused && !IsSettled && !IsDayClosed && ActiveOrder == null && (Stage == DeliveryStage.Available || Stage == DeliveryStage.Complete);
         public bool CanChooseOrder => IsCallOpen && CanOpenCall;
         private RiderMotor rider;
         // Calls start in the zone where the last delivery ended and prefer other open zones; with fewer zones open, a
@@ -139,6 +141,7 @@ namespace DeliveryRider
         private void Awake()
         {
             rider = player.GetComponent<RiderMotor>();
+            if (phoneRecovery == null) phoneRecovery = player.GetComponent<RiderPhoneRecovery>();
             riderCapsule = player.GetComponent<CapsuleCollider>();
             var controller = SceneController.Instance;
             Progress = controller != null ? controller.Progress : null;
@@ -256,10 +259,13 @@ namespace DeliveryRider
         // Called by both Update and entry points, preventing frame-order races at closing time.
         private void RefreshDayPhase()
         {
+            // Without the phone, closing must not freeze the rider before it can be recovered.
+            if (DayPhase == WorkDayPhase.Overtime && ActiveOrder == null && HasPhone && !IsPaused)
+            { EnterSettlement(); Notify(); return; }
             if (DayPhase != WorkDayPhase.Working || !IsDayClosed) return;
             candidates.Clear();
             SelectedOrder = null;
-            if (ActiveOrder != null) DayPhase = WorkDayPhase.Overtime;
+            if (ActiveOrder != null || !HasPhone) DayPhase = WorkDayPhase.Overtime;
             else EnterSettlement();
             Notify();
         }
@@ -267,6 +273,7 @@ namespace DeliveryRider
         private void EnterSettlement()
         {
             if (IsSettled) return;
+            if (!HasPhone) { DayPhase = WorkDayPhase.Overtime; return; }
             DayPhase = WorkDayPhase.Settlement;
             SettlementElapsedSeconds = HasDayStarted ? Time.timeAsDouble - dayStartedAt : 0d;
             Progress.CloseDay(Cash, CompletedCount, economy != null ? economy.LivingCost : 0);
@@ -459,7 +466,7 @@ namespace DeliveryRider
         public void ToggleMap()
         {
             RefreshDayPhase();
-            if (IsPaused || IsSettled) return;
+            if (!HasPhone || IsPaused || IsSettled) return;
             if (IsCallOpen) CloseCall();
             mapOpen = !mapOpen;
             if (mapOpen) orderViewOpen = false;
@@ -492,7 +499,7 @@ namespace DeliveryRider
         // the phone up on the current order instead (2026-11-29).
         public void ToggleCall()
         {
-            if (IsPaused || IsSettled) return;
+            if (!HasPhone || IsPaused || IsSettled) return;
             if (IsCallOpen) { CloseCall(); return; }
             if (ActiveOrder != null)
             {
@@ -502,6 +509,14 @@ namespace DeliveryRider
                 return;
             }
             OpenCall();
+        }
+
+        public void NotifyPhoneAvailabilityChanged()
+        {
+            if (!HasPhone) { mapOpen = false; orderViewOpen = false; IsCallOpen = false; }
+            RefreshDayPhase();
+            ApplyTimeScale();
+            Notify();
         }
 
         public void HandleEscape()

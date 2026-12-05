@@ -33,17 +33,30 @@ namespace DeliveryRider
 
         // Reuse two images: long strings, font-atlas writes and per-impact object creation are avoided.
         private readonly ComicFrame[] comicFrames = new ComicFrame[2];
+        private Canvas comicCanvas;
+        public Canvas ComicEffectsCanvas => comicCanvas;
         private RectTransform comicCanvasRect;
         private int nextComicFrame;
         private ComicKind lastComicKind;
         private float lastComicAt = float.NegativeInfinity;
 
-        private void BuildComicEffects(RectTransform canvas)
+        private void BuildComicEffects()
         {
-            comicCanvasRect = canvas;
+            // Accident feedback is independent of phone functions and the HUD hidden on phone loss.
+            comicCanvasRect = Rect("ComicEffects", transform);
+            comicCanvas = comicCanvasRect.gameObject.AddComponent<Canvas>();
+            comicCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            comicCanvas.sortingOrder = 50;
+            var scaler = comicCanvasRect.gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f;
+            var group = comicCanvasRect.gameObject.AddComponent<CanvasGroup>();
+            group.ignoreParentGroups = true;
+            group.interactable = group.blocksRaycasts = false;
             for (int i = 0; i < comicFrames.Length; i++)
             {
-                var image = Rect("ComicReaction" + (i + 1), canvas).gameObject.AddComponent<Image>();
+                var image = Rect("ComicReaction" + (i + 1), comicCanvasRect).gameObject.AddComponent<Image>();
                 image.preserveAspect = true;
                 image.raycastTarget = false;
                 var rect = image.rectTransform;
@@ -53,8 +66,9 @@ namespace DeliveryRider
             }
         }
 
-        private bool CanShowComic => enableSituationHud && situationCanvas != null && session != null
-            && !session.IsPaused && !session.IsSettled && !session.IsMapOpen && !session.IsCallOpen && !session.IsOrderViewOpen;
+        // Resolve menu coverage in LateUpdate, after all accident handlers have closed a dropped phone's screen.
+        private bool CanShowComic => enableSituationHud && comicCanvas != null && session != null
+            && !session.IsPaused && !session.IsSettled;
 
         private void ShowComic(ComicKind kind)
         {

@@ -51,6 +51,7 @@ namespace DeliveryRider
 
         private void OnEnable()
         {
+            if (comicCanvas != null) comicCanvas.enabled = true;
             SubscribeAlerts();
             if (rider == null) return;
             rider.Jumped += OnJumped;
@@ -62,6 +63,7 @@ namespace DeliveryRider
         {
             UnsubscribeAlerts();
             if (situationCanvas != null) situationCanvas.enabled = false;
+            if (comicCanvas != null) comicCanvas.enabled = false;
             if (rider == null) return;
             rider.Jumped -= OnJumped;
             rider.ReactionChanged -= OnReactionChanged;
@@ -92,13 +94,18 @@ namespace DeliveryRider
             if (session == null || screenRoot == null) return;
             // Unscaled: the call screen stops game time, and the phone should still settle while it is open.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            RefreshScreen();
-            RefreshMapScreen();
-            RefreshCalls();
-            RefreshOrder();
-            RefreshNotes(dt);
-            RefreshSituationHud(dt);
-            Move(dt);
+            bool missing = SuppressMissingPhone();
+            if (!missing)
+            {
+                RefreshScreen();
+                RefreshMapScreen();
+                RefreshCalls();
+                RefreshOrder();
+                RefreshNotes(dt);
+                RefreshSituationHud(dt);
+                Move(dt);
+            }
+            RefreshComicEffects(dt, session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsCallOpen || session.IsOrderViewOpen);
         }
     }
 }
