@@ -54,6 +54,8 @@ namespace DeliveryRider
                 foreach (var kind in settings.Kinds)
                 {
                     int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
+                    // Sky dancers are placed per shop after everything else (PlaceSkyDancers).
+                    if (kind.type == SkyDancerHazard.Type) continue;
                     if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
                     int want = HazardZoneFilter.ScaleCount(kind.Count(day), openShare), count = 0;
                     shuffled.Clear();
@@ -72,7 +74,95 @@ namespace DeliveryRider
                     }
                     if (count < want) Debug.LogWarning($"Hazards: placed {count} of {want} {kind.type} (not enough spaced candidates).", this);
                 }
+            PlaceSkyDancers(random, placed, staging.transform, openRoads);
             Destroy(staging);
+        }
+
+        // Sky dancers stand in front of shops, outside the usual shop keep-out (user choice 2026-12-05): in every open
+        // zone a random shop (skyDancerShopsPerZone of them) gets one, or with skyDancerPairChance two at least
+        // skyDancerPairGap apart. They come last, so every other hazard is placed exactly as before, and they keep the
+        // usual spacing from those; the same-type spacing does not apply to them. A shop's candidates are the ones
+        // nearest its pickup point (the installer bakes them 4 to 7 m out, clear of its pickup range).
+        private void PlaceSkyDancers(System.Random random, List<(Vector3 position, string type)> placed, Transform staging, HazardZoneFilter openRoads)
+        {
+            HazardSpawnSettings.Kind kind = null;
+            foreach (var k in settings.Kinds) if (k.type == SkyDancerHazard.Type) { kind = k; break; }
+            var shops = session.ShopPoints;
+            if (kind == null || kind.prefab == null || kind.unlockDay > day || settings.SkyDancerShopsPerZone <= 0 || shops == null || shops.Count == 0) return;
+            var byShop = new List<int>[shops.Count];
+            for (int i = 0; i < candidates.Candidates.Count; i++)
+            {
+                var candidate = candidates.Candidates[i];
+                if (candidate.type != SkyDancerHazard.Type || !CandidateOpen(candidate, openRoads)) continue;
+                int nearest = -1;
+                float best = float.PositiveInfinity;
+                for (int s = 0; s < shops.Count; s++)
+                {
+                    if (shops[s] == null) continue;
+                    var offset = shops[s].position - candidate.position;
+                    float squared = offset.x * offset.x + offset.z * offset.z;
+                    if (squared < best) { best = squared; nearest = s; }
+                }
+                if (nearest < 0) continue;
+                (byShop[nearest] ??= new List<int>()).Add(i);
+            }
+            // Shops grouped by their zone, in shop order, closed zones left out.
+            var table = session.RouteTable;
+            var zones = new List<(string zone, List<int> shops)>();
+            for (int s = 0; s < shops.Count; s++)
+            {
+                if (byShop[s] == null) continue;
+                string zone = table != null && table.IsValid && s < table.ShopCount ? table.ShopZone(s) : "";
+                if (!session.IsZoneOpen(zone)) continue;
+                int at = zones.FindIndex(z => z.zone == zone);
+                if (at < 0) { zones.Add((zone, new List<int>())); at = zones.Count - 1; }
+                zones[at].shops.Add(s);
+            }
+            foreach (var (zone, zoneShops) in zones)
+            {
+                Shuffle(zoneShops, random);
+                int chosen = 0;
+                foreach (int shop in zoneShops)
+                {
+                    if (chosen >= settings.SkyDancerShopsPerZone) break;
+                    var spots = byShop[shop];
+                    Shuffle(spots, random);
+                    int first = spots.FindIndex(i => SkyDancerRoom(placed, candidates.Candidates[i].position));
+                    if (first < 0) continue;
+                    var a = candidates.Candidates[spots[first]];
+                    SpawnOne(kind, a, staging);
+                    placed.Add((a.position, kind.type));
+                    chosen++;
+                    if (random.NextDouble() >= settings.SkyDancerPairChance) continue;
+                    float gap = settings.SkyDancerPairGap;
+                    int second = spots.FindIndex(i => i != spots[first]
+                        && Flat(candidates.Candidates[i].position - a.position).sqrMagnitude >= gap * gap
+                        && SkyDancerRoom(placed, candidates.Candidates[i].position));
+                    if (second < 0) continue;
+                    var b = candidates.Candidates[spots[second]];
+                    SpawnOne(kind, b, staging);
+                    placed.Add((b.position, kind.type));
+                }
+                if (chosen == 0) Debug.LogWarning($"Hazards: no sky dancer placed in zone {zone} (no free candidate near its shops).", this);
+            }
+        }
+
+        private static Vector3 Flat(Vector3 value) => new Vector3(value.x, 0f, value.z);
+
+        // Keeps the usual spacing from other hazards; other sky dancers are handled per shop.
+        private bool SkyDancerRoom(List<(Vector3 position, string type)> placed, Vector3 position)
+        {
+            foreach (var other in placed)
+            {
+                if (other.type == SkyDancerHazard.Type) continue;
+                if (Flat(other.position - position).sqrMagnitude < settings.Spacing * settings.Spacing) return false;
+            }
+            return true;
+        }
+
+        private static void Shuffle(List<int> list, System.Random random)
+        {
+            for (int i = list.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); }
         }
 
         // Nothing goes into a closed zone or against its wall; a pigeon thief also needs room to flee before the wall.

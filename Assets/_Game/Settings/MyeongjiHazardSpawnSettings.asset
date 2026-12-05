@@ -91,5 +91,14 @@ MonoBehaviour:
     unlockDay: 1
     countPerDay: 03000000
     poolSize: 10
+  - type: skydancer
+    prefab: {fileID: 316863100650001553, guid: 85d4660cc10d29241865b6393ae3059f, type: 3}
+    role: 0
+    unlockDay: 1
+    countPerDay: 
+    poolSize: 10
   spacing: 8
   sameTypeSpacing: 25
+  skyDancerShopsPerZone: 1
+  skyDancerPairChance: 0.5
+  skyDancerPairGap: 3

@@ -9,7 +9,7 @@ namespace DeliveryRider
         private static readonly Dictionary<string, string> HazardTypes = new Dictionary<string, string>
         {
             { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "수박" }, { "door", "문" }, { "duck", "오리" },
-            { "chicken", "닭" }, { "monkey", "원숭이" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" },
+            { "chicken", "닭" }, { "monkey", "원숭이" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "skydancer", "스카이댄서" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" },
         };
 
         private static readonly Dictionary<string, string> Fields = new Dictionary<string, string>
@@ -164,6 +164,21 @@ namespace DeliveryRider
             { "DeliveryResident.shoveSpeed", "밀리는 속도" }, { "DeliveryResident.knockMinimumSpeed", "분노하는 몸 충돌 속도" },
             { "DeliveryResident.angerLeash", "분노 포기 거리 (문 앞 기준, m)" }, { "DeliveryResident.walkHomeSpeed", "문 앞 복귀 걷기 속도" },
             { "DeliveryResident.walkHomeSlack", "문 앞 복귀 여유 시간(초)" },
+            // Sky dancer (2026-12-05)
+            { "skyDancerShopsPerZone", "스카이댄서: 구역마다 가게 수" }, { "skyDancerPairChance", "스카이댄서: 가게에 2개 세울 확률" },
+            { "skyDancerPairGap", "스카이댄서: 같은 가게 두 개 최소 간격(m)" },
+            { "SkyDancerHazard.colours", "색 후보" }, { "SkyDancerHazard.segmentLength", "몸통 마디 길이" },
+            { "SkyDancerHazard.bodyRadius", "몸통 두께(반지름)" }, { "SkyDancerHazard.armSegmentLength", "팔 마디 길이" }, { "SkyDancerHazard.armSegment", "팔이 달린 몸통 관절" },
+            { "SkyDancerHazard.armRadius", "팔 두께(반지름)" }, { "SkyDancerHazard.headRadius", "머리 반지름" },
+            { "SkyDancerHazard.swayAngle", "휘청임 각도(맨 위 마디)" }, { "SkyDancerHazard.swaySpeed", "휘청임 속도" },
+            { "SkyDancerHazard.armSwing", "팔 휘두름 각도" }, { "SkyDancerHazard.armSpeed", "팔 휘두름 속도" },
+            { "SkyDancerHazard.foldChance", "꺾임 빈도(초당 확률)" }, { "SkyDancerHazard.foldAngle", "꺾이는 각도" },
+            { "SkyDancerHazard.foldSeconds", "꺾였다 펴지는 시간(초)" }, { "SkyDancerHazard.speedSpread", "개체별 속도 차이" },
+            { "SkyDancerHazard.launchSpeed", "날리는 속도" }, { "SkyDancerHazard.launchLift", "날릴 때 띄움" },
+            { "SkyDancerHazard.recoverySeconds", "맞은 라이더 회복(초)" }, { "SkyDancerHazard.rearmDistance", "다시 준비되는 거리(m)" },
+            { "SkyDancerHazard.pickupClearance", "수령 범위 밖 여유(m)" },
+            { "SkyDancerHazard.foldJoint", "꺾이는 몸통 관절" }, { "SkyDancerHazard.waveLag", "관절마다 늦게 따라오는 정도" },
+            { "SkyDancerHazard.armBend", "팔 관절 굽힘 각도" },
         };
 
         public static string Find(string type, string field)

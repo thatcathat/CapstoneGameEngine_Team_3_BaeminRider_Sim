@@ -126,6 +126,8 @@ namespace DeliveryRider
         private readonly List<int> doorPool = new List<int>(32);
         private readonly List<int> shopPool = new List<int>(4);
         public DeliveryRouteTable RouteTable => routeTable;
+        public IReadOnlyList<Transform> ShopPoints => shopPoints;
+        public float PickupRange => pickupRange;
         private bool UsesGeneratedCalls => routeTable != null && routeTable.IsValid && economy != null && recipient != null
             && shopPoints.Length == routeTable.ShopCount && doorPoints.Length == routeTable.DoorCount;
         private Transform recoveryTarget;
