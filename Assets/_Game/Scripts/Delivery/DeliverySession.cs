@@ -175,6 +175,17 @@ namespace DeliveryRider
         public void TryDropFoodOnAccident(Vector3 position, LayerMask groundMask)
         {
             if (Stage != DeliveryStage.Carrying || ActiveOrder == null || UnityEngine.Random.value >= accidentFoodDropChance) return;
+            TryPlaceDroppedFood(position, groundMask);
+        }
+
+        public bool TryDropStolenFood(Transform thief)
+        {
+            if (!IsChasingFood || recoveryTarget != thief || ActiveOrder == null) return false;
+            return TryPlaceDroppedFood(thief.position, Physics.DefaultRaycastLayers);
+        }
+
+        private bool TryPlaceDroppedFood(Vector3 position, LayerMask groundMask)
+        {
             var hits = Physics.RaycastAll(position + Vector3.up * 0.1f, Vector3.down, Mathf.Infinity,
                 groundMask, QueryTriggerInteraction.Ignore);
             RaycastHit ground = default;
@@ -184,7 +195,7 @@ namespace DeliveryRider
                 if (ground.collider == null || hit.distance < ground.distance) ground = hit;
             }
             // If there is no reachable floor below the accident, keep the carried order.
-            if (ground.collider == null) return;
+            if (ground.collider == null || foodBag == null) return false;
             var bag = Instantiate(foodBag);
             bag.name = "DroppedFood";
             bag.transform.localScale = foodBag.transform.lossyScale;
@@ -197,9 +208,13 @@ namespace DeliveryRider
             droppedBag.size = meshBounds.size;
             droppedBag.isTrigger = true;
             bag.layer = LayerMask.NameToLayer("Ignore Raycast");
+            bag.SetActive(true);
             overlappingAtDrop = TouchesDroppedBag();
+            recoveryTarget = null;
+            awaitingThief = false;
             Stage = DeliveryStage.FoodDropped;
             Notify();
+            return true;
         }
 
         private bool TouchesDroppedBag() => Physics.ComputePenetration(

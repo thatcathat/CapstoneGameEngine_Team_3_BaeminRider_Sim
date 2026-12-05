@@ -21719,11 +21719,6 @@ MonoBehaviour:
     - {fileID: 21300000, guid: f530f705008f3a342898bc287dc5234a, type: 3}
     - {fileID: 21300000, guid: 1fa43aa6a12811a49b697d599ba861df, type: 3}
     - {fileID: 21300000, guid: f38c2d2ddb4bff64897fd9f4be8bdd63, type: 3}
-  - kind: 3
-    variants:
-    - {fileID: 21300000, guid: 622643671eb93974a804c23e14eceb2a, type: 3}
-    - {fileID: 21300000, guid: 0b61cfed85da85342aadb9849365ad62, type: 3}
-    - {fileID: 21300000, guid: 1557e2314ed12964bb680de446e096e8, type: 3}
   - kind: 4
     variants:
     - {fileID: 21300000, guid: 599e8dfbe26a03a4a856abed14dfa20b, type: 3}
@@ -78335,6 +78330,7 @@ MonoBehaviour:
   groundMask:
     serializedVersion: 2
     m_Bits: 1
+  phoneDropChance: 0.18
   dropDistance: 1.8
   pickupRange: 0.9
   pickupHeight: 1.65

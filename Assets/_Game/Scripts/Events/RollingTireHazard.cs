@@ -7,7 +7,6 @@ namespace DeliveryRider
     {
         private enum Phase { Ready, Warning, Rolling, Spent }
         [SerializeField] private DeliverySession session;
-        [SerializeField] private SwingDoorHazard linkedDoor;
         [SerializeField] private Transform wheel;
         [SerializeField] private Renderer warningLamp;
         [SerializeField] private Vector3[] localPath;
@@ -42,7 +41,6 @@ namespace DeliveryRider
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot)
         {
             session = owner;
-            linkedDoor = null;
             proximityActivation = true;
             approachCenter = new Vector3(0f, 1f, 0f);
             approachSize = new Vector3(spot.halfWidth * 2f + 4f, 3f, 14f);
@@ -73,14 +71,11 @@ namespace DeliveryRider
             ResetWheel();
         }
 
-        private void OnEnable() { if (linkedDoor != null) linkedDoor.ContactHit += OnDoorHit; }
         private void OnDisable()
         {
-            if (linkedDoor != null) linkedDoor.ContactHit -= OnDoorHit;
             SetLamp(false);
             if (initialized) { wheel.gameObject.SetActive(false); phase = Phase.Spent; elapsed = 0; }
         }
-        private void OnDoorHit() => TryActivate();
 
         // Settlement sets timeScale to zero, so cleanup cannot depend on FixedUpdate.
         private void Update() { if (initialized && session.IsSettled) Finish(); }

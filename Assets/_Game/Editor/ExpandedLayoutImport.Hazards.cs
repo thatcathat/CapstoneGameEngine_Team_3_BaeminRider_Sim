@@ -99,7 +99,7 @@ namespace DeliveryRider.Editor
                     c.alley = true;
                     melons++;
                 }
-                else if (c.type == "door" && hasSpot && !Wall(c.position, Outward(c, candidates.Spots[c.spot].position))) { doorsDropped++; continue; }
+                else if (c.type == "door") { doorsDropped++; continue; }
                 else if (c.type == "muscleman" && Physics.OverlapCapsule(c.position + Vector3.up * 0.8f, c.position + Vector3.up * 2.2f, 0.75f, ~0, QueryTriggerInteraction.Ignore)
                     .Any(h => h.attachedRigidbody == null && !terrain.Contains(h))) { musclemenDropped++; continue; }
                 kept.Add(c);
@@ -108,7 +108,7 @@ namespace DeliveryRider.Editor
             EditorUtility.SetDirty(candidates);
             AssetDatabase.SaveAssetIfDirty(candidates);
             report.Append($"hydrants {hydrants} on the sidewalk ({hydrantsDropped} dropped: alley, blocked or junction), alley melons {melons} inside the edge ({melonsDropped} dropped), ")
-                .Append($"doors without a wall {doorsDropped}, blocked musclemen {musclemenDropped}, branch-only candidates {branchOnly} removed; ");
+                .Append($"retired door candidates {doorsDropped}, blocked musclemen {musclemenDropped}, branch-only candidates {branchOnly} removed; ");
         }
 
         // Away from the road's centre line, towards the side the candidate is on.

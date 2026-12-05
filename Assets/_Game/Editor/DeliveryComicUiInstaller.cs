@@ -11,7 +11,7 @@ namespace DeliveryRider.Editor
     {
         private const string ScenePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private const string Art = "Assets/_Game/Art/UI/DeliveryComics/";
-        private static readonly string[] Kinds = { "Collision", "Fall", "Melon", "Door", "Water", "Chicken", "Pigeon", "Punch", "Truck", "Duck", "Crowd", "Air" };
+        private static readonly string[] Kinds = { "Collision", "Fall", "Melon", "Water", "Chicken", "Pigeon", "Punch", "Truck", "Duck", "Crowd", "Air" };
 
         [MenuItem("Delivery Rider/Apply Comic HUD")]
         public static void Apply() => Debug.Log(InstallCurrent());
@@ -26,7 +26,7 @@ namespace DeliveryRider.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save the comic UI.");
-            return "Saved expanded scene: top guide 560x68 at 16px, no compass, event-hit comic reactions only, 36 comic words in 12 groups. No Play mode entered.";
+            return "Saved expanded scene: top guide 560x68 at 16px, no compass, event-hit comic reactions only, 33 comic words in 11 groups. No Play mode entered.";
         }
 
         public static void Configure(RiderPhone phone)

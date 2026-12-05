@@ -71,21 +71,6 @@ public static class MyeongjiEvents
      if(Ground(melon,out melon)&&Away(melon,5f)&&!Junction(melon,road)&&Clear(melon,pile+.1f)&&LineClear(melon-along*2,melon+along*2,pile))Add("melon",spot,road,melon,rot,side);
      var hydrant=center+right*side*(half+.85f);
      if(Ground(hydrant,out hydrant)&&Clear(hydrant,.85f)&&!Junction(hydrant,road))Add("hydrant",spot,road,hydrant,Quaternion.LookRotation(-right*side),side);
-     // Wall-mounted door: local +X swings towards the street, local +Z lies along the facade.
-     var outward=right*side;
-     var wallHits=Physics.RaycastAll(center+Vector3.up*1.3f,outward,half+6f,~0,QueryTriggerInteraction.Ignore).Where(h=>h.collider!=ground&&h.collider.attachedRigidbody==null&&h.collider.transform.IsChildOf(Root("MyeongjiMap").transform)&&h.collider is MeshCollider).OrderBy(h=>h.distance).ToArray();
-     if(wallHits.Length>0)
-     {
-      var hit=wallHits[0];var forward=side<0?along:-along;var facing=Quaternion.LookRotation(forward);var origin=hit.point-outward*.24f-forward*1.2f;
-      if(Ground(origin,out origin)&&Away(origin,5f))
-      {
-       bool clear=true;
-       // Validate the complete swing sector rather than just the hinge point.
-       for(int ai=0;ai<=6&&clear;ai++)for(int ri=1;ri<=6&&clear;ri++)
-       {float ang=ai*Mathf.PI/12f,rr=ri*.4f;var p=origin+facing*new Vector3(Mathf.Sin(ang)*rr,0,Mathf.Cos(ang)*rr);clear=Clear(p,.12f,2.4f)&&Away(p,3.8f);}
-       if(clear)Add("door",spot,road,origin+Vector3.up*.03f,facing,side);
-      }
-     }
      var tireStart=center+right*side*(half+(alley?.5f:2.5f));var tireEnd=center-right*side*(half+1f);
      if(Away(tireStart,5f)&&Away(tireEnd,5f)&&LineClear(tireStart,tireEnd,.65f))Add("tire",spot,road,center,rot,side);
      var duckStart=center+right*side*(half+2f);var duckEnd=center-right*side*(half+2f);
@@ -119,16 +104,7 @@ public static class MyeongjiEvents
   const string settingsPath="Assets/_Game/Settings/MyeongjiHazardSpawnSettings.asset";
   if(AssetDatabase.LoadAssetAtPath<HazardSpawnSettings>(settingsPath)==null&&!AssetDatabase.CopyAsset("Assets/_Game/Settings/HazardSpawnSettings.asset",settingsPath))throw new Exception("Could not copy hazard settings.");
   var settings=AssetDatabase.LoadAssetAtPath<HazardSpawnSettings>(settingsPath);
-  // The original door carries a demo wall box. The imported town already provides its wall.
-  const string doorPath="Assets/_Game/Prefabs/Myeongji/SwingDoor.prefab";
-  if(AssetDatabase.LoadAssetAtPath<GameObject>(doorPath)==null)
-  {
-   if(!AssetDatabase.CopyAsset("Assets/_Game/Prefabs/Hazards/SwingDoor.prefab",doorPath))throw new Exception("Could not copy door prefab.");
-   var door=PrefabUtility.LoadPrefabContents(doorPath);
-   try{var backing=door.transform.Find("Backing");if(backing!=null)UnityEngine.Object.DestroyImmediate(backing.gameObject);PrefabUtility.SaveAsPrefabAsset(door,doorPath);}
-   finally{PrefabUtility.UnloadPrefabContents(door);}
-  }
-  var kinds=settings.Kinds.ToArray();kinds.Single(k=>k.type=="door").prefab=AssetDatabase.LoadAssetAtPath<GameObject>(doorPath);settings.Configure(kinds);EditorUtility.SetDirty(settings);
+  var kinds=settings.Kinds.ToArray();
   foreach(var kind in kinds)
   {
    if(kind.prefab==null||!bake.candidates.Any(c=>c.type==kind.type))throw new Exception("Missing asset/candidates: "+kind.type);
