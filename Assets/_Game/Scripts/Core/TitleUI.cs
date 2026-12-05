@@ -21,6 +21,7 @@ namespace DeliveryRider
         [Tooltip("Shows the test start day; keys 1-6 change it (system plan v0.6: start day is selectable during testing).")]
         [SerializeField] private TMP_Text startDayLabel;
         [SerializeField] private DeliveryEconomySettings economy;
+        [SerializeField] private TitleReceiptView receiptView;
         private int startDay = 1;
         private Button mapButton;
 
@@ -53,13 +54,19 @@ namespace DeliveryRider
 
             if (quitButton != null)
             {
-                quitButton.onClick.AddListener(() => SceneController.Instance.Quit());
+                quitButton.onClick.AddListener(() =>
+                {
+                    if (receiptView != null) receiptView.ShowQuitConfirmation();
+                    else SceneController.Instance.Quit();
+                });
             }
+            if (receiptView != null) receiptView.Initialize(this, startButton, continueButton, quitButton, economy != null ? economy.StartingDebt : 0);
             RefreshStartDay();
         }
 
         private void Start()
         {
+            if (receiptView != null) return;
             mapButton = Instantiate(startButton, startButton.transform.parent, false);
             mapButton.name = "MapSelectButton";
             mapButton.onClick = new Button.ButtonClickedEvent();
@@ -92,6 +99,7 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (receiptView != null && (receiptView.ModalOpen || !startButton.interactable)) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
             for (int day = 1; day <= MaxStartDay; day++)
@@ -104,11 +112,34 @@ namespace DeliveryRider
 
         private void RefreshStartDay()
         {
+            if (receiptView != null)
+            {
+                receiptView.ShowDay(startDay);
+                return;
+            }
             if (startDayLabel != null) startDayLabel.text = $"새 게임 시작 일차: {startDay}일차   (숫자 1~{MaxStartDay}로 변경)";
+        }
+
+        public string NeighborhoodName
+        {
+            get
+            {
+                int index = System.Array.IndexOf(GameScenes, SceneController.Instance != null ? SceneController.Instance.GameSceneName : "");
+                return index == 0 ? "연습 골목" : index == 1 ? "명지대 앞" : index == 2 ? "명지대 확장 구역" : "우리 동네";
+            }
+        }
+
+        public void CycleNeighborhood()
+        {
+            var controller = SceneController.Instance;
+            if (controller == null) return;
+            int index = System.Array.IndexOf(GameScenes, controller.GameSceneName);
+            controller.GameSceneName = GameScenes[(index + 1) % GameScenes.Length];
         }
 
         private void SetButtonsInteractable(bool value)
         {
+            if (receiptView != null) receiptView.SetLoading(!value);
             if (mapButton != null) mapButton.interactable = value;
             if (startButton != null) startButton.interactable = value;
             if (continueButton != null) continueButton.interactable = value && RunProgress.HasSave;
