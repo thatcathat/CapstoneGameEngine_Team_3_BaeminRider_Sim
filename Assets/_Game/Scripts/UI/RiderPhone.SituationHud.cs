@@ -120,7 +120,7 @@ namespace DeliveryRider
             HudBox(rewardAmount.rectTransform, new Vector2(1f, 0.5f), new Vector2(-22f, 0f), new Vector2(192f, 46f));
             objectiveRoot.gameObject.SetActive(false);
             rewardRoot.gameObject.SetActive(false);
-            BuildComicEffects(root);
+            BuildComicEffects();
         }
 
         private void DeliverySituation(int reward, bool late)
@@ -156,7 +156,6 @@ namespace DeliveryRider
             }
             rewardRoot.gameObject.SetActive(!covered && rewardLeft > 0f);
             rewardOpacity.alpha = Mathf.Clamp01(rewardLeft / 0.35f);
-            RefreshComicEffects(dt, covered);
             if (order == null) { hudOrder = null; return; }
             bool lost = session.Stage == DeliveryStage.FoodLost || session.Stage == DeliveryStage.FoodDropped;
             bool pickup = session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
