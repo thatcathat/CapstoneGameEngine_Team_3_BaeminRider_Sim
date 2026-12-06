@@ -15,13 +15,10 @@ namespace DeliveryRider
         [Tooltip("Smallest and largest number of melons in a pile.")]
         [SerializeField] private Vector2Int pileCount = new Vector2Int(14, 14);
         [Header("Wave (test values)")]
-        [Tooltip("Smallest start distance, measured from the middle of the melons.")]
-        [SerializeField, Min(0.1f)] private float approachRadius = 6f;
-        [Tooltip("The start distance grows to the rider's speed times this, so fast riders see the melons coming.")]
-        [SerializeField, Min(0f)] private float approachLeadSeconds = 1.2f;
+        [SerializeField, Min(0.1f)] private float activationDistance = 30f;
+        [SerializeField, Min(0.1f)] private float despawnDistance = 50f;
         [SerializeField, Min(0.1f)] private float rollSpeed = 6f;
         [SerializeField, Min(0f)] private float burstLift = 1.2f;
-        [SerializeField, Range(0.1f, 10f)] private float waveSeconds = 10f;
         [SerializeField, Min(0.1f)] private float tumbleSeconds = 0.1f;
         [Tooltip("A melon knocks the rider away from it at this speed and lift (html-tuning flight C).")]
         [SerializeField, Min(0f)] private float hitSpeed = 7f;
@@ -71,11 +68,18 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Ready:
-                    float reach = Mathf.Max(approachRadius, rider.HorizontalSpeed * approachLeadSeconds);
-                    if ((slot == null || slot.StrikeAllowed) && Mathf.Abs(offset.y) < 3f && distance <= reach) BeginWave();
+
+                    if ((slot == null || slot.StrikeAllowed) && Mathf.Abs(offset.y) < 3f && distance < activationDistance) BeginWave();
                     break;
                 case Phase.Rolling:
-                    if (elapsed >= Mathf.Min(waveSeconds, 10f)) Finish();
+                    bool anyLoose = false;
+                    foreach (var melon in melons)
+                    {
+                        if (!melon.IsLoose) continue;
+                        if ((melon.transform.position - rider.transform.position).sqrMagnitude >= despawnDistance * despawnDistance) melon.Hide();
+                        else anyLoose = true;
+                    }
+                    if (!anyLoose) Finish();
                     break;
                 case Phase.Spent:
                     if (elapsed >= rearmSeconds && distance > rearmDistance) ResetWave();

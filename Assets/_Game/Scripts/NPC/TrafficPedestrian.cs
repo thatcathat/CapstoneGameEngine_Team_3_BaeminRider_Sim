@@ -364,6 +364,14 @@ namespace DeliveryRider
 
         private void Launch(Vector3 velocity, int depth)
         {
+            if (crowdMember && crowdFan)
+            {
+                // Push upright without starting tumble or chain-flight reactions.
+                body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up)
+                    + Vector3.up * body.linearVelocity.y;
+                body.WakeUp();
+                return;
+            }
             flying = true; hitAt = Time.time; floorAt = float.NegativeInfinity;
             returning = false;
             chainDepth = depth;
