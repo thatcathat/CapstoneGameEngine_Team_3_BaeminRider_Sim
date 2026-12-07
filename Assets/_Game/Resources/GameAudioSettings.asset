@@ -336,3 +336,17 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+  - id: meteor_impact
+    clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
+    volume: 1
+    pitch: 0.9
+    minDistance: 2
+    maxDistance: 95
+    minimumInterval: 1
+  - id: meteor_warning
+    clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
+    volume: 0.35
+    pitch: 0.32
+    minDistance: 2
+    maxDistance: 80
+    minimumInterval: 0.5

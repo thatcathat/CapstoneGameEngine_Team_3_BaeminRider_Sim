@@ -37,6 +37,8 @@ namespace DeliveryRider
     // Road traffic for the four-district map: lanes and junction connectors baked from the road splines
     // (Delivery Rider -> Apply Traffic Network), vehicles spawned at start. Junctions are reserved per connector so
     // vehicles whose paths could touch never meet; connectors clear of each other share the junction (2026-12-05).
+    // Meteor strikes (design doc 8.9, stage 4) close a struck junction and its approaches for the rest of the day;
+    // cars already in that set keep a permission until they leave it, and replacement cars only use open lanes.
     public sealed class TrafficNetwork : MonoBehaviour
     {
         [Serializable]
@@ -71,6 +73,8 @@ namespace DeliveryRider
         [Tooltip("Cars that may follow through on a connector already in use ahead of an earlier car waiting for a crossing one; then the junction turns over.")]
         [SerializeField, Min(0)] private int platoonFollowers = 2;
         private const float ReplaceRetrySeconds = 2f;
+        // A meteor site this close to a baked junction centre is that junction.
+        private const float JunctionMatch = 2f;
         // Lanes whose ends meet the other's ends within this distance run as a pair, one per direction.
         public const float PairReach = 6f;
 
@@ -109,9 +113,97 @@ namespace DeliveryRider
         public DeliverySession Session => session;
         public int PathCount => paths.Length;
         public int JunctionCount => junctions.Length;
+        public Vector3 JunctionCenter(int junction) => junction >= 0 && junction < junctions.Length ? junctions[junction].center : Vector3.zero;
         public TrafficPath Path(int index) => paths[index];
         public IReadOnlyList<TrafficCar> Cars => cars;
         public IReadOnlyList<VehicleKind> Kinds => kinds;
+        public int ClosedPathCount
+        {
+            get
+            {
+                if (meteorClosed == null) return 0;
+                int count = 0;
+                foreach (bool closed in meteorClosed) if (closed) count++;
+                return count;
+            }
+        }
+        public bool IsPathClosed(int path) => meteorClosed != null && path >= 0 && path < meteorClosed.Length && meteorClosed[path];
+        // A closed path can still reach an open path through other closed paths; a car on one that cannot is replaced.
+        public bool CanEscapeClosure(int path) => canEscapeClosure == null || !IsPathClosed(path) || canEscapeClosure[path];
+
+        // A point/edge check for the phone map: closed traffic paths are lane centrelines, so a map road edge near
+        // one is hidden from the drawn route. This is a presentation query only; it never changes car permissions.
+        public bool IsClosedPathNear(Vector2 point, float radius)
+        {
+            if (meteorClosed == null || radius < 0f) return false;
+            float reach = radius * radius;
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (!meteorClosed[i]) continue;
+                var points = paths[i].points;
+                if (points == null || points.Length < 2) continue;
+                for (int p = 1; p < points.Length; p++)
+                {
+                    var a = new Vector2(points[p - 1].x, points[p - 1].z);
+                    var b = new Vector2(points[p].x, points[p].z);
+                    if (DistanceToSegmentSqr(point, a, b) <= reach) return true;
+                }
+            }
+            return false;
+        }
+
+        // A map-edge query avoids sampling the whole map edge at every closed path. Segment distance also catches a
+        // path that crosses between two path points without needing a point of the path to land on the edge.
+        public bool IsClosedPathNearSegment(Vector2 a, Vector2 b, float radius)
+        {
+            if (meteorClosed == null || radius < 0f) return false;
+            float reach = radius * radius;
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (!meteorClosed[i]) continue;
+                var points = paths[i].points;
+                if (points == null || points.Length < 2) continue;
+                for (int p = 1; p < points.Length; p++)
+                {
+                    var c = new Vector2(points[p - 1].x, points[p - 1].z);
+                    var d = new Vector2(points[p].x, points[p].z);
+                    if (SegmentDistanceSqr(a, b, c, d) <= reach) return true;
+                }
+            }
+            return false;
+        }
+
+        private static float SegmentDistanceSqr(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+        {
+            if (SegmentsCross(a, b, c, d)) return 0f;
+            return Mathf.Min(
+                Mathf.Min(DistanceToSegmentSqr(a, c, d), DistanceToSegmentSqr(b, c, d)),
+                Mathf.Min(DistanceToSegmentSqr(c, a, b), DistanceToSegmentSqr(d, a, b)));
+        }
+
+        private static bool SegmentsCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+        {
+            const float Epsilon = 1e-5f;
+            float abC = Cross(b - a, c - a);
+            float abD = Cross(b - a, d - a);
+            float cdA = Cross(d - c, a - c);
+            float cdB = Cross(d - c, b - c);
+            // Proper crossing only. Endpoint and collinear cases are already covered by the endpoint-to-segment
+            // distances below, so a collinear pair that does not overlap must not count as a crossing.
+            return (abC > Epsilon && abD < -Epsilon || abC < -Epsilon && abD > Epsilon)
+                && (cdA > Epsilon && cdB < -Epsilon || cdA < -Epsilon && cdB > Epsilon);
+        }
+
+        private static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+
+        private static float DistanceToSegmentSqr(Vector2 point, Vector2 a, Vector2 b)
+        {
+            var delta = b - a;
+            float length = delta.sqrMagnitude;
+            if (length < 1e-6f) return (point - a).sqrMagnitude;
+            float t = Mathf.Clamp01(Vector2.Dot(point - a, delta) / length);
+            return (point - (a + delta * t)).sqrMagnitude;
+        }
 
         public void Configure(DeliverySession deliverySession, TrafficPath[] bakedPaths, TrafficJunctionData[] bakedJunctions, VehicleKind[] vehicleKinds)
         {
@@ -449,6 +541,22 @@ namespace DeliveryRider
             ReplaceWrecks();
         }
 
+        // A car with no open exit (a closure trap, a dead end, or a permitted car that cannot leave the closed set)
+        // never waits at a lane end. It is switched off first so every lane and junction place is released, then a car
+        // of the same kind comes back on a far open lane. ReplaceWrecks retries if no open lane has room yet.
+        public void NoExit(TrafficCar car)
+        {
+            if (car == null || car.IsWrecked || !cars.Remove(car)) return;
+            int kind = car.KindIndex;
+            if (occupants != null) foreach (var lane in occupants) lane.Remove(car);
+            if (crossed != null) foreach (var lane in crossed) lane.Remove(car);
+            if (states != null) foreach (var state in states) Release(state, car);
+            pendingKinds.Add(kind);
+            car.gameObject.SetActive(false);
+            Destroy(car.gameObject);
+            ReplaceWrecks();
+        }
+
         private void Update()
         {
             if (pendingKinds.Count > 0 && Time.time >= nextReplaceAt) ReplaceWrecks();
@@ -471,16 +579,15 @@ namespace DeliveryRider
         {
             RefreshOpenPaths();
             spawnRandom = randomEachRun ? new System.Random() : new System.Random(seed);
-            spawnLanes.Clear();
-            spawnLength = 0f;
             float allLanes = 0f;
             for (int i = 0; i < paths.Length; i++)
             {
                 if (paths[i].IsConnector || paths[i].length <= 12f) continue;
                 allLanes += paths[i].length;
-                if (IsPathOpen(i)) { spawnLanes.Add(i); spawnLength += paths[i].length; }
             }
-            int count = openPaths == null || allLanes <= 0f ? vehicleCount : Mathf.RoundToInt(vehicleCount * spawnLength / allLanes);
+            RebuildSpawnLanes();
+            bool limited = openPaths != null || meteorClosed != null;
+            int count = limited && allLanes > 0f ? Mathf.RoundToInt(vehicleCount * spawnLength / allLanes) : vehicleCount;
             kindShareTotal = 0f;
             foreach (var kind in kinds) if (kind.prefab != null) kindShareTotal += kind.share;
             if (spawnLanes.Count == 0 || kindShareTotal <= 0f) { spawnLanes.Clear(); return; }
@@ -489,11 +596,24 @@ namespace DeliveryRider
             while (cars.Count < count && attempts++ < count * 40) TrySpawn(-1, playerClearance);
         }
 
+        // Meteor closure changes which lanes may receive cars without clearing the fleet already on the road.
+        private void RebuildSpawnLanes()
+        {
+            spawnLanes.Clear();
+            spawnLength = 0f;
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (paths[i].IsConnector || paths[i].length <= 12f) continue;
+                if (IsPathOpen(i)) { spawnLanes.Add(i); spawnLength += paths[i].length; }
+            }
+        }
+
         // One car on a random open lane spot, at least minimumSpacing from the cars on that lane (and from wrecks) and
         // clearance from the rider. kindIndex -1 picks a kind by share. The random draws keep their old order (lane,
         // kind, spot, colour, car seed), so a fixed seed still gives the same opening fleet.
         private bool TrySpawn(int kindIndex, float clearance)
         {
+            if (spawnRandom == null || spawnLanes.Count == 0 || spawnLength <= 0f) return false;
             var random = spawnRandom;
             float pick = (float)random.NextDouble() * spawnLength;
             int lane = spawnLanes[spawnLanes.Count - 1];
@@ -522,6 +642,10 @@ namespace DeliveryRider
         // A lane is open when its start, middle and end are; then branches that cannot reach a circulating route are
         // dropped, so cars never drive into a dead end at a closed border (html-tuning). Null without a zone map.
         private bool[] openPaths;
+        // Paths closed by today's meteor strike (stage 4); null when no strike has happened today.
+        private bool[] meteorClosed;
+        // Closed paths from which an open path can still be reached, so permitted cars can finish leaving.
+        private bool[] canEscapeClosure;
 
         private void RefreshOpenPaths()
         {
@@ -549,7 +673,89 @@ namespace DeliveryRider
             } while (changed);
         }
 
-        public bool IsPathOpen(int path) => path >= 0 && path < paths.Length && (openPaths == null || openPaths[path]);
+        public bool IsPathOpen(int path) => path >= 0 && path < paths.Length
+            && (openPaths == null || openPaths[path]) && !IsPathClosed(path);
+
+        // Stage 4 of the meteor strike (design doc 8.9): close the struck junction's connectors and the approach lanes
+        // that end there, then back the closure up every path whose exits are all closed. Returns the number of closed
+        // paths, or -1 when no traffic junction sits at centre.
+        public int CloseAt(Vector3 centre)
+        {
+            int junction = -1;
+            float closest = JunctionMatch * JunctionMatch;
+            for (int i = 0; i < junctions.Length; i++)
+            {
+                float distance = (junctions[i].center - centre).sqrMagnitude;
+                if (distance <= closest) { closest = distance; junction = i; }
+            }
+            if (junction < 0) return -1;
+
+            if (meteorClosed == null) meteorClosed = new bool[paths.Length];
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (paths[i].IsConnector)
+                {
+                    if (paths[i].junction == junction) meteorClosed[i] = true;
+                    continue;
+                }
+                // A lane is an approach when its next path is a connector of this junction.
+                foreach (int next in paths[i].next)
+                {
+                    if (next < 0 || next >= paths.Length || !paths[next].IsConnector || paths[next].junction != junction) continue;
+                    meteorClosed[i] = true;
+                    break;
+                }
+            }
+
+            bool changed;
+            do
+            {
+                changed = false;
+                for (int i = 0; i < paths.Length; i++)
+                {
+                    if (meteorClosed[i]) continue;
+                    bool exit = false;
+                    foreach (int next in paths[i].next)
+                        if (next >= 0 && next < paths.Length && !meteorClosed[next]) { exit = true; break; }
+                    if (exit) continue;
+                    meteorClosed[i] = true;
+                    changed = true;
+                }
+            } while (changed);
+
+            // A closed component with no open boundary would trap permitted cars forever. Mark the paths from which
+            // an open path is still reachable; any other closed path is replaced at once (TrafficCar/NoExit).
+            canEscapeClosure = new bool[paths.Length];
+            for (int i = 0; i < paths.Length; i++)
+                if (!meteorClosed[i] && (openPaths == null || openPaths[i])) canEscapeClosure[i] = true;
+            do
+            {
+                changed = false;
+                for (int i = 0; i < paths.Length; i++)
+                {
+                    if (!meteorClosed[i] || canEscapeClosure[i]) continue;
+                    foreach (int next in paths[i].next)
+                        if (next >= 0 && next < paths.Length && canEscapeClosure[next])
+                        { canEscapeClosure[i] = true; changed = true; break; }
+                }
+            } while (changed);
+
+            RebuildSpawnLanes();
+
+            int count = 0;
+            foreach (bool closed in meteorClosed) if (closed) count++;
+            return count;
+        }
+
+        // The next day (or a reload) reopens every path the meteor took.
+        public void ClearMeteorClosure()
+        {
+            if (meteorClosed == null) return;
+            meteorClosed = null;
+            canEscapeClosure = null;
+            RefreshOpenPaths();
+            RebuildSpawnLanes();
+        }
 
         private int PickKind(System.Random random, float shareTotal)
         {
@@ -579,23 +785,43 @@ namespace DeliveryRider
             forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward;
         }
 
-        public int ChooseNext(int path, System.Random random)
+        // allowClosed is set only while a car is already on a closed path: it then prefers an open exit, but may keep
+        // crossing closed paths when every exit here is closed. Among closed exits, only ones that can still reach an
+        // open path are selected; otherwise a car could enter a closed dead end it must be replaced out of.
+        public int ChooseNext(int path, System.Random random, bool allowClosed = false)
         {
             var p = paths[path];
             if (p.next.Length == 0) return -1;
+            bool anyOpen = false;
+            for (int i = 0; i < p.next.Length; i++)
+                if (IsPathOpen(p.next[i])) { anyOpen = true; break; }
+            bool useClosed = allowClosed && !anyOpen;
             float total = 0f;
             for (int i = 0; i < p.next.Length; i++)
-                if (IsPathOpen(p.next[i])) total += i < p.nextWeights.Length ? p.nextWeights[i] : 1f;
+            {
+                int next = p.next[i];
+                if (Selectable(next, useClosed)) total += i < p.nextWeights.Length ? p.nextWeights[i] : 1f;
+            }
+            if (total <= 0f)
+            {
+                for (int i = 0; i < p.next.Length; i++)
+                    if (Selectable(p.next[i], useClosed)) return p.next[i];
+                return -1;
+            }
             float pick = (float)random.NextDouble() * total;
             for (int i = 0; i < p.next.Length; i++)
             {
-                if (!IsPathOpen(p.next[i])) continue;
+                if (!Selectable(p.next[i], useClosed)) continue;
                 pick -= i < p.nextWeights.Length ? p.nextWeights[i] : 1f;
                 if (pick <= 0f) return p.next[i];
             }
-            for (int i = p.next.Length - 1; i >= 0; i--) if (IsPathOpen(p.next[i])) return p.next[i];
+            for (int i = p.next.Length - 1; i >= 0; i--)
+                if (Selectable(p.next[i], useClosed)) return p.next[i];
             return -1;
         }
+
+        private bool Selectable(int next, bool useClosed)
+            => useClosed ? IsPathClosed(next) && CanEscapeClosure(next) : IsPathOpen(next);
 
         public void Enter(TrafficCar car, int path) { if (path >= 0) occupants[path].Add(car); }
         public void Leave(TrafficCar car, int path) { if (path >= 0) occupants[path].Remove(car); }

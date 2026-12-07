@@ -1,0 +1,770 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DeliveryRider
+{
+    // Stages 1-5 of the meteor strikes (design doc 8.9): picks a three- or four-way junction, schedules one strike a
+    // day, warns by phone, then spawns the site, closes the junction to traffic and hits the rider. The phone map reads
+    // the marked footprint; the developer tools can also start the warning at once. Every number here is a test value.
+    public sealed class MeteorStrikeEvent : MonoBehaviour
+    {
+        [SerializeField] private DeliverySession session;
+        [SerializeField] private TrafficNetwork traffic;
+        [SerializeField] private RoadNetwork roads;
+        [SerializeField] private MeteorStrikeSettings settings;
+
+        // A lane whose end is this close to a junction centre is one of its approaches.
+        private const float ArmReach = 14f;
+        // Two approaches this close in heading are the same arm.
+        private const float ArmMergeAngle = 25f;
+        // A map-graph point farther than this from the scene means the graph does not cover this map.
+        private const float GraphReach = 40f;
+        private const float GraphSampleStep = 1f;
+
+        [Serializable] private struct Edge { public int a, b; }
+
+        [Serializable] private sealed class GraphData
+        {
+            public Vector2 worldMinimum, worldSize;
+            public Vector2[] nodes;
+            public Edge[] edges;
+        }
+
+        private struct Arm
+        {
+            public Vector2 centre;
+            public Vector2 forward;
+            public Vector2 side;
+            public float halfWidth;
+            public float sidewalk;
+        }
+
+        private struct Candidate
+        {
+            public int arms;
+            public Vector3 centre;
+            public Vector2[] footprint;
+        }
+
+        private RoadSurface[] roadList = Array.Empty<RoadSurface>();
+        private GraphData graph;
+        private bool graphLoaded;
+        private bool graphWarning;
+        private System.Random random;
+        private int day;
+        private bool rolled;
+        private bool willStrike;
+        private double strikeAt;
+        private double impactAt;
+        private double nextWarningSoundAt;
+        private bool warningActive;
+        private bool attemptedToday;
+        private int strikesToday;
+        private string lastFailure = "";
+        private Vector3 siteCentre;
+        private Vector2[] siteFootprint = Array.Empty<Vector2>();
+        private Vector2[] siteMapFootprint = Array.Empty<Vector2>();
+        private int siteArms;
+        private MeteorSite siteObject;
+        private MeteorWarningVisual warningVisual;
+        private MeteorImpactVisual impactVisual;
+        private MeteorAftermathVisual aftermathVisual;
+        private ThirdPersonCamera followCamera;
+        private Bounds roadBounds;
+        private bool roadBoundsBuilt;
+
+        public bool HasStruckToday => strikesToday > 0;
+        public Vector3 SiteCentre => siteCentre;
+        public MeteorSite Site => siteObject;
+        public IReadOnlyList<Vector2> SiteFootprint => siteFootprint;
+        // The phone map marks the site as soon as the warning fixes it, and reads the site's tested blocked polygon after
+        // impact. Both disappear when the day resets or the warning is cancelled.
+        public bool IsWarning => warningActive;
+        public bool HasMapMark => warningActive || siteObject != null;
+        public Vector3 MapCentre => siteObject != null ? siteObject.Centre : siteCentre;
+        public IReadOnlyList<Vector2> MapFootprint
+        {
+            get
+            {
+                if (siteObject != null) return siteObject.BlockedFootprint;
+                return warningActive ? siteMapFootprint : Array.Empty<Vector2>();
+            }
+        }
+        public int ClosedTrafficPaths => traffic != null ? traffic.ClosedPathCount : 0;
+        public float WarningSeconds => settings != null ? settings.WarningSeconds : 0f;
+        public float WarningRemainingSeconds => warningActive && session != null
+            ? Mathf.Max(0f, (float)(impactAt - session.DayElapsedSeconds)) : 0f;
+        // The phone card repeats this each second while the warning runs.
+        public string WarningText => warningActive
+            ? BuildWarningText(Mathf.CeilToInt(WarningRemainingSeconds)) : "";
+        public bool IsClosedTrafficPathNear(Vector2 point)
+            => traffic != null && settings != null && traffic.IsClosedPathNear(point, settings.MapClosedLaneClearance);
+
+        public bool IsClosedTrafficPathNear(Vector2 a, Vector2 b)
+            => traffic != null && settings != null && traffic.IsClosedPathNearSegment(a, b, settings.MapClosedLaneClearance);
+        public event Action<string> Announced;
+        public event Action<string> Struck;
+
+        public string Status
+        {
+            get
+            {
+                if (!enabled) return "꺼짐 (세션·교통·도로·설정 연결 확인)";
+                if (session == null || session.Progress == null) return "진행 정보 없음";
+                int today = session.Progress.Day;
+                if (warningActive) return $"{today}일차 · 경고 {Math.Max(0d, impactAt - session.DayElapsedSeconds):0.0}초 · {DescribeSite()}";
+                if (today < settings.UnlockDay) return $"{today}일차 · {settings.UnlockDay}일차부터 등장";
+                if (!session.HasDayStarted) return $"{today}일차 · 하루 시작 전";
+                if (!rolled) return $"{today}일차 · 오늘 낙하 판정 전";
+                float chance = settings.ChanceForDay(today);
+                if (strikesToday > 0)
+                {
+                    int closed = traffic != null ? traffic.ClosedPathCount : 0;
+                    return $"{today}일차 · 낙하함: {DescribeSite()} · 통제 경로 {closed}개";
+                }
+                if (attemptedToday) return $"{today}일차 · 오늘은 낙하 없음 ({lastFailure})";
+                if (!willStrike) return $"{today}일차 · 오늘은 낙하 없음 ({chance * 100f:0}%)";
+                double left = Math.Max(0d, strikeAt - session.DayElapsedSeconds);
+                return $"{today}일차 · 다음 낙하 {left:0}초 뒤 ({chance * 100f:0}%)";
+            }
+        }
+
+        private void Awake()
+        {
+            if (session == null || traffic == null || roads == null || settings == null)
+            {
+                Debug.LogWarning("Meteor strikes need the session, traffic network, road network and settings (Delivery Rider/Apply Meteor Strikes).", this);
+                enabled = false;
+                return;
+            }
+            roadList = new List<RoadSurface>(roads.Roads).ToArray();
+            if (roadList.Length == 0)
+            {
+                Debug.LogWarning("Meteor strikes found no roads to measure junctions with.", this);
+                enabled = false;
+                return;
+            }
+            random = settings.RandomEachRun ? new System.Random() : new System.Random(settings.Seed);
+            followCamera = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : FindFirstObjectByType<ThirdPersonCamera>();
+            day = session.Progress != null ? session.Progress.Day : 1;
+        }
+
+        private void Update()
+        {
+            if (session.Progress == null) return;
+            if (session.Progress.Day != day) ResetDay(session.Progress.Day);
+            if (warningActive)
+            {
+                if (session.IsDayClosed || session.IsSettled) { CancelWarning(); return; }
+                if (session.DayElapsedSeconds >= impactAt) { Impact(); return; }
+                if (session.DayElapsedSeconds >= nextWarningSoundAt) PlayWarningSound();
+                return;
+            }
+            if (!rolled)
+            {
+                if (session.HasDayStarted && !session.IsDayClosed && !session.IsSettled) Roll();
+                return;
+            }
+            if (!willStrike || attemptedToday || strikesToday >= settings.MaxPerDay) return;
+            if (session.IsDayClosed || session.IsSettled) return;
+            if (session.DayElapsedSeconds >= strikeAt - settings.WarningSeconds) BeginWarning(strikeAt);
+        }
+
+        private void ResetDay(int today)
+        {
+            day = today;
+            rolled = false;
+            willStrike = false;
+            attemptedToday = false;
+            strikesToday = 0;
+            warningActive = false;
+            ClearWarningVisual();
+            ClearImpactVisual();
+            impactAt = 0d;
+            lastFailure = "";
+            ClearSite();
+            if (traffic != null) traffic.ClearMeteorClosure();
+            siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
+        }
+
+        private void Roll()
+        {
+            rolled = true;
+            if (strikesToday >= settings.MaxPerDay) { willStrike = false; return; }
+            float chance = settings.ChanceForDay(day);
+            if (chance <= 0f) { willStrike = false; return; }
+            willStrike = random.NextDouble() < chance;
+            if (!willStrike) return;
+            var window = settings.StrikeWindow;
+            strikeAt = Mathf.Lerp(window.x, window.y, (float)random.NextDouble()) * session.DayLengthSeconds;
+        }
+
+        // Developer tools: start the warning now, whatever the day, time or delivery stage.
+        public bool StrikeNow()
+        {
+            if (!enabled || !isActiveAndEnabled || session.Progress == null) return false;
+            if (warningActive) { lastFailure = "이미 경고 중입니다."; return false; }
+            if (strikesToday >= settings.MaxPerDay) { lastFailure = "오늘 이미 낙하했습니다."; return false; }
+            BeginWarning(session.DayElapsedSeconds + settings.WarningSeconds);
+            if (!warningActive) return false;
+            Debug.Log($"Meteor warning (dev tools): {DescribeSite()}.", this);
+            return true;
+        }
+
+        // The site and its blocked footprint are fixed before the warning; the site itself appears at impact.
+        private void BeginWarning(double when)
+        {
+            rolled = true;
+            if (!TryFindCandidate(out var site, out string reason))
+            {
+                attemptedToday = true;
+                willStrike = false;
+                lastFailure = reason;
+                Debug.Log("Meteor strike skipped: " + reason, this);
+                return;
+            }
+            attemptedToday = true;
+            willStrike = false;
+            lastFailure = "";
+            siteArms = site.arms;
+            siteCentre = site.centre;
+            siteFootprint = site.footprint;
+            siteMapFootprint = MeteorSite.BlockedOutline(site.footprint, settings.FootprintMargin);
+            impactAt = when;
+            warningActive = true;
+            CreateWarningVisual();
+            PlayWarningSound();
+            Announced?.Invoke(BuildWarningText(Mathf.CeilToInt(settings.WarningSeconds)));
+            Debug.Log($"Meteor warning: {DescribeSite()} · impact in {Math.Max(0d, impactAt - session.DayElapsedSeconds):0.0}s.", this);
+        }
+
+        // C: a low 3D pulse from the junction, reusing the explosion clip at a low pitch, once every interval.
+        private void PlayWarningSound()
+        {
+            var audio = AudioManager.Instance;
+            if (audio != null) audio.PlaySFX3D(settings.WarningSoundId, siteCentre);
+            nextWarningSoundAt = session.DayElapsedSeconds + settings.WarningSoundIntervalSeconds;
+        }
+
+        private void Impact()
+        {
+            warningActive = false;
+            ClearWarningVisual();
+            strikesToday++;
+            SpawnImpactEffects();
+            int closedPaths = traffic != null ? traffic.CloseAt(siteCentre) : -1;
+            if (closedPaths < 0) Debug.LogWarning("Meteor traffic closure: no traffic junction at the site.", this);
+            SpawnSite();
+            HitRider();
+            Struck?.Invoke(ImpactText());
+            Debug.Log($"Meteor strike: {DescribeSite()} · traffic paths closed {Mathf.Max(0, closedPaths)}.", this);
+        }
+
+        // B: flash, shockwave, dust, explosion sound and the distance-scaled shake. The dust covers the site walls
+        // switching on after RevealSeconds. The shake is added before the crash so the camera keeps the larger one.
+        private void SpawnImpactEffects()
+        {
+            ClearImpactVisual();
+            var go = new GameObject("MeteorImpact");
+            impactVisual = go.AddComponent<MeteorImpactVisual>();
+            impactVisual.Begin(siteCentre, siteMapFootprint, settings);
+            var aftermath = new GameObject("MeteorAftermath");
+            aftermathVisual = aftermath.AddComponent<MeteorAftermathVisual>();
+            aftermathVisual.Begin(siteCentre, settings);
+            var player = session.Player;
+            if (player != null && FlatDistance(player.position, siteCentre) <= settings.ImpactEdgeFlashDistance)
+                MeteorEdgeFlash.Spawn(settings.ImpactEdgeFlashSeconds, settings.ImpactEdgeFlashAlpha);
+            var audio = AudioManager.Instance;
+            if (audio != null) audio.PlaySFX3D(settings.ImpactSoundId, siteCentre);
+            if (followCamera == null && Camera.main != null) followCamera = Camera.main.GetComponent<ThirdPersonCamera>();
+            if (followCamera == null || session.Player == null) return;
+            float impulse = settings.ImpactShakeAt(FlatDistance(session.Player.position, siteCentre));
+            if (impulse > 0f) followCamera.Shake(impulse, settings.ImpactShakeSeconds);
+        }
+
+        private void ClearImpactVisual()
+        {
+            if (impactVisual != null) Destroy(impactVisual.gameObject);
+            impactVisual = null;
+            if (aftermathVisual != null) Destroy(aftermathVisual.gameObject);
+            aftermathVisual = null;
+        }
+
+        // The existing accident flow: close the map first, then let TryHazardCrash launch the rider.
+        private void HitRider()
+        {
+            var player = session.Player;
+            if (player == null) return;
+            var rider = player.GetComponent<RiderMotor>();
+            if (rider == null) return;
+            var offset = Flat(player.position - siteCentre);
+            if (offset.sqrMagnitude > settings.DamageRadius * settings.DamageRadius) return;
+            session.CloseMapForAccident();
+            var direction = offset.sqrMagnitude > 0.01f ? offset.normalized : -Flat(player.forward);
+            if (direction.sqrMagnitude < 0.01f) direction = Vector2.up;
+            var impulse = new Vector3(direction.x, 0f, direction.y) * settings.HitSpeed + Vector3.up * settings.HitLift;
+            rider.TryHazardCrash(this, impulse, settings.CrashRecoverySeconds);
+        }
+
+        private void CancelWarning()
+        {
+            warningActive = false;
+            ClearWarningVisual();
+            impactAt = 0d;
+            siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
+            lastFailure = "하루가 끝나 경고를 취소했습니다.";
+            Debug.Log("Meteor warning cancelled: the day ended.", this);
+        }
+
+        private string BuildWarningText(int seconds)
+        {
+            string name = SiteName();
+            return string.IsNullOrEmpty(name) ? $"{seconds}초 뒤 낙하! 지금 교차로를 벗어나세요"
+                : $"{seconds}초 뒤 낙하! {name} 교차로를 벗어나세요";
+        }
+
+        private string ImpactText()
+        {
+            string name = SiteName();
+            return string.IsNullOrEmpty(name) ? "운석이 떨어졌어요! 이 교차로는 오늘 지나갈 수 없어요"
+                : $"운석 낙하! {name} 교차로는 오늘 지나갈 수 없어요";
+        }
+
+        private string SiteName()
+        {
+            if (session == null) return null;
+            string zone = session.ZoneMap != null ? session.ZoneMap.ZoneAt(siteCentre) : null;
+            return session.RouteTable != null && !string.IsNullOrEmpty(zone) ? session.RouteTable.ZoneName(zone) : null;
+        }
+
+        private void CreateWarningVisual()
+        {
+            ClearWarningVisual();
+            var go = new GameObject("MeteorWarning");
+            warningVisual = go.AddComponent<MeteorWarningVisual>();
+            warningVisual.Begin(siteCentre, siteMapFootprint, settings.WarningSeconds, settings);
+        }
+
+        private void ClearWarningVisual()
+        {
+            if (warningVisual == null) return;
+            Destroy(warningVisual.gameObject);
+            warningVisual = null;
+        }
+
+        private void SpawnSite()
+        {
+            ClearSite();
+            var go = new GameObject("MeteorSite");
+            siteObject = go.AddComponent<MeteorSite>();
+            siteObject.Spawn(siteCentre, siteFootprint, settings, session);
+        }
+
+        private void ClearSite()
+        {
+            if (siteObject == null) return;
+            Destroy(siteObject.gameObject);
+            siteObject = null;
+        }
+
+        private void OnDestroy()
+        {
+            ClearWarningVisual();
+            ClearImpactVisual();
+            ClearSite();
+            if (traffic != null) traffic.ClearMeteorClosure();
+        }
+
+        private bool TryFindCandidate(out Candidate site, out string reason)
+        {
+            var candidates = new List<Candidate>();
+            var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+            for (int junction = 0; junction < traffic.JunctionCount; junction++)
+            {
+                var centre = traffic.JunctionCenter(junction);
+                int arms = CountArms(centre);
+                if (arms < 3) continue;
+                if (!open.PointOpen(centre)) continue;
+                if (!ClearOfOrder(centre)) continue;
+                var footprint = BuildFootprint(centre);
+                if (footprint == null) continue;
+                if (!KeepsPlacesReachable(centre, footprint)) continue;
+                candidates.Add(new Candidate { arms = arms, centre = centre, footprint = footprint });
+            }
+            if (candidates.Count == 0)
+            {
+                site = default;
+                reason = "조건을 만족하는 교차로가 없습니다 (3팔 이상·열린 구역·주문 지점 15m·도달성).";
+                return false;
+            }
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+            }
+            site = candidates[0];
+            reason = "";
+            return true;
+        }
+
+        private bool ClearOfOrder(Vector3 centre)
+        {
+            var order = session.ActiveOrder;
+            if (order == null) return true;
+            float clearance = settings.OrderPointClearance;
+            if (order.PickupPoint != null && FlatDistance(centre, order.PickupPoint.position) < clearance) return false;
+            if (order.DestinationPoint != null && FlatDistance(centre, order.DestinationPoint.position) < clearance) return false;
+            return true;
+        }
+
+        // Approaches are the lanes that end at this junction and point into it; their headings, merged by angle, are
+        // the arms. A bend has two, a T three and a crossing four.
+        private int CountArms(Vector3 centre)
+        {
+            var headings = new List<Vector2>(6);
+            float cos = Mathf.Cos(ArmMergeAngle * Mathf.Deg2Rad);
+            for (int i = 0; i < traffic.PathCount; i++)
+            {
+                var path = traffic.Path(i);
+                if (path.IsConnector || path.points == null || path.points.Length < 2) continue;
+                var end = path.points[path.points.Length - 1];
+                var toCentre = Flat(centre) - Flat(end);
+                if (toCentre.sqrMagnitude > ArmReach * ArmReach || toCentre.sqrMagnitude < 0.01f) continue;
+                var forward = Flat(end) - Flat(path.points[path.points.Length - 2]);
+                if (forward.sqrMagnitude < 0.01f) continue;
+                forward.Normalize();
+                if (Vector2.Dot(forward, toCentre.normalized) < 0.3f) continue;
+                bool seen = false;
+                foreach (var other in headings)
+                    if (Vector2.Dot(other, forward) >= cos) { seen = true; break; }
+                if (!seen) headings.Add(forward);
+            }
+            return headings.Count;
+        }
+
+        // The whole junction: the stop line of every approach stretched to the outer sidewalk edge, and the outer
+        // corner where two neighbouring approaches meet. Areas are in world xz.
+        private Vector2[] BuildFootprint(Vector3 centre)
+        {
+            var arms = new List<Arm>(6);
+            for (int i = 0; i < traffic.PathCount; i++)
+            {
+                var path = traffic.Path(i);
+                if (path.IsConnector || path.points == null || path.points.Length < 2) continue;
+                var end = path.points[path.points.Length - 1];
+                var toCentre = Flat(centre) - Flat(end);
+                if (toCentre.sqrMagnitude > ArmReach * ArmReach || toCentre.sqrMagnitude < 0.01f) continue;
+                var forward = Flat(end) - Flat(path.points[path.points.Length - 2]);
+                if (forward.sqrMagnitude < 0.01f) continue;
+                forward.Normalize();
+                if (Vector2.Dot(forward, toCentre.normalized) < 0.3f) continue;
+                var road = NearestRoad(end);
+                if (road == null) continue;
+                var side = new Vector2(-forward.y, forward.x);
+                // The lane runs half a carriageway to one side of the road's centre line.
+                float half = road.HalfWidth * 0.5f;
+                var a = Flat(end) + side * half;
+                var b = Flat(end) - side * half;
+                var line = road.DistanceToCentre(Flat3(a)) <= road.DistanceToCentre(Flat3(b)) ? a : b;
+                arms.Add(new Arm { centre = line, forward = forward, side = side, halfWidth = road.HalfWidth, sidewalk = road.SidewalkWidth });
+            }
+            if (arms.Count < 3) return null;
+
+            var points = new List<Vector2>(arms.Count * 3);
+            foreach (var arm in arms)
+            {
+                float reach = arm.halfWidth + arm.sidewalk;
+                points.Add(arm.centre + arm.side * reach);
+                points.Add(arm.centre - arm.side * reach);
+            }
+            var centreFlat = Flat(centre);
+            var order = new List<int>(arms.Count);
+            for (int i = 0; i < arms.Count; i++) order.Add(i);
+            order.Sort((x, y) => Mathf.Atan2(arms[x].centre.y - centreFlat.y, arms[x].centre.x - centreFlat.x)
+                .CompareTo(Mathf.Atan2(arms[y].centre.y - centreFlat.y, arms[y].centre.x - centreFlat.x)));
+            for (int i = 0; i < order.Count; i++)
+            {
+                int a = order[i], b = order[(i + 1) % order.Count];
+                var first = OuterLine(arms[a], arms[b]);
+                var second = OuterLine(arms[b], arms[a]);
+                if (LineHit(first.point, first.direction, second.point, second.direction, out var corner)
+                    && (corner - centreFlat).sqrMagnitude < 60f * 60f) points.Add(corner);
+            }
+            var hull = Hull(points);
+            return hull.Count >= 3 ? hull.ToArray() : null;
+        }
+
+        private static (Vector2 point, Vector2 direction) OuterLine(Arm arm, Arm other)
+        {
+            float sign = Vector2.Dot(arm.side, other.centre - arm.centre) >= 0f ? 1f : -1f;
+            return (arm.centre + arm.side * (arm.halfWidth + arm.sidewalk) * sign, arm.forward);
+        }
+
+        private static bool LineHit(Vector2 p1, Vector2 d1, Vector2 p2, Vector2 d2, out Vector2 hit)
+        {
+            float denominator = d1.x * d2.y - d1.y * d2.x;
+            hit = default;
+            if (Mathf.Abs(denominator) < 1e-4f) return false;
+            var offset = p2 - p1;
+            float t = (offset.x * d2.y - offset.y * d2.x) / denominator;
+            hit = p1 + d1 * t;
+            return true;
+        }
+
+        private static List<Vector2> Hull(List<Vector2> points)
+        {
+            points.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            var hull = new List<Vector2>(points.Count * 2);
+            foreach (var point in points)
+            {
+                while (hull.Count >= 2 && Cross(hull[hull.Count - 2], hull[hull.Count - 1], point) <= 0f) hull.RemoveAt(hull.Count - 1);
+                hull.Add(point);
+            }
+            int lower = hull.Count + 1;
+            for (int i = points.Count - 2; i >= 0; i--)
+            {
+                var point = points[i];
+                while (hull.Count >= lower && Cross(hull[hull.Count - 2], hull[hull.Count - 1], point) <= 0f) hull.RemoveAt(hull.Count - 1);
+                hull.Add(point);
+            }
+            if (hull.Count > 1) hull.RemoveAt(hull.Count - 1);
+            return hull;
+        }
+
+        private static float Cross(Vector2 a, Vector2 b, Vector2 c)
+            => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
+        private RoadSurface NearestRoad(Vector3 point)
+        {
+            RoadSurface best = null;
+            float closest = 20f;
+            foreach (var road in roadList)
+            {
+                if (road == null || road.Kind != RoadKind.Main) continue;
+                if (road.Footprint.size == Vector3.zero) road.UpdateFootprint();
+                if (!road.FootprintContains(point, 24f)) continue;
+                float distance = road.DistanceToCentre(point);
+                if (distance < closest) { closest = distance; best = road; }
+            }
+            return best;
+        }
+
+        // Every shop and delivery door that is open today must still be reachable once this footprint's road edges are
+        // removed. The map road graph is the one the phone map draws with, so the check and the drawn detour agree.
+        private bool KeepsPlacesReachable(Vector3 centre, Vector2[] footprint)
+        {
+            var map = LoadGraph();
+            if (map == null) return true;
+            if (!GraphCovers(map, centre) || !GraphMatchesRoads(map)) { WarnGraphOnce(); return true; }
+
+            var blocked = new bool[map.edges.Length];
+            for (int i = 0; i < blocked.Length; i++)
+            {
+                var edge = map.edges[i];
+                blocked[i] = SegmentNearPolygon(map.nodes[edge.a], map.nodes[edge.b], footprint, settings.FootprintMargin)
+                    || CrossesClosedZone(map.nodes[edge.a], map.nodes[edge.b]);
+            }
+
+            var player = session.Player != null ? session.Player.position : centre;
+            if (!NearestFreeNode(map, Flat(player), footprint, settings.FootprintMargin, out int start)) return false;
+            var seen = new bool[map.nodes.Length];
+            var queue = new Queue<int>();
+            seen[start] = true;
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                int node = queue.Dequeue();
+                for (int i = 0; i < map.edges.Length; i++)
+                {
+                    if (blocked[i]) continue;
+                    var edge = map.edges[i];
+                    int other = edge.a == node ? edge.b : edge.b == node ? edge.a : -1;
+                    if (other < 0 || seen[other]) continue;
+                    seen[other] = true;
+                    queue.Enqueue(other);
+                }
+            }
+            return AllPlacesReachable(map, blocked, seen, footprint);
+        }
+
+        private bool AllPlacesReachable(GraphData map, bool[] blocked, bool[] seen, Vector2[] footprint)
+        {
+            var table = session.RouteTable;
+            var shops = session.ShopPoints;
+            for (int i = 0; i < shops.Count; i++)
+            {
+                if (shops[i] == null) continue;
+                string zone = table != null && table.IsValid && i < table.ShopCount ? table.ShopZone(i) : null;
+                if (zone != null && !session.IsZoneOpen(zone)) continue;
+                if (!ReachesPoint(map, blocked, seen, shops[i].position, footprint)) return false;
+            }
+            var doors = session.DoorPoints;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                if (doors[i] == null) continue;
+                string zone = table != null && table.IsValid && i < table.DoorCount ? table.DoorZone(i) : null;
+                if (zone != null && !session.IsZoneOpen(zone)) continue;
+                if (!ReachesPoint(map, blocked, seen, doors[i].position, footprint)) return false;
+            }
+            return true;
+        }
+
+        private bool ReachesPoint(GraphData map, bool[] blocked, bool[] seen, Vector3 point, Vector2[] footprint)
+        {
+            var flat = Flat(point);
+            if (PointInPolygon(flat, footprint, settings.FootprintMargin)) return false;
+            int bestEdge = -1;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < map.edges.Length; i++)
+            {
+                if (blocked[i]) continue;
+                var edge = map.edges[i];
+                float distance = DistanceToSegment(flat, map.nodes[edge.a], map.nodes[edge.b]);
+                if (distance < best) { best = distance; bestEdge = i; }
+            }
+            if (bestEdge < 0) return false;
+            if (best > GraphReach) { WarnGraphOnce(); return true; }
+            var chosen = map.edges[bestEdge];
+            return seen[chosen.a] || seen[chosen.b];
+        }
+
+        private GraphData LoadGraph()
+        {
+            if (graphLoaded) return graph;
+            graphLoaded = true;
+            var asset = Resources.Load<TextAsset>("DeliveryMapRoads");
+            if (asset == null) return null;
+            graph = JsonUtility.FromJson<GraphData>(asset.text);
+            if (graph?.nodes == null || graph.edges == null || graph.nodes.Length < 2 || graph.edges.Length == 0) graph = null;
+            return graph;
+        }
+
+        // Closed zones keep their walls today, so their road edges cannot be part of a detour either.
+        private bool CrossesClosedZone(Vector2 a, Vector2 b)
+        {
+            if (session.ZoneMap == null) return false;
+            for (int i = 0; i <= 4; i++)
+            {
+                var point = Vector2.Lerp(a, b, i * 0.25f);
+                string zone = session.ZoneMap.ZoneAt(new Vector3(point.x, 0f, point.y));
+                if (zone != null && !session.IsZoneOpen(zone)) return true;
+            }
+            return false;
+        }
+
+        // The graph is drawn for the wide neighbourhood. A much smaller road box is the small Myeongji map, whose
+        // coordinates do not line up with the wide graph even though its centre falls inside the graph's bounds.
+        private bool GraphMatchesRoads(GraphData map)
+        {
+            if (!roadBoundsBuilt)
+            {
+                roadBoundsBuilt = true;
+                var min = new Vector3(float.PositiveInfinity, 0f, float.PositiveInfinity);
+                var max = new Vector3(float.NegativeInfinity, 0f, float.NegativeInfinity);
+                foreach (var road in roadList)
+                {
+                    if (road == null || road.Kind != RoadKind.Main) continue;
+                    if (road.Footprint.size == Vector3.zero) road.UpdateFootprint();
+                    var bounds = road.Footprint;
+                    min = Vector3.Min(min, new Vector3(bounds.min.x, 0f, bounds.min.z));
+                    max = Vector3.Max(max, new Vector3(bounds.max.x, 0f, bounds.max.z));
+                }
+                roadBounds = new Bounds((min + max) * 0.5f, max - min);
+                if (float.IsInfinity(min.x) || float.IsInfinity(max.x)) roadBounds.size = Vector3.zero;
+            }
+            return roadBounds.size.x >= map.worldSize.x * 0.5f && roadBounds.size.z >= map.worldSize.y * 0.5f;
+        }
+
+        private static bool GraphCovers(GraphData map, Vector3 point)
+        {
+            var min = map.worldMinimum;
+            var max = min + map.worldSize;
+            var flat = Flat(point);
+            const float margin = 20f;
+            return flat.x >= min.x - margin && flat.x <= max.x + margin && flat.y >= min.y - margin && flat.y <= max.y + margin;
+        }
+
+        private void WarnGraphOnce()
+        {
+            if (graphWarning) return;
+            graphWarning = true;
+            Debug.LogWarning("Meteor strikes: the map road graph does not cover this scene, so the reachability check is skipped here.", this);
+        }
+
+        private bool NearestFreeNode(GraphData map, Vector2 from, Vector2[] footprint, float margin, out int node)
+        {
+            node = -1;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < map.nodes.Length; i++)
+            {
+                if (PointInPolygon(map.nodes[i], footprint, margin)) continue;
+                if (session != null && session.ZoneMap != null)
+                {
+                    string zone = session.ZoneMap.ZoneAt(Flat3(map.nodes[i]));
+                    if (zone != null && !session.IsZoneOpen(zone)) continue;
+                }
+                float distance = (map.nodes[i] - from).sqrMagnitude;
+                if (distance < best) { best = distance; node = i; }
+            }
+            return node >= 0;
+        }
+
+        private static bool SegmentNearPolygon(Vector2 a, Vector2 b, Vector2[] polygon, float margin)
+        {
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / GraphSampleStep));
+            for (int i = 0; i <= steps; i++)
+                if (PointInPolygon(Vector2.Lerp(a, b, i / (float)steps), polygon, margin)) return true;
+            return false;
+        }
+
+        private static bool PointInPolygon(Vector2 point, Vector2[] polygon, float margin)
+        {
+            if (polygon == null || polygon.Length < 3) return false;
+            bool inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+            {
+                var a = polygon[j];
+                var b = polygon[i];
+                if (DistanceToSegment(point, a, b) <= margin) return true;
+                if ((a.y > point.y) != (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+            }
+            return inside;
+        }
+
+        private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
+        {
+            var line = b - a;
+            float length = line.sqrMagnitude;
+            if (length < 1e-6f) return Vector2.Distance(point, a);
+            float t = Mathf.Clamp01(Vector2.Dot(point - a, line) / length);
+            return Vector2.Distance(point, a + line * t);
+        }
+
+        private static float FlatDistance(Vector3 a, Vector3 b) => (Flat(a) - Flat(b)).magnitude;
+        private static Vector2 Flat(Vector3 value) => new Vector2(value.x, value.z);
+        private static Vector3 Flat3(Vector2 value) => new Vector3(value.x, 0f, value.y);
+
+        private string DescribeSite()
+        {
+            string zone = session.ZoneMap != null ? session.ZoneMap.ZoneAt(siteCentre) : null;
+            string zoneName = session.RouteTable != null && !string.IsNullOrEmpty(zone) ? session.RouteTable.ZoneName(zone) : zone;
+            string where = string.IsNullOrEmpty(zoneName) ? "" : $" · {zoneName}";
+            return $"{siteCentre.x:0},{siteCentre.z:0} · 팔 {siteArms}개{where}";
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            var outline = siteObject != null ? siteObject.BlockedFootprint : siteMapFootprint;
+            if (!Application.isPlaying || outline == null || outline.Count < 3) return;
+            Gizmos.color = new Color(1f, 0.45f, 0.1f, 0.9f);
+            for (int i = 0; i < outline.Count; i++)
+            {
+                var a = outline[i];
+                var b = outline[(i + 1) % outline.Count];
+                Gizmos.DrawLine(new Vector3(a.x, siteCentre.y + 0.3f, a.y), new Vector3(b.x, siteCentre.y + 0.3f, b.y));
+            }
+            Gizmos.DrawWireSphere(siteCentre, 1.5f);
+        }
+    }
+}

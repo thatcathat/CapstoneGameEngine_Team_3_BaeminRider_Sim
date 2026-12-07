@@ -101,6 +101,15 @@ namespace DeliveryRider
             if (network == null || PathIndex < 0) return;
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
+            // A meteor closure can leave a car with nowhere to go; never let it stop at the end of the lane.
+            if (network.IsPathClosed(PathIndex) && !network.CanEscapeClosure(PathIndex))
+            {
+                network.NoExit(this);
+                return;
+            }
+            // A path chosen before the closure may now be a closed dead end. Drop that plan and choose a usable exit.
+            if (NextIndex >= 0 && network.IsPathClosed(NextIndex) && !network.CanEscapeClosure(NextIndex)) NextIndex = -1;
+            if (NextIndex < 0 && !TryChooseOpenExit()) return;
             float step = Time.fixedDeltaTime;
             var path = network.Path(PathIndex);
             float half = Length * 0.5f;
@@ -175,7 +184,8 @@ namespace DeliveryRider
                 network.Leave(this, PathIndex);
                 PathIndex = NextIndex;
                 network.Enter(this, PathIndex);
-                NextIndex = network.ChooseNext(PathIndex, random);
+                // A car already inside the meteor closure may keep crossing closed paths until it finds an open exit.
+                NextIndex = network.ChooseNext(PathIndex, random, network.IsPathClosed(PathIndex));
                 if (carry) MoveOvertake(PathIndex);
                 if (leavingConnector && heldJunction >= 0)
                 {
@@ -187,6 +197,16 @@ namespace DeliveryRider
                     heldJunction = -1;
                 }
             }
+        }
+
+        // A closure can leave a car with no open exit. Retry one; a car already inside the closure may keep crossing
+        // closed paths to reach the boundary. If no selectable exit exists, the network replaces it.
+        private bool TryChooseOpenExit()
+        {
+            int next = network.ChooseNext(PathIndex, random, network.IsPathClosed(PathIndex));
+            if (next >= 0) { NextIndex = next; return true; }
+            network.NoExit(this);
+            return false;
         }
 
         private void ClearJunctionsAfterTravel(float travel)

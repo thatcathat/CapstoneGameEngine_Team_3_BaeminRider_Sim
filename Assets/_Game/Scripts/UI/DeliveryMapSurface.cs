@@ -11,7 +11,8 @@ namespace DeliveryRider
     public sealed class DeliveryMapSurface : MonoBehaviour, IScrollHandler, IBeginDragHandler, IDragHandler
     {
         public enum Screen { Landscape, Calls, Order }
-        private enum Kind { Player, Shop, Customer, Food }
+        private enum Kind { Player, Shop, Customer, Food, Crater }
+        private const int PinSlots = 8;
         private sealed class Pin
         {
             public RectTransform root;
@@ -42,15 +43,21 @@ namespace DeliveryRider
         private TMP_Text context, zoomCaption, tooltip;
         private Image tooltipPlate;
         private DeliveryMapRoute roads;
+        private MeteorStrikeEvent meteor;
+        private bool meteorLookup;
         private readonly List<Vector2> route = new List<Vector2>(96), future = new List<Vector2>(96);
-        private readonly List<Pin> pins = new List<Pin>(7);
+        private readonly List<Pin> pins = new List<Pin>(PinSlots);
         private int pinCount;
+        private bool shownMeteor;
+        private int shownClosedPaths;
         private DeliveryOrderOffer shownOrder;
         private DeliveryStage shownStage;
         private bool shownChasing;
         private int shownDay = -1;
         private Pin selected;
         private Vector2 lastViewport;
+        private static readonly Color MeteorOrange = new Color32(238, 118, 40, 255);
+        private static readonly Color CraterBrown = new Color32(82, 69, 55, 255);
 
         public void Initialize(DeliverySession source, Texture texture, Vector2 mapMinimum, Vector2 mapSize,
             TMP_FontAsset bodyFont, Sprite cardSprite, Sprite[] glyphs, Screen role)
@@ -75,7 +82,7 @@ namespace DeliveryRider
             Stretch(closedZones.rectTransform); closedZones.raycastTarget = false;
             lines = Rect("Routes", viewport).gameObject.AddComponent<DeliveryMapLines>();
             Stretch(lines.rectTransform); lines.raycastTarget = false;
-            for (int i = 0; i < 7; i++) pins.Add(BuildPin(i));
+            for (int i = 0; i < PinSlots; i++) pins.Add(BuildPin(i));
 
             tooltipPlate = Plate("SelectedPlace", viewport, CartoonUiStyle.Paper);
             tooltipPlate.rectTransform.sizeDelta = new Vector2(116f, 28f);
@@ -107,7 +114,7 @@ namespace DeliveryRider
                 var legend = Text("Legend", transform, 11f, TextAlignmentOptions.Center);
                 legend.rectTransform.anchorMin = new Vector2(0.4f, 0f); legend.rectTransform.anchorMax = new Vector2(0.9f, 0f);
                 legend.rectTransform.offsetMin = new Vector2(0f, 0f); legend.rectTransform.offsetMax = new Vector2(-10f, 26f);
-                legend.text = "<color=#5097DE>▲</color> 내 위치   <color=#BA8A27>●</color> 수령   <color=#25977B>■</color> 전달";
+                legend.text = "<color=#5097DE>▲</color> 내 위치   <color=#BA8A27>●</color> 수령   <color=#25977B>■</color> 전달   <color=#EE7628>●</color> 운석";
             }
             zoomCaption = Text("Zoom", transform, 11f, TextAlignmentOptions.MidlineRight);
             Box(zoomCaption.rectTransform, new Vector2(1f, 0f), new Vector2(-28f, 13f), new Vector2(46f, 24f));
@@ -162,13 +169,19 @@ namespace DeliveryRider
                     needsFit = false; ClampCenter(); Redraw();
                 }
             }
-            if (Time.unscaledTime < nextRefresh) return;
+            if (Time.unscaledTime < nextRefresh) { PulseMeteor(); return; }
             nextRefresh = Time.unscaledTime + 0.12f;
             Refresh();
+            PulseMeteor();
         }
 
         private void Refresh()
         {
+            if (!meteorLookup)
+            {
+                meteorLookup = true;
+                meteor = FindFirstObjectByType<MeteorStrikeEvent>();
+            }
             var order = session.ActiveOrder ?? (session.IsCallOpen ? session.SelectedOrder : null);
             int day = session.Progress != null ? session.Progress.Day : 0;
             bool changed = order != shownOrder || session.Stage != shownStage || shownChasing != session.IsChasingFood || day != shownDay;
@@ -177,8 +190,24 @@ namespace DeliveryRider
                 shownOrder = order; shownStage = session.Stage; shownChasing = session.IsChasingFood; shownDay = day;
                 selected = null; needsFit = true; nextRoute = 0f;
             }
+            bool marked = meteor != null && meteor.HasMapMark;
+            int closedPaths = meteor != null ? meteor.ClosedTrafficPaths : 0;
+            if (marked != shownMeteor || closedPaths != shownClosedPaths)
+            {
+                // The stage 4 traffic closure changing is also a reason to redraw the map detour at once.
+                shownMeteor = marked;
+                shownClosedPaths = closedPaths;
+                needsFit = true;
+                nextRoute = 0f;
+            }
             pinCount = 0;
             if (session.Player != null) Add(Kind.Player, session.Player.position, "내 위치", 0, false);
+            if (marked)
+            {
+                int seconds = Mathf.CeilToInt(meteor.WarningRemainingSeconds);
+                Add(Kind.Crater, meteor.MapCentre, meteor.IsWarning
+                    ? $"운석 경고 · {seconds}초" : "운석 크레이터", meteor.IsWarning ? seconds : 0, false);
+            }
             if (session.IsCallOpen)
             {
                 for (int i = 0; i < Mathf.Min(3, session.Candidates.Count); i++)
@@ -200,13 +229,14 @@ namespace DeliveryRider
             if (Time.unscaledTime >= nextRoute)
             {
                 route.Clear(); future.Clear(); nextRoute = Time.unscaledTime + 0.5f;
+                IReadOnlyList<Vector2> blocked = marked ? meteor.MapFootprint : null;
                 if (order != null && session.Player != null)
                 {
                     var target = session.ActiveOrder != null ? session.Target : order.PickupPoint;
-                    if (target != null) roads.Find(session.Player.position, target.position, session, route);
+                    if (target != null) roads.Find(session.Player.position, target.position, session, route, blocked, meteor);
                     bool fetching = session.ActiveOrder == null || session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
                     if (fetching && order.PickupPoint != null && order.DestinationPoint != null)
-                        roads.Find(order.PickupPoint.position, order.DestinationPoint.position, session, future);
+                        roads.Find(order.PickupPoint.position, order.DestinationPoint.position, session, future, blocked, meteor);
                 }
             }
             RefreshMask();
@@ -224,7 +254,9 @@ namespace DeliveryRider
             var pin = pins[pinCount++];
             pin.root.gameObject.SetActive(true); pin.kind = kind; pin.world = new Vector2(world.x, world.z);
             pin.label = label; pin.selected = highlight; pin.candidate = candidate;
-            pin.plate.color = kind == Kind.Player ? new Color32(80, 151, 222, 255) : kind == Kind.Shop
+            pin.root.localScale = Vector3.one;
+            pin.plate.color = kind == Kind.Player ? new Color32(80, 151, 222, 255) : kind == Kind.Crater
+                ? meteor != null && meteor.IsWarning ? MeteorOrange : CraterBrown : kind == Kind.Shop
                 ? (session.HasPickedUp && session.ActiveOrder != null ? new Color32(219, 232, 209, 255) : CartoonUiStyle.Yellow)
                 : kind == Kind.Food ? CartoonUiStyle.Coral : CartoonUiStyle.Mint;
             if (session.IsCallOpen && candidate >= 0 && !highlight)
@@ -233,12 +265,30 @@ namespace DeliveryRider
             }
             pin.number.transform.parent.gameObject.SetActive(number > 0);
             pin.number.text = number.ToString();
-            int icon = kind == Kind.Player ? 0 : kind == Kind.Shop ? 1 : kind == Kind.Food ? 9 : 2;
+            int icon = kind == Kind.Player ? 0 : kind == Kind.Crater ? 7 : kind == Kind.Shop ? 1 : kind == Kind.Food ? 9 : 2;
             pin.glyph.sprite = icons != null && icon < icons.Length ? icons[icon] : null;
-            pin.glyph.color = kind == Kind.Player ? Color.white : CartoonUiStyle.Ink;
+            pin.glyph.color = kind == Kind.Player || kind == Kind.Crater ? Color.white : CartoonUiStyle.Ink;
             pin.glyph.rectTransform.localRotation = kind == Kind.Player && session.Player != null
                 ? Quaternion.Euler(0f, 0f, 45f - session.Player.eulerAngles.y) : Quaternion.identity;
             if (selected == null && highlight) selected = pin;
+        }
+
+        // C: the warning pin blinks orange with the seconds left, while the crater sits still in brown.
+        private void PulseMeteor()
+        {
+            if (meteor == null) return;
+            bool warning = meteor.IsWarning;
+            float pulse = 0.62f + 0.38f * Mathf.Sin(Time.unscaledTime * 7f);
+            for (int i = 0; i < pinCount; i++)
+            {
+                var pin = pins[i];
+                if (pin.kind != Kind.Crater || !pin.root.gameObject.activeSelf) continue;
+                if (!warning) { pin.root.localScale = Vector3.one; continue; }
+                var color = MeteorOrange;
+                color.a = pulse;
+                pin.plate.color = color;
+                pin.root.localScale = Vector3.one * Mathf.Lerp(0.94f, 1.1f, pulse);
+            }
         }
 
         public void FocusCurrentRoute()
@@ -257,7 +307,7 @@ namespace DeliveryRider
             foreach (var p in route) Include(p);
             foreach (var p in future) Include(p);
             for (int i = 0; i < pinCount; i++)
-                if (pins[i].kind == Kind.Player || pins[i].selected) Include(pins[i].world);
+                if (pins[i].kind == Kind.Player || pins[i].kind == Kind.Crater || pins[i].selected) Include(pins[i].world);
             if (float.IsInfinity(low.x)) { FitAll(); return; }
             var span = BaseSpan;
             float padding = screen == Screen.Landscape ? 0.78f : 0.72f;

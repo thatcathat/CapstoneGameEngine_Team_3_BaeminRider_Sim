@@ -131,9 +131,10 @@ namespace DeliveryRider
 
         private void Notify(Tone tone, string head, string body) => Push(tone, head, body, false);
 
-        private void Push(Tone tone, string head, string body, bool isCall)
+        // seconds: a one-off lifetime for notices that must outlast the usual noteSeconds (0 keeps noteSeconds).
+        private NoteCard Push(Tone tone, string head, string body, bool isCall, float seconds = 0f)
         {
-            if (session != null && !session.HasPhone) return;
+            if (session != null && !session.HasPhone) return null;
             NoteCard note = null;
             foreach (var free in notePool)
                 if (!free.root.gameObject.activeSelf) { note = free; break; }
@@ -152,7 +153,7 @@ namespace DeliveryRider
                 _ => (MoneyFill, "₩"),
             };
             note.isCall = isCall;
-            note.hideAt = Time.unscaledTime + noteSeconds;
+            note.hideAt = Time.unscaledTime + (seconds > 0f ? seconds : noteSeconds);
             // Pops up where it first stands and overshoots a little (LayoutNotes places it); the newest draws in front.
             note.isNew = true;
             note.scale = 0.55f;
@@ -165,6 +166,7 @@ namespace DeliveryRider
             noteStack.Insert(0, note);
             // The phone in the rider's hand lights up.
             glow = 1f;
+            return note;
         }
 
         private void Dismiss(int index)

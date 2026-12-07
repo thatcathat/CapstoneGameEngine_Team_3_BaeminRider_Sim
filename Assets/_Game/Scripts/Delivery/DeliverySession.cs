@@ -61,6 +61,7 @@ namespace DeliveryRider
         private bool mapOpen;
         private bool orderViewOpen;
         public Transform Player => player;
+        public Transform DroppedFood => droppedBag != null ? droppedBag.transform : null;
         public int CompletedCount { get; private set; }
         public WorkDayPhase DayPhase { get; private set; }
         // Today's earnings; carried cash and debt live in Progress.
@@ -127,6 +128,7 @@ namespace DeliveryRider
         private readonly List<int> shopPool = new List<int>(4);
         public DeliveryRouteTable RouteTable => routeTable;
         public IReadOnlyList<Transform> ShopPoints => shopPoints;
+        public IReadOnlyList<Transform> DoorPoints => doorPoints;
         public float PickupRange => pickupRange;
         private bool UsesGeneratedCalls => routeTable != null && routeTable.IsValid && economy != null && recipient != null
             && shopPoints.Length == routeTable.ShopCount && doorPoints.Length == routeTable.DoorCount;

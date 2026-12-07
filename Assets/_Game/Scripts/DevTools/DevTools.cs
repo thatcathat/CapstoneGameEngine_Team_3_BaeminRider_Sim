@@ -40,6 +40,7 @@ namespace DeliveryRider
         [SerializeField] private CurvedWorld curvedWorld;
         [SerializeField] private HazardPlanner hazards;
         [SerializeField] private MovingTruckEvent truckEvent;
+        [SerializeField] private MeteorStrikeEvent meteorEvent;
         [SerializeField] private HazardSpawnSettings hazardSettings;
         [SerializeField] private TrafficNetwork traffic;
         [SerializeField] private PedestrianNetwork pedestrians;
@@ -460,6 +461,12 @@ namespace DeliveryRider
                 if (GUILayout.Button("이삿짐 트럭 지금 시작"))
                     status = truckEvent.StartNow() ? "이삿짐 트럭 사건을 시작했습니다." : "시작할 수 없습니다 (가까운 차로가 없거나 진행 중).";
                 GUILayout.Label("이삿짐 트럭: " + truckEvent.Status, note);
+            }
+            if (tab == 2 && meteorEvent != null)
+            {
+                if (GUILayout.Button("운석 경고 시작"))
+                    status = meteorEvent.StrikeNow() ? "운석 경고를 시작했습니다. 경고가 끝나면 낙하합니다." : "경고를 시작할 수 없습니다 (후보 없음 또는 이미 경고 중).";
+                GUILayout.Label("운석: " + meteorEvent.Status, note);
             }
             if (tab == 2 && hazards != null && hazardSettings != null)
             {
