@@ -8,8 +8,9 @@ namespace DeliveryRider
         private enum Phase { Sitting, Jumping, Returning, Carrying, Spent }
         [SerializeField] private Transform model, leftArm, rightArm;
         [Header("Test values")]
-        [SerializeField, Min(0.1f)] private float detectionRadius = 5f;
-        [SerializeField, Min(0.1f)] private float jumpSeconds = 0.5f;
+        [SerializeField, Min(0.1f)] private float detectionRadius = 10f;
+        [SerializeField, Min(0.1f)] private float jumpSeconds = 0.7f;
+        [SerializeField, Min(0.1f)] private float maximumJumpDistance = 10f;
         [SerializeField, Min(0f)] private float jumpHeight = 0.8f;
         [Tooltip("Lead the player's horizontal velocity by this fraction of the jump duration. Target stays fixed after takeoff.")]
         [SerializeField, Range(0f, 1f)] private float jumpPredictionShare = 0.85f;
@@ -17,6 +18,9 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float returnSpeed = 3f;
         [SerializeField, Min(0.1f)] private float contactRadius = 0.4f;
         [SerializeField, Min(0.1f)] private float carrySeconds = 4f;
+        [SerializeField, Min(0f)] private float throwSpeed = 18.8f;
+        [SerializeField, Min(0f)] private float throwLift = 15.6f;
+        [SerializeField, Min(0.1f)] private float respawnDistance = 40f;
         [SerializeField] private Vector2 turnInterval = new Vector2(0.35f, 0.8f);
         private DeliverySession session;
         private RoadNetwork ground;
@@ -26,7 +30,7 @@ namespace DeliveryRider
         private Vector3 home, jumpStart, jumpTarget, heading;
         private Quaternion homeRotation;
         private Phase phase;
-        private float elapsed, turnAt;
+        private float elapsed, turnAt, carryEndsAt;
         private readonly RaycastHit[] hits = new RaycastHit[32];
 
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot) { session = owner; ground = roads; }
@@ -80,8 +84,10 @@ namespace DeliveryRider
                     {
                         jumpStart = transform.position;
                         var lead = Vector3.ClampMagnitude(Flat(rider.Velocity) * (jumpSeconds * jumpPredictionShare), maximumPredictionDistance);
-                        jumpTarget = ClipJumpTarget(Ground(rider.transform.position + lead));
-                        heading = Flat(jumpTarget - jumpStart).normalized;
+                        var aim = Ground(rider.transform.position + lead);
+                        heading = Flat(aim - jumpStart).normalized;
+                        if (heading.sqrMagnitude < 0.0001f) heading = Flat(transform.forward).normalized;
+                        jumpTarget = ClipJumpTarget(Ground(jumpStart + heading * maximumJumpDistance));
                         if (heading.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(heading);
                         elapsed = 0f; phase = Phase.Jumping; Pose(true); AudioManager.Instance?.PlaySFX3D("monkey_jump", transform.position);
                     }
@@ -100,7 +106,7 @@ namespace DeliveryRider
                         var center = Vector3.Lerp(before, next, (float)i / steps) + Vector3.up * 0.65f;
                         if (riderShape != null && (riderShape.ClosestPoint(center) - center).sqrMagnitude <= contactRadius * contactRadius
                             && rider.TryBeginMonkeyCarry(this, heading, carrySeconds))
-                        { phase = Phase.Carrying; elapsed = turnAt = 0f; Pose(true); AudioManager.Instance?.PlaySFX("monkey_grab"); return; }
+                        { phase = Phase.Carrying; carryEndsAt = Time.time + Mathf.Max(0.1f, carrySeconds); elapsed = turnAt = 0f; Pose(true); AudioManager.Instance?.PlaySFX("monkey_grab"); return; }
                     }
                     transform.position = next;
                     if (t >= 1f) phase = Phase.Returning;
@@ -121,10 +127,10 @@ namespace DeliveryRider
                         turnAt = elapsed + Random.Range(Mathf.Max(0.1f, turnInterval.x), Mathf.Max(turnInterval.x, turnInterval.y));
                     }
                     if (Blocked(rider.transform.position, heading * 1.5f)) heading = Quaternion.Euler(0f, 110f, 0f) * heading;
-                    if (!rider.SteerMonkeyCarry(this, heading)) Finish();
+                    if (!rider.SteerMonkeyCarry(this, heading)) CompleteCarry();
                     break;
                 case Phase.Spent:
-                    if (Flat(rider.transform.position - home).sqrMagnitude > detectionRadius * detectionRadius) ResetHome();
+                    if ((rider.transform.position - home).sqrMagnitude >= respawnDistance * respawnDistance) ResetHome();
                     break;
             }
         }
@@ -159,7 +165,7 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (phase != Phase.Carrying || rider == null) return;
-            if (!rider.IsMonkeyCarried) { Finish(); return; }
+            if (!rider.IsMonkeyCarried) { CompleteCarry(); return; }
             var feet = rider.transform.position;
             if (riderShape != null) feet.y = riderShape.bounds.min.y;
             transform.SetPositionAndRotation(feet - rider.transform.forward * 0.55f, rider.transform.rotation);
@@ -170,6 +176,16 @@ namespace DeliveryRider
             if (leftArm != null) leftArm.localRotation = Quaternion.Euler(standing ? -65f : 15f, 0f, -15f);
             if (rightArm != null) rightArm.localRotation = Quaternion.Euler(standing ? -65f : 15f, 0f, 15f);
         }
+        private void CompleteCarry()
+        {
+            bool throwRider = Time.time >= carryEndsAt && !session.IsMapOpen && !session.IsSettled
+                && rider.ReactionState == RiderReactionState.Normal;
+            Finish();
+            if (!throwRider) return;
+            var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+            rider.TryHazardCrash(this, direction * throwSpeed + Vector3.up * throwLift, 0.8f);
+        }
+
         private void Finish()
         {
             rider.EndMonkeyCarry(this);

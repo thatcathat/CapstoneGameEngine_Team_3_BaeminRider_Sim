@@ -16,10 +16,6 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float fanSpeedMultiplier = 3.75f;
         [SerializeField, Min(1f)] private float fanResistance = 2f;
         [SerializeField, Min(0.1f)] private float fanMassMultiplier = 3f;
-        [Header("Anger (test values)")]
-        [Tooltip("A fan the rider hits takes up to this many of the nearest other fans within the radius along (user choice 2026-12-05).")]
-        [SerializeField, Min(0)] private int angerSpreadCount = 3;
-        [SerializeField, Min(0f)] private float angerSpreadRadius = 4f;
         private DeliverySession session;
         private PedestrianNetwork network;
         private RoadNetwork ground;
@@ -35,10 +31,8 @@ namespace DeliveryRider
         private float nextAmbienceAt;
         private readonly List<TrafficPedestrian> actors = new List<TrafficPedestrian>();
         private readonly List<Vector3> spawnPoints = new List<Vector3>();
-        private readonly List<TrafficPedestrian> nearestFans = new List<TrafficPedestrian>(4);
-        private readonly List<float> nearestDistances = new List<float>(4);
 
-        // The celebrity has just shown up and the fans are rushing in (the rider phone announces it).
+        // The celebrity has just shown up with the extra fans (the rider phone announces it).
         public static event System.Action Appeared;
 
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot)
@@ -220,33 +214,11 @@ namespace DeliveryRider
             return route >= 0;
         }
 
-        // The rider hit one of this gathering: hitting the celebrity angers everyone here, hitting a fan angers the
-        // nearest few fans around it. Uses the actors list; nothing is searched for.
+        // Only the celebrity being knocked down by the rider angers the whole gathering.
         public void SpreadAnger(TrafficPedestrian source)
         {
-            if (source.IsCelebrity)
-            {
-                foreach (var actor in actors) if (actor != null && actor != source) actor.JoinAnger();
-                return;
-            }
-            nearestFans.Clear();
-            nearestDistances.Clear();
-            float limit = angerSpreadRadius * angerSpreadRadius;
-            var from = source.transform.position;
-            foreach (var actor in actors)
-            {
-                if (actor == null || actor == source || actor.IsCelebrity) continue;
-                float squared = (actor.transform.position - from).sqrMagnitude;
-                if (squared > limit) continue;
-                int at = nearestDistances.Count;
-                while (at > 0 && nearestDistances[at - 1] > squared) at--;
-                if (at >= angerSpreadCount) continue;
-                nearestDistances.Insert(at, squared);
-                nearestFans.Insert(at, actor);
-                if (nearestFans.Count > angerSpreadCount) { nearestFans.RemoveAt(angerSpreadCount); nearestDistances.RemoveAt(angerSpreadCount); }
-            }
-            foreach (var fan in nearestFans) fan.JoinAnger();
-            nearestFans.Clear();
+            if (!source.IsCelebrity) return;
+            foreach (var actor in actors) if (actor != null && actor != source) actor.JoinAnger();
         }
 
         private void OnDisable() => ClearActors();

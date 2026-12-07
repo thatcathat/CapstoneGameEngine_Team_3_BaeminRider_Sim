@@ -4,7 +4,7 @@ namespace DeliveryRider
 {
     public sealed partial class TrafficPedestrian
     {
-        [SerializeField, Min(0.1f)] private float crowdAcceleration = 30f;
+        [SerializeField, Min(0.1f)] private float crowdPushDeceleration = 4f;
         [SerializeField, Min(0f)] private float crowdStepHeight = 0.3f;
         private bool crowdMember, crowdFan, walkingHome;
         private CelebrityCrowdHazard crowd;
@@ -52,21 +52,10 @@ namespace DeliveryRider
         private bool UpdateCrowdGoal()
         {
             if (!crowdFan || crowdCenter == null) return true;
-            var away = Vector3.ProjectOnPlane(body.position - crowdCenter.position, Vector3.up);
-            float radius = away.magnitude;
-            var outward = radius > 0.001f ? away / radius
-                : Vector3.ProjectOnPlane(crowdHome - crowdCenter.position, Vector3.up).normalized;
-            if (outward.sqrMagnitude < 0.001f) outward = -transform.forward;
-            float error = radius - CelebrityCrowdHazard.FanDistance;
-            float targetSpeed = Mathf.Abs(error) > 0.03f
-                ? Mathf.Clamp(error / Time.fixedDeltaTime, -speed, speed) : 0f;
-            var desired = -outward * targetSpeed;
+            // Fans stay where they spawn or are pushed; they do not seek the celebrity.
             var current = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
-            // Keep pushing toward the celebrity even during a person contact. The physics solver
-            // supplies blocking and sliding; do not cancel the intention or overwrite lateral contact motion.
-            var acceleration = Vector3.ClampMagnitude((desired - current) / Time.fixedDeltaTime, crowdAcceleration);
-            body.AddForce(acceleration, ForceMode.Acceleration);
-            TryCrowdStep(desired * Time.fixedDeltaTime);
+            var braking = Vector3.ClampMagnitude(-current / Time.fixedDeltaTime, crowdPushDeceleration);
+            body.AddForce(braking, ForceMode.Acceleration);
             FaceCrowdCenter();
             return true;
         }

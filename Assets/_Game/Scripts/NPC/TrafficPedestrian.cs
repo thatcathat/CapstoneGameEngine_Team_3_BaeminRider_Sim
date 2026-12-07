@@ -386,8 +386,8 @@ namespace DeliveryRider
             return true;
         }
 
-        // A passing car throws anyone it meets, also while the map is open (cars keep driving then). The resistance
-        // of a crowd member's body does not apply, as with hazards.
+        // Cars keep driving with the map open. Fans are pushed upright; other NPCs are thrown.
+        // A crowd member's body resistance does not apply, as with hazards.
         public bool TryVehicleHit(Vector3 velocity)
         {
             if (!CanReact) return false;
@@ -395,10 +395,10 @@ namespace DeliveryRider
             return true;
         }
 
-        // The rider hit this walker. A crowd member's anger spreads through its gathering.
+        // Fans only join anger when the rider knocks down their celebrity.
         private void Enrage()
         {
-            if (anger == null) return;
+            if (anger == null || crowdMember && crowdFan) return;
             anger.Provoke(true);
             if (crowd != null) crowd.SpreadAnger(this);
         }
@@ -429,7 +429,7 @@ namespace DeliveryRider
             anger.BeginChase();
         }
 
-        // Anger is over: a walker heads for the nearest sidewalk, a fan back to the ring, the celebrity to the centre.
+        // Anger is over: a walker heads for the nearest sidewalk, a fan stops here, the celebrity returns to the centre.
         // A walker still flying or getting up returns the usual way.
         private void OnCalmed()
         {
@@ -464,6 +464,14 @@ namespace DeliveryRider
 
         private void Launch(Vector3 velocity, int depth, bool byPlayer)
         {
+            if (crowdMember && crowdFan)
+            {
+                // Fans stay upright even while angry; a hit does not interrupt their chase.
+                body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up)
+                    + Vector3.up * body.linearVelocity.y;
+                body.WakeUp();
+                return;
+            }
             if (chasing) { chasing = false; anger.Interrupt(); }
             needsSidewalk = false;
             playerFlight = byPlayer;

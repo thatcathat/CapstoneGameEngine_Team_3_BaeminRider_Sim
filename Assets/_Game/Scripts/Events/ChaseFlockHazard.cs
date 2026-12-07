@@ -2,15 +2,15 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Free birds chase for six seconds. Attached birds share a separate, extendable attachment timer.
+    // Free birds remain until contact or distance cleanup; contact effects have a separate timer.
     public sealed class ChaseFlockHazard : MonoBehaviour, IPlacedHazard
     {
         private enum Phase { Idle, Chasing, Spent }
         [SerializeField] private DeliverySession session;
         [SerializeField] private Transform[] birds = System.Array.Empty<Transform>();
         [Header("Test values")]
-        [SerializeField, Min(0.1f)] private float triggerRadius = 7f;
-        [SerializeField, Min(0.1f)] private float chaseSeconds = 6f;
+        [SerializeField, Min(0.1f)] private float activationDistance = 20f;
+        [SerializeField, Min(0.1f)] private float despawnDistance = 40f;
         [Tooltip("Attachment duration when the first chicken attaches.")]
         [SerializeField, Min(0.1f)] private float attachmentSeconds = 3f;
         [Tooltip("Time added for each additional chicken while attached.")]
@@ -101,10 +101,14 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Idle:
-                    if (!session.IsMapOpen && !rider.IsRecovering && Near(transform.position, triggerRadius))
+                    if (!session.IsMapOpen && !rider.IsRecovering && Near(transform.position, activationDistance))
                     {
                         elapsed = 0f;
-                        for (int i = 0; i < birds.Length; i++) turnAt[i] = 0f;
+                        for (int i = 0; i < birds.Length; i++)
+                        {
+                            turnAt[i] = 0f;
+                            birds[i].gameObject.SetActive(true);
+                        }
                         phase = Phase.Chasing;
                         AudioManager.Instance?.PlaySFX3D("chicken_chase", transform.position);
                     }
@@ -113,7 +117,7 @@ namespace DeliveryRider
                     Chase();
                     break;
                 case Phase.Spent:
-                    if (!Near(transform.position, triggerRadius * 3f))
+                    if (!Near(transform.position, activationDistance * 3f))
                     {
                         ResetBirds();
                         phase = Phase.Idle;
@@ -128,17 +132,12 @@ namespace DeliveryRider
         {
             elapsed += Time.fixedDeltaTime;
             if (session.IsMapOpen) { Finish(); return; }
-            if (elapsed >= chaseSeconds)
-            {
-                for (int i = 0; i < birds.Length; i++) if (!attached[i]) birds[i].gameObject.SetActive(false);
-                if (!hasAttachedBirds) { Finish(); return; }
-            }
             if (hasAttachedBirds)
             {
                 if (!rider.HasChickenAttachment(this))
                 {
                     EndAttachedBirds();
-                    if (elapsed >= chaseSeconds) { Finish(); return; }
+
                 }
             }
             var feet = rider.transform.position;
@@ -148,6 +147,11 @@ namespace DeliveryRider
             {
                 if (attached[i] || !birds[i].gameObject.activeSelf) continue;
                 var before = birds[i].position;
+                if ((before - rider.transform.position).sqrMagnitude > despawnDistance * despawnDistance)
+                {
+                    birds[i].gameObject.SetActive(false);
+                    continue;
+                }
                 if (elapsed >= turnAt[i])
                 {
                     float angle = i * Mathf.PI * 2f / birds.Length + Random.Range(-0.6f, 0.6f);
@@ -179,6 +183,9 @@ namespace DeliveryRider
                     if (rider.TryAttachChicken(this, attachmentSeconds, extraAttachmentSeconds)) { attached[i] = true; hasAttachedBirds = true; AudioManager.Instance?.PlaySFX("chicken_attach"); }
                 }
             }
+            bool anyBird = false;
+            foreach (var bird in birds) if (bird.gameObject.activeSelf) { anyBird = true; break; }
+            if (!anyBird && !hasAttachedBirds) Finish();
         }
 
         private void LateUpdate()
@@ -200,7 +207,7 @@ namespace DeliveryRider
         private bool Near(Vector3 point, float radius)
         {
             var offset = rider.transform.position - point;
-            return Mathf.Abs(offset.y) < 2.5f && new Vector2(offset.x, offset.z).sqrMagnitude <= radius * radius;
+            return Mathf.Abs(offset.y) < 2.5f && new Vector2(offset.x, offset.z).sqrMagnitude < radius * radius;
         }
 
         private void ResetBirds()
@@ -210,7 +217,7 @@ namespace DeliveryRider
                 attached[i] = false;
                 birds[i].localPosition = homes[i];
                 birds[i].localRotation = facings[i];
-                birds[i].gameObject.SetActive(true);
+                birds[i].gameObject.SetActive(false);
             }
         }
 

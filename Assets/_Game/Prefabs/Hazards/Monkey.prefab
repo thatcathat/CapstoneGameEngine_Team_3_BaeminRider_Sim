@@ -138,14 +138,18 @@ MonoBehaviour:
   model: {fileID: 1040021779025745319}
   leftArm: {fileID: 2365720820041912615}
   rightArm: {fileID: 2026734477862026343}
-  detectionRadius: 5
-  jumpSeconds: 0.5
+  detectionRadius: 10
+  jumpSeconds: 0.7
+  maximumJumpDistance: 10
   jumpHeight: 0.8
   jumpPredictionShare: 0.85
   maximumPredictionDistance: 6
   returnSpeed: 3
   contactRadius: 0.4
   carrySeconds: 4
+  throwSpeed: 18.8
+  throwLift: 15.6
+  respawnDistance: 40
   turnInterval: {x: 0.35, y: 0.8}
 --- !u!1 &863873440627519809
 GameObject:

@@ -28,11 +28,12 @@ namespace DeliveryRider
             homeRotation = localRotation;
             transform.localPosition = home;
             transform.localRotation = homeRotation;
-            gameObject.SetActive(true);
+            // Stay hidden until the burst starts.
         }
 
         public void Release(Vector3 rollDirection, float speed, float lift)
         {
+            gameObject.SetActive(true);
             direction = rollDirection;
             body.isKinematic = false;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

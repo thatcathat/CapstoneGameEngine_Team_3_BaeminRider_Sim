@@ -170,7 +170,6 @@ namespace DeliveryRider
             { "NpcAnger.punchRecovery", "맞은 라이더 회복(초)" }, { "NpcAnger.punchHeightLimit", "펀치 높이 차 한도(m)" },
             { "NpcAnger.angryBody", "화난 몸 색" }, { "NpcAnger.angryHead", "화난 얼굴 색" }, { "NpcAnger.tintAmount", "붉어짐 정도" },
             { "RiderMotor.angryPunchInterval", "화난 사람 펀치 최소 간격(초)" },
-            { "CelebrityCrowdHazard.angerSpreadCount", "분노 전파 팬 수" }, { "CelebrityCrowdHazard.angerSpreadRadius", "분노 전파 반경(m)" },
             { "DeliveryResident.recoveryRadius", "자리 복귀 반경(m)" }, { "DeliveryResident.deliveredLaunchSpeed", "배달 완료 날림 속도" },
             { "DeliveryResident.deliveredLaunchLift", "배달 완료 띄움" }, { "DeliveryResident.flightSeconds", "날아가는 시간(초)" },
             { "DeliveryResident.shoveSpeed", "밀리는 속도" }, { "DeliveryResident.knockMinimumSpeed", "분노하는 몸 충돌 속도" },
