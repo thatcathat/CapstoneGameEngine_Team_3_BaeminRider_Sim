@@ -28,7 +28,7 @@ namespace DeliveryRider
         private Phase phase;
         private float timer, wait = -1f, wanderTime, orbitSign, recoveryGrace;
         private int hits, hand;
-        private bool struck;
+        private bool struck, knockedRiderDown;
         private readonly RaycastHit[] obstacles = new RaycastHit[32];
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot) { session = owner; ground = roads; }
         private void Awake()
@@ -125,6 +125,7 @@ namespace DeliveryRider
             if (rider == null || session.IsPaused) return;
             if (session.IsSettled) { if (phase != Phase.Rest) ResetCat(); return; }
             float dt = Time.fixedDeltaTime;
+            if (!rider.IsRecovering) knockedRiderDown = false;
             var toward = Flat(rider.transform.position - transform.position);
             float distance = toward.magnitude;
             timer -= dt;
@@ -152,7 +153,9 @@ namespace DeliveryRider
             if (directionTimer <= 0f && obstacleTurnTimer <= 0f) ReverseDirection();
             if (!footwork) Move(transform.position, 0f, true, false);
             visuals.localPosition = footwork ? Vector3.up * (Mathf.Abs(Mathf.Sin(hopTime * Mathf.PI * hopFrequency)) * hopHeight) : Vector3.zero;
-            if (rider.IsRecovering) recoveryGrace = 1f; else recoveryGrace = Mathf.Max(0f, recoveryGrace - dt);
+            // The cat lets its own victim get up; a rider thrown into the ring by something else can be punched (chained hit).
+            if (rider.IsRecovering) recoveryGrace = knockedRiderDown || !rider.CanBeChained ? 1f : 0f;
+            else recoveryGrace = Mathf.Max(0f, recoveryGrace - dt);
             if (phase == Phase.Approach || phase == Phase.Circle || phase == Phase.KeepDistance)
             {
                 phase = SelectFootwork(distance);
@@ -177,7 +180,11 @@ namespace DeliveryRider
                 var fist = hand == 0 ? leftHand : rightHand;
                 fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
-                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch"); }
+                {
+                    struck = true;
+                    if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f))
+                    { knockedRiderDown = true; AudioManager.Instance?.PlaySFX("cat_punch"); }
+                }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
             }
             else if (phase == Phase.Recover)

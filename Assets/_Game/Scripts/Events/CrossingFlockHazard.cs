@@ -107,7 +107,7 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Ready:
-                    if ((slot == null || slot.StrikeAllowed) && !session.IsMapOpen && !rider.IsRecovering && (InApproach() || MeetsRider())) Begin();
+                    if ((slot == null || slot.StrikeAllowed) && !session.IsMapOpen && rider.CanBeChained && (InApproach() || MeetsRider())) Begin();
                     break;
                 case Phase.Crossing:
                     Advance();

@@ -10,6 +10,8 @@ namespace DeliveryRider
         // Shorter than this (16 m, about 3 s at flySpeed) the rider has no real chase, so the place is not used.
         public const int MinimumEscapePoints = 5;
         private const float EscapeStart = 4f, EscapeSpacing = 3f;
+        // Longer than a normal roll and get-up; past it the pigeon gives up rather than wait out a long accident.
+        private const float DownedRiderWaitSeconds = 3f;
         [SerializeField] private DeliverySession session;
         [SerializeField] private FoodThief pigeon;
         [SerializeField] private Transform perch;
@@ -81,7 +83,7 @@ namespace DeliveryRider
             {
                 case Phase.Ready:
                     if ((slot == null || slot.StrikeAllowed) && !session.IsMapOpen && session.Stage == DeliveryStage.Carrying
-                        && !rider.IsRecovering && Vector3.Distance(rider.transform.position, perch.position) <= triggerRadius)
+                        && rider.CanBeChained && Vector3.Distance(rider.transform.position, perch.position) <= triggerRadius)
                     {
                         Enter(Phase.Warning);
                     }
@@ -95,6 +97,8 @@ namespace DeliveryRider
                     Vector3 head = rider.transform.position + Vector3.up * 0.6f;
                     pigeon.transform.position = Vector3.Lerp(swoopFrom, head, Mathf.Clamp01(elapsed / swoopSeconds));
                     if (elapsed < swoopSeconds) break;
+                    // Food is only taken from a rider who can move: one thrown here waits under the pigeon until they get up.
+                    if (rider.IsRecovering && session.Stage == DeliveryStage.Carrying && elapsed < swoopSeconds + DownedRiderWaitSeconds) break;
                     if (session.TryLoseFood(pigeon.transform))
                     {
                         AudioManager.Instance?.PlaySFX("food_drop");

@@ -139,6 +139,36 @@ namespace DeliveryRider
             else if (isActiveAndEnabled) gameplay.Enable();
         }
         public bool IsRecovering => trafficRecoveryActive;
+        [Header("Chained hits (test values)")]
+        [Tooltip("A thrown rider can be hit again once this long has passed since the launch (HTML canHit 0.3 s).")]
+        [SerializeField, Min(0f)] private float chainDelay = 0.3f;
+        [Tooltip("...and only while the feet are this close to the ground below (HTML canHit 1.6 m).")]
+        [SerializeField, Min(0f)] private float chainHeight = 1.6f;
+        [Tooltip("Hazard hits accepted after the first one before the rider is back on their feet, so two hazards cannot juggle the rider forever.")]
+        [SerializeField, Min(0)] private int maximumChainedHits = 3;
+        private int chainedHits;
+        private float lowFlightCheckedAt = -1f;
+        private bool lowFlight;
+
+        // HTML canHit(): a rider lying, getting up or sliding, or flying low once a launch is under way, can still be
+        // caught by another hazard, so being thrown into the next one carries on into it. Standing and ordinary jumps
+        // count as before; a zone hop never does.
+        public bool CanBeChained => !zoneHopping && (ReactionState != RiderReactionState.Airborne
+            || Time.time - reactionStartedAt >= chainDelay && FlyingLow());
+
+        // Cached for the physics step: every placed trigger may ask while the rider is in the air.
+        private bool FlyingLow()
+        {
+            if (lowFlightCheckedAt == Time.fixedTime) return lowFlight;
+            lowFlightCheckedAt = Time.fixedTime;
+            lowFlight = false;
+            var bounds = capsule.bounds;
+            int count = Physics.RaycastNonAlloc(new Vector3(bounds.center.x, bounds.min.y + 0.05f, bounds.center.z), Vector3.down,
+                groundHits, chainHeight + 0.05f, groundMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count && !lowFlight; i++)
+                lowFlight = groundHits[i].rigidbody == null && !groundHits[i].transform.IsChildOf(transform);
+            return lowFlight;
+        }
 
         public bool TryTrafficCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
@@ -229,8 +259,17 @@ namespace DeliveryRider
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             bool chain = lastHazard != null && lastHazard != source && Time.time - lastHazardHitAt <= 8;
             if (Time.time - lastHazardHitAt < 0.35f) return false;
-            bool jumpRecontact = allowJumpRecontact && source == lastHazard && normalJumpActive && playerJump;
-            if (!chain && (IsRecovering || (Time.time < nextTrafficHitAt && !jumpRecontact))) return false;
+            if (IsRecovering)
+            {
+                // Already thrown: another hazard only, while the rider can be chained, a few times per accident.
+                if (source == lastHazard || !CanBeChained || chainedHits >= maximumChainedHits) return false;
+                chainedHits++;
+            }
+            else
+            {
+                bool jumpRecontact = allowJumpRecontact && source == lastHazard && normalJumpActive && playerJump;
+                if (!chain && Time.time < nextTrafficHitAt && !jumpRecontact) return false;
+            }
             hazardChainCount = chain ? hazardChainCount + 1 : 1;
             lastHazard = source;
             lastHazardHitAt = Time.time;

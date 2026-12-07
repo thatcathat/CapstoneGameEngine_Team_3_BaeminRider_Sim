@@ -101,7 +101,8 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Idle:
-                    if (!session.IsMapOpen && !rider.IsRecovering && Near(transform.position, activationDistance))
+                    // A rider thrown or rolling nearby also sets the flock off; the birds cling once they are standing again.
+                    if (!session.IsMapOpen && rider.CanBeChained && Near(transform.position, activationDistance))
                     {
                         elapsed = 0f;
                         for (int i = 0; i < birds.Length; i++)

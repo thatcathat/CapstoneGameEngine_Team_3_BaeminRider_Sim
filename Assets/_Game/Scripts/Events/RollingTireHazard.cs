@@ -102,7 +102,7 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Ready:
-                    if (proximityActivation && !rider.IsRecovering && InApproach()) TryActivate();
+                    if (proximityActivation && rider.CanBeChained && InApproach()) TryActivate();
                     break;
                 case Phase.Warning:
                     SetLamp(Mathf.Repeat(elapsed, 0.2f) < 0.12f);

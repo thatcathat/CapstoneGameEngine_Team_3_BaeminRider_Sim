@@ -78,7 +78,7 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Sitting:
-                    if ((slot == null || slot.StrikeAllowed) && !rider.IsRecovering && !rider.IsMonkeyCarried
+                    if ((slot == null || slot.StrikeAllowed) && rider.CanBeChained && !rider.IsMonkeyCarried
                         && Flat(rider.transform.position - home).sqrMagnitude <= detectionRadius * detectionRadius
                         && Mathf.Abs(rider.transform.position.y - home.y) < 3f)
                     {
@@ -104,9 +104,12 @@ namespace DeliveryRider
                     for (int i = 1; i <= steps; i++)
                     {
                         var center = Vector3.Lerp(before, next, (float)i / steps) + Vector3.up * 0.65f;
-                        if (riderShape != null && (riderShape.ClosestPoint(center) - center).sqrMagnitude <= contactRadius * contactRadius
-                            && rider.TryBeginMonkeyCarry(this, heading, carrySeconds))
+                        if (riderShape == null || (riderShape.ClosestPoint(center) - center).sqrMagnitude > contactRadius * contactRadius) continue;
+                        if (rider.TryBeginMonkeyCarry(this, heading, carrySeconds))
                         { phase = Phase.Carrying; carryEndsAt = Time.time + Mathf.Max(0.1f, carrySeconds); elapsed = turnAt = 0f; Pose(true); AudioManager.Instance?.PlaySFX("monkey_grab"); return; }
+                        // A rider already thrown by something else cannot be carried: the monkey flings them on along its leap.
+                        if (rider.IsRecovering && rider.TryHazardCrash(this, heading * throwSpeed + Vector3.up * throwLift, 0.8f))
+                        { AudioManager.Instance?.PlaySFX("monkey_grab"); Finish(); return; }
                     }
                     transform.position = next;
                     if (t >= 1f) phase = Phase.Returning;

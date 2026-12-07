@@ -12,7 +12,10 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float airSteering = 5f;
         [SerializeField, Min(0f)] private float airInputSpeedLimit = 10f;
         [SerializeField, Range(0f, 1f)] private float wallReflection = 0.5f;
-        [SerializeField, Range(0f, 1f)] private float floorReflection = 0.35f;
+        // Upward speed kept on a floor bounce, as a share of the landing speed (HTML PH.REST .46: three hops, 2.8/0.6/0.1 m).
+        [SerializeField, Range(0f, 1f)] private float floorReflection = 0.46f;
+        [Tooltip("Horizontal speed kept after each floor bounce (HTML PH.FRIC).")]
+        [SerializeField, Range(0f, 1f)] private float floorFriction = 0.78f;
         [SerializeField, Min(0f)] private float minimumBounceSpeed = 5f;
         [SerializeField, Min(0)] private int maximumFloorBounces = 4;
         // Flight C from html-tuning (user choice 2026-12-01): an accident flight falls 2.24 times as fast (the HTML
@@ -95,6 +98,7 @@ namespace DeliveryRider
             if (state != RiderReactionState.Normal) ClearMonkeyCarry();
             if (state != RiderReactionState.Normal) ClearChickenAttachments();
             trafficRecoveryActive = state == RiderReactionState.Airborne || state == RiderReactionState.Rolling || state == RiderReactionState.GettingUp;
+            if (!trafficRecoveryActive) chainedHits = 0;
             if (ReactionState == state) return;
             bool enteringAccident = trafficRecoveryActive &&
                 (ReactionState == RiderReactionState.Normal || ReactionState == RiderReactionState.Sliding);
@@ -295,7 +299,11 @@ namespace DeliveryRider
                 return;
             }
             var outgoing = pendingVelocity + pendingNormal * (strength * (1f + (floor ? floorReflection : wallReflection)));
-            if (floor) floorBounces++;
+            if (floor)
+            {
+                floorBounces++;
+                outgoing = new Vector3(outgoing.x * floorFriction, outgoing.y, outgoing.z * floorFriction);
+            }
             if (ReactionState == RiderReactionState.Sliding)
             {
                 slipOwner = null;

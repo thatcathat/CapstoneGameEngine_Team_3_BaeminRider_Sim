@@ -78122,7 +78122,7 @@ MonoBehaviour:
   airSteering: 7
   airInputSpeedLimit: 10
   wallReflection: 0.5
-  floorReflection: 0.35
+  floorReflection: 0.46
   minimumBounceSpeed: 5
   maximumFloorBounces: 4
   airGravityScale: 2.24
@@ -311540,13 +311540,13 @@ MonoBehaviour:
   fovSpeedRange: {x: 3, y: 20}
   maximumFovIncrease: 12
   fovSmoothTime: 0.2
-  flightDistanceIncrease: 5
+  flightDistanceIncrease: 7
   flightHeightRange: 6
   followSmoothTime: 0.1
   distanceSmoothTime: 0.25
-  shakeAmplitude: 0.12
-  shakeDuration: 0.18
-  fullShakeImpulse: 25
+  shakeAmplitude: 0.35
+  shakeDuration: 0.45
+  fullShakeImpulse: 20
   collisionRadius: 0.22
   collisionPadding: 0.15
   groundProbeDistance: 100

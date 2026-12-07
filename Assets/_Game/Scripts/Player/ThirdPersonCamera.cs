@@ -19,14 +19,16 @@ namespace DeliveryRider
         [SerializeField] private Vector2 fovSpeedRange = new Vector2(3f, 20f);
         [SerializeField, Range(0f, 30f)] private float maximumFovIncrease = 12f;
         [SerializeField, Min(0.01f)] private float fovSmoothTime = 0.2f;
-        [SerializeField, Min(0f)] private float flightDistanceIncrease = 5f;
+        // HTML main3d.js: the camera backs off up to 7 m as the rider flies up to 6 m high.
+        [SerializeField, Min(0f)] private float flightDistanceIncrease = 7f;
         [SerializeField, Min(0.1f)] private float flightHeightRange = 6f;
         [SerializeField, Min(0.01f)] private float followSmoothTime = 0.1f;
         [SerializeField, Min(0.01f)] private float distanceSmoothTime = 0.25f;
         [Header("Impact (zero amplitude disables shake)")]
-        [SerializeField, Range(0f, 0.5f)] private float shakeAmplitude = 0.12f;
-        [SerializeField, Min(0.01f)] private float shakeDuration = 0.18f;
-        [SerializeField, Min(0.1f)] private float fullShakeImpulse = 25f;
+        // HTML hit shake: 0.45 s, plus a kick on every launch and bounce (analysis 2026-12-07, about 0.4 m at most).
+        [SerializeField, Range(0f, 0.5f)] private float shakeAmplitude = 0.35f;
+        [SerializeField, Min(0.01f)] private float shakeDuration = 0.45f;
+        [SerializeField, Min(0.1f)] private float fullShakeImpulse = 20f;
         [Header("Collision and recovery")]
         [SerializeField, Min(0.01f)] private float collisionRadius = 0.22f;
         [SerializeField, Min(0f)] private float collisionPadding = 0.15f;
