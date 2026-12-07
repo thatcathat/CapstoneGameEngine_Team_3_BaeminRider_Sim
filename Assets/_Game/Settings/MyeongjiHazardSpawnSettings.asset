@@ -15,75 +15,445 @@ MonoBehaviour:
   kinds:
   - type: celebrity
     prefab: {fileID: 6048872110664833949, guid: d6fe7b3a05a19d240a0c176359f28488, type: 3}
-    role: 0
+    role: 1
     unlockDay: 1
-    countPerDay: 0c000000140000001400000014000000
-    poolSize: 10
+    countPerDay: 01000000
+    poolSize: 5
+    alleyShare: 0
   - type: manhole
     prefab: {fileID: 6472710267201087100, guid: f596076374953f645ae82da9c8aef1d5, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0a0000000d000000260000002d000000
+    countPerDay: 06000000030000000a0000000c000000
     poolSize: 10
+    alleyShare: 0.55
   - type: hydrant
     prefab: {fileID: 5070404547343383542, guid: 7d4ef1a04abf7c843beb66a684257e83, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0a000000080000001700000017000000
+    countPerDay: 04000000020000000600000006000000
     poolSize: 10
+    alleyShare: 0
   - type: melon
     prefab: {fileID: 6530980163086158173, guid: f76f44a5a22529a44bd073b5059e96e2, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 050000000d000000170000001e000000
+    countPerDay: 
     poolSize: 10
+    alleyShare: -1
   - type: duck
     prefab: {fileID: 2613456982075538471, guid: 8c84d1a05a662454f881b318ef2c31fb, type: 3}
     role: 1
     unlockDay: 1
     countPerDay: 
-    poolSize: 10
+    poolSize: 22
+    alleyShare: 0
   - type: chicken
     prefab: {fileID: 1457955222934212062, guid: 1824a012844aee449927e112dda09ccd, type: 3}
     role: 1
     unlockDay: 1
     countPerDay: 
-    poolSize: 10
+    poolSize: 36
+    alleyShare: 0.14
   - type: tire
     prefab: {fileID: 187407185860632136, guid: 28a9fcec772ac8948bed51bf36545ddc, type: 3}
     role: 1
-    unlockDay: 2
+    unlockDay: 1
     countPerDay: 
-    poolSize: 20
+    poolSize: 27
+    alleyShare: 0
   - type: theft
     prefab: {fileID: 5341357968200033377, guid: c25a8024297b4e64fb874d7dbf50beaf, type: 3}
     role: 1
     unlockDay: 2
     countPerDay: 
-    poolSize: 23
+    poolSize: 12
+    alleyShare: 0
   - type: muscleman
     prefab: {fileID: 7860594623088957268, guid: 9015fd045a43cb34f92ac4ee68005237, type: 3}
-    role: 0
+    role: 1
     unlockDay: 1
-    countPerDay: 0a000000140000001e0000001e000000
-    poolSize: 10
+    countPerDay: 08000000050000000800000008000000
+    poolSize: 27
+    alleyShare: 0.63
   - type: pigeonflock
     prefab: {fileID: 3615365105597982156, guid: 25b3eca937e83684896c0efb18a72047, type: 3}
     role: 1
     unlockDay: 2
     countPerDay: 
-    poolSize: 30
+    poolSize: 20
+    alleyShare: 0
   - type: boxercat
     prefab: {fileID: 2919589423361955184, guid: 0f8a52fe48aa5d24a8b852730d2e3560, type: 3}
     role: 1
     unlockDay: 1
     countPerDay: 
-    poolSize: 13
+    poolSize: 31
+    alleyShare: 0.19
   - type: monkey
     prefab: {fileID: 694185076867745407, guid: b3ad695bd76f05140a62903bb120e187, type: 3}
-    role: 0
+    role: 1
     unlockDay: 1
-    countPerDay: 0a0000000d0000000d0000000d000000
-    poolSize: 10
-  spacing: 4
+    countPerDay: 03000000
+    poolSize: 29
+    alleyShare: 0.55
+  spacing: 8
   sameTypeSpacing: 25
+  combos:
+  - name: "\uB9E8\uD640 \uC2AC\uB77C\uB86C"
+    alley: 0
+    count: 4
+    members:
+    - type: manhole
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: B
+      along: 0
+      side: -1
+      lateralFraction: 0.75
+      optional: 1
+    - type: duck
+      along: 9
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: chicken
+      along: -9
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uADFC\uC721\uB9E8\uACFC \uAE38\uB3D9\uBB34"
+    alley: 0
+    count: 2
+    members:
+    - type: muscleman
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: 24
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: chicken
+      along: -24
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: duck
+      along: 33
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: B
+      along: -33
+      side: 1
+      lateralFraction: 0.3
+      optional: 1
+  - name: "\uD0C0\uC774\uC5B4 \uB418\uBC00\uAE30"
+    alley: 0
+    count: 4
+    members:
+    - type: tire
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: -15
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: B
+      along: 15
+      side: 1
+      lateralFraction: 0.4
+      optional: 1
+    - type: chicken
+      along: 24
+      side: -1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uD0C0\uC774\uC5B4 \uAE38\uBAA9 (\uACE0\uC591\uC774\u2192\uBCF5\uC11C \uACE0\uC591\uC774)"
+    alley: 0
+    count: 3
+    members:
+    - type: tire
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: duck
+      along: 21
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: chicken
+      along: -21
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: boxercat
+      along: 12
+      side: -1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uAC1C \uC9C8\uC8FC (\uAC1C\u2192\uC6D0\uC22D\uC774, \uB099\uD558\uBB3C\u2192\uBE44\uB458\uAE30 \uB5BC [\uAC00\uC815])"
+    alley: 0
+    count: 3
+    members:
+    - type: monkey
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: 18
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: pigeonflock
+      along: -18
+      side: -1
+      lateralFraction: -1
+      optional: 1
+    - type: B
+      along: -30
+      side: 1
+      lateralFraction: 0.4
+      optional: 1
+  - name: "\uACE0\uC591\uC774 \uB9C1 (\uBCF5\uC11C \uACE0\uC591\uC774)"
+    alley: 0
+    count: 4
+    members:
+    - type: boxercat
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: B
+      along: 6
+      side: 1
+      lateralFraction: 0.6
+      optional: 1
+    - type: chicken
+      along: 15
+      side: -1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uACE8\uBAA9 \uC5F0\uD0C0: \uB9E8\uD640 \uC9D5\uAC80\uB2E4\uB9AC (\uC18D\uB3C4 9 \uCC29\uC9C0 53m)"
+    alley: 1
+    count: 5
+    members:
+    - type: manhole
+      along: 0
+      side: 1
+      lateralFraction: 0
+      optional: 0
+    - type: manhole
+      along: 53
+      side: 1
+      lateralFraction: 0
+      optional: 0
+  - name: "\uACE8\uBAA9 \uC5F0\uD0C0: \uADFC\uC721\uB9E8 [\uAC00\uC815]"
+    alley: 1
+    count: 3
+    members:
+    - type: pigeonflock
+      along: -21
+      side: 1
+      lateralFraction: -1
+      optional: 1
+    - type: muscleman
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: monkey
+      along: 21
+      side: -1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uACE8\uBAA9 \uC5F0\uD0C0: \uC6D0\uC22D\uC774\u00B7\uB9E8\uD640 [\uAC00\uC815]"
+    alley: 1
+    count: 5
+    members:
+    - type: monkey
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: 15
+      side: 1
+      lateralFraction: 0
+      optional: 0
+    - type: muscleman
+      along: -18
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: pigeonflock
+      along: 6
+      side: 1
+      lateralFraction: -1
+      optional: 1
+  - name: "\uACE8\uBAA9 \uC5F0\uD0C0: \uBE44\uB458\uAE30 \uB5BC\u00B7\uADFC\uC721\uB9E8 [\uAC00\uC815]"
+    alley: 1
+    count: 2
+    members:
+    - type: pigeonflock
+      along: 12
+      side: -1
+      lateralFraction: -1
+      optional: 1
+    - type: muscleman
+      along: 27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 0"
+    alley: 0
+    count: 1
+    members:
+    - type: tire
+      along: -27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: muscleman
+      along: -3
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: hydrant
+      along: 24
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 1 (\uB9E8\uD640 51m \uC9D5\uAC80\uB2E4\uB9AC)"
+    alley: 0
+    count: 1
+    members:
+    - type: manhole
+      along: -27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: chicken
+      along: -3
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: 24
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 2"
+    alley: 0
+    count: 1
+    members:
+    - type: manhole
+      along: 0
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: monkey
+      along: 27
+      side: -1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 3"
+    alley: 0
+    count: 1
+    members:
+    - type: manhole
+      along: -3
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: hydrant
+      along: 24
+      side: -1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 4"
+    alley: 0
+    count: 1
+    members:
+    - type: theft
+      along: -27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: duck
+      along: -3
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: tire
+      along: 24
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 5"
+    alley: 0
+    count: 1
+    members:
+    - type: tire
+      along: -27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: 0
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: chicken
+      along: 27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 6"
+    alley: 0
+    count: 1
+    members:
+    - type: tire
+      along: -27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: tire
+      along: -3
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: hydrant
+      along: 24
+      side: 1
+      lateralFraction: -1
+      optional: 0
+  - name: "\uB9F5 \uC5F0\uC1C4 7"
+    alley: 0
+    count: 1
+    members:
+    - type: muscleman
+      along: -27
+      side: 1
+      lateralFraction: -1
+      optional: 0
+    - type: manhole
+      along: -3
+      side: -1
+      lateralFraction: -1
+      optional: 0
+    - type: pigeonflock
+      along: 24
+      side: 1
+      lateralFraction: -1
+      optional: 1

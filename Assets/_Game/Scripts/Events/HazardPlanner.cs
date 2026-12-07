@@ -3,8 +3,11 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Every placed hazard is active without a call; only theft needs food.
-    public sealed class HazardPlanner : MonoBehaviour
+    // HTML roll (html-tuning port): manholes and hydrants are objects that always strike; every other hazard is a trigger
+    // laid out for the day but switched off until a call draws it. Each call wakes a few triggers, mostly along the
+    // call's route and in whole combo bundles, while the food is out; a hit lights one more nearby (Calls).
+    // Bundles put the next hazard where the previous one throws the rider (Layout).
+    public sealed partial class HazardPlanner : MonoBehaviour
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private RiderMotor rider;
@@ -15,13 +18,14 @@ namespace DeliveryRider
         [SerializeField] private bool randomEachRun = true;
         [SerializeField] private int seed = 11;
         private readonly List<HazardSlot> slots = new List<HazardSlot>();
+        private Transform staging;
         private int day = 1;
         public int LiveTriggers
         {
             get
             {
                 int count = 0;
-                foreach (var slot in slots) if (slot != null && slot.Role == HazardRole.Trigger && slot.gameObject.activeSelf) count++;
+                foreach (var slot in slots) if (slot != null && slot.Role == HazardRole.Trigger && slot.IsLive) count++;
                 return count;
             }
         }
@@ -36,49 +40,19 @@ namespace DeliveryRider
             OnSessionChanged();
         }
 
-        // Reserve the flock's scarce main-road candidates first, then place objects and the other triggers.
-        // All passes use the same spacing rules; a later type cannot consume a reserved flock location.
         private void Spawn()
         {
             if (settings == null || candidates == null || ground == null) { Debug.LogError("Hazard planner needs spawn settings, candidates and the road network.", this); return; }
             var random = randomEachRun ? new System.Random() : new System.Random(seed);
-            var placed = new List<(Vector3 position, string type)>();
-            var shuffled = new List<int>();
-            // Prefabs are instantiated under an inactive parent so they can be fitted before they wake.
-            var staging = new GameObject("HazardStaging");
-            staging.SetActive(false);
-            // Settings hold whole-map counts; with zones closed, the open part of the map keeps the same hazards per metre.
-            var openRoads = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
-            float openShare = openRoads.OpenRoadShare(ground.Roads);
-            for (int priority = 0; priority < 3; priority++)
-                foreach (var kind in settings.Kinds)
-                {
-                    int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
-                    if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
-                    int want = HazardZoneFilter.ScaleCount(kind.Count(day), openShare), count = 0;
-                    shuffled.Clear();
-                    for (int i = 0; i < candidates.Candidates.Count; i++)
-                        if (candidates.Candidates[i].type == kind.type && CandidateOpen(candidates.Candidates[i], openRoads)) shuffled.Add(i);
-                    for (int i = shuffled.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]); }
-                    foreach (int index in shuffled)
-                    {
-                        if (count >= want) break;
-                        var spot = candidates.Candidates[index];
-                        if (!HasRoom(placed, spot.position, kind.type)) continue;
-                        if (kind.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
-                        SpawnOne(kind, spot, staging.transform);
-                        placed.Add((spot.position, kind.type));
-                        count++;
-                    }
-                    if (count < want) Debug.LogWarning($"Hazards: placed {count} of {want} {kind.type} (not enough spaced candidates).", this);
-                }
-            Destroy(staging);
+            if (staging == null)
+            {
+                // Prefabs are instantiated under an inactive parent so they can be fitted before they wake.
+                staging = new GameObject("HazardStaging").transform;
+                staging.SetParent(transform, false);
+                staging.gameObject.SetActive(false);
+            }
+            PlaceDailyLayout(random);
         }
-
-        // Nothing goes into a closed zone or against its wall; a pigeon thief also needs room to flee before the wall.
-        private static bool CandidateOpen(HazardCandidate candidate, HazardZoneFilter openRoads)
-            => openRoads.PointOpen(candidate.position) && (candidate.type != "theft"
-                || PigeonSnatchHazard.OpenEscapePoints(candidate, openRoads, PigeonSnatchHazard.MinimumEscapePoints) >= PigeonSnatchHazard.MinimumEscapePoints);
 
         // Developer tools: replaces today's hazards with a fresh layout from the current settings. Switching a hazard
         // off first runs its teardown (chicken control and slips end; a pigeon holding food sends the rider back to
@@ -88,50 +62,54 @@ namespace DeliveryRider
             foreach (var slot in slots)
                 if (slot != null) { slot.gameObject.SetActive(false); Destroy(slot.gameObject); }
             slots.Clear();
+            rolledOrder = null;
             Spawn();
             OnSessionChanged();
         }
 
-        private bool HasRoom(List<(Vector3 position, string type)> placed, Vector3 position, string type)
-        {
-            foreach (var other in placed)
-            {
-                float gap = other.type == type ? settings.SameTypeSpacing : settings.Spacing;
-                var offset = other.position - position;
-                if (offset.x * offset.x + offset.z * offset.z < gap * gap) return false;
-            }
-            return true;
-        }
-
-        private void SpawnOne(HazardSpawnSettings.Kind kind, HazardCandidate spot, Transform staging)
+        // Objects wake at once. A trigger is parented switched off, so it does not even run Awake until a call draws it.
+        private HazardSlot SpawnOne(HazardSpawnSettings.Kind kind, HazardCandidate spot, int combo, int index)
         {
             var obj = Instantiate(kind.prefab, spot.position, spot.rotation, staging);
-            obj.name = $"{slots.Count:00}_{kind.type}" + (spot.alley ? "_alley" : "");
+            obj.name = $"{index:00}_{kind.type}" + (spot.alley ? "_alley" : "") + (combo >= 0 ? $"_combo{combo}" : "");
             HazardSpawned?.Invoke(obj, kind.type);
             foreach (var hazard in obj.GetComponents<IPlacedHazard>()) hazard.Place(session, ground, spot);
             var slot = obj.AddComponent<HazardSlot>();
             slot.Configure(kind.type, kind.role, kind.unlockDay, candidates.Routes(spot.spot));
-            slot.StrikeAllowed = kind.type != "theft" || session.Stage == DeliveryStage.Carrying;
-            obj.SetActive(true);
+            slot.Kind = kind;
+            slot.Candidate = spot;
+            slot.Combo = combo;
+            slot.StrikeAllowed = StrikeRule(slot);
+            obj.SetActive(kind.role == HazardRole.Object);
             obj.transform.SetParent(transform, true);
-            slots.Add(slot);
+            return slot;
         }
 
         private void OnEnable()
         {
             session.Changed += OnSessionChanged;
+            if (rider != null) { rider.HazardHit += OnRiderHazardHit; rider.Mishap += OnRiderHazardHit; }
         }
 
         private void OnDisable()
         {
             session.Changed -= OnSessionChanged;
+            if (rider != null) { rider.HazardHit -= OnRiderHazardHit; rider.Mishap -= OnRiderHazardHit; }
         }
 
         private void OnSessionChanged()
         {
-            foreach (var slot in slots)
-                if (slot != null) slot.StrikeAllowed = slot.Type != "theft" || session.Stage == DeliveryStage.Carrying;
+            RefreshCall();
+            ApplySlots();
         }
 
+        private void Update() => ApplySlots();
+
+        // Only the food thief needs carried food; everything awake may strike.
+        private bool StrikeRule(HazardSlot slot) => slot.Type != "theft" || session.Stage == DeliveryStage.Carrying;
+
+        // Triggers strike while the food is out: carried, stolen by a thief, or dropped on the road (FoodDropped).
+        private static bool DeliveryInProgress(DeliverySession owner) => owner != null
+            && (owner.Stage == DeliveryStage.Carrying || owner.Stage == DeliveryStage.FoodLost || owner.Stage == DeliveryStage.FoodDropped);
     }
 }
