@@ -214,7 +214,7 @@ namespace DeliveryRider
             return route >= 0;
         }
 
-        // Only the celebrity being knocked down by the rider angers the whole gathering.
+        // Knocking down the celebrity always angers its fans, even when the celebrity's own anger roll failed.
         public void SpreadAnger(TrafficPedestrian source)
         {
             if (!source.IsCelebrity) return;

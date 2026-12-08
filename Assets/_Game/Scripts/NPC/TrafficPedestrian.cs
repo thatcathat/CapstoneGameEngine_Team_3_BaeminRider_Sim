@@ -409,7 +409,7 @@ namespace DeliveryRider
         {
             if (anger == null) return;
             bool down = flying || returning;
-            anger.Provoke(down);
+            if (!anger.Provoke(down)) return;
             if (!down && !chasing) StartChase();
         }
 

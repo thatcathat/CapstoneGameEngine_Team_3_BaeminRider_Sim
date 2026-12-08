@@ -67,7 +67,7 @@ namespace DeliveryRider
 
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
 
-        // Only a punch with the food completes a delivery, angry or not; any other hit makes the recipient angry.
+        // A punch with the food completes delivery, angry or not; other hits roll the recipient's anger chance.
         public bool ReceivePunch(Vector3 direction)
         {
             var horizontal = Flat(direction).normalized;
@@ -101,8 +101,8 @@ namespace DeliveryRider
         private void Enrage()
         {
             if (anger == null || session != null && (session.IsPaused || session.IsSettled)) return;
+            if (!anger.Provoke(false)) return;
             walkingHome = false;
-            anger.Provoke(false);
             anger.BeginChase();
         }
 

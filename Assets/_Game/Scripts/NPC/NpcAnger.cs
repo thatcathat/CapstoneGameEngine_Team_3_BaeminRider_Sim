@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Anger shared by sidewalk walkers, crowd fans, the celebrity and the delivery recipient (user choice 2026-12-05).
-    // Hit by the rider, they go red, show their fists, run straight at the rider and throw one punch with a wind-up;
+    // A qualifying rider hit starts anger with the configured chance: they go red, show their fists and chase;
     // one landed punch, the time limit, the distance or a lasting block calms them. The owner decides when the chase
     // starts (after getting up) and where it goes afterwards (Calmed); this component runs the chase on the owner's
     // dynamic Rigidbody, the punch, the colour and the hands.
@@ -20,6 +20,9 @@ namespace DeliveryRider
         [SerializeField] private Transform rightHand;
         [Tooltip("Height of the Rigidbody's position above the feet (0 for a feet pivot).")]
         [SerializeField, Min(0f)] private float pivotHeight;
+        [Header("Provocation")]
+        [Tooltip("Chance on each eligible provocation, except fans who always become angry when their celebrity is knocked down. Already-angry NPCs keep their existing reaction.")]
+        [SerializeField, Range(0f, 1f)] private float angerChance = 0.1f;
         [Header("Chase (test values)")]
         [Tooltip("Chase speed as a share of the rider's base running speed (inline and chickens not counted).")]
         [SerializeField, Range(0.1f, 2f)] private float chaseSpeedShare = 0.8f;
@@ -63,6 +66,7 @@ namespace DeliveryRider
         public bool IsAngry => phase != Phase.None;
         public bool IsChasing => phase >= Phase.Chase;
         public bool CanProvoke => Time.time - lastProvokedAt >= ProvokeCooldown;
+        public float AngerChance => kind == Kind.Fan ? 1f : Mathf.Clamp01(angerChance);
         public string Cause => kind switch
         {
             Kind.Fan => "angry_fan",
@@ -113,14 +117,21 @@ namespace DeliveryRider
 
         // Hit by the rider. knocked: the owner is flying or lying and starts the chase itself once it is up.
         // Another hit restarts the time limit.
-        public void Provoke(bool knocked)
+        public bool Provoke(bool knocked)
         {
-            if (rider == null) return;
+            if (rider == null) return false;
+            // Count a failed roll too, so continuous body contact cannot reroll every physics step.
             lastProvokedAt = Time.time;
-            if (!IsAngry) ShowAnger(true);
-            if (!knocked && IsChasing) { chaseUntil = Time.time + chaseSeconds; return; }
+            if (!IsAngry)
+            {
+                float chance = AngerChance;
+                if (chance <= 0f || chance < 1f && UnityEngine.Random.value >= chance) return false;
+                ShowAnger(true);
+            }
+            if (!knocked && IsChasing) { chaseUntil = Time.time + chaseSeconds; return true; }
             restartTimer = true;
             phase = Phase.Waiting;
+            return true;
         }
 
         // The owner is on its feet with a dynamic body: run at the rider.

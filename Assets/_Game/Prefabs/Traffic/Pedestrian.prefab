@@ -314,7 +314,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 83f495595a537d64db6b8866adde113e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.TrafficPedestrian
-  crowdAcceleration: 30
+  crowdPushDeceleration: 4
   crowdStepHeight: 0.3
   visual: {fileID: 9180963251460460451}
   coat: {fileID: 420023027647532180}
@@ -357,6 +357,7 @@ MonoBehaviour:
   leftHand: {fileID: 1010837956450209717}
   rightHand: {fileID: 5972793736776393546}
   pivotHeight: 0
+  angerChance: 0.1
   chaseSpeedShare: 0.8
   chaseAcceleration: 30
   chaseSeconds: 12

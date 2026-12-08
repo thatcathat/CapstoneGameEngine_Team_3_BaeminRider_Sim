@@ -160,6 +160,7 @@ namespace DeliveryRider
             { "MovingTruckEvent.bonus", "목표 보상(원)" }, { "MovingTruckEvent.cleanupDelay", "짐 정리 대기(초)" },
             { "MovingTruckEvent.sinkSeconds", "짐 가라앉는 시간(초)" },
             // Angry people (2026-12-05)
+            { "NpcAnger.angerChance", "화날 확률 (팬 제외, 0~1)" },
             { "NpcAnger.pivotHeight", "몸 기준점 높이" }, { "NpcAnger.chaseSpeedShare", "추격 속도 (라이더 달리기 대비)" },
             { "NpcAnger.chaseAcceleration", "추격 가속도" }, { "NpcAnger.chaseSeconds", "추격 제한 시간(초)" },
             { "NpcAnger.giveUpDistance", "포기 거리(m)" }, { "NpcAnger.stuckSeconds", "막힘 판정 시간(초)" },
