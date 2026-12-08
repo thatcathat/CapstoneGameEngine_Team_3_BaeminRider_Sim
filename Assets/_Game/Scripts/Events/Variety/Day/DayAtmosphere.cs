@@ -50,7 +50,9 @@ namespace DeliveryRider
             sun.color = Color.Lerp(sun.color, sunTint, sunTintAmount);
             RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, ambientTint, ambientTintAmount) * ambientScale;
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, fogTint, fogTintAmount);
-            var skybox = RenderSettings.skybox;
+            // Work on a copy: RenderSettings.skybox is the shared asset, and changing it in the editor would rewrite the file.
+            var skybox = RenderSettings.skybox != null ? new Material(RenderSettings.skybox) : null;
+            if (skybox != null) RenderSettings.skybox = skybox;
             if (skybox != null)
             {
                 if (skyTintAmount > 0f)
