@@ -116,7 +116,7 @@ namespace DeliveryRider
         public Vector3 Velocity => body == null ? Vector3.zero : body.linearVelocity;
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
-        public float Speed => speed * inlineSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f);
+        public float Speed => speed * inlineSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f) * VarietySpeedScale;
         public bool HasInline { get; private set; }
         // Inline skates scale the tuned base values at runtime; the serialized speed and acceleration stay the base.
         private float inlineSpeedScale = 1f, inlineAccelerationScale = 1f;
