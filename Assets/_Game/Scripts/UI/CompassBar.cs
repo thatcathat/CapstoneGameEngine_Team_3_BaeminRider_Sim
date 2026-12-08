@@ -18,6 +18,7 @@ namespace DeliveryRider
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private MovingTruckEvent truckEvent;
+        [SerializeField] private MeteorStrikeEvent meteorEvent;
         [SerializeField] private TMP_FontAsset font;
         [SerializeField] private Sprite rounded;
         [Header("Placement (test values, 1920 x 1080 reference pixels)")]
@@ -39,6 +40,8 @@ namespace DeliveryRider
         private static readonly Color ToCustomer = new Color32(20, 180, 160, 255);
         private static readonly Color ToThief = new Color32(175, 95, 240, 255);
         private static readonly Color Truck = new Color32(226, 87, 59, 255);
+        private static readonly Color Meteor = new Color32(238, 118, 40, 255);
+        private static readonly Color Crater = new Color32(110, 88, 66, 255);
         private static readonly string[] Letters = { "북", "동", "남", "서" };
 
         private sealed class Marker
@@ -54,7 +57,7 @@ namespace DeliveryRider
 
         private RectTransform strip;
         private CanvasGroup group;
-        private Marker target, truck;
+        private Marker target, truck, meteor;
         private Texture2D notchTexture;
         private Sprite notchSprite;
         private Camera view;
@@ -64,6 +67,7 @@ namespace DeliveryRider
         {
             if (session == null) session = FindFirstObjectByType<DeliverySession>();
             if (truckEvent == null) truckEvent = FindFirstObjectByType<MovingTruckEvent>(FindObjectsInactive.Include);
+            if (meteorEvent == null) meteorEvent = FindFirstObjectByType<MeteorStrikeEvent>(FindObjectsInactive.Include);
             Build();
         }
 
@@ -105,6 +109,17 @@ namespace DeliveryRider
                 Show(truck, lorry.position, yaw, Truck, name == "트럭" ? "트럭" : "Zz", name + " ", Mathf.RoundToInt(Flat(lorry.position - session.Player.position).magnitude));
             }
             truck.root.gameObject.SetActive(lorry != null);
+
+            // C: the strike's warning or crater, only in scenes that carry this compass (the main scene does not).
+            bool strikeMarked = meteorEvent != null && meteorEvent.HasMapMark;
+            if (strikeMarked)
+            {
+                var at = meteorEvent.MapCentre;
+                Show(meteor, at, yaw, meteorEvent.IsWarning ? Meteor : Crater, meteorEvent.IsWarning ? "경고" : "운석", "",
+                    Mathf.RoundToInt(Flat(at - session.Player.position).magnitude));
+                if (meteorEvent.IsWarning) meteor.pinGroup.alpha = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 7f);
+            }
+            meteor.root.gameObject.SetActive(strikeMarked);
 
             // Two pills that would overlap: the truck's drops a row.
             float row = 0f;
@@ -216,6 +231,7 @@ namespace DeliveryRider
             Stretch(markers);
             // The truck first, so the delivery target draws over it.
             truck = BuildMarker(markers, "Truck");
+            meteor = BuildMarker(markers, "Meteor");
             target = BuildMarker(markers, "Target");
         }
 

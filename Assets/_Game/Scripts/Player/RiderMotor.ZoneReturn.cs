@@ -60,7 +60,20 @@ namespace DeliveryRider
             var roads = OpenRoads;
             if (roads == null || safeRecovery == null || !safeRecovery.LandedClosed(body.position, roads)
                 || !safeRecovery.TryFindOpenRoad(body.position, roads, out var destination)) return false;
+            return BeginZoneHop(destination);
+        }
+
+        // A recovery hop to an explicit stand point (meteor sites and other footprint escapes).
+        public bool TryHopTo(Vector3 destination)
+        {
+            if (zoneHopping || normalJumpActive || body == null || session == null || session.IsSettled) return false;
+            return BeginZoneHop(destination);
+        }
+
+        private bool BeginZoneHop(Vector3 destination)
+        {
             float distance = Vector3.ProjectOnPlane(destination - body.position, Vector3.up).magnitude;
+            if (distance < 0.05f) return false;
             zoneHopFrom = body.position;
             zoneHopTo = destination;
             zoneHopElapsed = 0f;

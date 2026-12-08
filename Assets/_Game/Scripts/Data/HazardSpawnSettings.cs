@@ -28,10 +28,20 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float spacing = 8f;
         [Tooltip("Smallest distance between two hazards of the same type.")]
         [SerializeField, Min(0f)] private float sameTypeSpacing = 25f;
+        [Header("Sky dancers (test values)")]
+        [Tooltip("Each open zone gets sky dancers in front of this many of its shops a day (user choice 2026-12-05: some shops, picked at random).")]
+        [SerializeField, Min(0)] private int skyDancerShopsPerZone = 1;
+        [Tooltip("Chance that a chosen shop gets two sky dancers instead of one.")]
+        [SerializeField, Range(0f, 1f)] private float skyDancerPairChance = 0.5f;
+        [Tooltip("Smallest distance between the two sky dancers of one shop.")]
+        [SerializeField, Min(0f)] private float skyDancerPairGap = 3f;
 
         public IReadOnlyList<Kind> Kinds => kinds;
         public float Spacing => spacing;
         public float SameTypeSpacing => sameTypeSpacing;
+        public int SkyDancerShopsPerZone => skyDancerShopsPerZone;
+        public float SkyDancerPairChance => skyDancerPairChance;
+        public float SkyDancerPairGap => skyDancerPairGap;
 
         public void Configure(Kind[] hazardKinds) => kinds = hazardKinds;
     }

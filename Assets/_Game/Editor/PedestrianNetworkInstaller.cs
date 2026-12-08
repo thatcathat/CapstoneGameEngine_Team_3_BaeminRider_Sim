@@ -161,9 +161,12 @@ namespace DeliveryRider.Editor
             var visual = new GameObject("Visual").transform;
             visual.SetParent(go.transform, false);
             var coat = Primitive("Body", PrimitiveType.Capsule, visual, new Vector3(0f, 0.75f, 0f), new Vector3(0.5f, 0.75f, 0.5f), CoatNames[0]);
-            Primitive("Head", PrimitiveType.Sphere, visual, new Vector3(0f, 1.65f, 0f), Vector3.one * 0.4f, "Skin");
+            var head = Primitive("Head", PrimitiveType.Sphere, visual, new Vector3(0f, 1.65f, 0f), Vector3.one * 0.4f, "Skin");
             Primitive("Face", PrimitiveType.Cube, visual, new Vector3(0f, 1.65f, 0.18f), new Vector3(0.2f, 0.07f, 0.08f), "Face");
-            go.AddComponent<TrafficPedestrian>().SetAppearance(visual, coat);
+            var walker = go.AddComponent<TrafficPedestrian>();
+            walker.SetAppearance(visual, coat);
+            // Fists and anger (NpcAngerInstaller), so rebuilding the prefab keeps them.
+            walker.SetAnger(NpcAngerInstaller.AddAngerParts(go, visual, coat, head, head.sharedMaterial, 0f));
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
             UnityEngine.Object.DestroyImmediate(go);
             if (prefab == null) throw new InvalidOperationException("Could not save " + PrefabPath);

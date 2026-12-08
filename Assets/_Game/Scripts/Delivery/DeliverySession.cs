@@ -30,6 +30,7 @@ namespace DeliveryRider
         [Tooltip("Recipient stand points in route table door order.")]
         [SerializeField] private Transform[] doorPoints = Array.Empty<Transform>();
         [SerializeField] private DeliveryResident recipient;
+        public DeliveryResident Recipient => recipient;
         [SerializeField, Min(0f)] private float recipientHeight = 1.08f;
         [SerializeField] private string startZone = "C";
         [Tooltip("District polygons. With them, zones open one by one over the days (economy zone order); without, all are open.")]
@@ -60,6 +61,7 @@ namespace DeliveryRider
         private bool mapOpen;
         private bool orderViewOpen;
         public Transform Player => player;
+        public Transform DroppedFood => droppedBag != null ? droppedBag.transform : null;
         public int CompletedCount { get; private set; }
         public WorkDayPhase DayPhase { get; private set; }
         // Today's earnings; carried cash and debt live in Progress.
@@ -125,6 +127,9 @@ namespace DeliveryRider
         private readonly List<int> doorPool = new List<int>(32);
         private readonly List<int> shopPool = new List<int>(4);
         public DeliveryRouteTable RouteTable => routeTable;
+        public IReadOnlyList<Transform> ShopPoints => shopPoints;
+        public IReadOnlyList<Transform> DoorPoints => doorPoints;
+        public float PickupRange => pickupRange;
         private bool UsesGeneratedCalls => routeTable != null && routeTable.IsValid && economy != null && recipient != null
             && shopPoints.Length == routeTable.ShopCount && doorPoints.Length == routeTable.DoorCount;
         private Transform recoveryTarget;
@@ -483,6 +488,15 @@ namespace DeliveryRider
 
         // The map keeps the day running; only the call screen stops time. M on the call screen goes straight on to the
         // map, as Tab on the map goes straight on to the calls (user report 2026-11-30: it used to only close the calls).
+        // A car hitting the rider while the map is open closes it, so the rider flies like in any car accident
+        // (user choice 2026-12-05). The call screen stops time, so no car can reach the rider then.
+        public void CloseMapForAccident()
+        {
+            if (!mapOpen) return;
+            mapOpen = false;
+            Notify();
+        }
+
         public void ToggleMap()
         {
             RefreshDayPhase();

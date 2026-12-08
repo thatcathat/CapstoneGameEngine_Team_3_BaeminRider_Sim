@@ -4,10 +4,12 @@ namespace DeliveryRider
 {
     // Sidewalk walker spawned from the pedestrian prefab by PedestrianNetwork at start (like TrafficCar).
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-    public sealed partial class TrafficPedestrian : MonoBehaviour, IPunchable
+    public sealed partial class TrafficPedestrian : MonoBehaviour, IPunchable, IVehicleHittable
     {
         [SerializeField] private Transform visual;
         [SerializeField] private Renderer coat;
+        [Tooltip("Hit by the rider, the walker chases them and punches back (NpcAnger on the same object).")]
+        [SerializeField] private NpcAnger anger;
         [Header("Walking (test values)")]
         [SerializeField] private Vector2 walkingSpeed = new Vector2(1.1f, 1.65f);
         [SerializeField, Min(0f)] private float laneOffset = 0.35f;
@@ -66,6 +68,10 @@ namespace DeliveryRider
         private AvoidPhase avoidPhase;
         private int triedSides;
         private int chainDepth;
+        // The rider started this flight (punch, body knock or a chain from one): landing walkers it hits get angry.
+        private bool playerFlight;
+        // Chasing the rider in anger on a dynamic body; needsSidewalk: calmed where no sidewalk was found yet.
+        private bool chasing, needsSidewalk;
         private Vector3 flightVelocity;
         // After landing: get up where the flight ended, then walk to this sidewalk spot and join its path.
         private bool returning;
@@ -77,8 +83,11 @@ namespace DeliveryRider
         private bool CanReact => network != null && !flying
             && (network.Session == null || !network.Session.IsPaused && !network.Session.IsSettled);
 
+        public NpcAnger Anger => anger;
+
         // Editor-time wiring for the prefab.
         public void SetAppearance(Transform appearance, Renderer coatRenderer) { visual = appearance; coat = coatRenderer; }
+        public void SetAnger(NpcAnger component) => anger = component;
 
         private void Awake()
         {
@@ -86,10 +95,14 @@ namespace DeliveryRider
             if (visual != null) { restVisual = visual.localRotation; restVisualPosition = visual.localPosition; }
         }
 
+        private void OnEnable() { if (anger != null) anger.Calmed += OnCalmed; }
+        private void OnDisable() { if (anger != null) anger.Calmed -= OnCalmed; }
+
         // Called right after spawning; the walker stays still until then.
         public void Initialize(PedestrianNetwork owner, int route, float along, int randomSeed, Material coatMaterial)
         {
             InitializeState(owner, route, along, randomSeed, coatMaterial);
+            SetupAnger(NpcAnger.Kind.Pedestrian);
             network.Sample(path, distance, out var feet, out var forward);
             transform.SetPositionAndRotation(feet + Vector3.Cross(Vector3.up, forward) * Lane(network.Path(path)), Quaternion.LookRotation(forward));
         }
@@ -104,6 +117,12 @@ namespace DeliveryRider
             idleAt = Time.time + 8f + (float)random.NextDouble() * 15f;
             if (coat != null && coatMaterial != null) coat.sharedMaterial = coatMaterial;
             SetWalking();
+        }
+
+        private void SetupAnger(NpcAnger.Kind kind)
+        {
+            if (anger == null || network.Session == null || network.Session.Player == null) return;
+            anger.Setup(kind, network.Session.Player.GetComponent<RiderMotor>(), network.Session, body);
         }
 
         private void SetWalking()
@@ -134,6 +153,8 @@ namespace DeliveryRider
                 return;
             }
             if (returning) { WalkBack(); return; }
+            if (chasing) { anger.Tick(); return; }
+            if (needsSidewalk) { if (Time.time >= nextReturnAt) WalkToSidewalk(); return; }
             if (crowdMember && UpdateCrowdGoal()) return;
             if (Time.time < waitUntil) return;
             if (!crowdMember && avoidPhase == AvoidPhase.None && Time.time >= idleAt)
@@ -341,7 +362,8 @@ namespace DeliveryRider
         {
             if (!CanReact || network.Session != null && network.Session.IsMapOpen) return false;
             var away = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-            Launch(away * punchSpeed + Vector3.up * punchLift, 0);
+            Launch(away * punchSpeed + Vector3.up * punchLift, 0, true);
+            Enrage();
             return true;
         }
 
@@ -350,28 +372,110 @@ namespace DeliveryRider
         {
             var horizontal = Vector3.ProjectOnPlane(riderVelocity, Vector3.up);
             if (!CanReact || horizontal.magnitude < knockMinimumSpeed) return false;
-            Launch(horizontal * (knockSpeedShare / BodyResistance) + Vector3.up * punchLift, 0);
+            Launch(horizontal * (knockSpeedShare / BodyResistance) + Vector3.up * punchLift, 0, true);
+            Enrage();
             return true;
         }
 
-        // Hazards can trip a walker even when the hazard has slowed below the running-hit threshold.
+        // Hazards can trip a walker even when the hazard has slowed below the running-hit threshold. Not the rider's
+        // doing, so no anger; an angry walker stays angry and chases on once up.
         public bool TryHazardKnock(Vector3 velocity)
         {
             if (!CanReact || network.Session != null && (network.Session.IsMapOpen || network.Session.IsPaused || network.Session.IsSettled)) return false;
-            Launch(velocity, 0);
+            Launch(velocity, 0, false);
             return true;
         }
 
-        private void Launch(Vector3 velocity, int depth)
+        // Cars keep driving with the map open and throw fans as well as other NPCs.
+        // Entering flight also rejects further hits (and their sounds) while the car is still touching this person.
+        // A crowd member's body resistance does not apply, as with hazards.
+        public bool TryVehicleHit(Vector3 velocity)
         {
-            if (crowdMember && crowdFan)
+            if (!CanReact) return false;
+            Launch(velocity, 0, false, vehicleHit: true);
+            return true;
+        }
+
+        // Fans only join anger when the rider knocks down their celebrity.
+        private void Enrage()
+        {
+            if (anger == null || crowdMember && crowdFan) return;
+            anger.Provoke(true);
+            if (crowd != null) crowd.SpreadAnger(this);
+        }
+
+        // Pulled into a crowd's anger without being hit: chase at once, or once back up.
+        public void JoinAnger()
+        {
+            if (anger == null) return;
+            bool down = flying || returning;
+            if (!anger.Provoke(down)) return;
+            if (!down && !chasing) StartChase();
+        }
+
+        private void StartChase()
+        {
+            chasing = true;
+            needsSidewalk = false;
+            returning = false;
+            lying = false;
+            ApplyPose(Quaternion.identity, BodyCenter);
+            body.isKinematic = false;
+            body.useGravity = true;
+            body.constraints = RigidbodyConstraints.FreezeRotation;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            if (crowdFan) body.mass = crowdBaseMass * crowdMassMultiplier;
+            body.WakeUp();
+            anger.BeginChase();
+        }
+
+        // Anger is over: a walker heads for the nearest sidewalk, a fan stops here, the celebrity returns to the centre.
+        // A walker still flying or getting up returns the usual way.
+        private void OnCalmed()
+        {
+            if (!chasing) return;
+            chasing = false;
+            if (crowdFan) { SetCrowdWalking(); return; }
+            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            SetWalking();
+            if (crowdMember) { WalkHomeToCentre(); return; }
+            WalkToSidewalk();
+        }
+
+        private void WalkToSidewalk()
+        {
+            needsSidewalk = false;
+            nextReturnAt = Time.time + 0.5f;
+            if (!network.FindReturn(body.position, this, out var route, out var along, out var feet)) { needsSidewalk = true; return; }
+            returnPath = route; returnDistance = along; returnFeet = feet;
+            BeginWalk();
+        }
+
+        // Walks back standing: the get-up has already happened.
+        private void BeginWalk()
+        {
+            returning = true;
+            getUpStartedAt = Time.time - getUpSeconds;
+            getUpFrom = Quaternion.identity;
+            var toward = Vector3.ProjectOnPlane(returnFeet - body.position, Vector3.up);
+            returnGiveUpAt = Time.time + toward.magnitude / speed + returnWalkSlack;
+            blocked = false; nextObstacleAt = 0f;
+        }
+
+        private void Launch(Vector3 velocity, int depth, bool byPlayer, bool vehicleHit = false)
+        {
+            if (crowdMember && crowdFan && !vehicleHit)
             {
-                // Push upright without starting tumble or chain-flight reactions.
+                // Only vehicles knock fans down. Other hits keep them upright without interrupting a chase.
                 body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up)
                     + Vector3.up * body.linearVelocity.y;
                 body.WakeUp();
                 return;
             }
+            if (chasing) { chasing = false; anger.Interrupt(); }
+            needsSidewalk = false;
+            playerFlight = byPlayer;
             flying = true; hitAt = Time.time; floorAt = float.NegativeInfinity;
             returning = false;
             chainDepth = depth;
@@ -396,7 +500,11 @@ namespace DeliveryRider
             if (collision.rigidbody.TryGetComponent<TrafficPedestrian>(out var other))
             {
                 if (chainDepth < chainLimit && flightSpeed >= chainMinimumSpeed && other.CanReact)
-                    other.Launch((horizontal + Vector3.up * punchLift) * chainSpeedShare, chainDepth + 1);
+                {
+                    other.Launch((horizontal + Vector3.up * punchLift) * chainSpeedShare, chainDepth + 1, playerFlight);
+                    // Only a chain the rider started makes its victims angry.
+                    if (playerFlight) other.Enrage();
+                }
             }
             else if (chainDepth > 0 && flightSpeed >= riderHitMinimumSpeed && collision.rigidbody.TryGetComponent<RiderMotor>(out var rider)
                 && Vector3.Dot(horizontal, rider.transform.position - body.position) > 0f)
@@ -415,6 +523,12 @@ namespace DeliveryRider
         private void BeginReturn(bool snap)
         {
             nextReturnAt = Time.time + 0.5f;
+            if (anger != null && anger.IsAngry)
+            {
+                // Fell off the map or never settled: no chase from there.
+                if (snap) anger.CalmQuietly();
+                else { GetUpToChase(); return; }
+            }
             if (crowdMember) { BeginCrowdReturn(snap); return; }
             if (!network.FindReturn(body.position, this, out var route, out var along, out var feet)) return;
             body.linearVelocity = body.angularVelocity = Vector3.zero;
@@ -435,10 +549,23 @@ namespace DeliveryRider
             blocked = false; nextObstacleAt = 0f;
         }
 
+        // An angry walker gets up where it landed and then chases.
+        private void GetUpToChase()
+        {
+            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            SetWalking();
+            body.position = new Vector3(body.position.x, GroundHeight(body.position, body.position.y), body.position.z);
+            returning = true;
+            getUpStartedAt = Time.time;
+            getUpFrom = pose;
+            blocked = false;
+        }
+
         private void WalkBack()
         {
             if (Time.time < getUpStartedAt + getUpSeconds) return;
-            if (crowdMember)
+            if (anger != null && anger.IsAngry) { StartChase(); return; }
+            if (crowdMember && !walkingHome)
             {
                 returning = false;
                 lying = false;
@@ -447,9 +574,10 @@ namespace DeliveryRider
                 return;
             }
             var toward = Vector3.ProjectOnPlane(returnFeet - body.position, Vector3.up);
-            if (toward.sqrMagnitude <= 0.0144f) { JoinPath(); return; }
+            if (toward.sqrMagnitude <= 0.0144f) { if (walkingHome) StandAtCentre(); else JoinPath(); return; }
             if (Time.time >= returnGiveUpAt)
             {
+                if (walkingHome) { TeleportCrowd(crowdHome); StandAtCentre(); return; }
                 body.position = returnFeet;
                 JoinPath();
                 return;

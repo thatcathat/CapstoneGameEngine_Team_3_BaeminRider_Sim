@@ -308,3 +308,45 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+  - id: npc_angry
+    clip: {fileID: 8300000, guid: 1d8ea30d9ddab0646b589458944767da, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.3
+  - id: npc_punch
+    clip: {fileID: 8300000, guid: 187acd9c6e3b98d48a71559439e307bc, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: skydancer_hit
+    clip: {fileID: 8300000, guid: 761ad3a9909f9904e8d11ca2b92f5e60, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.15
+  - id: car_head_on
+    clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
+    volume: 1
+    pitch: 0.8
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+  - id: meteor_impact
+    clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
+    volume: 1
+    pitch: 0.9
+    minDistance: 2
+    maxDistance: 95
+    minimumInterval: 1
+  - id: meteor_warning
+    clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
+    volume: 0.35
+    pitch: 0.32
+    minDistance: 2
+    maxDistance: 80
+    minimumInterval: 0.5

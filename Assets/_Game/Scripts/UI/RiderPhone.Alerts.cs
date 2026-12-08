@@ -4,10 +4,10 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Notifications from outside the delivery (user choice 2026-11-29, playful tone): accidents named by their cause,
-    // the moving truck's messages (its own card stays hidden), the pigeon flock, the celebrity's arrival, the last
-    // minute and the end of the working day, and a short summary when the day starts with the zones open today.
-    // Accidents come from the rider: HazardHit for authored hazards, Mishap for cars, the truck, thrown people,
-    // chickens and the monkey, each with what caused it.
+    // the moving truck's messages (its own card stays hidden), the pigeon flock, the celebrity's arrival, meteor
+    // warnings and impacts, the last minute and the end of the working day, and a short summary when the day starts
+    // with the zones open today. Accidents come from the rider: HazardHit for authored hazards, Mishap for cars, the
+    // truck, thrown people, chickens and the monkey, each with what caused it.
     public sealed partial class RiderPhone
     {
         [Header("Alerts (test values)")]
@@ -15,10 +15,14 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float dayEndWarningSeconds = 60f;
 
         private MovingTruckEvent truckEvent;
+        private MeteorStrikeEvent meteorEvent;
         // Causes already announced while the rider is down; cleared when the rider is back on their feet.
         private readonly HashSet<string> accidentCauses = new HashSet<string>();
         private bool dayStarted, warnedDayEnd;
         private WorkDayPhase lastPhase;
+        // C: the warning card's seconds are refreshed in place until the impact.
+        private NoteCard meteorNote;
+        private int meteorShownSeconds = -1;
 
         private void SubscribeAlerts()
         {
@@ -27,6 +31,12 @@ namespace DeliveryRider
             CelebrityCrowdHazard.Appeared += OnCelebrity;
             if (truckEvent == null) truckEvent = FindFirstObjectByType<MovingTruckEvent>();
             if (truckEvent != null) truckEvent.Announced += OnTruckMessage;
+            if (meteorEvent == null) meteorEvent = FindFirstObjectByType<MeteorStrikeEvent>();
+            if (meteorEvent != null)
+            {
+                meteorEvent.Announced += OnMeteorMessage;
+                meteorEvent.Struck += OnMeteorStruck;
+            }
         }
 
         private void UnsubscribeAlerts()
@@ -36,6 +46,11 @@ namespace DeliveryRider
             if (session != null) session.PigeonFlockObscured -= OnPigeonFlock;
             CelebrityCrowdHazard.Appeared -= OnCelebrity;
             if (truckEvent != null) truckEvent.Announced -= OnTruckMessage;
+            if (meteorEvent != null)
+            {
+                meteorEvent.Announced -= OnMeteorMessage;
+                meteorEvent.Struck -= OnMeteorStruck;
+            }
         }
 
         // Called from RefreshNotes each frame.
@@ -55,6 +70,25 @@ namespace DeliveryRider
             {
                 if (session.DayPhase == WorkDayPhase.Overtime) Notify(Tone.Warn, "영업 종료!", "지금 배달만 마치면 정산해요");
                 lastPhase = session.DayPhase;
+            }
+            if (meteorNote != null && !noteStack.Contains(meteorNote) && !noteFading.Contains(meteorNote))
+            {
+                meteorNote = null;
+                meteorShownSeconds = -1;
+            }
+            if (meteorEvent != null && meteorEvent.IsWarning && meteorNote != null)
+            {
+                int seconds = Mathf.CeilToInt(meteorEvent.WarningRemainingSeconds);
+                if (seconds != meteorShownSeconds)
+                {
+                    meteorShownSeconds = seconds;
+                    meteorNote.body.text = meteorEvent.WarningText;
+                }
+            }
+            else if (meteorNote != null)
+            {
+                meteorNote = null;
+                meteorShownSeconds = -1;
             }
         }
 
@@ -77,8 +111,11 @@ namespace DeliveryRider
         private void OnAccident(Object source) => Accident(CauseOf(source));
 
         // Placed hazards (and the fans a celebrity gathers) carry their slot's type; the rest are known by component.
+        // An angry person's punch comes first: its fans would otherwise read as the celebrity crowd's push.
         private static string CauseOf(Object source)
         {
+            if (source is NpcAnger angry) return angry.Cause;
+            if (source is MeteorStrikeEvent || source is MeteorSite) return "meteor";
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
             var slot = go.GetComponentInParent<HazardSlot>();
@@ -105,6 +142,7 @@ namespace DeliveryRider
                 "manhole" => ("맨홀 주의!", "쏙 빠졌다 튀어 올랐어요"),
                 "hydrant" => ("물대포 맞았어요!", "소화전이 터졌어요, 시원하죠?"),
                 "melon" => ("수박 조심!", "수박 더미에 걸려 데굴데굴"),
+                "skydancer" => ("스카이댄서에 얻어맞았어요!", "흐느적거려도 힘은 세요"),
                 "duck" => ("오리 떼 행진 중!", "꽥꽥… 길을 비켜 줬어야 했어요"),
                 "chicken" => ("닭이 달려들어요!", "꼬꼬댁! 매달린 닭 때문에 느려져요"),
                 "tire" => ("타이어 조심!", "굴러온 타이어에 쾅"),
@@ -118,6 +156,11 @@ namespace DeliveryRider
                 "car" => ("쾅! 차에 부딪혔어요", "라이더님 괜찮으세요? 차도는 조심!"),
                 "wreck" => ("날아온 차에 맞았어요!", "이삿짐 트럭이 날린 차예요"),
                 "pedestrian" => ("날아온 행인과 쾅!", "펀치는 적당히 날려요"),
+                "angry_pedestrian" => ("화난 행인의 반격!", "치고 지나가면 쫓아와요"),
+                "angry_fan" => ("성난 팬들의 응징!", "팬을 건드리면 큰일 나요"),
+                "angry_celebrity" => ("스타의 주먹!", "연예인도 화나면 무서워요"),
+                "angry_recipient" => ("손님이 화났어요!", "음식 없이 때리면 안 되죠"),
+                "meteor" => ("운석에 맞았어요!", "경고 안에 벗어나지 못했어요"),
                 _ => ("으악! 사고가 났어요", "천천히 일어나요"),
             };
             Notify(Tone.Warn, head, body);
@@ -133,6 +176,20 @@ namespace DeliveryRider
         {
             if (enableSituationHud) ShowComic(ComicKind.Pigeon);
             else Notify(Tone.Warn, "비둘기 떼가 몰려와요!", $"{seconds:0}초 동안 앞이 잘 안 보여요");
+        }
+
+        private void OnMeteorMessage(string text)
+        {
+            // The warning card must stay until the impact, not the usual five seconds. C refreshes its seconds.
+            meteorNote = Push(Tone.Warn, "운석 경고", text, false, meteorEvent != null ? meteorEvent.WarningSeconds + 0.1f : 0f);
+            meteorShownSeconds = -1;
+        }
+
+        private void OnMeteorStruck(string text)
+        {
+            meteorNote = null;
+            meteorShownSeconds = -1;
+            Notify(Tone.Warn, "운석 낙하!", text);
         }
 
         // The truck event's own lines, as they are.

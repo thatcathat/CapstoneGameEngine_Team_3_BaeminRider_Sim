@@ -27,6 +27,17 @@ namespace DeliveryRider
         private bool hasGround, requiresExit;
         public bool IsAvailable { get; private set; } = true;
         public Vector3 DroppedPosition => dropped != null ? dropped.position : dropPoint;
+        public Transform DroppedPhone => dropped;
+
+        // Meteor sites move a phone that fell inside the blocked footprint back to a standable point outside.
+        public bool TryMoveDroppedPhone(Vector3 position)
+        {
+            if (IsAvailable || dropped == null) return false;
+            dropPoint = position;
+            launchedAt = Time.time - flightSeconds;
+            dropped.position = position;
+            return true;
+        }
 
         private void Awake()
         {

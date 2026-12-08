@@ -9,7 +9,7 @@ namespace DeliveryRider
         [SerializeField] private Transform model, leftArm, rightArm;
         [Header("Test values")]
         [SerializeField, Min(0.1f)] private float detectionRadius = 10f;
-        [SerializeField, Min(0.1f)] private float jumpSeconds = 1f;
+        [SerializeField, Min(0.1f)] private float jumpSeconds = 0.7f;
         [SerializeField, Min(0.1f)] private float maximumJumpDistance = 10f;
         [SerializeField, Min(0f)] private float jumpHeight = 0.8f;
         [Tooltip("Lead the player's horizontal velocity by this fraction of the jump duration. Target stays fixed after takeoff.")]

@@ -2,10 +2,12 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // A car thrown by the moving truck (design doc 9.1). It leaves its lane and the junction queues, flies as a heavy
-    // physics body, and knocks over the rider and walkers it reaches fast. Once it has lain still for a while (or has
-    // been flying too long, say caught on a roof) it sinks into the ground like the truck's bed, and the network sends
-    // a fresh car of the same kind somewhere away from the rider.
+    // A thrown car: by the moving truck (design doc 9.1) or by a head-on crash (TrafficCar.Overtake.cs). It leaves its
+    // lane and the junction queues, flies as a heavy physics body, and knocks over the rider and walkers it reaches
+    // fast; a rider looking at the map has it closed first and flies like in any car accident. A car thrown head-on
+    // trails a puff of smoke every so often until it sinks. Once it has lain still for a while (or has been flying too
+    // long, say caught on a roof) it sinks into the ground like the truck's bed, and the network sends a fresh car of
+    // the same kind somewhere away from the rider. Running cars hitting a wreck cause nothing further.
     public sealed partial class TrafficCar
     {
         [Header("Thrown by the moving truck (test values)")]
@@ -21,8 +23,9 @@ namespace DeliveryRider
         [Tooltip("A wreck still moving this long after the hit sinks anyway.")]
         [SerializeField, Min(1f)] private float wreckMaximumSeconds = 15f;
         [SerializeField, Min(0.1f)] private float wreckSinkSeconds = 1.5f;
-        private const float RestSpeed = 0.5f, RestSpin = 1f, SinkDepth = 2.5f, LostHeight = -10f;
-        private float wreckedAt, restSince = -1f, sinkFrom = -1f, sinkStartY;
+        private const float RestSpeed = 0.5f, RestSpin = 1f, SinkDepth = 2.5f, LostHeight = -10f, PuffSeconds = 0.4f;
+        private float wreckedAt, restSince = -1f, sinkFrom = -1f, sinkStartY, nextPuffAt;
+        private bool headOnWreck;
 
         public bool IsWrecked { get; private set; }
         // Index into the network's vehicle kinds, so the replacement is the same kind.
@@ -66,6 +69,12 @@ namespace DeliveryRider
                 Destroy(gameObject);
                 return;
             }
+            if (headOnWreck && crashEffect != null && Time.time >= nextPuffAt)
+            {
+                nextPuffAt = Time.time + PuffSeconds;
+                var at = body.position + Vector3.up;
+                Instantiate(crashEffect, at, Quaternion.identity).Puff(at);
+            }
             bool still = body.linearVelocity.sqrMagnitude < RestSpeed * RestSpeed && body.angularVelocity.sqrMagnitude < RestSpin * RestSpin;
             if (!still) restSince = -1f;
             else if (restSince < 0f) restSince = Time.time;
@@ -94,11 +103,12 @@ namespace DeliveryRider
             var rider = collision.rigidbody != null ? collision.rigidbody.GetComponent<RiderMotor>() : null;
             if (rider != null)
             {
+                if (network != null && network.Session != null) network.Session.CloseMapForAccident();
                 rider.TryTrafficCrash(Vector3.ClampMagnitude(thrown, maximumLaunchSpeed), 1.1f, this);
                 return;
             }
             var person = collision.collider.GetComponentInParent<TrafficPedestrian>();
-            if (person != null) person.TryHazardKnock(thrown);
+            if (person != null) person.TryVehicleHit(thrown);
         }
     }
 }
