@@ -14,6 +14,7 @@ namespace DeliveryRider
         public static readonly Color Yellow = new Color32(255, 218, 101, 255);
         public static readonly Color Coral = new Color32(255, 156, 134, 255);
         public static readonly Color Muted = new Color32(99, 113, 105, 255);
+        public static Color CallBadge(int index) => index == 0 ? Yellow : Mint;
         private static TMP_FontAsset displayFont;
         public static TMP_FontAsset DisplayFont => displayFont != null ? displayFont : displayFont = Resources.Load<TMP_FontAsset>("DeliveryCartoonDisplay");
 

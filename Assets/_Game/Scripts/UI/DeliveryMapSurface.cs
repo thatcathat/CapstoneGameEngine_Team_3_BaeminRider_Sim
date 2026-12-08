@@ -16,8 +16,8 @@ namespace DeliveryRider
         private sealed class Pin
         {
             public RectTransform root;
-            public Image plate, glyph;
-            public TMP_Text number;
+            public Image plate, glyph, badge;
+            public TMP_Text number, caption;
             public Vector2 world, anchor, displayed;
             public string label;
             public Kind kind;
@@ -40,12 +40,13 @@ namespace DeliveryRider
         private ZoneMap maskMap;
         private int maskDay = -1;
         private DeliveryMapLines lines;
-        private TMP_Text context, zoomCaption, tooltip;
+        private TMP_Text context, zoomCaption, tooltip, callMapSizeCaption;
         private Image tooltipPlate;
         private DeliveryMapRoute roads;
         private MeteorStrikeEvent meteor;
         private bool meteorLookup;
         private readonly List<Vector2> route = new List<Vector2>(96), future = new List<Vector2>(96);
+        private readonly List<Vector2> distancePath = new List<Vector2>(96);
         private readonly List<Pin> pins = new List<Pin>(PinSlots);
         private int pinCount;
         private bool shownMeteor;
@@ -58,6 +59,7 @@ namespace DeliveryRider
         private Vector2 lastViewport;
         private static readonly Color MeteorOrange = new Color32(238, 118, 40, 255);
         private static readonly Color CraterBrown = new Color32(82, 69, 55, 255);
+        public event UnityEngine.Events.UnityAction CallMapSizeToggled;
 
         public void Initialize(DeliverySession source, Texture texture, Vector2 mapMinimum, Vector2 mapSize,
             TMP_FontAsset bodyFont, Sprite cardSprite, Sprite[] glyphs, Screen role)
@@ -68,12 +70,14 @@ namespace DeliveryRider
             Build();
         }
 
-        private bool Visible => session != null && !session.IsPaused && !session.IsSettled && (screen == Screen.Calls
+        private bool ComparingCalls => screen == Screen.Calls;
+        private bool Visible => session != null && !session.IsPaused && !session.IsSettled && (ComparingCalls
             ? session.IsCallOpen : screen == Screen.Order ? session.IsOrderViewOpen : session.IsMapOpen && !session.IsCallOpen);
 
         private void Build()
         {
             viewport = Rect("Viewport", transform); Stretch(viewport, 0f, 28f);
+            if (ComparingCalls) viewport.offsetMax = new Vector2(0f, -31f);
             var hit = viewport.gameObject.AddComponent<Image>(); hit.color = new Color32(255, 254, 248, 255);
             viewport.gameObject.AddComponent<RectMask2D>();
             background = Rect("MapPicture", viewport).gameObject.AddComponent<RawImage>();
@@ -82,6 +86,7 @@ namespace DeliveryRider
             Stretch(closedZones.rectTransform); closedZones.raycastTarget = false;
             lines = Rect("Routes", viewport).gameObject.AddComponent<DeliveryMapLines>();
             Stretch(lines.rectTransform); lines.raycastTarget = false;
+            lines.CallPreview = ComparingCalls;
             for (int i = 0; i < PinSlots; i++) pins.Add(BuildPin(i));
 
             tooltipPlate = Plate("SelectedPlace", viewport, CartoonUiStyle.Paper);
@@ -94,9 +99,17 @@ namespace DeliveryRider
             context.rectTransform.pivot = new Vector2(0f, 0.5f);
             context.color = CartoonUiStyle.Muted;
             // Controls live outside the mask; map geometry and pins are always clipped to the actual map viewport.
-            float button = screen == Screen.Landscape ? 30f : 25f;
-            if (screen != Screen.Order)
+            if (ComparingCalls)
             {
+                callMapSizeCaption = Control("CallMapSize", "큰 지도", Vector2.one,
+                    new Vector2(-42f, -14f), new Vector2(75f, 24f), () => CallMapSizeToggled?.Invoke());
+                var legend = Text("Legend", transform, 11f, TextAlignmentOptions.MidlineLeft);
+                PlaceLegend(legend.rectTransform);
+                legend.text = "···  내 위치 → 수령지       ━  수령지 → 배달지";
+            }
+            else if (screen == Screen.Landscape)
+            {
+                const float button = 30f;
                 Control("ZoomIn", "+", new Vector2(1f, 1f), new Vector2(-button * 1.5f - 8f, -18f), new Vector2(button, 27f), () => Zoom(1.25f, Vector2.zero));
                 Control("ZoomOut", "−", new Vector2(1f, 1f), new Vector2(-button * 0.5f - 4f, -18f), new Vector2(button, 27f), () => Zoom(0.8f, Vector2.zero));
                 Control("FitRoute", "경로", new Vector2(0f, 0f), new Vector2(30f, 13f), new Vector2(56f, 24f), FitRoute);
@@ -121,28 +134,46 @@ namespace DeliveryRider
             zoomCaption.color = CartoonUiStyle.Muted;
         }
 
+        private static void PlaceLegend(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.right;
+            rect.offsetMin = new Vector2(5f, 0f);
+            rect.offsetMax = new Vector2(-48f, 25f);
+        }
+
         private Pin BuildPin(int slot)
         {
             var pin = new Pin { plate = Plate("Pin" + slot, viewport, CartoonUiStyle.Mint) };
-            pin.root = pin.plate.rectTransform; pin.root.sizeDelta = Vector2.one * 28f;
+            pin.root = pin.plate.rectTransform;
+            pin.root.sizeDelta = ComparingCalls ? new Vector2(76f, 25f) : Vector2.one * 28f;
             var button = pin.root.gameObject.AddComponent<Button>(); button.targetGraphic = pin.plate;
             pin.plate.raycastTarget = true;
             button.onClick.AddListener(() =>
             {
-                if (pin.candidate >= 0 && screen == Screen.Calls)
+                if (pin.candidate >= 0 && ComparingCalls)
                 {
-                    session.SelectCandidate(pin.candidate);
-                    FocusCurrentRoute();
+                    SelectCall(pin.candidate);
+                    return;
                 }
                 selected = pin; Redraw();
             });
             pin.glyph = Rect("Icon", pin.root).gameObject.AddComponent<Image>();
             pin.glyph.raycastTarget = false; pin.glyph.preserveAspect = true;
             pin.glyph.rectTransform.sizeDelta = Vector2.one * 18f;
-            var badge = Plate("Badge", pin.root, CartoonUiStyle.Paper);
-            badge.rectTransform.sizeDelta = Vector2.one * 14f;
-            badge.rectTransform.anchoredPosition = new Vector2(12f, 12f);
-            pin.number = Text("Number", badge.transform, 10f, TextAlignmentOptions.Center);
+            pin.badge = Plate("Badge", pin.root, CartoonUiStyle.Paper);
+            if (ComparingCalls)
+            {
+                Box(pin.badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(13f, 0f), Vector2.one * 17f);
+                pin.caption = Text("PinCaption", pin.root, 12f, TextAlignmentOptions.MidlineLeft);
+            }
+            else
+            {
+                pin.badge.rectTransform.sizeDelta = Vector2.one * 14f;
+                pin.badge.rectTransform.anchoredPosition = new Vector2(12f, 12f);
+            }
+            pin.number = Text("Number", pin.badge.transform, ComparingCalls ? 12f : 10f, TextAlignmentOptions.Center);
+            if (ComparingCalls) CartoonUiStyle.Display(pin.number);
             Stretch(pin.number.rectTransform); pin.root.gameObject.SetActive(false);
             return pin;
         }
@@ -188,7 +219,9 @@ namespace DeliveryRider
             if (changed)
             {
                 shownOrder = order; shownStage = session.Stage; shownChasing = session.IsChasingFood; shownDay = day;
-                selected = null; needsFit = true; nextRoute = 0f;
+                selected = null;
+                if (!ComparingCalls) needsFit = true;
+                nextRoute = 0f;
             }
             bool marked = meteor != null && meteor.HasMapMark;
             int closedPaths = meteor != null ? meteor.ClosedTrafficPaths : 0;
@@ -213,6 +246,7 @@ namespace DeliveryRider
                 for (int i = 0; i < Mathf.Min(3, session.Candidates.Count); i++)
                 {
                     var offer = session.Candidates[i];
+                    if (offer == null) continue;
                     if (offer.PickupPoint != null) Add(Kind.Shop, offer.PickupPoint.position, offer.RestaurantName, i + 1, offer == order, i);
                     if (offer.DestinationPoint != null) Add(Kind.Customer, offer.DestinationPoint.position, offer.CustomerName + "님", i + 1, offer == order, i);
                 }
@@ -242,10 +276,16 @@ namespace DeliveryRider
             RefreshMask();
             int selectedIndex = 0;
             for (int i = 0; i < session.Candidates.Count; i++) if (session.Candidates[i] == session.SelectedOrder) selectedIndex = i + 1;
-            context.text = session.IsCallOpen ? "선택한 콜 " + (selectedIndex == 0 ? "" : selectedIndex.ToString())
+            if (ComparingCalls && selectedIndex > 0)
+                lines.RouteColor = selectedIndex == 1 ? new Color32(136, 82, 30, 255) : new Color32(22, 105, 87, 255);
+            context.text = session.IsCallOpen ? selectedIndex > 0 ? $"{selectedIndex}번 콜 경로" : "콜 경로"
                 : order == null ? "동네 지도" : session.IsChasingFood || session.Stage == DeliveryStage.FoodDropped ? "음식 회수 경로" : "현재 배달 경로";
-            if (needsFit && viewport.rect.width > 1f) FitRoute();
-            Redraw();
+            if (needsFit && viewport.rect.width > 1f)
+            {
+                if (ComparingCalls) FitAll();
+                else FitRoute();
+            }
+            else Redraw();
         }
 
         private void Add(Kind kind, Vector3 world, string label, int number, bool highlight, int candidate = -1)
@@ -259,15 +299,24 @@ namespace DeliveryRider
                 ? meteor != null && meteor.IsWarning ? MeteorOrange : CraterBrown : kind == Kind.Shop
                 ? (session.HasPickedUp && session.ActiveOrder != null ? new Color32(219, 232, 209, 255) : CartoonUiStyle.Yellow)
                 : kind == Kind.Food ? CartoonUiStyle.Coral : CartoonUiStyle.Mint;
-            if (session.IsCallOpen && candidate >= 0 && !highlight)
+            if (ComparingCalls)
             {
-                pin.plate.color = Color.Lerp(pin.plate.color, CartoonUiStyle.Paper, 0.6f);
+                bool crater = kind == Kind.Crater;
+                if (!crater) pin.plate.color = highlight ? Color.white : CartoonUiStyle.Paper;
+                pin.badge.color = crater ? CartoonUiStyle.Paper : CartoonUiStyle.CallBadge(candidate);
+                bool player = kind == Kind.Player;
+                Box(pin.glyph.rectTransform, new Vector2(0f, 0.5f), new Vector2(player ? 13f : 33f, 0f), Vector2.one * 14f);
+                Box(pin.caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(player ? 49f : 58f, 0f),
+                    new Vector2(player ? 53f : 33f, 22f));
+                pin.caption.text = player ? "내 위치" : crater ? "운석" : kind == Kind.Shop ? "수령" : "배달";
+                pin.caption.color = crater ? Color.white : CartoonUiStyle.Ink;
             }
-            pin.number.transform.parent.gameObject.SetActive(number > 0);
-            pin.number.text = number.ToString();
+            pin.badge.gameObject.SetActive(number > 0);
+            if (number > 0) pin.number.text = number.ToString();
             int icon = kind == Kind.Player ? 0 : kind == Kind.Crater ? 7 : kind == Kind.Shop ? 1 : kind == Kind.Food ? 9 : 2;
             pin.glyph.sprite = icons != null && icon < icons.Length ? icons[icon] : null;
-            pin.glyph.color = kind == Kind.Player || kind == Kind.Crater ? Color.white : CartoonUiStyle.Ink;
+            pin.glyph.color = kind == Kind.Player ? ComparingCalls ? new Color32(36, 94, 167, 255) : Color.white
+                : kind == Kind.Crater ? Color.white : CartoonUiStyle.Ink;
             pin.glyph.rectTransform.localRotation = kind == Kind.Player && session.Player != null
                 ? Quaternion.Euler(0f, 0f, 45f - session.Player.eulerAngles.y) : Quaternion.identity;
             if (selected == null && highlight) selected = pin;
@@ -296,6 +345,38 @@ namespace DeliveryRider
             needsFit = true;
             nextRoute = 0f;
             Refresh();
+        }
+
+        public void SelectCall(int index)
+        {
+            session.SelectCandidate(index);
+            if (zoom > 1f) needsFit = true;
+            nextRoute = 0f;
+            Refresh();
+        }
+
+        public void SetCallMapExpanded(bool expanded)
+        {
+            callMapSizeCaption.text = expanded ? "작은 지도" : "큰 지도";
+            FitAll();
+        }
+
+        public bool TryPickupDistance(DeliveryOrderOffer offer, out int metres)
+        {
+            metres = 0;
+            if (session.Player == null || offer.PickupPoint == null) return false;
+            if (!meteorLookup)
+            {
+                meteor = FindFirstObjectByType<MeteorStrikeEvent>();
+                meteorLookup = true;
+            }
+            roads.Find(session.Player.position, offer.PickupPoint.position, session, distancePath,
+                meteor != null && meteor.HasMapMark ? meteor.MapFootprint : null);
+            if (distancePath.Count < 2) return false;
+            float length = 0f;
+            for (int i = 1; i < distancePath.Count; i++) length += Vector2.Distance(distancePath[i - 1], distancePath[i]);
+            metres = Mathf.RoundToInt(length);
+            return true;
         }
 
         public void FitRoute()
@@ -338,9 +419,9 @@ namespace DeliveryRider
         private Vector2 Normalize(Vector2 world) => new Vector2((world.x - minimum.x) / worldSize.x, (world.y - minimum.y) / worldSize.y);
         private static Vector2 Divide(Vector2 a, Vector2 b) => new Vector2(a.x / Mathf.Max(0.0001f, b.x), a.y / Mathf.Max(0.0001f, b.y));
         private Vector2 Project(Vector2 world) => Vector2.Scale(Divide(Normalize(world) - center, Span), viewport.rect.size);
-        private Vector2 Inset(Vector2 point, float margin = 23f)
+        private Vector2 Inset(Vector2 point, Vector2 margin)
         {
-            var half = Vector2.Max(Vector2.zero, viewport.rect.size * 0.5f - Vector2.one * margin);
+            var half = Vector2.Max(Vector2.zero, viewport.rect.size * 0.5f - margin);
             return new Vector2(Mathf.Clamp(point.x, -half.x, half.x), Mathf.Clamp(point.y, -half.y, half.y));
         }
         private void ClampCenter()
@@ -371,14 +452,23 @@ namespace DeliveryRider
             foreach (var point in future) lines.Future.Add(Project(point));
             for (int i = 0; i < pinCount; i++)
             {
-                var pin = pins[i]; pin.anchor = Inset(Project(pin.world)); pin.displayed = pin.anchor;
+                var pin = pins[i];
+                var extent = ComparingCalls ? pin.root.sizeDelta * 0.5f + Vector2.one * 3f : Vector2.one * 23f;
+                pin.anchor = Inset(Project(pin.world), ComparingCalls ? Vector2.one * 3f : extent);
+                pin.displayed = ComparingCalls ? Inset(pin.anchor + new Vector2(33f, pin.kind == Kind.Player ? -16f : 9f), extent) : pin.anchor;
                 for (int attempt = 0; attempt < 18; attempt++)
                 {
                     bool overlaps = false;
-                    for (int j = 0; j < i; j++) if (Vector2.Distance(pin.displayed, pins[j].displayed) < 38f) { overlaps = true; break; }
+                    for (int j = 0; j < i; j++)
+                    {
+                        var delta = pin.displayed - pins[j].displayed;
+                        overlaps = ComparingCalls ? Mathf.Abs(delta.x) < extent.x * 2f && Mathf.Abs(delta.y) < extent.y * 2f
+                            : delta.sqrMagnitude < 38f * 38f;
+                        if (overlaps) break;
+                    }
                     if (!overlaps) break;
                     float angle = attempt * 2.4f;
-                    pin.displayed = Inset(pin.anchor + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (40f + attempt / 6 * 20f));
+                    pin.displayed = Inset(pin.anchor + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (40f + attempt / 6 * 20f), extent);
                 }
                 pin.root.anchoredPosition = pin.displayed;
                 if ((pin.displayed - pin.anchor).sqrMagnitude > 9f) { lines.Leaders.Add(pin.anchor); lines.Leaders.Add(pin.displayed); }
@@ -451,6 +541,7 @@ namespace DeliveryRider
             center -= Vector2.Scale(Divide(now - before, viewport.rect.size), Span); ClampCenter(); Redraw();
         }
         private void OnRectTransformDimensionsChange() { if (viewport != null && lastViewport != viewport.rect.size) Redraw(); }
+        private void OnDisable() { wasVisible = false; }
         private void OnDestroy() { if (zoneMask != null) Destroy(zoneMask); }
 
         private RectTransform Rect(string name, Transform parent)
@@ -470,11 +561,12 @@ namespace DeliveryRider
             text.font = font; text.fontSize = size; text.color = CartoonUiStyle.Ink; text.alignment = align;
             text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Ellipsis; text.raycastTarget = false; return text;
         }
-        private void Control(string name, string caption, Vector2 anchor, Vector2 at, Vector2 size, UnityEngine.Events.UnityAction action)
+        private TMP_Text Control(string name, string caption, Vector2 anchor, Vector2 at, Vector2 size, UnityEngine.Events.UnityAction action)
         {
             var plate = Plate(name, transform, CartoonUiStyle.Paper); Box(plate.rectTransform, anchor, at, size);
             plate.raycastTarget = true; var button = plate.gameObject.AddComponent<Button>(); button.targetGraphic = plate; button.onClick.AddListener(action);
             var label = Text("Label", plate.transform, 12f, TextAlignmentOptions.Center); label.text = caption; Stretch(label.rectTransform);
+            return label;
         }
         private static void Box(RectTransform rect, Vector2 anchor, Vector2 at, Vector2 size)
         { rect.anchorMin = rect.anchorMax = anchor; rect.pivot = Vector2.one * 0.5f; rect.anchoredPosition = at; rect.sizeDelta = size; }

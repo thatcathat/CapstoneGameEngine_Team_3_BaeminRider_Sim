@@ -97,7 +97,7 @@ namespace DeliveryRider
         private void Drop()
         {
             if (!IsAvailable || session == null || session.IsPaused || session.IsSettled || droppedPhonePrefab == null) return;
-            if (Random.value >= phoneDropChance) return;
+            if (Random.value >= (session.Economy != null && session.Progress != null && session.Progress.Owns(UpgradeKind.Wristband) ? session.Economy.WristbandPhoneDropChance : phoneDropChance)) return;
             if (!FindDropPoint(out var floor, out var normal)) return;
             launchPoint = presentation != null ? presentation.PhoneDropOrigin : transform.position + Vector3.up * 0.3f;
             launchRotation = presentation != null ? presentation.PhoneDropRotation : transform.rotation;
