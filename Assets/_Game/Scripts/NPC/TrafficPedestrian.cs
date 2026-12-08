@@ -386,12 +386,13 @@ namespace DeliveryRider
             return true;
         }
 
-        // Cars keep driving with the map open. Fans are pushed upright; other NPCs are thrown.
+        // Cars keep driving with the map open and throw fans as well as other NPCs.
+        // Entering flight also rejects further hits (and their sounds) while the car is still touching this person.
         // A crowd member's body resistance does not apply, as with hazards.
         public bool TryVehicleHit(Vector3 velocity)
         {
             if (!CanReact) return false;
-            Launch(velocity, 0, false);
+            Launch(velocity, 0, false, vehicleHit: true);
             return true;
         }
 
@@ -462,11 +463,11 @@ namespace DeliveryRider
             blocked = false; nextObstacleAt = 0f;
         }
 
-        private void Launch(Vector3 velocity, int depth, bool byPlayer)
+        private void Launch(Vector3 velocity, int depth, bool byPlayer, bool vehicleHit = false)
         {
-            if (crowdMember && crowdFan)
+            if (crowdMember && crowdFan && !vehicleHit)
             {
-                // Fans stay upright even while angry; a hit does not interrupt their chase.
+                // Only vehicles knock fans down. Other hits keep them upright without interrupting a chase.
                 body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up)
                     + Vector3.up * body.linearVelocity.y;
                 body.WakeUp();
