@@ -189101,6 +189101,58 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 871048999}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &871737715
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 871737717}
+  - component: {fileID: 871737716}
+  m_Layer: 0
+  m_Name: VarietyEvents
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &871737716
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 871737715}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 512984da0e2ed4e46a45d588dfddc1c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.VarietyEventPlanner
+  session: {fileID: 421427440}
+  hazards: {fileID: 32693207}
+  ground: {fileID: 1954410165}
+  candidates: {fileID: 11400000, guid: 4c35b47633e9d9440b89bc3649a5dec5, type: 2}
+  pool: {fileID: 11400000, guid: 4ad3be2967681df4f9c2a0800e4f1042, type: 2}
+  randomEachRun: 1
+  seed: 23
+  logDraws: 1
+--- !u!4 &871737717
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 871737715}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &872001730
 GameObject:
   m_ObjectHideFlags: 0
@@ -373250,3 +373302,4 @@ SceneRoots:
   - {fileID: 149208146}
   - {fileID: 403269918}
   - {fileID: 1148354912}
+  - {fileID: 871737717}
