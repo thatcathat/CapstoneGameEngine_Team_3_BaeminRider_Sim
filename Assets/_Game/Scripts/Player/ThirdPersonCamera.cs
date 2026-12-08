@@ -26,7 +26,7 @@ namespace DeliveryRider
         [SerializeField, Min(0.01f)] private float distanceSmoothTime = 0.25f;
         [Header("Impact (zero amplitude disables shake)")]
         // HTML hit shake: 0.45 s, plus a kick on every launch and bounce (analysis 2026-12-07, about 0.4 m at most).
-        [SerializeField, Range(0f, 0.5f)] private float shakeAmplitude = 0.35f;
+        [SerializeField, Range(0f, 0.5f)] private float shakeAmplitude = 0f; // 사용자 12/8: 화면 흔들림 뺌
         [SerializeField, Min(0.01f)] private float shakeDuration = 0.45f;
         [SerializeField, Min(0.1f)] private float fullShakeImpulse = 20f;
         [Header("Collision and recovery")]
