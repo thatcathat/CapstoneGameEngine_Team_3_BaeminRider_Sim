@@ -166,8 +166,6 @@ namespace DeliveryRider.Editor
             {
                 Effect("rain", "소나기", "오늘은 소나기 · 길이 미끄러워요", Rain(umbrellaColors),
                     A(("slip", 2.5f)), T(("umbrella_granny", 3f), ("carwashfoam", 1.5f))),
-                Effect("wind", "강풍", "오늘은 강풍 · 바람 따라 달리면 빨라요", Wind(),
-                    A(("fall", 2f), ("obscure", 1.5f)), T(("newspaper", 3f), ("balloonvendor", 2f), ("balloonarch", 1.5f), ("flyer", 1.5f), ("bubblemachine", 1.5f))),
                 Effect("fog", "안개", "오늘은 짙은 안개 · 앞이 잘 안 보여요", Fog(),
                     A(("charge", 1.5f), ("chase", 1.5f), ("roll", 1.3f)), T()),
                 Effect("blackout", "정전", "오늘은 정전 · 동네가 어둑해요", Blackout(),

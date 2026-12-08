@@ -27,29 +27,6 @@ MonoBehaviour:
       factor: 3
     - key: carwashfoam
       factor: 1.5
-  - id: wind
-    label: "\uAC15\uD48D"
-    banner: "\uC624\uB298\uC740 \uAC15\uD48D \xB7 \uBC14\uB78C \uB530\uB77C \uB2EC\uB9AC\uBA74
-      \uBE68\uB77C\uC694"
-    prefab: {fileID: 3402471494655777370, guid: 61aa6d642a825754c86d8c409e9821c5, type: 3}
-    unlockDay: 1
-    weight: 1
-    archetypeBias:
-    - key: fall
-      factor: 2
-    - key: obscure
-      factor: 1.5
-    typeBias:
-    - key: newspaper
-      factor: 3
-    - key: balloonvendor
-      factor: 2
-    - key: balloonarch
-      factor: 1.5
-    - key: flyer
-      factor: 1.5
-    - key: bubblemachine
-      factor: 1.5
   - id: fog
     label: "\uC548\uAC1C"
     banner: "\uC624\uB298\uC740 \uC9D9\uC740 \uC548\uAC1C \xB7 \uC55E\uC774 \uC798
