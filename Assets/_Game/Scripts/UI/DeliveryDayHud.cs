@@ -50,6 +50,7 @@ namespace DeliveryRider
         private int lastDayPhase = -1;
         private int lastOrderSeconds = -1;
         private bool lastLate;
+        private bool autoShopShown; // 하루 정산마다 상점 창을 한 번 자동으로 띄움(사용자 12/8: 일차 제한 없이 1일차부터)
 
         private void Awake()
         {
@@ -77,7 +78,12 @@ namespace DeliveryRider
                 : $"{day} · 보유 {cash:N0}원 · 빚 {run.Debt:N0}원";
             cashLabel.text += $" · 별점 {run.Stars:N0}점";
             RefreshClocks();
-            if (session.IsSettled) RefreshSettlement();
+            if (session.IsSettled)
+            {
+                RefreshSettlement();
+                if (!autoShopShown) { autoShopShown = true; OpenUpgradeShop(); }
+            }
+            else autoShopShown = false;
         }
 
         private void RefreshClocks()

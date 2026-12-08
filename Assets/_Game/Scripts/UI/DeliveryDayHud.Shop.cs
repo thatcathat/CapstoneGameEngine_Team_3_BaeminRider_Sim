@@ -28,8 +28,7 @@ namespace DeliveryRider
                 var kind = (UpgradeKind)i;
                 bool owned = session.Progress.Owns(kind);
                 upgradeButtons[i].interactable = session.CanBuyUpgrade(kind);
-                string label = owned ? "보유 중" : kind == UpgradeKind.Inline && session.Progress.Day < session.Economy.InlineSaleDay
-                    ? $"{session.Economy.InlineSaleDay}일차부터 판매" : session.Progress.Stars < session.Economy.UpgradeStarPrice
+                string label = owned ? "보유 중" : session.Progress.Stars < session.Economy.UpgradeStarPrice
                     ? $"{session.Economy.UpgradeStarPrice:N0}점 · 별점 부족" : $"{session.Economy.UpgradeStarPrice:N0}점 · 구매";
                 SetLabel(upgradeButtons[i], label);
             }

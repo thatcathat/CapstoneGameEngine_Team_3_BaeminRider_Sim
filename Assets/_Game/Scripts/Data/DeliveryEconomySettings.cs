@@ -45,7 +45,7 @@ namespace DeliveryRider
         [SerializeField, Min(0)] private int startingDebt = 100000;
         [SerializeField, Min(0)] private int livingCost = 5000;
         [SerializeField, Min(0)] private int upgradeStarPrice = 10;
-        [SerializeField, Min(1)] private int inlineSaleDay = 2;
+        [SerializeField, Min(1)] private int inlineSaleDay = 1;
         [SerializeField, Min(1f)] private float inlineSpeedMultiplier = 1.5f;
         [Tooltip("Lower than 1 gives the inline skates some inertia.")]
         [SerializeField, Range(0.1f, 1f)] private float inlineAccelerationMultiplier = 0.6f;
