@@ -13,6 +13,7 @@ namespace DeliveryRider.Editor
     {
         private const string SettingsPath = "Assets/_Game/Settings/MeteorStrikeSettings.asset";
         private const string SiteMaterialPath = "Assets/_Game/Art/Props/MeteorSite.mat";
+        private const string SkyMaterialPath = "Assets/_Game/Art/Props/MeteorSky.mat";
         private const string Myeongji = "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity";
         private const string Expanded = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
 
@@ -58,6 +59,7 @@ namespace DeliveryRider.Editor
 
             var settingsData = new SerializedObject(settings);
             settingsData.FindProperty("siteMaterial").objectReferenceValue = EnsureSiteMaterial();
+            AssignVisibilityAssets(settingsData);
             settingsData.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(settings);
 
@@ -112,11 +114,68 @@ namespace DeliveryRider.Editor
             return material;
         }
 
+        // Can also update the shared assets without opening or saving either game scene.
+        [MenuItem("Delivery Rider/Update Meteor Visibility Assets")]
+        public static void UpdateVisibilityAssets()
+        {
+            if (EditorApplication.isPlaying || EditorApplication.isCompiling) throw new InvalidOperationException("Use edit mode after compilation.");
+            var settings = AssetDatabase.LoadAssetAtPath<MeteorStrikeSettings>(SettingsPath);
+            if (settings == null) throw new InvalidOperationException("Apply Meteor Strikes first.");
+            var data = new SerializedObject(settings);
+            AssignVisibilityAssets(data);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssetIfDirty(settings);
+        }
+
+        private static void AssignVisibilityAssets(SerializedObject data)
+        {
+            var shader = Shader.Find("DeliveryRider/MeteorSky");
+            if (shader == null) throw new InvalidOperationException("MeteorSky shader is missing.");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SkyMaterialPath);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "MeteorSky" };
+                AssetDatabase.CreateAsset(material, SkyMaterialPath);
+            }
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
+                EditorUtility.SetDirty(material);
+                AssetDatabase.SaveAssetIfDirty(material);
+            }
+            data.FindProperty("skyMaterial").objectReferenceValue = material;
+            if (data.FindProperty("warningGuideFont").objectReferenceValue == null)
+                data.FindProperty("warningGuideFont").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset");
+            if (data.FindProperty("warningGuideCard").objectReferenceValue == null)
+                data.FindProperty("warningGuideCard").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Game/Art/UI/RoundedCard.png");
+            EnsureSkyLayer();
+        }
+
+        private static void EnsureSkyLayer()
+        {
+            if (LayerMask.NameToLayer(MeteorWarningVisual.SkyLayerName) >= 0) return;
+            var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tags.FindProperty("layers");
+            for (int i = 8; i < layers.arraySize; i++)
+            {
+                if (!string.IsNullOrEmpty(layers.GetArrayElementAtIndex(i).stringValue)) continue;
+                layers.GetArrayElementAtIndex(i).stringValue = MeteorWarningVisual.SkyLayerName;
+                tags.ApplyModifiedPropertiesWithoutUndo();
+                // ProjectSettings managers need an explicit dirty mark and a project asset save.
+                EditorUtility.SetDirty(tags.targetObject);
+                AssetDatabase.SaveAssets();
+                return;
+            }
+            throw new InvalidOperationException("No empty user layer for MeteorSky.");
+        }
+
         private static T Find<T>(Scene scene) where T : Component
         {
             foreach (var root in scene.GetRootGameObjects())
             {
-                var found = root.GetComponentInChildren<T>(true);
+                // Preserved legacy maps stay in the scene, but must never supply the live road network.
+                if (!root.activeInHierarchy) continue;
+                var found = root.GetComponentInChildren<T>(false);
                 if (found != null) return found;
             }
             return null;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,8 +15,6 @@ namespace DeliveryRider
         [SerializeField] private RoadNetwork roads;
         [SerializeField] private MeteorStrikeSettings settings;
 
-        // A lane whose end is this close to a junction centre is one of its approaches.
-        private const float ArmReach = 14f;
         // Two approaches this close in heading are the same arm.
         private const float ArmMergeAngle = 25f;
         // A map-graph point farther than this from the scene means the graph does not cover this map.
@@ -67,6 +66,8 @@ namespace DeliveryRider
         private Vector2[] siteMapFootprint = Array.Empty<Vector2>();
         private int siteArms;
         private MeteorSite siteObject;
+        private MeteorSite preparedSite;
+        private Coroutine sitePreparation;
         private MeteorWarningVisual warningVisual;
         private MeteorImpactVisual impactVisual;
         private MeteorAftermathVisual aftermathVisual;
@@ -93,8 +94,8 @@ namespace DeliveryRider
         }
         public int ClosedTrafficPaths => traffic != null ? traffic.ClosedPathCount : 0;
         public float WarningSeconds => settings != null ? settings.WarningSeconds : 0f;
-        public float WarningRemainingSeconds => warningActive && session != null
-            ? Mathf.Max(0f, (float)(impactAt - session.DayElapsedSeconds)) : 0f;
+        public float WarningRemainingSeconds => warningActive
+            ? Mathf.Max(0f, (float)(impactAt - Time.timeAsDouble)) : 0f;
         // The phone card repeats this each second while the warning runs.
         public string WarningText => warningActive
             ? BuildWarningText(Mathf.CeilToInt(WarningRemainingSeconds)) : "";
@@ -113,7 +114,7 @@ namespace DeliveryRider
                 if (!enabled) return "꺼짐 (세션·교통·도로·설정 연결 확인)";
                 if (session == null || session.Progress == null) return "진행 정보 없음";
                 int today = session.Progress.Day;
-                if (warningActive) return $"{today}일차 · 경고 {Math.Max(0d, impactAt - session.DayElapsedSeconds):0.0}초 · {DescribeSite()}";
+                if (warningActive) return $"{today}일차 · 경고 {WarningRemainingSeconds:0.0}초 · {DescribeSite()}";
                 if (today < settings.UnlockDay) return $"{today}일차 · {settings.UnlockDay}일차부터 등장";
                 if (!session.HasDayStarted) return $"{today}일차 · 하루 시작 전";
                 if (!rolled) return $"{today}일차 · 오늘 낙하 판정 전";
@@ -157,8 +158,8 @@ namespace DeliveryRider
             if (warningActive)
             {
                 if (session.IsDayClosed || session.IsSettled) { CancelWarning(); return; }
-                if (session.DayElapsedSeconds >= impactAt) { Impact(); return; }
-                if (session.DayElapsedSeconds >= nextWarningSoundAt) PlayWarningSound();
+                if (Time.timeAsDouble >= impactAt) { Impact(); return; }
+                if (Time.timeAsDouble >= nextWarningSoundAt) PlayWarningSound();
                 return;
             }
             if (!rolled)
@@ -231,12 +232,18 @@ namespace DeliveryRider
             siteCentre = site.centre;
             siteFootprint = site.footprint;
             siteMapFootprint = MeteorSite.BlockedOutline(site.footprint, settings.FootprintMargin);
-            impactAt = when;
+            // Only one site is retained. Repeated developer strikes must snapshot the restored ground, not an older
+            // site's temporary clones, and must also stop any preparation still finishing after that strike.
+            ClearSite();
+            // Natural strikes use the day schedule, but a developer warning can start before departure.
+            // Share one scaled-time deadline with the visual, HUD and sound; pauses stop them together.
+            impactAt = Time.timeAsDouble + Math.Max(0d, when - session.DayElapsedSeconds);
             warningActive = true;
             CreateWarningVisual();
+            sitePreparation = StartCoroutine(PrepareSite());
             PlayWarningSound();
-            Announced?.Invoke(BuildWarningText(Mathf.CeilToInt(settings.WarningSeconds)));
-            Debug.Log($"Meteor warning: {DescribeSite()} · impact in {Math.Max(0d, impactAt - session.DayElapsedSeconds):0.0}s.", this);
+            Announced?.Invoke(BuildWarningText(Mathf.CeilToInt(WarningRemainingSeconds)));
+            Debug.Log($"Meteor warning: {DescribeSite()} · impact in {WarningRemainingSeconds:0.0}s.", this);
         }
 
         // C: a low 3D pulse from the junction, reusing the explosion clip at a low pitch, once every interval.
@@ -244,7 +251,7 @@ namespace DeliveryRider
         {
             var audio = AudioManager.Instance;
             if (audio != null) audio.PlaySFX3D(settings.WarningSoundId, siteCentre);
-            nextWarningSoundAt = session.DayElapsedSeconds + settings.WarningSoundIntervalSeconds;
+            nextWarningSoundAt = Time.timeAsDouble + settings.WarningSoundIntervalSeconds;
         }
 
         private void Impact()
@@ -311,6 +318,7 @@ namespace DeliveryRider
         {
             warningActive = false;
             ClearWarningVisual();
+            ClearSite();
             impactAt = 0d;
             siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
             lastFailure = "하루가 끝나 경고를 취소했습니다.";
@@ -343,28 +351,50 @@ namespace DeliveryRider
             ClearWarningVisual();
             var go = new GameObject("MeteorWarning");
             warningVisual = go.AddComponent<MeteorWarningVisual>();
-            warningVisual.Begin(siteCentre, siteMapFootprint, settings.WarningSeconds, settings);
+            warningVisual.Begin(siteCentre, siteMapFootprint, impactAt, settings, session);
         }
 
         private void ClearWarningVisual()
         {
             if (warningVisual == null) return;
+            warningVisual.gameObject.SetActive(false);
             Destroy(warningVisual.gameObject);
             warningVisual = null;
         }
 
+        private IEnumerator PrepareSite()
+        {
+            var go = new GameObject("MeteorSite");
+            preparedSite = go.AddComponent<MeteorSite>();
+            go.SetActive(false);
+            yield return preparedSite.Prepare(siteCentre, siteFootprint, settings, session);
+            sitePreparation = null;
+        }
+
         private void SpawnSite()
         {
-            ClearSite();
-            var go = new GameObject("MeteorSite");
-            siteObject = go.AddComponent<MeteorSite>();
-            siteObject.Spawn(siteCentre, siteFootprint, settings, session);
+            // Do not block the impact frame if a short warning ends before preparation finishes.
+            // The impact still happens now; the hidden site reveals itself as soon as it is ready.
+            siteObject = preparedSite;
+            preparedSite = null;
+            if (siteObject != null) siteObject.Show(Time.timeAsDouble);
         }
 
         private void ClearSite()
         {
-            if (siteObject == null) return;
-            Destroy(siteObject.gameObject);
+            if (sitePreparation != null) StopCoroutine(sitePreparation);
+            sitePreparation = null;
+            if (preparedSite != null)
+            {
+                preparedSite.Release();
+                Destroy(preparedSite.gameObject);
+            }
+            preparedSite = null;
+            if (siteObject != null)
+            {
+                siteObject.Release();
+                Destroy(siteObject.gameObject);
+            }
             siteObject = null;
         }
 
@@ -383,13 +413,14 @@ namespace DeliveryRider
             for (int junction = 0; junction < traffic.JunctionCount; junction++)
             {
                 var centre = traffic.JunctionCenter(junction);
-                int arms = CountArms(centre);
+                int arms = CountArms(junction);
                 if (arms < 3) continue;
                 if (!open.PointOpen(centre)) continue;
                 if (!ClearOfOrder(centre)) continue;
-                var footprint = BuildFootprint(centre);
+                var footprint = BuildFootprint(junction);
                 if (footprint == null) continue;
-                if (!KeepsPlacesReachable(centre, footprint)) continue;
+                var blockedFootprint = MeteorSite.BlockedOutline(footprint, settings.FootprintMargin);
+                if (!KeepsPlacesReachable(centre, blockedFootprint)) continue;
                 candidates.Add(new Candidate { arms = arms, centre = centre, footprint = footprint });
             }
             if (candidates.Count == 0)
@@ -418,23 +449,28 @@ namespace DeliveryRider
             return true;
         }
 
-        // Approaches are the lanes that end at this junction and point into it; their headings, merged by angle, are
-        // the arms. A bend has two, a T three and a crossing four.
-        private int CountArms(Vector3 centre)
+        // The baked connector links identify approaches; nearby junctions must not contribute their arms.
+        private bool Approaches(TrafficPath path, int junction)
+        {
+            if (path.IsConnector || path.points == null || path.points.Length < 2) return false;
+            foreach (int next in path.next)
+                if (next >= 0 && next < traffic.PathCount && traffic.Path(next).junction == junction) return true;
+            return false;
+        }
+
+        // Headings of the actual approaches, merged by angle: a dead end has one arm, a T three and a crossing four.
+        private int CountArms(int junction)
         {
             var headings = new List<Vector2>(6);
             float cos = Mathf.Cos(ArmMergeAngle * Mathf.Deg2Rad);
             for (int i = 0; i < traffic.PathCount; i++)
             {
                 var path = traffic.Path(i);
-                if (path.IsConnector || path.points == null || path.points.Length < 2) continue;
+                if (!Approaches(path, junction)) continue;
                 var end = path.points[path.points.Length - 1];
-                var toCentre = Flat(centre) - Flat(end);
-                if (toCentre.sqrMagnitude > ArmReach * ArmReach || toCentre.sqrMagnitude < 0.01f) continue;
                 var forward = Flat(end) - Flat(path.points[path.points.Length - 2]);
                 if (forward.sqrMagnitude < 0.01f) continue;
                 forward.Normalize();
-                if (Vector2.Dot(forward, toCentre.normalized) < 0.3f) continue;
                 bool seen = false;
                 foreach (var other in headings)
                     if (Vector2.Dot(other, forward) >= cos) { seen = true; break; }
@@ -445,20 +481,18 @@ namespace DeliveryRider
 
         // The whole junction: the stop line of every approach stretched to the outer sidewalk edge, and the outer
         // corner where two neighbouring approaches meet. Areas are in world xz.
-        private Vector2[] BuildFootprint(Vector3 centre)
+        private Vector2[] BuildFootprint(int junction)
         {
+            var centre = traffic.JunctionCenter(junction);
             var arms = new List<Arm>(6);
             for (int i = 0; i < traffic.PathCount; i++)
             {
                 var path = traffic.Path(i);
-                if (path.IsConnector || path.points == null || path.points.Length < 2) continue;
+                if (!Approaches(path, junction)) continue;
                 var end = path.points[path.points.Length - 1];
-                var toCentre = Flat(centre) - Flat(end);
-                if (toCentre.sqrMagnitude > ArmReach * ArmReach || toCentre.sqrMagnitude < 0.01f) continue;
                 var forward = Flat(end) - Flat(path.points[path.points.Length - 2]);
                 if (forward.sqrMagnitude < 0.01f) continue;
                 forward.Normalize();
-                if (Vector2.Dot(forward, toCentre.normalized) < 0.3f) continue;
                 var road = NearestRoad(end);
                 if (road == null) continue;
                 var side = new Vector2(-forward.y, forward.x);
@@ -467,7 +501,9 @@ namespace DeliveryRider
                 var a = Flat(end) + side * half;
                 var b = Flat(end) - side * half;
                 var line = road.DistanceToCentre(Flat3(a)) <= road.DistanceToCentre(Flat3(b)) ? a : b;
-                arms.Add(new Arm { centre = line, forward = forward, side = side, halfWidth = road.HalfWidth, sidewalk = road.SidewalkWidth });
+                // Expanded-map route metadata has no sidewalk geometry, although the physical map has walkable edges.
+                float sidewalk = Mathf.Max(road.SidewalkWidth, settings.MinimumSidewalkWidth);
+                arms.Add(new Arm { centre = line, forward = forward, side = side, halfWidth = road.HalfWidth, sidewalk = sidewalk });
             }
             if (arms.Count < 3) return null;
 
@@ -550,24 +586,28 @@ namespace DeliveryRider
             return best;
         }
 
-        // Every shop and delivery door that is open today must still be reachable once this footprint's road edges are
-        // removed. The map road graph is the one the phone map draws with, so the check and the drawn detour agree.
+        // This is the already-expanded outline used by the fence, wall, warning and map. Never add the margin twice.
+        // Every open shop/door must stay outside it, even when this scene has no usable route graph.
         private bool KeepsPlacesReachable(Vector3 centre, Vector2[] footprint)
         {
             var map = LoadGraph();
-            if (map == null) return true;
-            if (!GraphCovers(map, centre) || !GraphMatchesRoads(map)) { WarnGraphOnce(); return true; }
+            if (map == null) return AllPlacesReachable(null, null, null, footprint);
+            if (!GraphCovers(map, centre) || !GraphMatchesRoads(map))
+            {
+                WarnGraphOnce();
+                return AllPlacesReachable(null, null, null, footprint);
+            }
 
             var blocked = new bool[map.edges.Length];
             for (int i = 0; i < blocked.Length; i++)
             {
                 var edge = map.edges[i];
-                blocked[i] = SegmentNearPolygon(map.nodes[edge.a], map.nodes[edge.b], footprint, settings.FootprintMargin)
+                blocked[i] = SegmentNearPolygon(map.nodes[edge.a], map.nodes[edge.b], footprint, 0f)
                     || CrossesClosedZone(map.nodes[edge.a], map.nodes[edge.b]);
             }
 
             var player = session.Player != null ? session.Player.position : centre;
-            if (!NearestFreeNode(map, Flat(player), footprint, settings.FootprintMargin, out int start)) return false;
+            if (!NearestFreeNode(map, Flat(player), footprint, 0f, out int start)) return false;
             var seen = new bool[map.nodes.Length];
             var queue = new Queue<int>();
             seen[start] = true;
@@ -613,7 +653,8 @@ namespace DeliveryRider
         private bool ReachesPoint(GraphData map, bool[] blocked, bool[] seen, Vector3 point, Vector2[] footprint)
         {
             var flat = Flat(point);
-            if (PointInPolygon(flat, footprint, settings.FootprintMargin)) return false;
+            if (PointInPolygon(flat, footprint, 0f)) return false;
+            if (map == null) return true;
             int bestEdge = -1;
             float best = float.PositiveInfinity;
             for (int i = 0; i < map.edges.Length; i++)
@@ -626,7 +667,12 @@ namespace DeliveryRider
             if (bestEdge < 0) return false;
             if (best > GraphReach) { WarnGraphOnce(); return true; }
             var chosen = map.edges[bestEdge];
-            return seen[chosen.a] || seen[chosen.b];
+            var a = map.nodes[chosen.a];
+            var delta = map.nodes[chosen.b] - a;
+            float along = Mathf.Clamp01(Vector2.Dot(flat - a, delta) / Mathf.Max(0.0001f, delta.sqrMagnitude));
+            var approach = a + delta * along;
+            // The map checks this door-to-road connector too; widening the fence must not cut it off unnoticed.
+            return !SegmentNearPolygon(flat, approach, footprint, 0f) && (seen[chosen.a] || seen[chosen.b]);
         }
 
         private GraphData LoadGraph()

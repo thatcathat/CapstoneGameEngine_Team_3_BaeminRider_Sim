@@ -57,7 +57,7 @@ namespace DeliveryRider
             main.duration = Mathf.Max(1f, settings.ImpactSmokeSeconds * 0.55f);
             main.loop = false;
             main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.maxParticles = Mathf.Max(20, settings.ImpactSmokeParticles * 2);
             main.startLifetime = new ParticleSystem.MinMaxCurve(
                 Mathf.Max(2f, settings.ImpactSmokeSeconds * 0.3f),
@@ -95,7 +95,7 @@ namespace DeliveryRider
             main.duration = 0.1f;
             main.loop = false;
             main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.maxParticles = Mathf.Max(1, settings.ImpactEmberParticles);
             main.startLifetime = new ParticleSystem.MinMaxCurve(settings.ImpactEmberSeconds * 0.6f, settings.ImpactEmberSeconds);
             main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 9f);
@@ -135,6 +135,8 @@ namespace DeliveryRider
             renderer.alignment = ParticleSystemRenderSpace.View;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            // Move the whole local-space effect with the curved world, including puffs already emitted.
+            go.AddComponent<CurvedWorldFollower>();
             return system;
         }
 

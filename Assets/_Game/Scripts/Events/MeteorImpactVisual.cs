@@ -1,24 +1,17 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace DeliveryRider
 {
-    // B of design doc 8.9: the impact flash, ground shockwave ring and dust at the struck junction. Everything is
-    // made at runtime, like the warning visual, and the object removes itself once the dust has cleared.
+    // Design doc 8.9: flash, shockwave, ejecta, then the dust cover. Cosmetic timing never delays the actual hit/site.
+    [DefaultExecutionOrder(1100)]
     public sealed class MeteorImpactVisual : MonoBehaviour
     {
-        // Included in every build through Graphics Settings. The URP particle shader is only a fallback because a
-        // Shader.Find outside Assets is not guaranteed to survive shader stripping in a player build.
-        private const string DustShader = "Sprites/Default";
-        private const string FallbackDustShader = "Universal Render Pipeline/Particles/Unlit";
-        private const string CurvedLitShader = "DeliveryRider/Curved Lit";
         private const int ShockwaveSegments = 64;
-        private const int DustTextureSize = 32;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
-        private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
-        private static readonly int MainTexture = Shader.PropertyToID("_MainTex");
+        private static readonly Color FlashWhite = new Color(1f, 0.88f, 0.64f, 1f);
         private static readonly Color FlashOrange = new Color(1f, 0.55f, 0.18f, 1f);
         private static readonly Color WaveOrange = new Color(1f, 0.5f, 0.12f, 1f);
         private static readonly Color DustBrown = new Color(0.45f, 0.39f, 0.33f, 0.75f);
@@ -27,62 +20,103 @@ namespace DeliveryRider
         private Light flash;
         private LineRenderer shockwave;
         private ParticleSystem dust;
+        private ParticleSystem ejecta;
+        private ParticleSystem debris;
         private Material waveMaterial;
         private Material dustMaterial;
-        private Texture2D dustTexture;
+        private Material flashMaterial;
+        private Material debrisMaterial;
+        private Mesh debrisMesh;
+        private System.Random random;
         private Vector3 centre;
         private float groundY;
-        private float flashLeft;
-        private float waveElapsed;
-        private float waveSeconds;
+        private float elapsed;
+        private float dustDelay;
         private float dustSeconds;
         private Vector2 dustSize;
+        private Vector2 dustOffset;
+        private bool dustStarted, ejectaStarted;
         private bool active;
-
-        // Curved world bend support
-        private CurvedWorld curvedWorld;
-        private void Awake()
-        {
-            curvedWorld = FindAnyObjectByType<CurvedWorld>();
-        }
+        private readonly List<Renderer> renderers = new List<Renderer>(5);
 
         public void Begin(Vector3 siteCentre, Vector2[] footprint, MeteorStrikeSettings impactSettings)
         {
             settings = impactSettings;
             centre = siteCentre;
-            if (curvedWorld != null) centre = CurvedWorld.Bend(centre);
             groundY = GroundY(new Vector2(centre.x, centre.z), centre.y);
-            dustSize = DustSize(footprint);
+            int seed = Mathf.RoundToInt(centre.x * 100f) ^ (Mathf.RoundToInt(centre.z * 100f) * 397);
+            random = new System.Random(seed);
+            dustSize = DustSize(footprint, out dustOffset);
+            // Dust must already be present when the site walls turn on, even with a very short reveal setting.
+            dustDelay = Mathf.Min(settings.ImpactDustDelay, Mathf.Max(settings.RevealSeconds, 0.1f) * 0.25f);
+            waveMaterial = MakeImpactMaterial(false, false, true);
+            waveMaterial.SetFloat("_TrailFeather", 1f);
+            dustMaterial = MakeImpactMaterial(true);
+            flashMaterial = MakeImpactMaterial(true, false, true);
+            debrisMaterial = MakeImpactMaterial(false, true);
+            debrisMaterial.SetColor(BaseColor, new Color(0.28f, 0.24f, 0.19f));
             BuildFlash();
             BuildShockwave();
             BuildDust();
+            BuildEjecta();
+            BuildDebris();
             active = true;
-            float life = Mathf.Max(settings.ImpactShockwaveSeconds, settings.ImpactFlashSeconds);
-            life = Mathf.Max(life, dustSeconds) + 0.25f;
+            float life = Mathf.Max(dustDelay * 0.25f + settings.ImpactShockwaveSeconds, settings.ImpactFlashSeconds);
+            life = Mathf.Max(life, dustDelay + dustSeconds);
+            life = Mathf.Max(life, dustDelay * 0.5f + Mathf.Max(1.1f, settings.ImpactFlyingDebrisSeconds)) + 0.25f;
             Destroy(gameObject, life);
         }
 
         private void Update()
         {
             if (!active) return;
-            float dt = Time.deltaTime;
+            elapsed += Time.deltaTime;
             if (flash != null)
             {
-                flashLeft = Mathf.Max(0f, flashLeft - dt);
-                float t = flashLeft / Mathf.Max(0.01f, settings.ImpactFlashSeconds);
+                float t = 1f - Mathf.Clamp01(elapsed / settings.ImpactFlashSeconds);
+                flash.color = Color.Lerp(FlashOrange, FlashWhite, t);
                 flash.intensity = settings.ImpactLightIntensity * t * t;
-                if (flashLeft <= 0f) flash.enabled = false;
+                if (t <= 0f) flash.enabled = false;
             }
             if (shockwave != null)
             {
-                waveElapsed += dt;
-                float t = Mathf.Clamp01(waveElapsed / Mathf.Max(0.01f, waveSeconds));
+                float waveElapsed = elapsed - dustDelay * 0.25f;
+                float t = Mathf.Clamp01(waveElapsed / settings.ImpactShockwaveSeconds);
                 float eased = 1f - (1f - t) * (1f - t);
                 SetShockwaveRadius(Mathf.Lerp(1f, settings.ImpactShockwaveRadius, eased));
-                float width = Mathf.Lerp(settings.ImpactShockwaveWidth, 0.02f, t);
+                float width = settings.ImpactShockwaveWidth * Mathf.Lerp(1f, 0.2f, t);
                 shockwave.startWidth = width;
                 shockwave.endWidth = width;
-                if (t >= 1f) shockwave.enabled = false;
+                var color = Color.Lerp(FlashWhite, WaveOrange, t);
+                color.a = (1f - t) * (1f - t);
+                shockwave.startColor = shockwave.endColor = color;
+                shockwave.enabled = waveElapsed >= 0f && t < 1f;
+            }
+            if (!ejectaStarted && elapsed >= dustDelay * 0.5f)
+            {
+                EmitEjecta();
+                ejectaStarted = true;
+            }
+            if (!dustStarted && elapsed >= dustDelay)
+            {
+                EmitDust();
+                dustStarted = true;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            // Every mesh/particle stays in raw world space; the shared shader bends it once, including its bounds.
+            foreach (var renderer in renderers)
+            {
+                renderer.ResetBounds();
+                var bounds = renderer.bounds;
+                var min = bounds.min; var max = bounds.max;
+                bounds.Encapsulate(CurvedWorld.Bend(new Vector3(min.x, min.y, min.z)));
+                bounds.Encapsulate(CurvedWorld.Bend(new Vector3(min.x, min.y, max.z)));
+                bounds.Encapsulate(CurvedWorld.Bend(new Vector3(max.x, min.y, min.z)));
+                bounds.Encapsulate(CurvedWorld.Bend(new Vector3(max.x, min.y, max.z)));
+                renderer.bounds = bounds;
             }
         }
 
@@ -90,17 +124,32 @@ namespace DeliveryRider
         {
             var go = new GameObject("MeteorFlash");
             go.transform.SetParent(transform, false);
-            Vector3 bentCentre = centre;
-            if (curvedWorld != null) bentCentre = CurvedWorld.Bend(bentCentre);
-            go.transform.position = new Vector3(bentCentre.x, groundY + 2.2f, bentCentre.z);
+            go.transform.position = new Vector3(centre.x, groundY + 2.2f, centre.z);
+            go.AddComponent<CurvedWorldFollower>();
             flash = go.AddComponent<Light>();
             flash.type = LightType.Point;
-            flash.color = FlashOrange;
+            flash.color = FlashWhite;
             flash.intensity = settings.ImpactLightIntensity;
             flash.range = settings.ImpactLightRange;
             flash.shadows = LightShadows.None;
             flash.renderMode = LightRenderMode.Auto;
-            flashLeft = settings.ImpactFlashSeconds;
+            // A visible hot core accompanies the light; a point light alone is easy to miss in daylight.
+            var bloom = MakeParticles("MeteorImpactBloom", flashMaterial, 1, 2.2f);
+            var main = bloom.main;
+            main.startLifetime = settings.ImpactFlashSeconds;
+            main.startSize = settings.ImpactFlashSize;
+            var size = bloom.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.35f, 1f), new Keyframe(1f, 1.15f)));
+            var color = bloom.colorOverLifetime;
+            color.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(
+                new[] { new GradientColorKey(new Color(3f, 2.5f, 1.3f), 0f), new GradientColorKey(FlashOrange, 0.55f), new GradientColorKey(WaveOrange, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.55f, 0.35f), new GradientAlphaKey(0f, 1f) });
+            color.color = fade;
+            bloom.Play();
+            bloom.Emit(1);
         }
 
         private void BuildShockwave()
@@ -108,7 +157,6 @@ namespace DeliveryRider
             var go = new GameObject("MeteorShockwave");
             go.transform.SetParent(transform, false);
             shockwave = go.AddComponent<LineRenderer>();
-            waveMaterial = MakeWaveMaterial();
             shockwave.sharedMaterial = waveMaterial;
             shockwave.useWorldSpace = true;
             shockwave.loop = true;
@@ -122,7 +170,8 @@ namespace DeliveryRider
             shockwave.shadowCastingMode = ShadowCastingMode.Off;
             shockwave.receiveShadows = false;
             shockwave.startWidth = shockwave.endWidth = settings.ImpactShockwaveWidth;
-            waveSeconds = settings.ImpactShockwaveSeconds;
+            shockwave.enabled = false;
+            Register(shockwave);
             SetShockwaveRadius(1f);
         }
 
@@ -130,49 +179,27 @@ namespace DeliveryRider
         {
             if (shockwave == null) return;
             float y = groundY + 0.12f;
-            Vector3 bentCentre = centre;
-            if (curvedWorld != null) bentCentre = CurvedWorld.Bend(centre);
             for (int i = 0; i < ShockwaveSegments; i++)
             {
                 float angle = i * Mathf.PI * 2f / ShockwaveSegments;
-                shockwave.SetPosition(i, new Vector3(bentCentre.x + Mathf.Cos(angle) * radius, y, bentCentre.z + Mathf.Sin(angle) * radius));
+                shockwave.SetPosition(i, new Vector3(centre.x + Mathf.Cos(angle) * radius, y, centre.z + Mathf.Sin(angle) * radius));
             }
         }
 
         private void BuildDust()
         {
-            var go = new GameObject("MeteorDust");
-            go.transform.SetParent(transform, false);
-            Vector3 bentCentre = centre;
-            if (curvedWorld != null) bentCentre = CurvedWorld.Bend(centre);
-            go.transform.position = new Vector3(bentCentre.x, groundY + 0.5f, bentCentre.z);
-            dust = go.AddComponent<ParticleSystem>();
-            dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            dust = MakeParticles("MeteorDust", dustMaterial, settings.ImpactDustParticles, 0.5f);
+            dust.transform.position += new Vector3(dustOffset.x, 0f, dustOffset.y);
             var main = dust.main;
             // The walls switch on at RevealSeconds. Keep the dust dense through that moment, then let it clear over
             // ImpactDustClearSeconds, so the switch is hidden instead of being revealed by a fading cloud.
             float reveal = Mathf.Max(settings.RevealSeconds, 0.1f);
-            dustSeconds = reveal + settings.ImpactDustClearSeconds;
-            float hold = Mathf.Clamp(reveal / dustSeconds, 0.05f, 0.99f);
-            main.duration = 1f;
-            main.loop = false;
-            main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = Mathf.Max(100, settings.ImpactDustParticles * 2);
+            dustSeconds = reveal + settings.ImpactDustClearSeconds - dustDelay;
+            float hold = Mathf.Clamp((reveal - dustDelay) / dustSeconds, 0.05f, 0.99f);
             main.startLifetime = dustSeconds;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(3.5f, 6.5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.8f);
-            main.startColor = DustBrown;
+            main.startSize = new ParticleSystem.MinMaxCurve(2f, 3.6f);
             main.gravityModifier = -0.03f;
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            var emission = dust.emission;
-            emission.enabled = false;
-            // A flat box covers the whole tested blocked footprint, not just the crater, so the barricade line sits
-            // inside the dust while the collision walls come on.
-            var shape = dust.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(dustSize.x, 1.4f, dustSize.y);
             var limit = dust.limitVelocityOverLifetime;
             limit.enabled = true;
             limit.dampen = 0.45f;
@@ -183,19 +210,148 @@ namespace DeliveryRider
             var fade = new Gradient();
             fade.SetKeys(
                 new[] { new GradientColorKey(DustBrown, 0f), new GradientColorKey(DustBrown, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.08f), new GradientAlphaKey(0.85f, hold), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, Mathf.Min(0.08f, hold * 0.5f)), new GradientAlphaKey(0.85f, hold), new GradientAlphaKey(0f, 1f) });
             var color = dust.colorOverLifetime;
             color.enabled = true;
             color.color = fade;
-            dustMaterial = MakeDustMaterial();
-            var renderer = dust.GetComponent<ParticleSystemRenderer>();
-            if (dustMaterial != null) renderer.sharedMaterial = dustMaterial;
+        }
+
+        private void EmitDust()
+        {
+            dust.Play();
+            for (int i = 0; i < settings.ImpactDustParticles; i++)
+            {
+                var position = new Vector3(Range(-0.5f, 0.5f) * dustSize.x, Range(0f, 0.7f), Range(-0.5f, 0.5f) * dustSize.y);
+                var outward = new Vector3(position.x + dustOffset.x, 0f, position.z + dustOffset.y).normalized;
+                var particle = new ParticleSystem.EmitParams
+                {
+                    position = position,
+                    velocity = outward * Range(0.8f, 2f) + Vector3.up * Range(0.35f, 0.9f),
+                };
+                dust.Emit(particle, 1);
+            }
+        }
+
+        private void BuildEjecta()
+        {
+            ejecta = MakeParticles("MeteorRisingDust", dustMaterial, settings.ImpactEjectaParticles, 0.5f);
+            var main = ejecta.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.1f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
+            main.gravityModifier = 0.4f;
+            var size = ejecta.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.45f, 1.1f), new Keyframe(1f, 1.8f)));
+            var color = ejecta.colorOverLifetime;
+            color.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(
+                new[] { new GradientColorKey(new Color(0.65f, 0.42f, 0.22f), 0f), new GradientColorKey(DustBrown, 0.35f), new GradientColorKey(new Color(0.55f, 0.5f, 0.44f), 1f) },
+                new[] { new GradientAlphaKey(0.6f, 0f), new GradientAlphaKey(0.8f, 0.2f), new GradientAlphaKey(0.45f, 0.65f), new GradientAlphaKey(0f, 1f) });
+            color.color = fade;
+        }
+
+        private void BuildDebris()
+        {
+            debris = MakeParticles("MeteorFlyingDebris", debrisMaterial, settings.ImpactFlyingDebrisCount, 0.7f);
+            var main = debris.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(settings.ImpactFlyingDebrisSeconds * 0.65f, settings.ImpactFlyingDebrisSeconds);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.65f);
+            main.gravityModifier = 1.3f;
+            main.startRotation3D = true;
+            main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            var rotation = debris.rotationOverLifetime;
+            rotation.enabled = true;
+            rotation.separateAxes = true;
+            rotation.x = rotation.y = rotation.z = new ParticleSystem.MinMaxCurve(-4f, 4f);
+            var size = debris.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.75f, 1f), new Keyframe(1f, 0f)));
+            // Only visual particles bounce. No collision messages or force are sent to gameplay objects.
+            var collision = debris.collision;
+            collision.enabled = true;
+            collision.type = ParticleSystemCollisionType.World;
+            collision.mode = ParticleSystemCollisionMode.Collision3D;
+            collision.collidesWith = settings.GroundMask;
+            collision.enableDynamicColliders = false;
+            collision.quality = ParticleSystemCollisionQuality.Low;
+            collision.bounce = 0.18f;
+            collision.dampen = 0.65f;
+            collision.lifetimeLoss = 0.35f;
+            collision.colliderForce = 0f;
+            collision.sendCollisionMessages = false;
+            debrisMesh = MeteorRockMesh.BuildFragment();
+            var renderer = debris.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.alignment = ParticleSystemRenderSpace.Local;
+            renderer.mesh = debrisMesh;
+        }
+
+        private void EmitEjecta()
+        {
+            ejecta.Play();
+            for (int i = 0; i < settings.ImpactEjectaParticles; i++)
+            {
+                var direction = RadialDirection();
+                ejecta.Emit(new ParticleSystem.EmitParams
+                {
+                    position = direction * Range(0f, settings.CraterRadius * 0.3f),
+                    velocity = direction * Range(1.5f, 3.5f) + Vector3.up * (settings.ImpactEjectaLift * Range(0.7f, 1f)),
+                }, 1);
+            }
+            debris.Play();
+            for (int i = 0; i < settings.ImpactFlyingDebrisCount; i++)
+            {
+                var direction = RadialDirection();
+                debris.Emit(new ParticleSystem.EmitParams
+                {
+                    position = direction * Range(0f, settings.CraterRadius * 0.35f),
+                    velocity = (direction * Range(0.45f, 1f) + Vector3.up * Range(0.55f, 1f)) * settings.ImpactFlyingDebrisSpeed,
+                }, 1);
+            }
+        }
+
+        private ParticleSystem MakeParticles(string name, Material material, int capacity, float height)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(centre.x, groundY + height, centre.z);
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main;
+            main.duration = 0.1f;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            main.maxParticles = Mathf.Max(1, capacity);
+            main.startSpeed = 0f;
+            main.startColor = Color.white;
+            var emission = system.emission;
+            emission.enabled = false;
+            var shape = system.shape;
+            shape.enabled = false;
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.alignment = ParticleSystemRenderSpace.View;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            dust.Play();
-            dust.Emit(settings.ImpactDustParticles);
+            Register(renderer);
+            return system;
+        }
+
+        private void Register(Renderer renderer)
+        {
+            renderer.allowOcclusionWhenDynamic = false;
+            renderers.Add(renderer);
+        }
+
+        private float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
+
+        private Vector3 RadialDirection()
+        {
+            float angle = Range(0f, Mathf.PI * 2f);
+            return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
         }
 
         private float GroundY(Vector2 point, float fallback)
@@ -214,8 +370,9 @@ namespace DeliveryRider
             return y;
         }
 
-        private static Vector2 DustSize(Vector2[] footprint)
+        private Vector2 DustSize(Vector2[] footprint, out Vector2 offset)
         {
+            offset = Vector2.zero;
             if (footprint == null || footprint.Length < 3) return new Vector2(8f, 8f);
             var min = footprint[0];
             var max = footprint[0];
@@ -224,81 +381,37 @@ namespace DeliveryRider
                 min = Vector2.Min(min, footprint[i]);
                 max = Vector2.Max(max, footprint[i]);
             }
+            offset = (min + max) * 0.5f - new Vector2(centre.x, centre.z);
             return new Vector2(Mathf.Max(4f, max.x - min.x + 2f), Mathf.Max(4f, max.y - min.y + 2f));
         }
 
-        private Material MakeWaveMaterial()
+        private Material MakeImpactMaterial(bool round, bool opaque = false, bool additive = false)
         {
-            Material material;
-            var baseMaterial = settings != null ? settings.SiteMaterial : null;
-            if (baseMaterial != null && baseMaterial.shader != null)
-            {
-                material = new Material(baseMaterial);
-            }
-            else
-            {
-                var shader = Shader.Find(CurvedLitShader);
-                if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null) shader = Shader.Find("Standard");
-                if (shader == null) return null;
-                material = new Material(shader);
-            }
-            material.hideFlags = HideFlags.DontSave;
-            if (material.HasProperty(BaseColor)) material.SetColor(BaseColor, WaveOrange);
-            else if (material.HasProperty(ColorId)) material.SetColor(ColorId, WaveOrange);
-            if (material.HasProperty(EmissionColor))
-            {
-                material.EnableKeyword("_EMISSION");
-                material.SetColor(EmissionColor, WaveOrange * 0.8f);
-            }
+            // The settings asset references MeteorSky, so the curved/transparent shader is retained in builds.
+            var material = new Material(settings.SkyMaterial) { hideFlags = HideFlags.DontSave };
+            material.SetColor(BaseColor, Color.white);
+            material.SetColor(EmissionColor, Color.black);
+            material.SetColor("_LeadingHeatColor", Color.black);
+            material.SetFloat("_CurveShare", 1f);
+            material.SetFloat("_VertexHeat", 0f);
+            material.SetFloat("_Lit", opaque ? 1f : 0f);
+            material.SetFloat("_TrailFeather", 0f);
+            material.SetFloat("_RoundParticle", round ? 1f : 0f);
+            material.SetFloat("_SrcBlend", (float)(opaque ? BlendMode.One : BlendMode.SrcAlpha));
+            material.SetFloat("_DstBlend", (float)(opaque ? BlendMode.Zero : additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            material.SetFloat("_ZWrite", opaque ? 1f : 0f);
+            material.SetOverrideTag("RenderType", opaque ? "Opaque" : "Transparent");
+            material.renderQueue = (int)(opaque ? RenderQueue.Geometry : RenderQueue.Transparent);
             return material;
-        }
-
-        private Material MakeDustMaterial()
-        {
-            var shader = Shader.Find(DustShader);
-            if (shader == null) shader = Shader.Find(FallbackDustShader);
-            if (shader == null) return null;
-            dustTexture = BuildDustTexture();
-            var material = new Material(shader) { hideFlags = HideFlags.DontSave, name = "MeteorImpactDust" };
-            if (material.HasProperty(BaseColor)) material.SetColor(BaseColor, Color.white);
-            else if (material.HasProperty(ColorId)) material.SetColor(ColorId, Color.white);
-            if (material.HasProperty(BaseMap)) material.SetTexture(BaseMap, dustTexture);
-            if (material.HasProperty(MainTexture)) material.SetTexture(MainTexture, dustTexture);
-            return material;
-        }
-
-        // A soft round puff; the particle material's default white texture would draw square dust.
-        private static Texture2D BuildDustTexture()
-        {
-            var texture = new Texture2D(DustTextureSize, DustTextureSize, TextureFormat.RGBA32, false)
-            {
-                name = "MeteorImpactDust",
-                wrapMode = TextureWrapMode.Clamp,
-                hideFlags = HideFlags.DontSave,
-            };
-            var pixels = new Color32[DustTextureSize * DustTextureSize];
-            for (int y = 0; y < DustTextureSize; y++)
-            {
-                for (int x = 0; x < DustTextureSize; x++)
-                {
-                    float dx = (x + 0.5f) / DustTextureSize * 2f - 1f;
-                    float dy = (y + 0.5f) / DustTextureSize * 2f - 1f;
-                    float alpha = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                    alpha *= alpha;
-                    pixels[y * DustTextureSize + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-                }
-            }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            return texture;
         }
 
         private void OnDestroy()
         {
             if (waveMaterial != null) Destroy(waveMaterial);
             if (dustMaterial != null) Destroy(dustMaterial);
-            if (dustTexture != null) Destroy(dustTexture);
+            if (flashMaterial != null) Destroy(flashMaterial);
+            if (debrisMaterial != null) Destroy(debrisMaterial);
+            if (debrisMesh != null) Destroy(debrisMesh);
         }
     }
 }

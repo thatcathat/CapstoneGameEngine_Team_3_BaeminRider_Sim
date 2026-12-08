@@ -20,7 +20,8 @@ MonoBehaviour:
   maxPerDay: 1
   strikeWindow: {x: 0.1, y: 0.85}
   orderPointClearance: 15
-  footprintMargin: 0.5
+  minimumSidewalkWidth: 3
+  footprintMargin: 1.5
   mapClosedLaneClearance: 6
   randomEachRun: 1
   seed: 23
@@ -30,10 +31,15 @@ MonoBehaviour:
   returnCheckSeconds: 0.25
   wallHeight: 2
   wallThickness: 0.2
-  craterRadius: 7
+  craterRadius: 10
   craterDepth: 1.8
   craterRimWidth: 1.2
   craterRimHeight: 0.35
+  craterRimRoughness: 0.22
+  craterScorchWidth: 2
+  craterEmbeddedRadius: 2.2
+  craterEmbeddedEmission: 0.9
+  craterCoolingSeconds: 10
   debrisCount: 24
   groundMask:
     serializedVersion: 2
@@ -42,6 +48,14 @@ MonoBehaviour:
   warningSkyHeight: 55
   warningSkyApproach: 42
   warningMeteorRadius: 3.2
+  warningRockRoughness: 0.22
+  warningRockColor: {r: 0.19, g: 0.16, b: 0.14, a: 1}
+  warningRockCrackCount: 6
+  warningRockCrackWidth: 0.035
+  warningCrackEdgeColor: {r: 0.65, g: 0.075, b: 0.008, a: 1}
+  warningCrackCoreColor: {r: 1, g: 0.72, b: 0.24, a: 1}
+  warningRockEmission: 2.2
+  warningRockLeadingHeat: {r: 0.35, g: 0.055, b: 0.008, a: 1}
   warningLineWidth: 0.28
   warningLineLift: 0.08
   warningPulseSeconds: 1
@@ -50,6 +64,21 @@ MonoBehaviour:
   warningBeaconHeight: 90
   warningBeaconWidth: 3.2
   warningGlowSize: 18
+  warningFinalDiveSeconds: 1
+  warningApproachShare: 0.35
+  warningTrailWidth: 3.8
+  warningTrailWobble: 0.9
+  warningDiveTrailScale: 1.6
+  warningSmokeTrailSeconds: 1.2
+  warningSmokePerMetre: 0.6
+  warningSparksPerSecond: 18
+  skyMaterial: {fileID: 2100000, guid: 3f4e044e1a5c58141827dde71ada95b2, type: 2}
+  warningViewDistance: 600
+  warningSkyCurveShare: 0.1
+  warningGroundBlendSeconds: 1.5
+  warningDirectionGuide: 1
+  warningGuideFont: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
+  warningGuideCard: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
   impactFlashSeconds: 0.28
   impactLightIntensity: 2500
   impactLightRange: 32
@@ -58,6 +87,13 @@ MonoBehaviour:
   impactShockwaveWidth: 0.55
   impactDustParticles: 64
   impactDustClearSeconds: 1
+  impactFlashSize: 10
+  impactDustDelay: 0.12
+  impactEjectaParticles: 18
+  impactEjectaLift: 7
+  impactFlyingDebrisCount: 26
+  impactFlyingDebrisSpeed: 12
+  impactFlyingDebrisSeconds: 1.6
   warningSoundId: meteor_warning
   warningSoundIntervalSeconds: 2
   impactSmokeSeconds: 12

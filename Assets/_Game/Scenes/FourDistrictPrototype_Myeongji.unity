@@ -201349,6 +201349,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.CompassBar
   session: {fileID: 421427440}
   truckEvent: {fileID: 71178951}
+  meteorEvent: {fileID: 0}
   font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
   rounded: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
   top: 18
@@ -254139,7 +254140,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.MeteorStrikeEvent
   session: {fileID: 421427440}
   traffic: {fileID: 160504038}
-  roads: {fileID: 368356144}
+  roads: {fileID: 1954410165}
   settings: {fileID: 11400000, guid: 74733130aa81409499c13208c964cce6, type: 2}
 --- !u!4 &2134283849
 Transform:

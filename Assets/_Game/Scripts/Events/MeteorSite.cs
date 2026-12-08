@@ -1,11 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace DeliveryRider
 {
     // Stage 2 of the meteor strike (design doc 8.9): the crater, debris and barricade at the chosen junction.
-    // The whole intersection footprint, plus the tested 0.5 m margin, is fenced off for the rider only (layer 8);
+    // The whole intersection and its sidewalks, plus the configured margin, are fenced off for the rider (layer 8);
     // traffic, walkers and hazards ignore it. The walls come on after the dust delay; anyone still inside is hopped out.
     // If no standable spot exists, the walls stay off and the check retries, so the rider and loose items are not trapped.
     public sealed class MeteorSite : MonoBehaviour
@@ -27,11 +28,15 @@ namespace DeliveryRider
         private Vector2[] blocked = Array.Empty<Vector2>();
         private readonly List<Collider> walls = new List<Collider>();
         private readonly Collider[] overlaps = new Collider[8];
+        private readonly RaycastHit[] groundHits = new RaycastHit[16];
         private Material postMaterial;
         private Material tapeMaterial;
         private MeteorCrater crater;
         private float nextCheckAt;
         private float outwardSign = 1f;
+        private bool ready;
+        private bool impacted;
+        private double impactAt;
 
         public IReadOnlyList<Vector2> BlockedFootprint => blocked;
         public Vector3 Centre => centre;
@@ -43,7 +48,8 @@ namespace DeliveryRider
             return Offset(footprint, Mathf.Max(0f, margin), SignedArea(footprint) >= 0f ? 1f : -1f);
         }
 
-        public void Spawn(Vector3 siteCentre, Vector2[] footprint, MeteorStrikeSettings siteSettings, DeliverySession deliverySession)
+        // Driven by MeteorStrikeEvent while this root is inactive: no art or collider is exposed before impact.
+        public IEnumerator Prepare(Vector3 siteCentre, Vector2[] footprint, MeteorStrikeSettings siteSettings, DeliverySession deliverySession)
         {
             centre = siteCentre;
             settings = siteSettings;
@@ -53,7 +59,7 @@ namespace DeliveryRider
             {
                 Debug.LogWarning("Meteor site needs a footprint and settings.", this);
                 enabled = false;
-                return;
+                yield break;
             }
 
             outwardSign = SignedArea(footprint) >= 0f ? 1f : -1f;
@@ -66,11 +72,27 @@ namespace DeliveryRider
             var craterObject = new GameObject("MeteorCrater");
             craterObject.transform.SetParent(transform, false);
             crater = craterObject.AddComponent<MeteorCrater>();
-            crater.Build(centre, blocked, settings);
+            yield return crater.Prepare(centre, blocked, settings);
             BuildBarricade();
+            yield return null;
             BuildWalls();
             SetWalls(false);
-            nextCheckAt = Time.time + settings.RevealSeconds;
+            ready = true;
+            if (impacted) Reveal();
+        }
+
+        public void Show(double impactTime)
+        {
+            impacted = true;
+            impactAt = impactTime;
+            if (ready) Reveal();
+        }
+
+        private void Reveal()
+        {
+            nextCheckAt = (float)impactAt + settings.RevealSeconds;
+            crater.Apply();
+            gameObject.SetActive(true);
         }
 
         private void Update()
@@ -171,19 +193,45 @@ namespace DeliveryRider
                     var direction = ring == 0 ? Vector2.zero
                         : new Vector2(Mathf.Cos(i * Mathf.PI * 2f / count), Mathf.Sin(i * Mathf.PI * 2f / count));
                     var point = basePoint + direction * radius;
-                    if (DistanceToPolygon(point, blocked) > limit) continue;
-                    var world = new Vector3(point.x, from.y, point.y);
-                    if (Contains(world) || !OpenGround(world)) continue;
-                    if (TryStand(world, out var stand)
-                        && DistanceToPolygon(new Vector2(stand.x, stand.z), blocked) <= limit)
+                    if (TryOutsidePoint(from, point, limit, out var stand))
                     {
                         target = stand;
                         return true;
                     }
                 }
             }
-            target = from;
-            return false;
+            // A wider fence can meet a building along the closest edge. Try the other edges too, keeping the same
+            // maximum clearance from the polygon, rather than leaving every wall disabled around a trapped item.
+            bool found = false;
+            float best = float.PositiveInfinity;
+            for (int edgeIndex = 0; edgeIndex < blocked.Length; edgeIndex++)
+            {
+                var a = blocked[edgeIndex];
+                var b = blocked[(edgeIndex + 1) % blocked.Length];
+                var delta = b - a;
+                int steps = Mathf.Max(1, Mathf.CeilToInt(delta.magnitude / SearchStep));
+                float closestT = Mathf.Clamp01(Vector2.Dot(flat - a, delta) / Mathf.Max(0.0001f, delta.sqrMagnitude));
+                for (int i = 0; i <= steps + 1; i++)
+                {
+                    float along = i == 0 ? closestT : (i - 1f) / steps;
+                    var point = Vector2.Lerp(a, b, along) + OutwardNormalAt(edgeIndex, along) * settings.RelocateClearance;
+                    float distance = (point - flat).sqrMagnitude;
+                    if (distance >= best || !TryOutsidePoint(from, point, limit, out var stand)) continue;
+                    best = distance;
+                    target = stand;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        private bool TryOutsidePoint(Vector3 from, Vector2 point, float limit, out Vector3 stand)
+        {
+            stand = from;
+            if (DistanceToPolygon(point, blocked) > limit) return false;
+            var world = new Vector3(point.x, from.y, point.y);
+            if (Contains(world) || !OpenGround(world) || !TryStand(world, out stand)) return false;
+            return DistanceToPolygon(new Vector2(stand.x, stand.z), blocked) <= limit;
         }
 
         private Vector2 OutwardNormalAt(int edge, float t)
@@ -206,9 +254,22 @@ namespace DeliveryRider
         private bool TryStand(Vector3 point, out Vector3 stand)
         {
             stand = point;
-            if (!Physics.Raycast(point + Vector3.up * 4f, Vector3.down, out var hit, 8f, settings.GroundMask, QueryTriggerInteraction.Ignore)) return false;
-            if (hit.normal.y < 0.82f) return false;
-            stand = hit.point;
+            // The expanded fence can overlap a frontage. Sample the ground below roofs/cars, then let the capsule
+            // clearance check reject the building, instead of relocating the rider onto its roof.
+            int hits = Physics.RaycastNonAlloc(point + Vector3.up * 4f, Vector3.down, groundHits, 8f, settings.GroundMask, QueryTriggerInteraction.Ignore);
+            if (hits == groundHits.Length) return false;
+            int ground = -1;
+            float farthest = -1f;
+            for (int i = 0; i < hits; i++)
+            {
+                var hit = groundHits[i];
+                if (hit.rigidbody != null || hit.normal.y < 0.82f || hit.distance <= farthest) continue;
+                farthest = hit.distance;
+                ground = i;
+            }
+            if (ground < 0) return false;
+            var floor = groundHits[ground].point;
+            stand = floor;
             if (Contains(stand) || !OpenGround(stand)) return false;
             if (riderCapsule == null)
             {
@@ -217,7 +278,7 @@ namespace DeliveryRider
             }
 
             float half = riderCapsule.height * Mathf.Abs(riderCapsule.transform.lossyScale.y) * 0.5f;
-            stand.y = hit.point.y + half - riderCapsule.center.y + 0.04f;
+            stand.y = floor.y + half - riderCapsule.center.y + 0.04f;
             float radius = riderCapsule.radius * Mathf.Max(Mathf.Abs(riderCapsule.transform.lossyScale.x), Mathf.Abs(riderCapsule.transform.lossyScale.z)) * 0.95f;
             var capsuleCentre = stand + riderCapsule.transform.TransformVector(riderCapsule.center);
             float length = Mathf.Max(0f, half - radius);
@@ -446,12 +507,16 @@ namespace DeliveryRider
             if (renderer != null) renderer.sharedMaterial = material;
         }
 
-        private void OnDestroy()
+        // Inactive preparation objects also need explicit cleanup when a warning is cancelled.
+        public void Release()
         {
-            // Restore the dug ground and road paint even if this object is torn down without the child's OnDestroy.
-            if (crater != null) crater.Restore();
+            gameObject.SetActive(false);
+            if (crater != null) crater.Release();
             if (postMaterial != null) Destroy(postMaterial);
             if (tapeMaterial != null) Destroy(tapeMaterial);
+            postMaterial = tapeMaterial = null;
         }
+
+        private void OnDestroy() => Release();
     }
 }

@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace DeliveryRider
@@ -14,8 +15,10 @@ namespace DeliveryRider
         [SerializeField] private Vector2 strikeWindow = new Vector2(0.1f, 0.85f);
         [Tooltip("No candidate within this distance of the active order's pickup or delivery point.")]
         [SerializeField, Min(0f)] private float orderPointClearance = 15f;
-        [Tooltip("Room kept around the whole intersection footprint for reachability and the map route.")]
-        [SerializeField, Min(0f)] private float footprintMargin = 0.5f;
+        [Tooltip("Minimum pedestrian width on each side of a meteor junction; imported road routes may store zero sidewalk width.")]
+        [SerializeField, Min(0f)] private float minimumSidewalkWidth = 3f;
+        [Tooltip("Extra room beyond the carriageway and sidewalks, shared by the fence, wall, warning and map.")]
+        [SerializeField, Min(0f)] private float footprintMargin = 1.5f;
         [Tooltip("The phone map leaves out road segments this close to a closed traffic lane (test value; main-road lanes sit 5m from the centre).")]
         [SerializeField, Min(0f)] private float mapClosedLaneClearance = 6f;
         [Tooltip("Off: always use the seed below, to reproduce a schedule.")]
@@ -33,12 +36,19 @@ namespace DeliveryRider
         [SerializeField, Min(0.02f)] private float returnCheckSeconds = 0.25f;
         [SerializeField, Min(0.1f)] private float wallHeight = 2f;
         [SerializeField, Min(0.02f)] private float wallThickness = 0.2f;
-        [SerializeField, Min(0.5f)] private float craterRadius = 7f;
+        [SerializeField, Min(0.5f)] private float craterRadius = 10f;
         [Tooltip("How far the ground and road meshes are dug down at the crater centre.")]
         [SerializeField, Min(0.1f)] private float craterDepth = 1.8f;
         [Tooltip("Width of the raised, broken rim around the dirt bowl.")]
         [SerializeField, Min(0f)] private float craterRimWidth = 1.2f;
         [SerializeField, Min(0f)] private float craterRimHeight = 0.35f;
+        [Header("Crater appearance (test values)")]
+        [SerializeField, Range(0f, 0.5f)] private float craterRimRoughness = 0.22f;
+        [SerializeField, Min(0f)] private float craterScorchWidth = 2f;
+        [Tooltip("Radius of the partly buried meteor, capped to fit inside the bowl. Zero hides it.")]
+        [SerializeField, Min(0f)] private float craterEmbeddedRadius = 2.2f;
+        [SerializeField, Min(0f)] private float craterEmbeddedEmission = 0.9f;
+        [SerializeField, Min(0.1f)] private float craterCoolingSeconds = 10f;
         [SerializeField, Min(0)] private int debrisCount = 24;
         [SerializeField] private LayerMask groundMask = 1;
 
@@ -52,6 +62,18 @@ namespace DeliveryRider
         [SerializeField, Min(1f)] private float warningSkyApproach = 42f;
         [Tooltip("Radius of the low-poly warning rock, before its cracks.")]
         [SerializeField, Min(0.1f)] private float warningMeteorRadius = 3.2f;
+        [Header("Warning rock appearance (test values)")]
+        [SerializeField, Range(0f, 0.35f)] private float warningRockRoughness = 0.22f;
+        [SerializeField] private Color warningRockColor = new Color(0.19f, 0.16f, 0.14f, 1f);
+        [SerializeField, Range(0, 12)] private int warningRockCrackCount = 6;
+        [Tooltip("Fissure width on each face, as a share of the rock radius.")]
+        [SerializeField, Range(0.005f, 0.08f)] private float warningRockCrackWidth = 0.035f;
+        [SerializeField] private Color warningCrackEdgeColor = new Color(0.65f, 0.075f, 0.008f, 1f);
+        [SerializeField] private Color warningCrackCoreColor = new Color(1f, 0.72f, 0.24f, 1f);
+        [SerializeField, Min(0f)] private float warningRockEmission = 2.2f;
+        [ColorUsage(false, true)]
+        [SerializeField] private Color warningRockLeadingHeat = new Color(0.35f, 0.055f, 0.008f, 1f);
+        [Header("Warning ground and trail (test values)")]
         [Tooltip("Width of the orange warning line around the tested blocked footprint.")]
         [SerializeField, Min(0.01f)] private float warningLineWidth = 0.28f;
         [Tooltip("How far above the road the warning line floats.")]
@@ -67,6 +89,27 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float warningBeaconWidth = 3.2f;
         [Tooltip("Diameter of the glowing halo around the warning meteor.")]
         [SerializeField, Min(0.1f)] private float warningGlowSize = 18f;
+        [Header("Warning fall and wake (test values)")]
+        [Tooltip("Final warning seconds spent accelerating into the impact. Total warning time is unchanged.")]
+        [SerializeField, Min(0.1f)] private float warningFinalDiveSeconds = 1f;
+        [Tooltip("Share of the flight completed before the final dive.")]
+        [SerializeField, Range(0.05f, 0.75f)] private float warningApproachShare = 0.35f;
+        [SerializeField, Min(0.1f)] private float warningTrailWidth = 3.8f;
+        [SerializeField, Min(0f)] private float warningTrailWobble = 0.9f;
+        [SerializeField, Min(1f)] private float warningDiveTrailScale = 1.6f;
+        [SerializeField, Min(0.1f)] private float warningSmokeTrailSeconds = 1.2f;
+        [SerializeField, Min(0f)] private float warningSmokePerMetre = 0.6f;
+        [SerializeField, Min(0f)] private float warningSparksPerSecond = 18f;
+        [Header("Warning visibility across the map (test values)")]
+        [SerializeField] private Material skyMaterial;
+        [SerializeField, Min(250f)] private float warningViewDistance = 600f;
+        [Tooltip("Share of world curvature applied while the meteor is high in the sky.")]
+        [SerializeField, Range(0f, 1f)] private float warningSkyCurveShare = 0.1f;
+        [Tooltip("Blend to the ground's full curvature during these final warning seconds.")]
+        [SerializeField, Min(0.1f)] private float warningGroundBlendSeconds = 1.5f;
+        [SerializeField] private bool warningDirectionGuide = true;
+        [SerializeField] private TMP_FontAsset warningGuideFont;
+        [SerializeField] private Sprite warningGuideCard;
         [Header("Impact visuals (test values)")]
         [Tooltip("Seconds the orange impact light stays on.")]
         [SerializeField, Min(0.01f)] private float impactFlashSeconds = 0.28f;
@@ -82,6 +125,16 @@ namespace DeliveryRider
         [SerializeField, Min(0)] private int impactDustParticles = 64;
         [Tooltip("Seconds the dust stays after the site walls switch on, before it fades out.")]
         [SerializeField, Min(0.05f)] private float impactDustClearSeconds = 1f;
+        [Header("Impact sequence and flying debris (test values)")]
+        [SerializeField, Min(0.1f)] private float impactFlashSize = 10f;
+        [Tooltip("Delay before the footprint dust. The shockwave starts at one quarter, ejecta at half this delay.")]
+        [SerializeField, Min(0f)] private float impactDustDelay = 0.12f;
+        [SerializeField, Range(0, 64)] private int impactEjectaParticles = 18;
+        [Tooltip("Initial upward speed of the rising dust, in metres per second.")]
+        [SerializeField, Min(0f)] private float impactEjectaLift = 7f;
+        [SerializeField, Range(0, 96)] private int impactFlyingDebrisCount = 26;
+        [SerializeField, Min(0f)] private float impactFlyingDebrisSpeed = 12f;
+        [SerializeField, Min(0.1f)] private float impactFlyingDebrisSeconds = 1.6f;
         [Header("Warning sound (test values)")]
         [Tooltip("GameAudioSettings SFX id; the installer assigns the existing explosion.wav at a low pitch.")]
         [SerializeField] private string warningSoundId = "meteor_warning";
@@ -123,6 +176,7 @@ namespace DeliveryRider
         public int UnlockDay => Mathf.Max(1, unlockDay);
         public int MaxPerDay => Mathf.Max(1, maxPerDay);
         public float OrderPointClearance => Mathf.Max(0f, orderPointClearance);
+        public float MinimumSidewalkWidth => Mathf.Max(0f, minimumSidewalkWidth);
         public float FootprintMargin => Mathf.Max(0f, footprintMargin);
         // Existing settings assets predate this field and may read it as zero; keep the tested 6 m until it is set.
         public float MapClosedLaneClearance => mapClosedLaneClearance > 0f ? mapClosedLaneClearance : 6f;
@@ -138,12 +192,25 @@ namespace DeliveryRider
         public float CraterDepth => Mathf.Max(0.1f, craterDepth);
         public float CraterRimWidth => Mathf.Max(0f, craterRimWidth);
         public float CraterRimHeight => Mathf.Max(0f, craterRimHeight);
+        public float CraterRimRoughness => Mathf.Clamp(craterRimRoughness, 0f, 0.5f);
+        public float CraterScorchWidth => Mathf.Max(0f, craterScorchWidth);
+        public float CraterEmbeddedRadius => Mathf.Max(0f, craterEmbeddedRadius);
+        public float CraterEmbeddedEmission => Mathf.Max(0f, craterEmbeddedEmission);
+        public float CraterCoolingSeconds => Mathf.Max(0.1f, craterCoolingSeconds);
         public int DebrisCount => Mathf.Max(0, debrisCount);
         public LayerMask GroundMask => groundMask;
         public float WarningSeconds => Mathf.Max(0f, warningSeconds);
         public float WarningSkyHeight => Mathf.Max(1f, warningSkyHeight);
         public float WarningSkyApproach => Mathf.Max(1f, warningSkyApproach);
         public float WarningMeteorRadius => Mathf.Max(0.1f, warningMeteorRadius);
+        public float WarningRockRoughness => Mathf.Clamp(warningRockRoughness, 0f, 0.35f);
+        public Color WarningRockColor => warningRockColor;
+        public int WarningRockCrackCount => Mathf.Clamp(warningRockCrackCount, 0, 12);
+        public float WarningRockCrackWidth => Mathf.Clamp(warningRockCrackWidth, 0.005f, 0.08f);
+        public Color WarningCrackEdgeColor => warningCrackEdgeColor;
+        public Color WarningCrackCoreColor => warningCrackCoreColor;
+        public float WarningRockEmission => Mathf.Max(0f, warningRockEmission);
+        public Color WarningRockLeadingHeat => warningRockLeadingHeat;
         public float WarningLineWidth => Mathf.Max(0.01f, warningLineWidth);
         public float WarningLineLift => Mathf.Max(0f, warningLineLift);
         public float WarningPulseSeconds => Mathf.Max(0.05f, warningPulseSeconds);
@@ -152,6 +219,21 @@ namespace DeliveryRider
         public float WarningBeaconHeight => Mathf.Max(1f, warningBeaconHeight);
         public float WarningBeaconWidth => Mathf.Max(0.1f, warningBeaconWidth);
         public float WarningGlowSize => Mathf.Max(0.1f, warningGlowSize);
+        public float WarningFinalDiveSeconds => Mathf.Max(0.1f, warningFinalDiveSeconds);
+        public float WarningApproachShare => Mathf.Clamp(warningApproachShare, 0.05f, 0.75f);
+        public float WarningTrailWidth => Mathf.Max(0.1f, warningTrailWidth);
+        public float WarningTrailWobble => Mathf.Max(0f, warningTrailWobble);
+        public float WarningDiveTrailScale => Mathf.Max(1f, warningDiveTrailScale);
+        public float WarningSmokeTrailSeconds => Mathf.Max(0.1f, warningSmokeTrailSeconds);
+        public float WarningSmokePerMetre => Mathf.Max(0f, warningSmokePerMetre);
+        public float WarningSparksPerSecond => Mathf.Max(0f, warningSparksPerSecond);
+        public Material SkyMaterial => skyMaterial;
+        public float WarningViewDistance => Mathf.Max(250f, warningViewDistance);
+        public float WarningSkyCurveShare => Mathf.Clamp01(warningSkyCurveShare);
+        public float WarningGroundBlendSeconds => Mathf.Max(0.1f, warningGroundBlendSeconds);
+        public bool WarningDirectionGuide => warningDirectionGuide;
+        public TMP_FontAsset WarningGuideFont => warningGuideFont;
+        public Sprite WarningGuideCard => warningGuideCard;
         public float ImpactFlashSeconds => Mathf.Max(0.01f, impactFlashSeconds);
         public float ImpactLightIntensity => Mathf.Max(0f, impactLightIntensity);
         public float ImpactLightRange => Mathf.Max(0.1f, impactLightRange);
@@ -160,6 +242,13 @@ namespace DeliveryRider
         public float ImpactShockwaveWidth => Mathf.Max(0.01f, impactShockwaveWidth);
         public int ImpactDustParticles => Mathf.Max(0, impactDustParticles);
         public float ImpactDustClearSeconds => Mathf.Max(0.05f, impactDustClearSeconds);
+        public float ImpactFlashSize => Mathf.Max(0.1f, impactFlashSize);
+        public float ImpactDustDelay => Mathf.Max(0f, impactDustDelay);
+        public int ImpactEjectaParticles => Mathf.Clamp(impactEjectaParticles, 0, 64);
+        public float ImpactEjectaLift => Mathf.Max(0f, impactEjectaLift);
+        public int ImpactFlyingDebrisCount => Mathf.Clamp(impactFlyingDebrisCount, 0, 96);
+        public float ImpactFlyingDebrisSpeed => Mathf.Max(0f, impactFlyingDebrisSpeed);
+        public float ImpactFlyingDebrisSeconds => Mathf.Max(0.1f, impactFlyingDebrisSeconds);
         public float ImpactShakeSeconds => Mathf.Max(0.01f, impactShakeSeconds);
         public string ImpactSoundId => string.IsNullOrEmpty(impactSoundId) ? "meteor_impact" : impactSoundId;
         public string WarningSoundId => string.IsNullOrEmpty(warningSoundId) ? "meteor_warning" : warningSoundId;
