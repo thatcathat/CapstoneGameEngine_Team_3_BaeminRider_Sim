@@ -35,6 +35,7 @@ namespace DeliveryRider
         private Vector3 swoopEnd;
         private Rigidbody pigeonBody;
         private SphereCollider pigeonShape;
+        private AnimalModelVisual modelVisual;
         private CapsuleCollider riderShape;
         private Collider foodShape;
         private Renderer foodVisual;
@@ -76,6 +77,7 @@ namespace DeliveryRider
             slot = GetComponent<HazardSlot>();
             pigeonBody = pigeon.GetComponent<Rigidbody>();
             pigeonShape = pigeon.GetComponent<SphereCollider>();
+            modelVisual = pigeon.GetComponentInChildren<AnimalModelVisual>(true);
             riderShape = rider.GetComponent<CapsuleCollider>();
             if (ground == null) ground = FindFirstObjectByType<RoadNetwork>();
             Perch();
@@ -89,7 +91,11 @@ namespace DeliveryRider
             if (phase != Phase.Flying && pigeon != null) pigeon.gameObject.SetActive(false);
         }
 
-        private void Update() { if (session.IsSettled && phase != Phase.Spent && phase != Phase.Flying) { SetLamp(false); Perch(); phase = Phase.Spent; } }
+        private void Update()
+        {
+            if (session.IsSettled && phase != Phase.Spent && phase != Phase.Flying) { SetLamp(false); Perch(); phase = Phase.Spent; }
+            if (modelVisual != null) modelVisual.SetMoving(phase == Phase.Warning || phase == Phase.Swoop || phase == Phase.Flying || phase == Phase.Returning);
+        }
 
         private void FixedUpdate()
         {

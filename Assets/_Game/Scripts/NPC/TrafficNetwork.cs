@@ -513,7 +513,8 @@ namespace DeliveryRider
             return true;
         }
 
-        private void Start() => Spawn();
+        private void Start() { if (!SceneController.IsLoading) Spawn(); }
+        public System.Collections.IEnumerator PrepareForScene(System.Action<float> progress = null) => SpawnRoutine(true, progress);
 
         // Developer tools: replaces every car with a fresh fleet from the current settings. Switching a car off
         // first releases its lane and junction places.
@@ -584,6 +585,14 @@ namespace DeliveryRider
         // circulating lanes are used and the fleet shrinks with the open lane length (vehicleCount is for the whole map).
         private void Spawn()
         {
+            var work = SpawnRoutine(false);
+            try { while (work.MoveNext()) { } }
+            finally { (work as System.IDisposable)?.Dispose(); }
+        }
+
+        private System.Collections.IEnumerator SpawnRoutine(bool spreadWork, System.Action<float> progress = null)
+        {
+            double frameStarted = Time.realtimeSinceStartupAsDouble;
             RefreshOpenPaths();
             spawnRandom = randomEachRun ? new System.Random() : new System.Random(seed);
             float allLanes = 0f;
@@ -597,10 +606,19 @@ namespace DeliveryRider
             int count = limited && allLanes > 0f ? Mathf.RoundToInt(vehicleCount * spawnLength / allLanes) : vehicleCount;
             kindShareTotal = 0f;
             foreach (var kind in kinds) if (kind.prefab != null) kindShareTotal += kind.share;
-            if (spawnLanes.Count == 0 || kindShareTotal <= 0f) { spawnLanes.Clear(); return; }
+            if (spawnLanes.Count == 0 || kindShareTotal <= 0f) { spawnLanes.Clear(); yield break; }
 
             int attempts = 0;
-            while (cars.Count < count && attempts++ < count * 40) TrySpawn(-1, playerClearance);
+            while (cars.Count < count && attempts++ < count * 40)
+            {
+                TrySpawn(-1, playerClearance);
+                if (spreadWork && Time.realtimeSinceStartupAsDouble - frameStarted >= 0.003d)
+                {
+                    progress?.Invoke(Mathf.Max(cars.Count / (float)Mathf.Max(1, count), attempts / (float)Mathf.Max(1, count * 40)));
+                    yield return null; frameStarted = Time.realtimeSinceStartupAsDouble;
+                }
+            }
+            progress?.Invoke(1f);
         }
 
         // Meteor closure changes which lanes may receive cars without clearing the fleet already on the road.

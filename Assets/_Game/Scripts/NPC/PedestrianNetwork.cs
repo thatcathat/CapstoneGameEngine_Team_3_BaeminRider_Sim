@@ -50,7 +50,8 @@ namespace DeliveryRider
         public void Configure(DeliverySession owner, PedestrianPath[] routes, TrafficPedestrian walker, Material[] coatMaterials)
         { session = owner; paths = routes; prefab = walker; coats = coatMaterials; }
 
-        private void Start() => Spawn();
+        private void Start() { if (!SceneController.IsLoading) Spawn(); }
+        public System.Collections.IEnumerator PrepareForScene(System.Action<float> progress = null) => SpawnRoutine(true, progress);
 
         // Developer tools: replaces every walker with a fresh crowd from the current settings.
         public void Respawn()
@@ -64,18 +65,30 @@ namespace DeliveryRider
         // Walkers go on sidewalk lanes, weighted by lane length, spaced apart and clear of solid props.
         private void Spawn()
         {
-            if (prefab == null) return;
+            var work = SpawnRoutine(false);
+            try { while (work.MoveNext()) { } }
+            finally { (work as System.IDisposable)?.Dispose(); }
+        }
+        private System.Collections.IEnumerator SpawnRoutine(bool spreadWork, System.Action<float> progress = null)
+        {
+            if (prefab == null) yield break;
+            double frameStarted = Time.realtimeSinceStartupAsDouble;
             var random = randomEachRun ? new System.Random() : new System.Random(seed);
             var lanes = new List<int>();
             float total = 0f;
             for (int i = 0; i < paths.Length; i++)
                 if (!paths[i].connector && paths[i].length > 6f) { lanes.Add(i); total += paths[i].length; }
-            if (lanes.Count == 0) return;
+            if (lanes.Count == 0) yield break;
             var start = session != null && session.Player != null ? session.Player.position : (Vector3?)null;
 
             int attempts = 0;
             while (pedestrians.Count < population && attempts++ < population * 60)
             {
+                if (spreadWork && Time.realtimeSinceStartupAsDouble - frameStarted >= 0.003d)
+                {
+                    progress?.Invoke(Mathf.Max(pedestrians.Count / (float)Mathf.Max(1, population), attempts / (float)Mathf.Max(1, population * 60)));
+                    yield return null; frameStarted = Time.realtimeSinceStartupAsDouble;
+                }
                 float pick = (float)random.NextDouble() * total;
                 int lane = lanes[lanes.Count - 1];
                 foreach (int candidate in lanes) { if (pick < paths[candidate].length) { lane = candidate; break; } pick -= paths[candidate].length; }
@@ -90,6 +103,7 @@ namespace DeliveryRider
                 walker.Initialize(this, lane, distance, random.Next(), coats.Length > 0 ? coats[random.Next(coats.Length)] : null);
                 pedestrians.Add(walker);
             }
+            progress?.Invoke(1f);
         }
 
         private bool Clear(Vector3 feet)

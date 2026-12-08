@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace DeliveryRider
@@ -31,8 +31,15 @@ namespace DeliveryRider
 
         private void Start()
         {
+            if (SceneController.IsLoading) return;
             day = session.Progress != null ? session.Progress.Day : 1;
             Spawn();
+            OnSessionChanged();
+        }
+        public System.Collections.IEnumerator PrepareForScene(System.Action<float> progress = null)
+        {
+            day = session.Progress != null ? session.Progress.Day : 1;
+            yield return SpawnRoutine(true, progress);
             OnSessionChanged();
         }
 
@@ -40,42 +47,75 @@ namespace DeliveryRider
         // All passes use the same spacing rules; a later type cannot consume a reserved flock location.
         private void Spawn()
         {
-            if (settings == null || candidates == null || ground == null) { Debug.LogError("Hazard planner needs spawn settings, candidates and the road network.", this); return; }
+            var work = SpawnRoutine(false);
+            try { while (work.MoveNext()) { } }
+            finally { (work as System.IDisposable)?.Dispose(); }
+        }
+        private System.Collections.IEnumerator SpawnRoutine(bool spreadWork, System.Action<float> progress = null)
+        {
+            if (settings == null || candidates == null || ground == null)
+                throw new System.InvalidOperationException("Hazard planner needs spawn settings, candidates and the road network.");
+            double frameStarted = Time.realtimeSinceStartupAsDouble;
+            int completedKinds = 0, totalKinds = 1; // Final pass belongs to the sky dancers.
+            foreach (var k in settings.Kinds)
+                if (k.type != SkyDancerHazard.Type && k.prefab != null && k.unlockDay <= day) totalKinds++;
             var random = randomEachRun ? new System.Random() : new System.Random(seed);
             var placed = new List<(Vector3 position, string type)>();
             var shuffled = new List<int>();
             // Prefabs are instantiated under an inactive parent so they can be fitted before they wake.
             var staging = new GameObject("HazardStaging");
             staging.SetActive(false);
-            // Settings hold whole-map counts; with zones closed, the open part of the map keeps the same hazards per metre.
-            var openRoads = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
-            float openShare = openRoads.OpenRoadShare(ground.Roads);
-            for (int priority = 0; priority < 3; priority++)
-                foreach (var kind in settings.Kinds)
-                {
-                    int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
-                    // Sky dancers are placed per shop after everything else (PlaceSkyDancers).
-                    if (kind.type == SkyDancerHazard.Type) continue;
-                    if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
-                    int want = HazardZoneFilter.ScaleCount(kind.Count(day), openShare), count = 0;
-                    shuffled.Clear();
-                    for (int i = 0; i < candidates.Candidates.Count; i++)
-                        if (candidates.Candidates[i].type == kind.type && CandidateOpen(candidates.Candidates[i], openRoads)) shuffled.Add(i);
-                    for (int i = shuffled.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]); }
-                    foreach (int index in shuffled)
+            try
+            {
+                // Settings hold whole-map counts; with zones closed, the open part of the map keeps the same hazards per metre.
+                var openRoads = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+                float openShare = openRoads.OpenRoadShare(ground.Roads);
+                for (int priority = 0; priority < 3; priority++)
+                    foreach (var kind in settings.Kinds)
                     {
-                        if (count >= want) break;
-                        var spot = candidates.Candidates[index];
-                        if (!HasRoom(placed, spot.position, kind.type)) continue;
-                        if (kind.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
-                        SpawnOne(kind, spot, staging.transform);
-                        placed.Add((spot.position, kind.type));
-                        count++;
+                        int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
+                        // Sky dancers are placed per shop after everything else (PlaceSkyDancers).
+                        if (kind.type == SkyDancerHazard.Type) continue;
+                        if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
+                        int want = HazardZoneFilter.ScaleCount(kind.Count(day), openShare), count = 0;
+                        shuffled.Clear();
+                        for (int i = 0; i < candidates.Candidates.Count; i++)
+                        {
+                            if (spreadWork && Time.realtimeSinceStartupAsDouble - frameStarted >= 0.003d)
+                            {
+                                progress?.Invoke((completedKinds + 0.4f * i / Mathf.Max(1, candidates.Candidates.Count)) / totalKinds);
+                                yield return null; frameStarted = Time.realtimeSinceStartupAsDouble;
+                            }
+                            if (candidates.Candidates[i].type == kind.type && CandidateOpen(candidates.Candidates[i], openRoads)) shuffled.Add(i);
+                        }
+                        for (int i = shuffled.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]); }
+                        int inspected = 0;
+                        foreach (int index in shuffled)
+                        {
+                            inspected++;
+                            if (spreadWork && Time.realtimeSinceStartupAsDouble - frameStarted >= 0.003d)
+                            {
+                                float portion = Mathf.Max(count / (float)Mathf.Max(1, want), inspected / (float)Mathf.Max(1, shuffled.Count));
+                                progress?.Invoke((completedKinds + 0.4f + 0.6f * portion) / totalKinds);
+                                yield return null; frameStarted = Time.realtimeSinceStartupAsDouble;
+                            }
+                            if (count >= want) break;
+                            var spot = candidates.Candidates[index];
+                            if (!HasRoom(placed, spot.position, kind.type)) continue;
+                            if (kind.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
+                            SpawnOne(kind, spot, staging.transform);
+                            placed.Add((spot.position, kind.type));
+                            count++;
+                        }
+                        if (count < want) Debug.LogWarning($"Hazards: placed {count} of {want} {kind.type} (not enough spaced candidates).", this);
+                        progress?.Invoke(++completedKinds / (float)totalKinds);
                     }
-                    if (count < want) Debug.LogWarning($"Hazards: placed {count} of {want} {kind.type} (not enough spaced candidates).", this);
-                }
-            PlaceSkyDancers(random, placed, staging.transform, openRoads);
-            Destroy(staging);
+                var dancers = PlaceSkyDancers(random, placed, staging.transform, openRoads, spreadWork);
+                try { while (dancers.MoveNext()) yield return dancers.Current; }
+                finally { (dancers as System.IDisposable)?.Dispose(); }
+                progress?.Invoke(1f);
+            }
+            finally { if (staging != null) Destroy(staging); }
         }
 
         // Sky dancers stand in front of shops, outside the usual shop keep-out (user choice 2026-12-05): in every open
@@ -83,15 +123,19 @@ namespace DeliveryRider
         // skyDancerPairGap apart. They come last, so every other hazard is placed exactly as before, and they keep the
         // usual spacing from those; the same-type spacing does not apply to them. A shop's candidates are the ones
         // nearest its pickup point (the installer bakes them 4 to 7 m out, clear of its pickup range).
-        private void PlaceSkyDancers(System.Random random, List<(Vector3 position, string type)> placed, Transform staging, HazardZoneFilter openRoads)
+        private System.Collections.IEnumerator PlaceSkyDancers(System.Random random, List<(Vector3 position, string type)> placed,
+            Transform staging, HazardZoneFilter openRoads, bool spreadWork)
         {
             HazardSpawnSettings.Kind kind = null;
             foreach (var k in settings.Kinds) if (k.type == SkyDancerHazard.Type) { kind = k; break; }
             var shops = session.ShopPoints;
-            if (kind == null || kind.prefab == null || kind.unlockDay > day || settings.SkyDancerShopsPerZone <= 0 || shops == null || shops.Count == 0) return;
+            if (kind == null || kind.prefab == null || kind.unlockDay > day || settings.SkyDancerShopsPerZone <= 0 || shops == null || shops.Count == 0) yield break;
+            double frameStarted = Time.realtimeSinceStartupAsDouble;
             var byShop = new List<int>[shops.Count];
             for (int i = 0; i < candidates.Candidates.Count; i++)
             {
+                if (spreadWork && Time.realtimeSinceStartupAsDouble - frameStarted >= 0.003d)
+                { yield return null; frameStarted = Time.realtimeSinceStartupAsDouble; }
                 var candidate = candidates.Candidates[i];
                 if (candidate.type != SkyDancerHazard.Type || !CandidateOpen(candidate, openRoads)) continue;
                 int nearest = -1;

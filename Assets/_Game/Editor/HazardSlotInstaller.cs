@@ -420,6 +420,7 @@ namespace DeliveryRider.Editor
         private static GameObject SavePrefab(GameObject root)
         {
             string path = PrefabFolder + root.name + ".prefab";
+            AnimalModelInstaller.ConfigureHazard(root);
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             UnityEngine.Object.DestroyImmediate(root);
             if (prefab == null) throw new InvalidOperationException("Could not save " + path);

@@ -5,6 +5,9 @@ namespace DeliveryRider
     {
         private enum Phase { Wander, Rise, Approach, Circle, KeepDistance, AttackApproach, Windup, Strike, Recover, Rest }
         [SerializeField] private Transform torso, head, leftHand, rightHand;
+        [SerializeField] private CharacterModelVisual modelVisual;
+        [SerializeField] private AnimalModelVisual restModel;
+        private Vector3 boxerScale = Vector3.one;
         [SerializeField] private GameObject[] gloves;
         [SerializeField] private float detectionRadius = 5f, speedMultiplier = 1.3f, leash = 20f, attackRange = 1.3f;
         [SerializeField] private Vector2 attackDelay = new Vector2(0.6f, 1.8f);
@@ -48,9 +51,35 @@ namespace DeliveryRider
                 child.SetParent(visuals, false);
             }
             Pose(0f);
+            if (modelVisual != null) boxerScale = modelVisual.Root.transform.localScale;
+            RefreshModel();
         }
         private void OnEnable() { if (rider != null) rider.SafePositionRestored += ResetCat; }
         private void OnDisable() { if (rider != null) rider.SafePositionRestored -= ResetCat; }
+        private void Update()
+        {
+            RefreshModel();
+            if (modelVisual == null || session == null || !modelVisual.Root.activeInHierarchy) return;
+            modelVisual.SetPaused(session.IsPaused || session.IsSettled);
+            if (session.IsPaused || session.IsSettled) return;
+            if (phase == Phase.Windup)
+                modelVisual.SetAttackProgress(0.42f * (1f - Mathf.Clamp01(timer / Mathf.Max(0.01f, windup))));
+            else if (phase == Phase.Strike)
+                modelVisual.SetAttackProgress(Mathf.Lerp(0.42f, 0.67f, 1f - Mathf.Clamp01(timer / Mathf.Max(0.01f, strikeDuration))));
+            else if (phase == Phase.Recover)
+                modelVisual.SetAttackProgress(Mathf.Lerp(0.67f, 1f, 1f - Mathf.Clamp01(timer / Mathf.Max(0.01f, recovery))));
+            else modelVisual.SetLocomotion(phase == Phase.Rest || phase == Phase.Rise ? 0f : moveVelocity.magnitude);
+        }
+        private void RefreshModel()
+        {
+            if (restModel == null || modelVisual == null) return;
+            float rise = phase == Phase.Rise ? 1f - Mathf.Clamp01(timer / 0.8f) : 1f;
+            bool ordinary = phase == Phase.Wander || phase == Phase.Rest || phase == Phase.Rise && rise < 0.5f;
+            var boxer = modelVisual.Root;
+            if (restModel.gameObject.activeSelf != ordinary) restModel.gameObject.SetActive(ordinary);
+            if (boxer.activeSelf == ordinary) boxer.SetActive(!ordinary);
+            boxer.transform.localScale = boxerScale * (phase == Phase.Rise ? Mathf.Lerp(0.65f, 1f, Mathf.Clamp01((rise - 0.5f) * 2f)) : 1f);
+        }
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
         private void ResetCat()
         {
@@ -175,7 +204,7 @@ namespace DeliveryRider
             else if (phase == Phase.Strike)
             {
                 var fist = hand == 0 ? leftHand : rightHand;
-                fist.localPosition += Vector3.forward * 0.6f;
+                if (modelVisual == null) fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
                 { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch"); }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
@@ -221,6 +250,7 @@ namespace DeliveryRider
         }
         private void Pose(float upright)
         {
+            if (modelVisual != null) return;
             torso.localPosition = Vector3.Lerp(new Vector3(0, 0.45f, 0), new Vector3(0, 0.75f, 0), upright);
             torso.localRotation = Quaternion.Euler(Mathf.Lerp(90f, 0f, upright), 0, 0);
             head.localPosition = Vector3.Lerp(new Vector3(0, 0.6f, 0.45f), new Vector3(0, 1.3f, 0.08f), upright);

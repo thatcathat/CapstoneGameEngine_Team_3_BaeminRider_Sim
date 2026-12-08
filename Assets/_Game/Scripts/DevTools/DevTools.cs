@@ -107,6 +107,7 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (SceneController.IsLoading) return;
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard.f1Key.wasPressedThisFrame) SetOpen(!open);
             // Smoothed frame time for the panel title.
@@ -116,6 +117,7 @@ namespace DeliveryRider
         // The session locks the cursor again on every state change; keep it free while the panel is open.
         private void LateUpdate()
         {
+            if (SceneController.IsLoading) return;
             // Traffic and pedestrians spawn in Start, after this tool restores the authored scene fields in Awake.
             if (!initialCopiesApplied && tabs != null)
             {
@@ -451,6 +453,7 @@ namespace DeliveryRider
         // folding) ends the pass with ExitGUI, and the per-row revert button is always drawn, only disabled.
         private void OnGUI()
         {
+            if (SceneController.IsLoading) return;
             if (!open || tabs == null) return;
             if (tab >= TabNames.Length) tab = 2;
             EnsureStyles();

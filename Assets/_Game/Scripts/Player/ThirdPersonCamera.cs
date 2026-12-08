@@ -83,8 +83,9 @@ namespace DeliveryRider
         {
             if (target == null || motor == null || lens == null) return;
             if (!motor.CanLook) shakeRemaining = 0f;
-            if (motor.CameraFrozen) return;
-            float dt = Time.deltaTime;
+            if (motor.CameraFrozen && !SceneController.IsLoading) return;
+            // Prepare the initial framing behind the loading cover without accepting camera input.
+            float dt = SceneController.IsLoading ? Time.unscaledDeltaTime : Time.deltaTime;
             if (dt <= 0f) return;
             var position = target.position;
             bool reset = !initialized || (position - lastTarget).sqrMagnitude > teleportDistance * teleportDistance;

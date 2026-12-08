@@ -320,6 +320,7 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (SceneController.IsLoading) { movement = airMovement = Vector2.zero; jumpQueued = false; return; }
             if (session.IsSettled)
             {
                 CancelZoneHop();

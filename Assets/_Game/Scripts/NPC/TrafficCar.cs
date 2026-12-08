@@ -34,6 +34,9 @@ namespace DeliveryRider
         [SerializeField] private LayerMask obstacleMask = ~0;
         [SerializeField] private Renderer bodyRenderer;
         [SerializeField] private Renderer brakeLights;
+        [SerializeField] private GameObject[] modelVariants;
+        private Renderer[] modelPaint;
+        public void ConfigureModels(GameObject[] variants) => modelVariants = variants;
         public const float JunctionStopMargin = 0.3f;
         private const float JunctionEntryClearance = 1f;
         // A car asks for the junction once within its stopping distance plus ReserveMargin of the line (4 m before
@@ -73,12 +76,27 @@ namespace DeliveryRider
             bodyRenderer.GetPropertyBlock(block);
             block.SetColor("_BaseColor", color);
             bodyRenderer.SetPropertyBlock(block);
+            if (modelPaint != null)
+                foreach (var part in modelPaint) if (part != null) part.SetPropertyBlock(block);
         }
 
         public void Initialize(TrafficNetwork owner, int path, float distance, int randomSeed)
         {
             network = owner;
             random = new System.Random(randomSeed);
+            if (modelVariants != null && modelVariants.Length > 0)
+            {
+                var source = modelVariants[(int)((uint)randomSeed % (uint)modelVariants.Length)];
+                if (source != null)
+                {
+                    var instance = Instantiate(source, transform, false);
+                    var painted = new List<Renderer>(2);
+                    foreach (var part in instance.GetComponentsInChildren<Renderer>())
+                        if (part.name == "Body" || part.name == "SideMirror") painted.Add(part);
+                    modelPaint = painted.ToArray();
+                    Paint(paint);
+                }
+            }
             cruiseScale = 1f + ((float)random.NextDouble() * 2f - 1f) * cruiseSpread;
             overtaker = random.NextDouble() < overtakeChance;
             body = GetComponent<Rigidbody>();

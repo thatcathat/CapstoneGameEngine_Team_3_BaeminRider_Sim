@@ -62,6 +62,13 @@ namespace DeliveryRider
         private float chaseUntil, phaseUntil, lastProvokedAt = float.NegativeInfinity, stuckSince, stuckDistance;
         private Vector3 strikeDirection, leftRest, rightRest;
         private MaterialPropertyBlock block;
+        private CharacterModelVisual modelVisual;
+
+        public void SetModelVisual(CharacterModelVisual visual)
+        {
+            modelVisual = visual;
+            if (modelVisual != null) modelVisual.SetAnger(IsAngry, angryBody, angryHead, tintAmount);
+        }
 
         public bool IsAngry => phase != Phase.None;
         public bool IsChasing => phase >= Phase.Chase;
@@ -175,6 +182,12 @@ namespace DeliveryRider
         {
             // Settlement stops time, so it is noticed here rather than in the physics step.
             if (IsAngry && session != null && session.IsSettled) Calm();
+            if (modelVisual != null)
+            {
+                float extension = phase == Phase.Strike ? 0.6f : phase == Phase.Windup
+                    ? -0.25f * (1f - Mathf.Clamp01((phaseUntil - Time.time) / Mathf.Max(0.01f, windupSeconds))) : 0f;
+                modelVisual.SetFightPose(IsChasing, extension);
+            }
         }
 
         // Called by the owner every physics step while it is chasing.
@@ -296,6 +309,7 @@ namespace DeliveryRider
 
         private void ShowAnger(bool angry)
         {
+            if (modelVisual != null) modelVisual.SetAnger(angry, angryBody, angryHead, tintAmount);
             if (leftHand != null) leftHand.gameObject.SetActive(angry);
             if (rightHand != null) rightHand.gameObject.SetActive(angry);
             foreach (var part in hiddenWhileAngry) if (part != null) part.SetActive(!angry);

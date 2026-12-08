@@ -21,6 +21,7 @@ namespace DeliveryRider
             CelebrityCrowdHazard gathering = null)
         {
             InitializeState(owner, route, along, seed, material);
+            CreateModel(seed, !fan, fan);
             SetupAnger(fan ? NpcAnger.Kind.Fan : NpcAnger.Kind.Celebrity);
             crowd = gathering;
             crowdMember = true;
@@ -34,6 +35,7 @@ namespace DeliveryRider
             BodyResistance = Mathf.Max(1f, resistance);
             TeleportCrowd(spawnPosition);
             SetCrowdWalking();
+            lastModelPosition = transform.position;
         }
 
         public void SetCrowdCenter(Transform center) => crowdCenter = center;

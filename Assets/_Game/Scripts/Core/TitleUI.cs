@@ -28,7 +28,7 @@ namespace DeliveryRider
         private void Awake()
         {
             // 초기 설정 (타이틀 화면용)
-            Time.timeScale = 1f;
+            Time.timeScale = SceneController.IsLoading ? 0f : 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
@@ -99,6 +99,7 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (SceneController.IsLoading) return;
             if (receiptView != null && (receiptView.ModalOpen || !startButton.interactable)) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;

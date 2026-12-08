@@ -126,16 +126,26 @@ namespace DeliveryRider
             actor.SetCrowdCenter(celebrity != null ? celebrity : transform);
             actor.name = waiting ? $"WaitingFan_{index:00}" : $"IncomingFan_{index:00}";
             var visual = actor.transform.Find("Visual");
+            var modelHand = actor.ModelVisual != null ? actor.ModelVisual.RightHand : null;
             var stick = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             stick.name = "GlowStick";
             var collider = stick.GetComponent<Collider>();
             collider.enabled = false;
             Destroy(collider);
-            stick.transform.SetParent(visual != null ? visual : actor.transform, false);
-            stick.transform.localPosition = new Vector3(0.42f, 1.6f, 0.1f);
+            stick.transform.SetParent(modelHand != null ? modelHand : visual != null ? visual : actor.transform, false);
+            stick.transform.localPosition = modelHand != null ? new Vector3(0f, 0.1f, 0f) : new Vector3(0.42f, 1.6f, 0.1f);
             stick.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
             stick.transform.localScale = new Vector3(0.065f, 0.3f, 0.065f);
             stick.GetComponent<Renderer>().sharedMaterial = glowMaterial;
+            if (modelHand != null)
+            {
+                // Bone import scales differ from the feet-space primitive rig. Keep the stick's world size.
+                var scale = modelHand.lossyScale;
+                stick.transform.localScale = new Vector3(0.065f / Mathf.Abs(scale.x), 0.3f / Mathf.Abs(scale.y), 0.065f / Mathf.Abs(scale.z));
+                stick.transform.localPosition = new Vector3(0f, 0.12f / Mathf.Abs(scale.y), 0f);
+                if (actor.Anger != null) actor.Anger.HideWhileAngry(stick);
+                return actor;
+            }
             var hand = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             hand.name = "GlowStickHand";
             var handCollider = hand.GetComponent<Collider>();

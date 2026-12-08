@@ -348,6 +348,7 @@ namespace DeliveryRider.Editor
             data.FindProperty("brakeLights").objectReferenceValue = lightRenderer;
             data.ApplyModifiedPropertiesWithoutUndo();
 
+            ActorModelInstaller.ConfigureCar(root);
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{name}.prefab");
             UnityEngine.Object.DestroyImmediate(root);
             return prefab.GetComponent<TrafficCar>();

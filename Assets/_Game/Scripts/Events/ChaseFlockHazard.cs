@@ -35,6 +35,7 @@ namespace DeliveryRider
         private Phase phase;
         private float elapsed;
         private bool hasAttachedBirds;
+        private AnimalModelVisual[] models;
 
         public void Place(DeliverySession owner, RoadNetwork roadGround, HazardCandidate spot)
         {
@@ -53,11 +54,14 @@ namespace DeliveryRider
             headings = new Vector3[birds.Length];
             turnAt = new float[birds.Length];
             attached = new bool[birds.Length];
+            models = new AnimalModelVisual[birds.Length];
             for (int i = 0; i < birds.Length; i++)
             {
                 if (birds[i] == null) { enabled = false; return; }
                 homes[i] = birds[i].localPosition;
                 facings[i] = birds[i].localRotation;
+                models[i] = birds[i].GetComponentInChildren<AnimalModelVisual>(true);
+                if (models[i] != null) models[i].SetPhase(i * 0.137f);
             }
         }
 
@@ -201,6 +205,7 @@ namespace DeliveryRider
                 float angle = index++ * Mathf.PI * 2f / count;
                 var offset = count == 1 ? Vector3.zero : new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.25f;
                 birds[i].SetPositionAndRotation(head + offset, rider.transform.rotation);
+                if (models[i] != null) models[i].SetMoving(true);
             }
         }
 
@@ -215,6 +220,7 @@ namespace DeliveryRider
             for (int i = 0; i < birds.Length; i++)
             {
                 attached[i] = false;
+                if (models != null && models[i] != null) models[i].UseAutomaticMovement();
                 birds[i].localPosition = homes[i];
                 birds[i].localRotation = facings[i];
                 birds[i].gameObject.SetActive(false);

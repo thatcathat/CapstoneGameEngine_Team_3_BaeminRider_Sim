@@ -9,6 +9,7 @@ namespace DeliveryRider
     {
         private enum Phase { Ready, Running, Turning, Spent }
         [SerializeField] private Transform runner;
+        [SerializeField] private CharacterModelVisual modelVisual;
         [SerializeField] private PedestrianNetwork sidewalks;
         [Header("Rush (test values)")]
         [SerializeField, Min(0.1f)] private float spawnBehindDistance = 10f;
@@ -61,6 +62,7 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (modelVisual != null && session != null) modelVisual.SetPaused(session.IsPaused || session.IsSettled);
             if (session != null && session.IsSettled) Finish();
         }
 
@@ -206,6 +208,7 @@ namespace DeliveryRider
             sidewalks.Sample(path, distance, out var feet, out var forward);
             runner.SetPositionAndRotation(feet, Quaternion.LookRotation(forward));
             runner.gameObject.SetActive(true);
+            if (modelVisual != null) modelVisual.SetMotion(CharacterModelVisual.Motion.Run);
             phase = Phase.Running;
             AudioManager.Instance?.PlaySFX3D("muscleman_notice", runner.position);
             return true;

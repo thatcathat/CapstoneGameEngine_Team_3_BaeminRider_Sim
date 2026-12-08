@@ -66,6 +66,11 @@ namespace DeliveryRider
                 }
             }
             riderCapsule = rider.GetComponent<CapsuleCollider>();
+            for (int i = 0; i < birds.Length; i++)
+            {
+                var model = birds[i].GetComponentInChildren<AnimalModelVisual>(true);
+                if (model != null) model.SetPhase(i * 0.137f);
+            }
             slot = GetComponent<HazardSlot>();
             if (!FindEntrance()) { HideBirds(); enabled = false; return; }
             HideBirds();

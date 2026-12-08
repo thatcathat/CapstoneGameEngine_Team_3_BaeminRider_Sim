@@ -50,7 +50,9 @@ namespace DeliveryRider
             return true;
         }
         public DeliveryStage Stage { get; private set; }
-        public bool IsPaused { get; private set; }
+        private bool paused;
+        // Loading is a shared pause reason, so existing hazards and timers also stay suspended.
+        public bool IsPaused { get => paused || SceneController.IsLoading; private set => paused = value; }
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
@@ -170,6 +172,7 @@ namespace DeliveryRider
         private void Start() { ApplyTimeScale(); Notify(); }
         private void Update()
         {
+            if (SceneController.IsLoading) return;
             if (!HasDayStarted && (player.position - homePosition).sqrMagnitude >= homeLeaveDistance * homeLeaveDistance) StartDay();
             RefreshDayPhase();
             if (IsRecoveringFood && awaitingThief && (recoveryTarget == null || !recoveryTarget.gameObject.activeInHierarchy))
@@ -279,6 +282,7 @@ namespace DeliveryRider
 
         private void StartDay()
         {
+            if (SceneController.IsLoading) return;
             HasDayStarted = true;
             dayStartedAt = Time.timeAsDouble;
             Notify();
@@ -571,6 +575,7 @@ namespace DeliveryRider
         }
 
         private void ApplyTimeScale() => Time.timeScale = IsPaused || IsCallOpen || IsSettled ? 0f : 1f;
+        public void ResumeAfterLoading() { ApplyTimeScale(); Notify(); }
 
 
         // Settlement actions. RunProgress applies the money rules; the session is the only caller.
@@ -631,7 +636,7 @@ namespace DeliveryRider
 
         private void OnDestroy()
         {
-            Time.timeScale = 1f;
+            Time.timeScale = SceneController.IsLoading ? 0f : 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }

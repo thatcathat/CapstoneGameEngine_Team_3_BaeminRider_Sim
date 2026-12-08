@@ -84,7 +84,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1202641477880936639}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -174,7 +174,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1982846382758800842}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -318,6 +318,13 @@ MonoBehaviour:
   crowdStepHeight: 0.3
   visual: {fileID: 9180963251460460451}
   coat: {fileID: 420023027647532180}
+  modelVariants:
+  - {fileID: 7144080367499828705, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+  - {fileID: 4473733535432389806, guid: 512cff6303b879742b60fdf8e65a83bc, type: 3}
+  - {fileID: 5587053201430369879, guid: 12fe9f880d71a574fa49a5343e8af196, type: 3}
+  - {fileID: 4272732329828003493, guid: c25f64b3bc3882f478a29f2497d31a24, type: 3}
+  - {fileID: 971651769672872225, guid: f9dc2f6e53fadfa4b8c79100d1cfd569, type: 3}
+  celebrityModel: {fileID: 4510615393162577580, guid: 0aab33bcc2e0a904d83969403514aa13, type: 3}
   anger: {fileID: 8677349559175968228}
   walkingSpeed: {x: 1.1, y: 1.65}
   laneOffset: 0.35
@@ -424,7 +431,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4978582840772291390}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -514,7 +521,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6123847319741397489}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -604,7 +611,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9219869063603966303}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1

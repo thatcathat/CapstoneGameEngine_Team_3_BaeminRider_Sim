@@ -8,6 +8,12 @@ namespace DeliveryRider
     {
         [SerializeField] private Transform visual;
         [SerializeField] private Renderer coat;
+        [SerializeField] private GameObject[] modelVariants;
+        [SerializeField] private GameObject celebrityModel;
+        private CharacterModelVisual modelVisual;
+        private GameObject activeModel;
+        private Vector3 lastModelPosition;
+        public CharacterModelVisual ModelVisual => modelVisual;
         [Tooltip("Hit by the rider, the walker chases them and punches back (NpcAnger on the same object).")]
         [SerializeField] private NpcAnger anger;
         [Header("Walking (test values)")]
@@ -88,6 +94,37 @@ namespace DeliveryRider
         // Editor-time wiring for the prefab.
         public void SetAppearance(Transform appearance, Renderer coatRenderer) { visual = appearance; coat = coatRenderer; }
         public void SetAnger(NpcAnger component) => anger = component;
+        public void ConfigureModels(GameObject[] variants, GameObject celebrity)
+        { modelVariants = variants; celebrityModel = celebrity; }
+
+        private void CreateModel(int seed, bool celebrity, bool fan)
+        {
+            var source = celebrity ? celebrityModel : modelVariants != null && modelVariants.Length > 0
+                ? modelVariants[(int)((uint)seed % (uint)modelVariants.Length)] : null;
+            if (source == null || visual == null) return;
+            if (activeModel != null) Destroy(activeModel);
+            var instance = Instantiate(source, visual, false);
+            activeModel = instance;
+            modelVisual = instance.GetComponentInChildren<CharacterModelVisual>();
+            if (modelVisual == null) return;
+            modelVisual.SetFan(fan);
+            if (anger != null) anger.SetModelVisual(modelVisual);
+            lastModelPosition = transform.position;
+        }
+
+        private void Update()
+        {
+            if (modelVisual == null || network == null) return;
+            bool paused = network.Session != null && (network.Session.IsPaused || network.Session.IsSettled);
+            modelVisual.SetPaused(paused);
+            var step = Vector3.ProjectOnPlane(transform.position - lastModelPosition, Vector3.up);
+            lastModelPosition = transform.position;
+            if (paused) return;
+            bool reacting = flying || returning && Time.time < getUpStartedAt + getUpSeconds;
+            modelVisual.SetReaction(reacting);
+            float velocity = reacting ? 0f : Mathf.Min(12f, step.magnitude / Mathf.Max(0.001f, Time.deltaTime));
+            modelVisual.SetLocomotion(velocity, IsCelebrity && !reacting && (anger == null || !anger.IsAngry));
+        }
 
         private void Awake()
         {
@@ -102,9 +139,11 @@ namespace DeliveryRider
         public void Initialize(PedestrianNetwork owner, int route, float along, int randomSeed, Material coatMaterial)
         {
             InitializeState(owner, route, along, randomSeed, coatMaterial);
+            CreateModel(randomSeed, false, false);
             SetupAnger(NpcAnger.Kind.Pedestrian);
             network.Sample(path, distance, out var feet, out var forward);
             transform.SetPositionAndRotation(feet + Vector3.Cross(Vector3.up, forward) * Lane(network.Path(path)), Quaternion.LookRotation(forward));
+            lastModelPosition = transform.position;
         }
 
         private void InitializeState(PedestrianNetwork owner, int route, float along, int randomSeed, Material coatMaterial)
@@ -654,8 +693,8 @@ namespace DeliveryRider
             else
             {
                 if (poseHeight != BodyCenter || pose != Quaternion.identity) ApplyPose(Quaternion.identity, BodyCenter);
-                visual.localRotation = restVisual * Quaternion.Euler(0f, 0f, !blocked && Time.time >= waitUntil ? Mathf.Sin(Time.time * speed * 5f) * 3f : 0f);
-                if (crowdMember)
+                visual.localRotation = modelVisual != null ? restVisual : restVisual * Quaternion.Euler(0f, 0f, !blocked && Time.time >= waitUntil ? Mathf.Sin(Time.time * speed * 5f) * 3f : 0f);
+                if (crowdMember && modelVisual == null)
                     visual.localPosition = restVisualPosition + Vector3.up * ((Mathf.Sin(Time.time * 9f + crowdPhase) + 1f) * 0.09f);
             }
         }

@@ -118,6 +118,7 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (SceneController.IsLoading) return;
             if (!initialized) return;
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && ModalOpen) CloseModal();
             if (canvasArea.rect.size != lastCanvasSize) ResizeReceipt();

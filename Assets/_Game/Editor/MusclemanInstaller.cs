@@ -93,6 +93,7 @@ namespace DeliveryRider.Editor
                 data.FindProperty("runnerRadius").floatValue = shape.radius * Mathf.Max(Mathf.Abs(shape.transform.lossyScale.x), Mathf.Abs(shape.transform.lossyScale.z)) * 1.5f;
                 data.ApplyModifiedPropertiesWithoutUndo();
                 bool success;
+                ActorModelInstaller.ConfigureMuscleman(root);
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out success);
                 if (!success || prefab == null) throw new InvalidOperationException("Could not save Muscleman prefab.");
                 return prefab;

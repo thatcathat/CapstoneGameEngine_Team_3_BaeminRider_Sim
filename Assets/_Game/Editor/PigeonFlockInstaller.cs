@@ -143,6 +143,7 @@ namespace DeliveryRider.Editor
                 var data = new SerializedObject(hazard);
                 SetArray(data.FindProperty("birds"), birds); SetArray(data.FindProperty("leftWings"), left); SetArray(data.FindProperty("rightWings"), right);
                 data.ApplyModifiedPropertiesWithoutUndo();
+                AnimalModelInstaller.ConfigureHazard(root);
                 return PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }

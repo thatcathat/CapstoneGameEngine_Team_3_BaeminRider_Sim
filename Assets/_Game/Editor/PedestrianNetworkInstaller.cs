@@ -167,6 +167,7 @@ namespace DeliveryRider.Editor
             walker.SetAppearance(visual, coat);
             // Fists and anger (NpcAngerInstaller), so rebuilding the prefab keeps them.
             walker.SetAnger(NpcAngerInstaller.AddAngerParts(go, visual, coat, head, head.sharedMaterial, 0f));
+            ActorModelInstaller.ConfigurePedestrian(go);
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
             UnityEngine.Object.DestroyImmediate(go);
             if (prefab == null) throw new InvalidOperationException("Could not save " + PrefabPath);

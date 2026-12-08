@@ -49,6 +49,7 @@ namespace DeliveryRider.Editor
                 var gloves=serialized.FindProperty("gloves"); gloves.arraySize=2;
                 gloves.GetArrayElementAtIndex(0).objectReferenceValue=lg; gloves.GetArrayElementAtIndex(1).objectReferenceValue=rg;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
+                ActorModelInstaller.ConfigureBoxer(root);
                 var prefab=PrefabUtility.SaveAsPrefabAsset(root,"Assets/_Game/Prefabs/Hazards/BoxerCat.prefab");
                 foreach(var spot in bases) { var copy=spot; copy.type="boxercat"; places.Add(copy); }
                 candidates.Configure(candidates.Spots.ToArray(),places.ToArray()); EditorUtility.SetDirty(candidates);
