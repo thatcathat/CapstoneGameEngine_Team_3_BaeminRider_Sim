@@ -78083,6 +78083,7 @@ GameObject:
   - component: {fileID: 424159425}
   - component: {fileID: 424159424}
   - component: {fileID: 424159426}
+  - component: {fileID: 424159427}
   m_Layer: 2
   m_Name: Player
   m_TagString: Untagged
@@ -78334,6 +78335,20 @@ MonoBehaviour:
   pickupRange: 0.9
   pickupHeight: 1.65
   minimumFlightSeconds: 0.6
+--- !u!114 &424159427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 424159417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3e9cfc66e7139a4bb190c5db0ec850f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.MashEscape
+  chickenSecondsPerPress: 0.3
+  crashGraceSeconds: 0.2
 --- !u!1 &424226308
 GameObject:
   m_ObjectHideFlags: 0
@@ -319695,6 +319710,96 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1753687840}
   m_Mesh: {fileID: 4300000, guid: 4b8d087b5aa512d4ebfe5cf6ba63fcc3, type: 2}
+--- !u!1 &1754081044
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1754081048}
+  - component: {fileID: 1754081047}
+  - component: {fileID: 1754081046}
+  - component: {fileID: 1754081045}
+  m_Layer: 0
+  m_Name: DayEffects
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1754081045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754081044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25e5b85116b768445a80f67df11999f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.TrafficLaneLinkSource
+  link: {fileID: 11400000, guid: 2016d6880c60f5b42bb93f0310f7ded9, type: 2}
+  network: {fileID: 160504038}
+--- !u!114 &1754081046
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754081044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17e3fe784e9183548b20b13fab94760a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayBanner
+  session: {fileID: 421427440}
+  font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
+  card: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
+  position: {x: 0, y: -220}
+  size: {x: 720, y: 64}
+  sortingOrder: 39
+--- !u!114 &1754081047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754081044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b184e888e4af6941b31e87c8fbe2f02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayEffectDirector
+  effects: {fileID: 11400000, guid: b13c1a59cf83698418c395665409e618, type: 2}
+  session: {fileID: 421427440}
+  sky: {fileID: 1255990744}
+  eveningLights: {fileID: 1299718075}
+  pedestrians: {fileID: 667766425}
+  traffic: {fileID: 160504038}
+  view: {fileID: 1684003828}
+  banner: {fileID: 1754081046}
+  randomEachRun: 1
+  seed: 88
+  forceEffect: 
+  selfTestSeconds: 0.45
+--- !u!4 &1754081048
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754081044}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1754300219
 GameObject:
   m_ObjectHideFlags: 0
@@ -373303,3 +373408,4 @@ SceneRoots:
   - {fileID: 403269918}
   - {fileID: 1148354912}
   - {fileID: 871737717}
+  - {fileID: 1754081048}

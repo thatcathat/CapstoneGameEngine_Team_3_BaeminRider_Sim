@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1879024955949229865
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 738113953315475677}
+  - component: {fileID: 5813455866138731932}
+  - component: {fileID: 5958251223912571227}
+  m_Layer: 0
+  m_Name: day_heat
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &738113953315475677
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1879024955949229865}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5813455866138731932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1879024955949229865}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 607211910d0522b4697030ac2c304a38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayAtmosphere
+  sunIntensityScale: 1.15
+  shadowStrengthScale: 1
+  sunTint: {r: 1, g: 0.8, b: 0.56, a: 1}
+  sunTintAmount: 0.35
+  ambientScale: 1.05
+  ambientTint: {r: 1, g: 0.86, b: 0.7, a: 1}
+  ambientTintAmount: 0.3
+  skyTint: {r: 0.95, g: 0.84, b: 0.62, a: 1}
+  skyTintAmount: 0.35
+  cloudCoverage: 0.05
+  overrideFogDistance: 1
+  fogStart: 8
+  fogEnd: 120
+  fogHeightShare: 0.5
+  fogTint: {r: 1, g: 0.85, b: 0.62, a: 1}
+  fogTintAmount: 0.55
+--- !u!114 &5958251223912571227
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1879024955949229865}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 695266b2c6a80d1469ec6057f34616ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayRiderHandling
+  grip: 1
+  speed: 0.9

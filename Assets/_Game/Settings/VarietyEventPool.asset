@@ -12,7 +12,664 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6c965ef6e084b7243b4463772ba82948, type: 3}
   m_Name: VarietyEventPool
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.VarietyEventPool
-  entries: []
+  entries:
+  - type: drum
+    label: "\uB4DC\uB7FC\uD1B5"
+    archetype: roll
+    prefab: {fileID: 7605609570415272312, guid: ddfd8f607023b0f4faad497d41a01aef, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: carts
+    label: "\uC1FC\uD551\uCE74\uD2B8 \uD589\uB82C"
+    archetype: roll
+    prefab: {fileID: 2158422340557229448, guid: 7ccd39ecb5f2d054a938a42720a6217a, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: bowling
+    label: "\uBCFC\uB9C1\uACF5"
+    archetype: roll
+    prefab: {fileID: 3988234222679564833, guid: 9209303b2e2cd2143aff368fa338ee6d, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: pipes
+    label: "\uACF5\uC0AC\uC7A5 \uD30C\uC774\uD504"
+    archetype: roll
+    prefab: {fileID: 7881186922278268496, guid: 147f9fdfd267f9e449e8618c3f8670f0, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: gymball
+    label: "\uB300\uD615 \uC9D0\uBCFC"
+    archetype: roll
+    prefab: {fileID: 1100883675525287912, guid: 97275e821fea4044ea150310964e8932, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: keg
+    label: "\uB9E5\uC8FC \uCF00\uADF8"
+    archetype: roll
+    prefab: {fileID: 8016625270012020503, guid: 44ca5705a9b5e10409f3a90c49893558, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: bin
+    label: "\uBC14\uD034 \uB2EC\uB9B0 \uC4F0\uB808\uAE30\uD1B5"
+    archetype: roll
+    prefab: {fileID: 6302929801898148531, guid: 2c0ebe63cc2f8a6419e1cc7aae705e42, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: runcrew
+    label: "\uB7EC\uB2DD\uD06C\uB8E8"
+    archetype: charge
+    prefab: {fileID: 5218073962499282323, guid: 638c68b82b38a21498e4a4e45662392f, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: kickboard
+    label: "\uD0A5\uBCF4\uB4DC \uD559\uC0DD"
+    archetype: charge
+    prefab: {fileID: 7386186911252352840, guid: 392fd87a044a82f4d90e21eefc42bf40, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: commuters
+    label: "\uCD9C\uADFC \uC778\uD30C"
+    archetype: charge
+    prefab: {fileID: 3255532175099710626, guid: fb02b6ab291ecd942b53a4129a9dc3f1, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: boar
+    label: "\uBA67\uB3FC\uC9C0"
+    archetype: charge
+    prefab: {fileID: 113942806641247752, guid: 161f7fdd01b61644da86dcc2e904093f, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: rivalbike
+    label: "\uACBD\uC7C1 \uBC30\uB2EC \uC624\uD1A0\uBC14\uC774"
+    archetype: charge
+    prefab: {fileID: 6178824046043792563, guid: 390da1022d6d72b4e836005c03ff3eee, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: rollers
+    label: "\uB864\uB7EC \uCEE4\uD50C"
+    archetype: charge
+    prefab: {fileID: 769421277487026584, guid: a003031bd02b21a42b66eff77eaf5039, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: football
+    label: "\uBBF8\uC2DD\uCD95\uAD6C \uB3D9\uC544\uB9AC"
+    archetype: charge
+    prefab: {fileID: 4838835792317762284, guid: 00c5ce64b20012341b83c275d8a80036, type: 3}
+    candidateType: boxercat
+    unlockDay: 1
+    weight: 1
+    needsFood: 1
+    beneficial: 0
+  - type: grabdog
+    label: "\uC548 \uBB34\uB294 \uAC1C"
+    archetype: chase
+    prefab: {fileID: 5948705154602374765, guid: 99dd9d30094a53f43a37ce7961f8986c, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: clones
+    label: "\uBCF5\uC81C \uB77C\uC774\uB354"
+    archetype: chase
+    prefab: {fileID: 6828998856261641479, guid: 859d1e86b07db14489cd5fef7d476648, type: 3}
+    candidateType: theft
+    unlockDay: 1
+    weight: 1
+    needsFood: 1
+    beneficial: 0
+  - type: goose
+    label: "\uAC70\uC704"
+    archetype: chase
+    prefab: {fileID: 2701794521418963881, guid: 206d9ea2646f6f44a95e79db18630ba2, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: bees
+    label: "\uBC8C\uB5BC"
+    archetype: chase
+    prefab: {fileID: 7026402208581322432, guid: 177142ebde6bd8347b1046bc112caeeb, type: 3}
+    candidateType: monkey
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: guard
+    label: "\uACBD\uBE44\uC6D0"
+    archetype: chase
+    prefab: {fileID: 3168086391031312956, guid: f91176a416d915647b7cbe8e7308bb03, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: flyer
+    label: "\uC804\uB2E8\uC9C0 \uC54C\uBC14"
+    archetype: chase
+    prefab: {fileID: 4705802967127376602, guid: 577d2aa62725297479d867e2cc3bb55e, type: 3}
+    candidateType: muscleman
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: kindergarten
+    label: "\uC720\uCE58\uC6D0 \uC18C\uD48D \uD589\uB82C"
+    archetype: crowd
+    prefab: {fileID: 4768700048390850087, guid: d3e9024ab95fdcf43ab87788c0850766, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: sheep_flock
+    label: "\uD0C8\uCD9C\uD55C \uC591\uB5BC"
+    archetype: crowd
+    prefab: {fileID: 5516876697336236913, guid: 3a45a3d36b6ac6f48995e13743345991, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: food_queue
+    label: "\uB9DB\uC9D1 \uC904"
+    archetype: crowd
+    prefab: {fileID: 4570936355459659562, guid: dbf7c68d24c86b84d8f757a9a3664b6a, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: busking
+    label: "\uBC84\uC2A4\uD0B9 \uAD00\uC911"
+    archetype: crowd
+    prefab: {fileID: 390412208020193216, guid: 2e688066d42880648bd2f949e9c445f9, type: 3}
+    candidateType: celebrity
+    unlockDay: 1
+    weight: 0.8
+    needsFood: 0
+    beneficial: 0
+  - type: road_barrier
+    label: "\uACF5\uC0AC \uCC28\uB2E8\uBD09"
+    archetype: crowd
+    prefab: {fileID: 8438519182811406228, guid: 140f0db27219e6f4298a1fdb54d894a1, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: parade
+    label: "\uCD95\uC81C \uD37C\uB808\uC774\uB4DC"
+    archetype: crowd
+    prefab: {fileID: 8835224921707167593, guid: 0becd8de0e251a64b84fa6d4799b1315, type: 3}
+    candidateType: theft
+    unlockDay: 2
+    weight: 0.6
+    needsFood: 0
+    beneficial: 0
+  - type: bus_rush
+    label: "\uBC84\uC2A4 \uD558\uCC28 \uC778\uD30C"
+    archetype: crowd
+    prefab: {fileID: 3446490259113887169, guid: b3639178c94c8bd46a76d257e3055d7a, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: selfie
+    label: "\uC140\uCE74 \uAD00\uAD11\uAC1D"
+    archetype: crowd
+    prefab: {fileID: 936143137972444664, guid: f98548903afd33b48ba696a98b4e4bae, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: bike_line
+    label: "\uB530\uB989\uC774 \uBB34\uB9AC"
+    archetype: cross
+    prefab: {fileID: 1160330087402623181, guid: f022b7f025d07704ab12a3b4f295f523, type: 3}
+    candidateType: theft
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: dog_thief
+    label: "\uAC1C\uAC00 \uBB3C\uACE0 \uD290"
+    archetype: snatch
+    prefab: {fileID: 8415129258636011238, guid: 452655bdabca2ab4ba401d9b58a785cb, type: 3}
+    candidateType: theft
+    unlockDay: 1
+    weight: 0.35
+    needsFood: 1
+    beneficial: 0
+  - type: gull_thief
+    label: "\uAC08\uB9E4\uAE30"
+    archetype: snatch
+    prefab: {fileID: 7962913738045953950, guid: e16916da8c92b9149a4c73d4db6ab5c2, type: 3}
+    candidateType: theft
+    unlockDay: 2
+    weight: 0.25
+    needsFood: 1
+    beneficial: 0
+  - type: raccoon_thief
+    label: "\uB108\uAD6C\uB9AC"
+    archetype: snatch
+    prefab: {fileID: 7252526265787380318, guid: a8f2389d21f98e848a8bc9a9376ada76, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 0.25
+    needsFood: 1
+    beneficial: 0
+  - type: pickpocket
+    label: "\uC18C\uB9E4\uCE58\uAE30"
+    archetype: snatch
+    prefab: {fileID: 2663167751634971977, guid: 554f87a58cdb7f54eb06beedf4d85217, type: 3}
+    candidateType: theft
+    unlockDay: 2
+    weight: 0.25
+    needsFood: 1
+    beneficial: 0
+  - type: drone_thief
+    label: "\uACBD\uC7C1 \uBC30\uB2EC \uB4DC\uB860"
+    archetype: snatch
+    prefab: {fileID: 8251181952606334439, guid: cd38d483647e50a4bb5908460856b50c, type: 3}
+    candidateType: theft
+    unlockDay: 3
+    weight: 0.25
+    needsFood: 1
+    beneficial: 0
+  - type: taekwondo
+    label: "\uD0DC\uAD8C\uB3C4\uC7A5 \uC544\uC774\uB4E4"
+    archetype: duel
+    prefab: {fileID: 2722153504333467115, guid: 2dc2a09fdb08a67418837d178691f7ac, type: 3}
+    candidateType: theft
+    unlockDay: 1
+    weight: 0.8
+    needsFood: 0
+    beneficial: 0
+  - type: umbrella_granny
+    label: "\uC6B0\uC0B0 \uD560\uBA38\uB2C8"
+    archetype: duel
+    prefab: {fileID: 6456135785767371214, guid: 1d8e2fd355aac3340b1d4a3bca55d5cc, type: 3}
+    candidateType: monkey
+    unlockDay: 1
+    weight: 0.8
+    needsFood: 0
+    beneficial: 0
+  - type: arm_wrestle
+    label: "\uD314\uC528\uB984 \uCC54\uD53C\uC5B8"
+    archetype: duel
+    prefab: {fileID: 3846631341582598688, guid: c977ee48e7673ed439a3f1d62ff4cda1, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 0.6
+    needsFood: 0
+    beneficial: 1
+  - type: crowdrop
+    label: "\uAE4C\uB9C8\uADC0 \uB099\uD558\uBB3C"
+    archetype: fall
+    prefab: {fileID: 7769797021906123613, guid: bbfa40725b4a4b44abce2b40661cdee4, type: 3}
+    candidateType: manhole
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: flowerpot
+    label: "\uD654\uBD84"
+    archetype: fall
+    prefab: {fileID: 8539137714628735802, guid: 8949d4f5a25464647b3abe3398826b6d, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: roofsnow
+    label: "\uC9C0\uBD95 \uB208\uB354\uBBF8"
+    archetype: fall
+    prefab: {fileID: 5789822491105818453, guid: e497ce07cacb40a40ad2d3e1db48d03a, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: dronebox
+    label: "\uD0DD\uBC30 \uC0C1\uC790"
+    archetype: fall
+    prefab: {fileID: 2148717953522782558, guid: 5c1da20eb484ddc4a866f0bf19f02491, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: fallingsign
+    label: "\uAC04\uD310"
+    archetype: fall
+    prefab: {fileID: 6745720934738484035, guid: c83e01622baa5b749981af5068f15e23, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: craneload
+    label: "\uD06C\uB808\uC778 \uC9D0"
+    archetype: fall
+    prefab: {fileID: 5707765571052797763, guid: 40710a012edaf9b4ab67bff370668ae2, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: blanket
+    label: "\uC774\uBD88"
+    archetype: fall
+    prefab: {fileID: 647414009241620006, guid: 164a47f2a08055b49a5864e2578e10f9, type: 3}
+    candidateType: monkey
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: bubblemachine
+    label: "\uBE44\uB217\uBC29\uC6B8 \uAE30\uACC4"
+    archetype: obscure
+    prefab: {fileID: 5164083486623008381, guid: 3757061a99c65a7488d1e9289d921bc0, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: newspaper
+    label: "\uC2E0\uBB38\uC9C0 \uBC14\uB78C"
+    archetype: obscure
+    prefab: {fileID: 1157575660146131597, guid: 678c4e2c948a6494fbf5c5abbfd68bfd, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: grillsmoke
+    label: "\uACE0\uAE43\uC9D1 \uC5F0\uAE30"
+    archetype: obscure
+    prefab: {fileID: 5562044798489737525, guid: 44c9c2b757a79ac4d96bc36ab56852e8, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: fireworks
+    label: "\uCD95\uC81C \uD3ED\uC8FD"
+    archetype: obscure
+    prefab: {fileID: 8715414558110164512, guid: 1e5c2a96e632a6846ad2c811c8b2a9c2, type: 3}
+    candidateType: pigeonflock
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: octopus
+    label: "\uBB38\uC5B4"
+    archetype: obscure
+    prefab: {fileID: 3908762158178914854, guid: 1469fd3b121467f4580ecd2fa698e2df, type: 3}
+    candidateType: theft
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: swallowhole
+    label: "\uBE68\uB824\uB4DC\uB294 \uB9E8\uD640"
+    archetype: pad
+    prefab: {fileID: 6702871286910266440, guid: 16e40c9538400174db768cb0e963ed63, type: 3}
+    candidateType: manhole
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: mattress
+    label: "\uD2B8\uB7A8\uD384\uB9B0 \uB9E4\uD2B8\uB9AC\uC2A4"
+    archetype: pad
+    prefab: {fileID: 3301607136290260015, guid: 0dc7c29ea81912745aaf3bb0ff4bf089, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: floorfan
+    label: "\uD658\uD48D\uAE30"
+    archetype: pad
+    prefab: {fileID: 8329353242347614453, guid: 323c4ea0031b71940a765509036feb94, type: 3}
+    candidateType: theft
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: gasbundle
+    label: "\uAC00\uC2A4\uD1B5 \uBB36\uC74C"
+    archetype: pad
+    prefab: {fileID: 5640082375369213033, guid: 8e9e35455cf495f4ca39f99ef104a5dd, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: steamvent
+    label: "\uD558\uC218\uAD6C \uC99D\uAE30"
+    archetype: pad
+    prefab: {fileID: 5907023275258107030, guid: 5146cde77bf85214daa1fcb08231042b, type: 3}
+    candidateType: manhole
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: balloonarch
+    label: "\uAC1C\uC5C5 \uD48D\uC120 \uC544\uCE58"
+    archetype: pad
+    prefab: {fileID: 42339753589747500, guid: 4295337cd9812a14892e5d9e4d54912b, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: acwind
+    label: "\uC2E4\uC678\uAE30 \uC5F4\uD48D"
+    archetype: pad
+    prefab: {fileID: 6937778017926457282, guid: 7b77fd524dbc1b34ea341d9aea19869c, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: seesaw
+    label: "\uACF5\uC0AC\uC7A5 \uC2DC\uC18C \uD310\uC790"
+    archetype: pad
+    prefab: {fileID: 745664485448450550, guid: c9c94731c350cf34e8c8099205b9654e, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: banana
+    label: "\uBC14\uB098\uB098 \uAECD\uC9C8"
+    archetype: slip
+    prefab: {fileID: 9069491554598738126, guid: 2a0c55b7ed856d648bae7ab25266cdd3, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: oilslick
+    label: "\uAE30\uB984 \uC720\uCD9C"
+    archetype: slip
+    prefab: {fileID: 3663946177992218924, guid: 5dbd7f109bc2d2c408b1d198ba4a305c, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: carwashfoam
+    label: "\uC138\uCC28\uC7A5 \uAC70\uD488"
+    archetype: slip
+    prefab: {fileID: 6309795185602461182, guid: f3ae205c64c9e2d41808ae7579ca38a3, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: marbles
+    label: "\uAD6C\uC2AC \uC3DF\uC544\uC9D0"
+    archetype: slip
+    prefab: {fileID: 8928838328824088353, guid: 1060be0d74d17894b9fb6fa0994a62d2, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: gum
+    label: "\uBC14\uB2E5 \uAECC"
+    archetype: slip
+    prefab: {fileID: 4549524416420807220, guid: a814cd4ae954ea946a69b137f8872a86, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: wetcement
+    label: "\uC816\uC740 \uC2DC\uBA58\uD2B8"
+    archetype: slip
+    prefab: {fileID: 3386348157251238178, guid: 8061f4346c72cf1448bdeba42d44cac2, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: dogleash
+    label: "\uAC15\uC544\uC9C0 \uC0B0\uCC45\uC904"
+    archetype: slip
+    prefab: {fileID: 8565310777452253479, guid: b0e31d51988a2a441910537b00325043, type: 3}
+    candidateType: duck
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: balloonvendor
+    label: "\uD48D\uC120 \uB2E4\uBC1C \uC0C1\uC778"
+    archetype: slip
+    prefab: {fileID: 7088862535909835426, guid: 6985ab68baa8930489bd7a2503b06aa7, type: 3}
+    candidateType: melon
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: conveyor
+    label: "\uD0DD\uBC30 \uCEE8\uBCA0\uC774\uC5B4"
+    archetype: slip
+    prefab: {fileID: 1845443273770101403, guid: 72a7a37cd3fd0f24395b03dad7d91a9a, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: skateboard
+    label: "\uB5A8\uC5B4\uC9C4 \uC2A4\uCF00\uC774\uD2B8\uBCF4\uB4DC"
+    archetype: pickup
+    prefab: {fileID: 8031705077830133649, guid: 8cf1ba4509ebf274da4d0b1fa19b680c, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: vendingcans
+    label: "\uACE0\uC7A5 \uB09C \uC74C\uB8CC \uC790\uD310\uAE30"
+    archetype: pickup
+    prefab: {fileID: 4099297436548968793, guid: 5591027afa9f62a4c880cc1cab9c4c42, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: icecreamcart
+    label: "\uC544\uC774\uC2A4\uD06C\uB9BC \uB178\uC810"
+    archetype: pickup
+    prefab: {fileID: 6326154326573615599, guid: 9ef171621fff72d40bc6c566362ee2dd, type: 3}
+    candidateType: hydrant
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 1
+  - type: reverse_truck
+    label: "\uD6C4\uC9C4 \uD2B8\uB7ED"
+    archetype: vehicle
+    prefab: {fileID: 2912408340853953492, guid: 8901fb5ad084f074c8d49caca9110e85, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: brake_bus
+    label: "\uAE09\uC815\uAC70 \uBC84\uC2A4"
+    archetype: vehicle
+    prefab: {fileID: 7548693808925568736, guid: c710bc6530d1e8946a6d9fb5dfb713c1, type: 3}
+    candidateType: tire
+    unlockDay: 1
+    weight: 0.8
+    needsFood: 0
+    beneficial: 0
+  - type: tow_truck
+    label: "\uACAC\uC778\uCC28"
+    archetype: vehicle
+    prefab: {fileID: 4342315426792669978, guid: 92ff254ec82ed6848abd705c35245e5b, type: 3}
+    candidateType: chicken
+    unlockDay: 1
+    weight: 1
+    needsFood: 0
+    beneficial: 0
+  - type: film_crowd
+    label: "\uC5F0\uC608\uC778 \uCD2C\uC601 \uD604\uC7A5"
+    archetype: day
+    prefab: {fileID: 5758005017367755411, guid: ce3f09a8fff25f4458856300a3c9a606, type: 3}
+    candidateType: celebrity
+    unlockDay: 1
+    weight: 0.02
+    needsFood: 0
+    beneficial: 0
   countPerDay: 1800000020000000280000003000000038000000
   pickedWeightScale: 0.2
   recoveryPerDraw: 0.1

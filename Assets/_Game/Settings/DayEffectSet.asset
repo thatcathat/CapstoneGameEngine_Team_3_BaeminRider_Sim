@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7f331a8f3f690c40bc5df0696c2a7bb, type: 3}
+  m_Name: DayEffectSet
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayEffectSet
+  effects:
+  - id: rain
+    label: "\uC18C\uB098\uAE30"
+    banner: "\uC624\uB298\uC740 \uC18C\uB098\uAE30 \xB7 \uAE38\uC774 \uBBF8\uB044\uB7EC\uC6CC\uC694"
+    prefab: {fileID: 5757521478410705650, guid: e7b475458ee4c7f41949abe5711fa95b, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: slip
+      factor: 2.5
+    typeBias:
+    - key: umbrella_granny
+      factor: 3
+    - key: carwashfoam
+      factor: 1.5
+  - id: wind
+    label: "\uAC15\uD48D"
+    banner: "\uC624\uB298\uC740 \uAC15\uD48D \xB7 \uBC14\uB78C \uB530\uB77C \uB2EC\uB9AC\uBA74
+      \uBE68\uB77C\uC694"
+    prefab: {fileID: 3402471494655777370, guid: 61aa6d642a825754c86d8c409e9821c5, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: fall
+      factor: 2
+    - key: obscure
+      factor: 1.5
+    typeBias:
+    - key: newspaper
+      factor: 3
+    - key: balloonvendor
+      factor: 2
+    - key: balloonarch
+      factor: 1.5
+    - key: flyer
+      factor: 1.5
+    - key: bubblemachine
+      factor: 1.5
+  - id: fog
+    label: "\uC548\uAC1C"
+    banner: "\uC624\uB298\uC740 \uC9D9\uC740 \uC548\uAC1C \xB7 \uC55E\uC774 \uC798
+      \uC548 \uBCF4\uC5EC\uC694"
+    prefab: {fileID: 6345450791623074169, guid: aea3583a013a1a1429e5b171e1ec01be, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: charge
+      factor: 1.5
+    - key: chase
+      factor: 1.5
+    - key: roll
+      factor: 1.3
+    typeBias: []
+  - id: blackout
+    label: "\uC815\uC804"
+    banner: "\uC624\uB298\uC740 \uC815\uC804 \xB7 \uB3D9\uB124\uAC00 \uC5B4\uB451\uD574\uC694"
+    prefab: {fileID: 7784998823778707088, guid: 6431fda1f13a2124797ee706c8d1806c, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: snatch
+      factor: 2
+    typeBias:
+    - key: pickpocket
+      factor: 2
+    - key: raccoon_thief
+      factor: 2
+  - id: festival
+    label: "\uCD95\uC81C \uB0A0"
+    banner: "\uC624\uB298\uC740 \uCD95\uC81C \uB0A0 \xB7 \uAC70\uB9AC\uC5D0 \uC0AC\uB78C\uC774
+      \uB450 \uBC30"
+    prefab: {fileID: 5916242816970511434, guid: a24c086f5bc7b424a9154636ed001520, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: crowd
+      factor: 2
+    - key: cross
+      factor: 2
+    typeBias:
+    - key: parade
+      factor: 4
+    - key: busking
+      factor: 3
+    - key: fireworks
+      factor: 3
+    - key: balloonvendor
+      factor: 2
+    - key: balloonarch
+      factor: 2
+    - key: food_queue
+      factor: 2
+  - id: heat
+    label: "\uD3ED\uC5FC"
+    banner: "\uC624\uB298\uC740 \uD3ED\uC5FC \xB7 \uB354\uC704\uC5D0 \uC870\uAE08
+      \uB290\uB824\uC694"
+    prefab: {fileID: 1879024955949229865, guid: 37e2272cbfe34f44aa17a1ea1075e24a, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: pickup
+      factor: 2.5
+    - key: slip
+      factor: 1.5
+    typeBias:
+    - key: icecreamcart
+      factor: 4
+    - key: vendingcans
+      factor: 3
+    - key: gum
+      factor: 2
+    - key: wetcement
+      factor: 2
+    - key: acwind
+      factor: 2
+  - id: lowgravity
+    label: "\uC800\uC911\uB825 \uB0A0"
+    banner: "\uC624\uB298\uC740 \uC800\uC911\uB825 \xB7 \uC810\uD504\uB3C4 \uB0A0\uB9BC\uB3C4
+      \uB450 \uBC30"
+    prefab: {fileID: 4545105763775289127, guid: b78042f331470ea43946811e3d8e1755, type: 3}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: pad
+      factor: 2
+    - key: roll
+      factor: 1.5
+    typeBias:
+    - key: gymball
+      factor: 2
+    - key: mattress
+      factor: 2
+  - id: zoo
+    label: "\uB3D9\uBB3C\uC6D0 \uD0C8\uCD9C \uB0A0"
+    banner: "\uC624\uB298\uC740 \uB3D9\uBB3C\uC6D0 \uD0C8\uCD9C \xB7 \uB3D9\uBB3C\uC774
+      \uB450 \uBC30"
+    prefab: {fileID: 0}
+    unlockDay: 1
+    weight: 1
+    archetypeBias: []
+    typeBias:
+    - key: boar
+      factor: 2.2
+    - key: grabdog
+      factor: 2.2
+    - key: goose
+      factor: 2.2
+    - key: bees
+      factor: 2.2
+    - key: sheep_flock
+      factor: 2.2
+    - key: dog_thief
+      factor: 2.2
+    - key: gull_thief
+      factor: 2.2
+    - key: raccoon_thief
+      factor: 2.2
+    - key: crowdrop
+      factor: 2.2
+    - key: octopus
+      factor: 2.2
+    - key: dogleash
+      factor: 2.2
+  - id: film
+    label: "\uC5F0\uC608\uC778 \uCD2C\uC601 \uB0A0"
+    banner: "\uC624\uB298\uC740 \uC5F0\uC608\uC778 \uCD2C\uC601 \uB0A0 \xB7 \uC778\uD30C\uAC00
+      \uC5EC\uB7EC \uACF3\uC5D0"
+    prefab: {fileID: 0}
+    unlockDay: 1
+    weight: 1
+    archetypeBias:
+    - key: crowd
+      factor: 1.3
+    typeBias:
+    - key: film_crowd
+      factor: 400
+    - key: selfie
+      factor: 2
+  plainDayWeight: 0
+  firstEffectDay: 1
+  bannerSeconds: 3

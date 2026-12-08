@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7784998823778707088
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5718251779614348539}
+  - component: {fileID: 5691079881905190102}
+  - component: {fileID: 7523071938747468970}
+  - component: {fileID: 6383121790490614451}
+  m_Layer: 0
+  m_Name: day_blackout
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5718251779614348539
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7784998823778707088}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5691079881905190102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7784998823778707088}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 607211910d0522b4697030ac2c304a38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayAtmosphere
+  sunIntensityScale: 0.45
+  shadowStrengthScale: 0.6
+  sunTint: {r: 1, g: 1, b: 1, a: 1}
+  sunTintAmount: 0
+  ambientScale: 0.5
+  ambientTint: {r: 1, g: 1, b: 1, a: 1}
+  ambientTintAmount: 0
+  skyTint: {r: 0.33, g: 0.37, b: 0.46, a: 1}
+  skyTintAmount: 0.55
+  cloudCoverage: 0.75
+  overrideFogDistance: 1
+  fogStart: 10
+  fogEnd: 140
+  fogHeightShare: 0.5
+  fogTint: {r: 0.42, g: 0.45, b: 0.52, a: 1}
+  fogTintAmount: 0.55
+--- !u!114 &7523071938747468970
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7784998823778707088}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43bdcf38eb107364bb7e2a62b151cbb8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayStreetLightsOff
+--- !u!114 &6383121790490614451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7784998823778707088}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c73bcee4ee96bca4da5c2d2a2f9624f0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DayHeadlamp
+  color: {r: 1, g: 0.93, b: 0.78, a: 1}
+  intensity: 6
+  range: 22
+  angle: 70
+  mount: {x: 0, y: 0.6, z: 0.25}
+  tilt: 12
