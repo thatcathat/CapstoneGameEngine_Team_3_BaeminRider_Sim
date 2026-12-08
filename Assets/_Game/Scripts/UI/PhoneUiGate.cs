@@ -19,7 +19,9 @@ namespace DeliveryRider
                     if (canvas.GetComponentInParent<DroppedPhoneGuide>(true) != null) continue;
                     var phone = canvas.GetComponentInParent<RiderPhone>(true);
                     if (phone != null && canvas == phone.ComicEffectsCanvas) continue;
+                    if (canvas.GetComponent<CanvasGroup>() != null) continue; // events-trial: event overlays/banners own their CanvasGroup
                     var group = canvas.gameObject.AddComponent<CanvasGroup>();
+                    if (group == null) continue;
                     group.hideFlags = HideFlags.DontSave;
                     groups.Add(group);
                 }

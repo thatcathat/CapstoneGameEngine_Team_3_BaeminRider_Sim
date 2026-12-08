@@ -52,6 +52,7 @@ namespace DeliveryRider
             var target = source is Component component ? component.gameObject : source as GameObject;
             var slot = target != null ? target.GetComponentInParent<HazardSlot>() : null;
             if (slot != null && (slot.Type == "theft" || slot.Type == "pigeonflock")) return;
+            if (rider.IsVarietySoftHit || slot != null && VarietyEventPlanner.IsBeneficialType(slot.Type)) return; // events-trial: stuck/cover/beneficial pool events keep the phone
             Drop();
         }
 

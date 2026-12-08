@@ -26,6 +26,16 @@ namespace DeliveryRider
 
         private void Awake() => Current = this;
 
+        // Pool event types are not team hazards: the phone stays quiet for them and beneficial ones never drop the phone.
+        public static bool IsPoolType(string type) => FindEntry(type) != null;
+        public static bool IsBeneficialType(string type) { var entry = FindEntry(type); return entry != null && entry.beneficial; }
+        private static VarietyEventPool.Entry FindEntry(string type)
+        {
+            if (string.IsNullOrEmpty(type) || Current == null || Current.pool == null) return null;
+            foreach (var entry in Current.pool.Entries) if (entry != null && entry.type == type) return entry;
+            return null;
+        }
+
         private void Start()
         {
             day = session != null && session.Progress != null ? session.Progress.Day : 1;

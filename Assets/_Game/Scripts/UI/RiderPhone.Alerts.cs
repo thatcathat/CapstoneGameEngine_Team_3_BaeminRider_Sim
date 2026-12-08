@@ -98,6 +98,7 @@ namespace DeliveryRider
         private void Accident(string cause)
         {
             if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
+            if (VarietyEventPlanner.IsPoolType(cause)) return; // events-trial: pool events show no phone notice (user dislikes duplicate notices)
             if (rider != null && rider.IsRecovering && !accidentCauses.Add(cause)) return;
             if (enableSituationHud) { ShowComic(ComicForCause(cause)); return; }
             var (head, body) = cause switch

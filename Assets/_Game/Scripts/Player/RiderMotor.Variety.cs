@@ -43,9 +43,13 @@ namespace DeliveryRider
         public bool TryVarietyHit(Object source)
         {
             if (!AcceptHazard(source)) return false;
-            HazardHit?.Invoke(source);
+            IsVarietySoftHit = true;
+            try { HazardHit?.Invoke(source); }
+            finally { IsVarietySoftHit = false; }
             return true;
         }
+        // True only while a TryVarietyHit contact (stuck, screen cover) is being announced: not a crash, so no phone drop.
+        public bool IsVarietySoftHit { get; private set; }
 
         // Mash-to-escape for chickens on the head: each press takes this many seconds off the clinging time.
         public void ShortenChickenAttachment(float seconds)

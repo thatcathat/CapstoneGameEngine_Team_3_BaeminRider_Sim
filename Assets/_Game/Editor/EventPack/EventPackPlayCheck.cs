@@ -33,6 +33,8 @@ namespace DeliveryRider.Editor
         private static List<VarietyEventPool.Entry> entries;
         private static GameObject spawned;
         private static string only;
+        private static double settleUntil;
+        private const double Window = 4.0, Settle = 1.2, MaxRecoveryWait = 5.0;
 
         public static void Batch()
         {
@@ -55,7 +57,7 @@ namespace DeliveryRider.Editor
         private static void Tick()
         {
             double now = EditorApplication.timeSinceStartup;
-            if (now - startedAt > 600) { Finish("timeout"); return; }
+            if (now - startedAt > 1200) { Finish("timeout"); return; }
             if (!EditorApplication.isPlaying) return;
             var planner = VarietyEventPlanner.Current;
             if (entries == null)
@@ -67,14 +69,18 @@ namespace DeliveryRider.Editor
                 nextAt = now;
             }
             if (now < nextAt) return;
-            if (spawned != null) UnityEngine.Object.Destroy(spawned);
+            // Between types let the rider get up and clear the 1 s re-hit guard, so the next type is not refused.
+            if (spawned != null) { UnityEngine.Object.Destroy(spawned); spawned = null; settleUntil = now + Settle; }
+            if (now < settleUntil) return;
+            var motor = UnityEngine.Object.FindFirstObjectByType<RiderMotor>();
+            if (motor != null && motor.IsRecovering && now < settleUntil + MaxRecoveryWait) return;
             index++;
             if (index >= entries.Count) { Finish("done"); return; }
             var entry = entries[index];
             current = entry.type;
             try { SpawnNearRider(entry); }
             catch (Exception e) { OnLog("spawn failed: " + e.Message, e.StackTrace, LogType.Exception); }
-            nextAt = now + 2.5;
+            nextAt = now + Window;
         }
 
         private static void SpawnNearRider(VarietyEventPool.Entry entry)
@@ -89,12 +95,17 @@ namespace DeliveryRider.Editor
             var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
             var spot = candidates.Candidates.Where(c => c.type == from && open.PointOpen(c.position))
                 .OrderBy(c => (c.position - rider.position).sqrMagnitude).Skip(index % 5).FirstOrDefault();
-            var obj = UnityEngine.Object.Instantiate(entry.prefab, spot.position, spot.rotation);
-            obj.SetActive(false);
+            // Like the planner: instantiate under an inactive parent so Awake/OnEnable run only after Place (else events
+            // that check their session in Awake switch themselves off and the check passes without running them).
+            var staging = new GameObject("PlayCheckStaging");
+            staging.SetActive(false);
+            var obj = UnityEngine.Object.Instantiate(entry.prefab, spot.position, spot.rotation, staging.transform);
             foreach (var h in obj.GetComponents<IPlacedHazard>()) h.Place(session, ground, spot);
             var slot = obj.AddComponent<HazardSlot>();
             slot.Configure(entry.type, HazardRole.Object, 1, candidates.Routes(spot.spot));
             obj.SetActive(true);
+            obj.transform.SetParent(null, true);
+            UnityEngine.Object.Destroy(staging);
             spawned = obj;
             // Put the rider just before the event, then on it, so proximity and contact code both run.
             var body = rider.GetComponent<Rigidbody>();
