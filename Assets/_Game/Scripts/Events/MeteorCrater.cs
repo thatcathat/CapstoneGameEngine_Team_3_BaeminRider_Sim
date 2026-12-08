@@ -75,7 +75,9 @@ namespace DeliveryRider
         private float rimHeight;
         private Mesh craterMesh;
         private MeshCollider bowlCollider;
-        private MeshCollider groundCollider;
+        private MeteorGround ground;
+        private MeteorPreparationBudget budget;
+        private readonly MeteorMeshCopy meshCopy = new MeteorMeshCopy();
         private Material craterMaterial;
         private Material rockMaterial;
         private Material sootMaterial;
@@ -94,11 +96,13 @@ namespace DeliveryRider
         private readonly List<Renderer> curvedRenderers = new List<Renderer>(14);
         private readonly List<Dug> dug = new List<Dug>();
 
-        public IEnumerator Prepare(Vector3 siteCentre, Vector2[] blocked, MeteorStrikeSettings craterSettings)
+        internal IEnumerator Prepare(Vector3 siteCentre, Vector2[] blocked, MeteorStrikeSettings craterSettings, MeteorGround siteGround, MeteorPreparationBudget preparationBudget)
         {
             settings = craterSettings;
             centre = siteCentre;
             outline = blocked;
+            ground = siteGround;
+            budget = preparationBudget;
             noiseOffset = Mathf.Repeat(centre.x * 0.173f + centre.z * 0.319f, 100f);
             radius = Mathf.Max(2f, settings.CraterRadius);
             if (blocked != null && blocked.Length >= 3)
@@ -106,18 +110,17 @@ namespace DeliveryRider
             depth = settings.CraterDepth;
             rimWidth = settings.CraterRimWidth;
             rimHeight = settings.CraterRimHeight;
-            FindGroundCollider();
             groundY = GroundY(new Vector2(centre.x, centre.z));
             BuildMaterials();
-            yield return null;
+            if (budget.Exhausted) yield return null;
             yield return PrepareGroundAndRoads();
             // Sample the prepared triangles, so the art matches the future dug surface before it is applied.
             yield return BuildBowl();
             yield return BuildScorch();
             BuildDebris();
-            yield return null;
+            if (budget.Exhausted) yield return null;
             BuildCracks();
-            yield return null;
+            if (budget.Exhausted) yield return null;
             BuildEmbeddedMeteor();
             preparedSurface.Clear();
         }
@@ -211,17 +214,17 @@ namespace DeliveryRider
                     uvs.Add(new Vector2(0.5f + Mathf.Cos(angle) * 0.5f * r / radius, 0.5f + Mathf.Sin(angle) * 0.5f * r / radius));
                     colors.Add(SoilColor(r / radius, angle));
                 }
-                yield return null;
+                if (budget.Exhausted) yield return null;
             }
 
             // A raised, jagged lip just outside the bowl. It follows the original ground height at each vertex.
             AddGroundRing(vertices, uvs, colors, 0);
-            yield return null;
+            if (budget.Exhausted) yield return null;
             // The outer edge sits at the surface; the skirt sinks slightly into it so no gap shows from a low angle.
             AddGroundRing(vertices, uvs, colors, 1);
-            yield return null;
+            if (budget.Exhausted) yield return null;
             AddGroundRing(vertices, uvs, colors, 2);
-            yield return null;
+            if (budget.Exhausted) yield return null;
 
             for (int i = 0; i < Segments; i++)
             {
@@ -381,7 +384,7 @@ namespace DeliveryRider
                     color.a = (1f - t) * (0.55f + Noise(angle, 7f, 28f) * 0.25f);
                     colors.Add(color);
                 }
-                yield return null;
+                if (budget.Exhausted) yield return null;
             }
             for (int ring = 0; ring < 2; ring++) for (int i = 0; i < Segments; i++)
             {
@@ -402,12 +405,13 @@ namespace DeliveryRider
             // to the inactive legacy world and must not be touched. Active-only finds the ground the player sees.
             foreach (var collider in FindObjectsByType<MeshCollider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
-                if (collider == null || !IsGround(collider.name)) continue;
+                if (collider == null || !MeteorGround.IsGround(collider.name)) continue;
                 var source = collider.sharedMesh;
-                if (source == null || !source.isReadable || source.vertexCount == 0 || !seen.Add(source)) continue;
+                if (source == null || !source.isReadable || source.vertexCount == 0) continue;
                 if (!Touches(source, collider.transform)) continue;
+                if (!seen.Add(source)) continue;
                 var filter = collider.GetComponent<MeshFilter>();
-                var clone = Instantiate(source);
+                var clone = NewClone(source);
                 var entry = new Dug
                 {
                     filter = filter, collider = collider, clone = clone,
@@ -415,27 +419,32 @@ namespace DeliveryRider
                     originalCollider = collider.sharedMesh,
                 };
                 dug.Add(entry);
-                yield return null;
+                yield return meshCopy.Copy(source, clone, budget);
+                if (budget.Exhausted) yield return null;
                 var vertices = clone.vertices;
+                var changedVertices = new bool[vertices.Length];
+                var bounds = clone.bounds;
                 var local = collider.transform.InverseTransformPoint(new Vector3(centre.x, 0f, centre.z));
                 bool changed = false;
                 for (int i = 0; i < vertices.Length; i++)
                 {
-                    if (i > 0 && i % VertexBatch == 0) yield return null;
+                    if (i > 0 && i % VertexBatch == 0 && budget.Exhausted) yield return null;
                     float dx = vertices[i].x - local.x;
                     float dz = vertices[i].z - local.z;
                     float distance = Mathf.Sqrt(dx * dx + dz * dz);
                     if (distance >= radius) continue;
                     float t = 1f - distance / radius;
                     vertices[i].y -= depth * t * t + 0.4f * t;
+                    changedVertices[i] = true;
+                    bounds.Encapsulate(vertices[i]);
                     changed = true;
                 }
                 if (!changed) { dug.Remove(entry); Destroy(clone); continue; }
-                clone.SetVertices(vertices);
-                yield return null;
-                FinishClone(clone);
-                yield return null;
-                if (collider == groundCollider) yield return CollectPreparedSurface(clone, vertices, collider.transform);
+                clone.SetVertices(vertices, 0, vertices.Length, MeshUpdateFlags.DontRecalculateBounds);
+                clone.bounds = bounds;
+                var indices = clone.triangles;
+                yield return FinishDeformedClone(clone, vertices, indices, changedVertices);
+                if (collider == ground.Collider) yield return CollectPreparedSurface(indices, vertices, collider.transform);
                 // Bake on a worker, keeping the exact live collider options so assignment can reuse the baked data.
                 // The clone is owned by this component and is never changed or destroyed while the job is running.
                 yield return Bake(clone, collider);
@@ -447,16 +456,19 @@ namespace DeliveryRider
                 var source = filter != null ? filter.sharedMesh : null;
                 if (source == null || !source.isReadable || source.vertexCount == 0 || !seen.Add(source)) continue;
                 if (!Touches(source, road.transform)) continue;
-                var clone = Instantiate(source);
+                var clone = NewClone(source);
                 var entry = new Dug { filter = filter, originalFilter = filter.sharedMesh, clone = clone };
                 dug.Add(entry);
-                yield return null;
+                yield return meshCopy.Copy(source, clone, budget);
+                if (budget.Exhausted) yield return null;
                 var vertices = clone.vertices;
+                var changedVertices = new bool[vertices.Length];
+                var bounds = clone.bounds;
                 var local = road.transform.InverseTransformPoint(new Vector3(centre.x, 0f, centre.z));
                 bool changed = false;
                 for (int i = 0; i < vertices.Length; i++)
                 {
-                    if (i > 0 && i % VertexBatch == 0) yield return null;
+                    if (i > 0 && i % VertexBatch == 0 && budget.Exhausted) yield return null;
                     float dx = vertices[i].x - local.x;
                     float dz = vertices[i].z - local.z;
                     float distance = Mathf.Sqrt(dx * dx + dz * dz);
@@ -475,13 +487,14 @@ namespace DeliveryRider
                     }
                     if (drop <= 0f) continue;
                     vertices[i].y -= drop;
+                    changedVertices[i] = true;
+                    bounds.Encapsulate(vertices[i]);
                     changed = true;
                 }
                 if (!changed) { dug.Remove(entry); Destroy(clone); continue; }
-                clone.SetVertices(vertices);
-                yield return null;
-                FinishClone(clone);
-                yield return null;
+                clone.SetVertices(vertices, 0, vertices.Length, MeshUpdateFlags.DontRecalculateBounds);
+                clone.bounds = bounds;
+                yield return FinishDeformedClone(clone, vertices, clone.triangles, changedVertices);
             }
 
             yield return PrepareMarkings();
@@ -500,16 +513,15 @@ namespace DeliveryRider
             baking = false;
         }
 
-        private IEnumerator CollectPreparedSurface(Mesh mesh, Vector3[] vertices, Transform ground)
+        private IEnumerator CollectPreparedSurface(int[] indices, Vector3[] vertices, Transform groundTransform)
         {
-            var indices = mesh.triangles;
-            var matrix = ground.localToWorldMatrix;
+            var matrix = groundTransform.localToWorldMatrix;
             float reach = radius + rimWidth + settings.CraterScorchWidth + 2f;
             var patchMin = Flat(centre) - Vector2.one * reach;
             var patchMax = Flat(centre) + Vector2.one * reach;
             for (int i = 0; i + 2 < indices.Length; i += 3)
             {
-                if (i > 0 && i % IndexBatch == 0) yield return null;
+                if (i > 0 && i % IndexBatch == 0 && budget.Exhausted) yield return null;
                 var a = matrix.MultiplyPoint3x4(vertices[indices[i]]);
                 var b = matrix.MultiplyPoint3x4(vertices[indices[i + 1]]);
                 var c = matrix.MultiplyPoint3x4(vertices[indices[i + 2]]);
@@ -530,10 +542,11 @@ namespace DeliveryRider
                 if (filter == null || filter.name.IndexOf("Marking", StringComparison.OrdinalIgnoreCase) < 0) continue;
                 var source = filter.sharedMesh;
                 if (source == null || !source.isReadable || source.vertexCount == 0 || !Touches(source, filter.transform)) continue;
-                var clone = Instantiate(source);
+                var clone = NewClone(source);
                 var entry = new Dug { filter = filter, originalFilter = filter.sharedMesh, clone = clone };
                 dug.Add(entry);
-                yield return null;
+                yield return meshCopy.Copy(source, clone, budget);
+                if (budget.Exhausted) yield return null;
                 var vertices = clone.vertices;
                 var local = filter.transform.InverseTransformPoint(new Vector3(centre.x, 0f, centre.z));
                 float paintRadius = radius + rimWidth * 0.5f;
@@ -545,7 +558,7 @@ namespace DeliveryRider
                     var kept = new List<int>(triangles.Length);
                     for (int i = 0; i + 2 < triangles.Length; i += 3)
                     {
-                        if (i > 0 && i % IndexBatch == 0) yield return null;
+                        if (i > 0 && i % IndexBatch == 0 && budget.Exhausted) yield return null;
                         bool inside = false;
                         for (int corner = 0; corner < 3; corner++)
                         {
@@ -560,27 +573,10 @@ namespace DeliveryRider
                     clone.SetTriangles(kept, submesh, false);
                 }
                 if (removed == 0) { dug.Remove(entry); Destroy(clone); continue; }
-                FinishClone(clone);
-                yield return null;
-            }
-        }
-
-        private static bool IsGround(string name)
-        {
-            return name == "Ground" || name.StartsWith("DistrictGround");
-        }
-
-        // Height samples must not hit a car roof or a building: raycast only the active ground mesh when one is
-        // available, and fall back to the settings mask otherwise.
-        private void FindGroundCollider()
-        {
-            foreach (var collider in FindObjectsByType<MeshCollider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-            {
-                if (collider == null || !IsGround(collider.name)) continue;
-                var mesh = collider.sharedMesh;
-                if (mesh == null || mesh.vertexCount == 0 || !Touches(mesh, collider.transform)) continue;
-                groundCollider = collider;
-                return;
+                // Removing paint faces does not change their positions or normals.
+                clone.name += "_Crater";
+                clone.UploadMeshData(false);
+                if (budget.Exhausted) yield return null;
             }
         }
 
@@ -592,11 +588,54 @@ namespace DeliveryRider
             return mesh.bounds.SqrDistance(point) <= reach * reach;
         }
 
-        private static void FinishClone(Mesh mesh)
+        private static Mesh NewClone(Mesh source)
+            => new Mesh { name = source.name, hideFlags = HideFlags.DontSave, indexFormat = source.indexFormat };
+
+        private IEnumerator FinishDeformedClone(Mesh mesh, Vector3[] vertices, int[] indices, bool[] changed)
         {
+            var normals = mesh.normals;
+            var affected = new bool[vertices.Length];
+            if (normals.Length != vertices.Length)
+            {
+                normals = new Vector3[vertices.Length];
+                for (int i = 0; i < affected.Length; i++) affected[i] = true;
+            }
+            else
+            {
+                // Include all corners of changed faces, then sum their other neighbouring faces as well. Normals
+                // elsewhere retain the original art instead of recalculating the entire neighbourhood mesh.
+                for (int i = 0; i + 2 < indices.Length; i += 3)
+                {
+                    if (i > 0 && i % IndexBatch == 0 && budget.Exhausted) yield return null;
+                    int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                    if (changed[a] || changed[b] || changed[c]) affected[a] = affected[b] = affected[c] = true;
+                }
+            }
+            for (int i = 0; i < normals.Length; i++)
+            {
+                if (i > 0 && i % VertexBatch == 0 && budget.Exhausted) yield return null;
+                if (affected[i]) normals[i] = Vector3.zero;
+            }
+            for (int i = 0; i + 2 < indices.Length; i += 3)
+            {
+                if (i > 0 && i % IndexBatch == 0 && budget.Exhausted) yield return null;
+                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                if (!affected[a] && !affected[b] && !affected[c]) continue;
+                var normal = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+                if (affected[a]) normals[a] += normal;
+                if (affected[b]) normals[b] += normal;
+                if (affected[c]) normals[c] += normal;
+            }
+            for (int i = 0; i < normals.Length; i++)
+            {
+                if (i > 0 && i % VertexBatch == 0 && budget.Exhausted) yield return null;
+                if (affected[i]) normals[i] = normals[i].normalized;
+            }
+            mesh.SetNormals(normals, 0, normals.Length, MeshUpdateFlags.DontRecalculateBounds);
             mesh.name += "_Crater";
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
+            // Upload before impact, retaining readable data for the collision bake and restoration.
+            mesh.UploadMeshData(false);
+            if (budget.Exhausted) yield return null;
         }
 
         private void BuildDebris()
@@ -726,20 +765,7 @@ namespace DeliveryRider
             foreach (var triangle in preparedSurface)
                 if (triangle.Height(point, out float sampleY)) preparedY = Mathf.Max(preparedY, sampleY);
             if (!float.IsNegativeInfinity(preparedY)) return preparedY;
-            var origin = new Vector3(point.x, centre.y + 100f, point.y);
-            // This is a known terrain collider, including steep crater walls; it cannot be a building roof.
-            if (groundCollider != null && groundCollider.Raycast(new Ray(origin, Vector3.down), out var groundHit, 200f) && groundHit.normal.y > 0f)
-                return groundHit.point.y;
-            // Building roofs also have normal.y ~ 1; pick the deepest horizontal hit (the ground).
-            float best = float.NegativeInfinity;
-            float y = centre.y;
-            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 200f, settings.GroundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.normal.y < 0.7f || hit.distance <= best) continue;
-                best = hit.distance;
-                y = hit.point.y;
-            }
-            return y;
+            return ground.Height(point, centre.y);
         }
 
         private static float DistanceToPolygon(Vector2 point, Vector2[] polygon)
@@ -787,6 +813,7 @@ namespace DeliveryRider
             released = true;
             // A cancelled warning can own an in-flight bake. Finish it before freeing any of its mesh data.
             if (baking) { bakeHandle.Complete(); baking = false; }
+            meshCopy.Dispose();
             Restore();
             foreach (var entry in dug)
                 if (entry.clone != null) Destroy(entry.clone);

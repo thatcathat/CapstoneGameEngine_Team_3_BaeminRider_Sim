@@ -19,11 +19,11 @@ namespace DeliveryRider
         private static readonly Color WarningOrange = new Color(1f, 0.46f, 0.08f, 1f);
 
         private MeteorStrikeSettings settings;
+        private MeteorGround ground;
         private Transform meteor;
         private LineRenderer groundLine;
         private LineRenderer fireTrail;
         private LineRenderer coreTrail;
-        private ParticleSystem smokeTrail;
         private ParticleSystem sparks;
         private LineRenderer beaconOuter;
         private LineRenderer beaconInner;
@@ -35,7 +35,6 @@ namespace DeliveryRider
         private Material warningMaterial;
         private Material fireMaterial;
         private Material coreMaterial;
-        private Material smokeMaterial;
         private Material sparkMaterial;
         private Material beaconMaterial;
         private Material glowMaterial;
@@ -56,11 +55,15 @@ namespace DeliveryRider
         private readonly List<Renderer> skyRenderers = new List<Renderer>(8);
 
         public Vector3 DisplayPosition => meteor != null ? BendSky(meteor.position) : target;
+        internal Vector3 SmokeOrigin => meteor != null ? meteor.position + back * (settings.WarningMeteorRadius * 0.65f) : target;
+        internal Vector3 TrailDirection => back;
+        internal float SkyCurveShare => curveShare;
         public float RemainingSeconds => Mathf.Max(0f, (float)(endsAt - Time.timeAsDouble));
 
-        public void Begin(Vector3 centre, Vector2[] footprint, double impactTime, MeteorStrikeSettings strikeSettings, DeliverySession session)
+        internal void Begin(Vector3 centre, Vector2[] footprint, double impactTime, MeteorStrikeSettings strikeSettings, DeliverySession session, MeteorGround siteGround)
         {
             settings = strikeSettings;
+            ground = siteGround;
             endsAt = impactTime;
             duration = Mathf.Max(0.1f, RemainingSeconds);
             target = new Vector3(centre.x, GroundY(new Vector2(centre.x, centre.z), centre.y), centre.z);
@@ -81,11 +84,9 @@ namespace DeliveryRider
             warningMaterial = MakeMaterial(WarningOrange, true);
             fireMaterial = MakeSkyMaterial(WarningOrange, false, true);
             coreMaterial = MakeSkyMaterial(Color.white, false, true);
-            smokeMaterial = MakeSkyMaterial(Color.white, false, true);
             sparkMaterial = MakeSkyMaterial(Color.white, false, true);
             PrepareTrailMaterial(fireMaterial, false, false);
             PrepareTrailMaterial(coreMaterial, false, true);
-            PrepareTrailMaterial(smokeMaterial, true, false);
             PrepareTrailMaterial(sparkMaterial, true, true);
             BuildMeteor();
             BuildGroundLine(footprint, centre.y);
@@ -218,7 +219,6 @@ namespace DeliveryRider
             rockMaterial.SetFloat(CurveShareId, curveShare);
             fireMaterial.SetFloat(CurveShareId, curveShare);
             coreMaterial.SetFloat(CurveShareId, curveShare);
-            smokeMaterial.SetFloat(CurveShareId, curveShare);
             sparkMaterial.SetFloat(CurveShareId, curveShare);
         }
 
@@ -273,54 +273,23 @@ namespace DeliveryRider
             RegisterSky(fireTrail);
             RegisterSky(coreTrail);
 
-            smokeTrail = MakeTrailParticles("MeteorSmokeWake", smokeMaterial, 128);
-            var main = smokeTrail.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(settings.WarningSmokeTrailSeconds * 0.75f, settings.WarningSmokeTrailSeconds);
-            main.startSize = new ParticleSystem.MinMaxCurve(settings.WarningTrailWidth * 0.65f, settings.WarningTrailWidth * 1.1f);
-            main.startSpeed = 0f;
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            var emission = smokeTrail.emission;
-            emission.rateOverTime = 0f;
-            emission.rateOverDistance = settings.WarningSmokePerMetre;
-            var shape = smokeTrail.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = settings.WarningMeteorRadius * 0.3f;
-            var velocity = smokeTrail.velocityOverLifetime;
-            velocity.enabled = true;
-            velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = back.x * 0.6f;
-            velocity.y = 1.2f;
-            velocity.z = back.z * 0.6f;
-            var size = smokeTrail.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.55f, 1.1f), new Keyframe(1f, 1.6f)));
-            var color = smokeTrail.colorOverLifetime;
-            color.enabled = true;
-            color.color = Fade(new Color(0.1f, 0.08f, 0.065f), new Color(0.22f, 0.2f, 0.18f), new Color(0.3f, 0.28f, 0.25f), 0.48f);
-            var noise = smokeTrail.noise;
-            noise.enabled = true;
-            noise.strength = settings.WarningTrailWobble * 0.5f;
-            noise.frequency = 0.45f;
-            noise.scrollSpeed = 0.25f;
-            noise.quality = ParticleSystemNoiseQuality.Low;
-
             sparks = MakeTrailParticles("MeteorFlightSparks", sparkMaterial, 96);
-            main = sparks.main;
+            var main = sparks.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.18f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 9f);
             main.gravityModifier = 0.35f;
-            emission = sparks.emission;
+            var emission = sparks.emission;
             emission.rateOverTime = settings.WarningSparksPerSecond;
             emission.rateOverDistance = 0f;
-            shape = sparks.shape;
+            var shape = sparks.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 14f;
             shape.radius = settings.WarningMeteorRadius * 0.35f;
-            size = sparks.sizeOverLifetime;
+            var size = sparks.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
-            color = sparks.colorOverLifetime;
+            var color = sparks.colorOverLifetime;
             color.enabled = true;
             color.color = Fade(new Color(2f, 1.4f, 0.4f), WarningOrange, new Color(0.6f, 0.08f, 0.005f), 1f);
             var renderer = sparks.GetComponent<ParticleSystemRenderer>();
@@ -328,7 +297,6 @@ namespace DeliveryRider
             renderer.lengthScale = 2.2f;
             renderer.velocityScale = 0.08f;
             UpdateTrails();
-            smokeTrail.Play();
             sparks.Play();
         }
 
@@ -344,7 +312,7 @@ namespace DeliveryRider
             main.duration = Mathf.Max(1f, duration);
             main.loop = true;
             main.playOnAwake = false;
-            // Positions stay behind in raw world space. MeteorSky bends every puff with the current sky/ground blend.
+            // Sparks stay behind in raw world space; MeteorSky applies the current sky/ground blend.
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             main.maxParticles = capacity;
@@ -481,7 +449,6 @@ namespace DeliveryRider
                     coreTrail.SetPosition(i, root + back * (length * t * 0.72f) + flutter * 0.4f);
                 }
             }
-            if (smokeTrail != null) smokeTrail.transform.position = root;
             if (sparks != null)
             {
                 sparks.transform.position = root;
@@ -493,21 +460,7 @@ namespace DeliveryRider
         }
 
         private float GroundY(Vector2 point, float fallback)
-        {
-            if (settings == null) return fallback;
-            var origin = new Vector3(point.x, 200f, point.y);
-            float best = float.NegativeInfinity;
-            float y = fallback;
-            // Buildings have flat roofs (normal.y ~ 1) just like ground, so the normal filter alone cannot tell
-            // them apart. The ground is the deepest horizontal surface along the ray, so pick the farthest hit.
-            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 400f, settings.GroundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.rigidbody != null || hit.normal.y < 0.7f || hit.distance <= best) continue;
-                best = hit.distance;
-                y = hit.point.y;
-            }
-            return y;
-        }
+            => ground.Height(point, fallback);
 
         private static Material MakeUnlitMaterial(Color color)
         {
@@ -600,7 +553,6 @@ namespace DeliveryRider
             if (warningMaterial != null) Destroy(warningMaterial);
             if (fireMaterial != null) Destroy(fireMaterial);
             if (coreMaterial != null) Destroy(coreMaterial);
-            if (smokeMaterial != null) Destroy(smokeMaterial);
             if (sparkMaterial != null) Destroy(sparkMaterial);
             if (beaconMaterial != null) Destroy(beaconMaterial);
             if (glowMaterial != null) Destroy(glowMaterial);

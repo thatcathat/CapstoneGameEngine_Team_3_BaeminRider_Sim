@@ -17,9 +17,6 @@ namespace DeliveryRider
 
         // Two approaches this close in heading are the same arm.
         private const float ArmMergeAngle = 25f;
-        // A map-graph point farther than this from the scene means the graph does not cover this map.
-        private const float GraphReach = 40f;
-        private const float GraphSampleStep = 1f;
 
         [Serializable] private struct Edge { public int a, b; }
 
@@ -71,6 +68,8 @@ namespace DeliveryRider
         private MeteorWarningVisual warningVisual;
         private MeteorImpactVisual impactVisual;
         private MeteorAftermathVisual aftermathVisual;
+        private MeteorCloudPuffs cloudVisual;
+        private MeteorGround ground;
         private ThirdPersonCamera followCamera;
         private Bounds roadBounds;
         private bool roadBoundsBuilt;
@@ -99,11 +98,6 @@ namespace DeliveryRider
         // The phone card repeats this each second while the warning runs.
         public string WarningText => warningActive
             ? BuildWarningText(Mathf.CeilToInt(WarningRemainingSeconds)) : "";
-        public bool IsClosedTrafficPathNear(Vector2 point)
-            => traffic != null && settings != null && traffic.IsClosedPathNear(point, settings.MapClosedLaneClearance);
-
-        public bool IsClosedTrafficPathNear(Vector2 a, Vector2 b)
-            => traffic != null && settings != null && traffic.IsClosedPathNearSegment(a, b, settings.MapClosedLaneClearance);
         public event Action<string> Announced;
         public event Action<string> Struck;
 
@@ -182,6 +176,7 @@ namespace DeliveryRider
             warningActive = false;
             ClearWarningVisual();
             ClearImpactVisual();
+            ClearCloudVisual();
             impactAt = 0d;
             lastFailure = "";
             ClearSite();
@@ -235,6 +230,11 @@ namespace DeliveryRider
             // Only one site is retained. Repeated developer strikes must snapshot the restored ground, not an older
             // site's temporary clones, and must also stop any preparation still finishing after that strike.
             ClearSite();
+            ClearCloudVisual();
+            ground = new MeteorGround(siteCentre, settings.GroundMask);
+            var cloudObject = new GameObject("MeteorClouds");
+            cloudVisual = cloudObject.AddComponent<MeteorCloudPuffs>();
+            cloudVisual.Initialize(settings, ground, siteCentre, siteMapFootprint);
             // Natural strikes use the day schedule, but a developer warning can start before departure.
             // Share one scaled-time deadline with the visual, HUD and sound; pauses stop them together.
             impactAt = Time.timeAsDouble + Math.Max(0d, when - session.DayElapsedSeconds);
@@ -273,12 +273,13 @@ namespace DeliveryRider
         private void SpawnImpactEffects()
         {
             ClearImpactVisual();
+            if (cloudVisual != null) cloudVisual.BeginImpact(preparedSite);
             var go = new GameObject("MeteorImpact");
             impactVisual = go.AddComponent<MeteorImpactVisual>();
-            impactVisual.Begin(siteCentre, siteMapFootprint, settings);
+            impactVisual.Begin(siteCentre, settings, ground);
             var aftermath = new GameObject("MeteorAftermath");
             aftermathVisual = aftermath.AddComponent<MeteorAftermathVisual>();
-            aftermathVisual.Begin(siteCentre, settings);
+            aftermathVisual.Begin(siteCentre, settings, ground);
             var player = session.Player;
             if (player != null && FlatDistance(player.position, siteCentre) <= settings.ImpactEdgeFlashDistance)
                 MeteorEdgeFlash.Spawn(settings.ImpactEdgeFlashSeconds, settings.ImpactEdgeFlashAlpha);
@@ -298,6 +299,16 @@ namespace DeliveryRider
             aftermathVisual = null;
         }
 
+        private void ClearCloudVisual()
+        {
+            if (cloudVisual != null)
+            {
+                cloudVisual.gameObject.SetActive(false);
+                Destroy(cloudVisual.gameObject);
+            }
+            cloudVisual = null;
+        }
+
         // The existing accident flow: close the map first, then let TryHazardCrash launch the rider.
         private void HitRider()
         {
@@ -314,15 +325,16 @@ namespace DeliveryRider
             rider.TryHazardCrash(this, impulse, settings.CrashRecoverySeconds);
         }
 
-        private void CancelWarning()
+        private void CancelWarning(string reason = "하루가 끝나 경고를 취소했습니다.")
         {
             warningActive = false;
             ClearWarningVisual();
+            ClearCloudVisual();
             ClearSite();
             impactAt = 0d;
             siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
-            lastFailure = "하루가 끝나 경고를 취소했습니다.";
-            Debug.Log("Meteor warning cancelled: the day ended.", this);
+            lastFailure = reason;
+            Debug.Log("Meteor warning cancelled: " + reason, this);
         }
 
         private string BuildWarningText(int seconds)
@@ -351,7 +363,8 @@ namespace DeliveryRider
             ClearWarningVisual();
             var go = new GameObject("MeteorWarning");
             warningVisual = go.AddComponent<MeteorWarningVisual>();
-            warningVisual.Begin(siteCentre, siteMapFootprint, impactAt, settings, session);
+            warningVisual.Begin(siteCentre, siteMapFootprint, impactAt, settings, session, ground);
+            if (cloudVisual != null) cloudVisual.SetWarning(warningVisual);
         }
 
         private void ClearWarningVisual()
@@ -367,8 +380,51 @@ namespace DeliveryRider
             var go = new GameObject("MeteorSite");
             preparedSite = go.AddComponent<MeteorSite>();
             go.SetActive(false);
-            yield return preparedSite.Prepare(siteCentre, siteFootprint, settings, session);
+            // Drive our nested iterators explicitly so a failure in copying, baking or fence construction reaches
+            // the event. Otherwise Unity can abandon a child while leaving an inactive, never-ready site behind.
+            var work = new Stack<IEnumerator>();
+            var budget = new MeteorPreparationBudget(settings.PreparationFrameMilliseconds);
+            work.Push(preparedSite.Prepare(siteCentre, siteFootprint, settings, session, ground, budget));
+            // LIFO: the small visual pool is ready first, then terrain/fence work continues under the same budget.
+            if (cloudVisual != null) work.Push(cloudVisual.Prepare(siteMapFootprint, budget));
+            Exception failure = null;
+            try
+            {
+                while (work.Count > 0)
+                {
+                    object next = null;
+                    try
+                    {
+                        var current = work.Peek();
+                        if (!current.MoveNext())
+                        {
+                            work.Pop();
+                            (current as IDisposable)?.Dispose();
+                            continue;
+                        }
+                        next = current.Current;
+                    }
+                    catch (Exception exception) { failure = exception; break; }
+                    if (next is IEnumerator child) work.Push(child);
+                    else yield return next;
+                }
+            }
+            finally
+            {
+                while (work.Count > 0) (work.Pop() as IDisposable)?.Dispose();
+            }
             sitePreparation = null;
+            if (failure != null)
+            {
+                if (warningActive) CancelWarning("지형 준비에 실패해 경고를 취소했습니다.");
+                else
+                {
+                    ClearCloudVisual();
+                    ClearSite();
+                    if (traffic != null) traffic.ClearMeteorClosure();
+                }
+                Debug.LogException(failure, this);
+            }
         }
 
         private void SpawnSite()
@@ -377,7 +433,7 @@ namespace DeliveryRider
             // The impact still happens now; the hidden site reveals itself as soon as it is ready.
             siteObject = preparedSite;
             preparedSite = null;
-            if (siteObject != null) siteObject.Show(Time.timeAsDouble);
+            if (siteObject != null) siteObject.Show();
         }
 
         private void ClearSite()
@@ -402,6 +458,7 @@ namespace DeliveryRider
         {
             ClearWarningVisual();
             ClearImpactVisual();
+            ClearCloudVisual();
             ClearSite();
             if (traffic != null) traffic.ClearMeteorClosure();
         }
@@ -598,20 +655,30 @@ namespace DeliveryRider
                 return AllPlacesReachable(null, null, null, footprint);
             }
 
+            // Traffic closures stop cars entering a junction; they do not add walls along the approach roads.
+            // The rider and phone route share only the physical footprint and today's closed zones.
             var blocked = new bool[map.edges.Length];
             for (int i = 0; i < blocked.Length; i++)
             {
                 var edge = map.edges[i];
-                blocked[i] = SegmentNearPolygon(map.nodes[edge.a], map.nodes[edge.b], footprint, 0f)
+                blocked[i] = MeteorFootprint.Crosses(map.nodes[edge.a], map.nodes[edge.b], footprint)
                     || CrossesClosedZone(map.nodes[edge.a], map.nodes[edge.b]);
             }
 
             var player = session.Player != null ? session.Player.position : centre;
-            if (!NearestFreeNode(map, Flat(player), footprint, 0f, out int start)) return false;
+            var from = Flat(player);
+            int start = NearestOpenEdge(map, blocked, from, out var entry);
+            if (start < 0) return false;
+            // A rider already in the warning area may leave it during the warning. Validate the remaining network
+            // from its nearest open edge, rather than forbidding strikes that could actually hit the rider.
+            bool escaping = MeteorFootprint.Contains(from, footprint);
+            if (!escaping && !ConnectorOpen(from, entry, footprint)) return false;
             var seen = new bool[map.nodes.Length];
             var queue = new Queue<int>();
-            seen[start] = true;
-            queue.Enqueue(start);
+            var startEdge = map.edges[start];
+            seen[startEdge.a] = seen[startEdge.b] = true;
+            queue.Enqueue(startEdge.a);
+            queue.Enqueue(startEdge.b);
             while (queue.Count > 0)
             {
                 int node = queue.Dequeue();
@@ -653,26 +720,33 @@ namespace DeliveryRider
         private bool ReachesPoint(GraphData map, bool[] blocked, bool[] seen, Vector3 point, Vector2[] footprint)
         {
             var flat = Flat(point);
-            if (PointInPolygon(flat, footprint, 0f)) return false;
+            if (MeteorFootprint.Contains(flat, footprint)) return false;
             if (map == null) return true;
-            int bestEdge = -1;
+            int bestEdge = NearestOpenEdge(map, blocked, flat, out var approach);
+            if (bestEdge < 0) return false;
+            var chosen = map.edges[bestEdge];
+            return ConnectorOpen(flat, approach, footprint) && (seen[chosen.a] || seen[chosen.b]);
+        }
+
+        private static bool ConnectorOpen(Vector2 from, Vector2 to, Vector2[] footprint)
+            => !MeteorFootprint.Crosses(from, to, footprint);
+
+        private static int NearestOpenEdge(GraphData map, bool[] blocked, Vector2 point, out Vector2 projected)
+        {
+            int result = -1;
             float best = float.PositiveInfinity;
+            projected = point;
             for (int i = 0; i < map.edges.Length; i++)
             {
                 if (blocked[i]) continue;
                 var edge = map.edges[i];
-                float distance = DistanceToSegment(flat, map.nodes[edge.a], map.nodes[edge.b]);
-                if (distance < best) { best = distance; bestEdge = i; }
+                var a = map.nodes[edge.a];
+                var delta = map.nodes[edge.b] - a;
+                var nearest = a + delta * Mathf.Clamp01(Vector2.Dot(point - a, delta) / Mathf.Max(0.0001f, delta.sqrMagnitude));
+                float distance = (point - nearest).sqrMagnitude;
+                if (distance < best) { best = distance; result = i; projected = nearest; }
             }
-            if (bestEdge < 0) return false;
-            if (best > GraphReach) { WarnGraphOnce(); return true; }
-            var chosen = map.edges[bestEdge];
-            var a = map.nodes[chosen.a];
-            var delta = map.nodes[chosen.b] - a;
-            float along = Mathf.Clamp01(Vector2.Dot(flat - a, delta) / Mathf.Max(0.0001f, delta.sqrMagnitude));
-            var approach = a + delta * along;
-            // The map checks this door-to-road connector too; widening the fence must not cut it off unnoticed.
-            return !SegmentNearPolygon(flat, approach, footprint, 0f) && (seen[chosen.a] || seen[chosen.b]);
+            return result;
         }
 
         private GraphData LoadGraph()
@@ -736,55 +810,6 @@ namespace DeliveryRider
             if (graphWarning) return;
             graphWarning = true;
             Debug.LogWarning("Meteor strikes: the map road graph does not cover this scene, so the reachability check is skipped here.", this);
-        }
-
-        private bool NearestFreeNode(GraphData map, Vector2 from, Vector2[] footprint, float margin, out int node)
-        {
-            node = -1;
-            float best = float.PositiveInfinity;
-            for (int i = 0; i < map.nodes.Length; i++)
-            {
-                if (PointInPolygon(map.nodes[i], footprint, margin)) continue;
-                if (session != null && session.ZoneMap != null)
-                {
-                    string zone = session.ZoneMap.ZoneAt(Flat3(map.nodes[i]));
-                    if (zone != null && !session.IsZoneOpen(zone)) continue;
-                }
-                float distance = (map.nodes[i] - from).sqrMagnitude;
-                if (distance < best) { best = distance; node = i; }
-            }
-            return node >= 0;
-        }
-
-        private static bool SegmentNearPolygon(Vector2 a, Vector2 b, Vector2[] polygon, float margin)
-        {
-            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / GraphSampleStep));
-            for (int i = 0; i <= steps; i++)
-                if (PointInPolygon(Vector2.Lerp(a, b, i / (float)steps), polygon, margin)) return true;
-            return false;
-        }
-
-        private static bool PointInPolygon(Vector2 point, Vector2[] polygon, float margin)
-        {
-            if (polygon == null || polygon.Length < 3) return false;
-            bool inside = false;
-            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
-            {
-                var a = polygon[j];
-                var b = polygon[i];
-                if (DistanceToSegment(point, a, b) <= margin) return true;
-                if ((a.y > point.y) != (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
-            }
-            return inside;
-        }
-
-        private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
-        {
-            var line = b - a;
-            float length = line.sqrMagnitude;
-            if (length < 1e-6f) return Vector2.Distance(point, a);
-            float t = Mathf.Clamp01(Vector2.Dot(point - a, line) / length);
-            return Vector2.Distance(point, a + line * t);
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b) => (Flat(a) - Flat(b)).magnitude;

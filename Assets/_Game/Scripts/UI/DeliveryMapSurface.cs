@@ -233,10 +233,10 @@ namespace DeliveryRider
                 if (order != null && session.Player != null)
                 {
                     var target = session.ActiveOrder != null ? session.Target : order.PickupPoint;
-                    if (target != null) roads.Find(session.Player.position, target.position, session, route, blocked, meteor);
+                    if (target != null) roads.Find(session.Player.position, target.position, session, route, blocked);
                     bool fetching = session.ActiveOrder == null || session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
                     if (fetching && order.PickupPoint != null && order.DestinationPoint != null)
-                        roads.Find(order.PickupPoint.position, order.DestinationPoint.position, session, future, blocked, meteor);
+                        roads.Find(order.PickupPoint.position, order.DestinationPoint.position, session, future, blocked);
                 }
             }
             RefreshMask();

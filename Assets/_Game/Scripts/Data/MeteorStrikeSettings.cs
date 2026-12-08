@@ -19,11 +19,11 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float minimumSidewalkWidth = 3f;
         [Tooltip("Extra room beyond the carriageway and sidewalks, shared by the fence, wall, warning and map.")]
         [SerializeField, Min(0f)] private float footprintMargin = 1.5f;
-        [Tooltip("The phone map leaves out road segments this close to a closed traffic lane (test value; main-road lanes sit 5m from the centre).")]
-        [SerializeField, Min(0f)] private float mapClosedLaneClearance = 6f;
         [Tooltip("Off: always use the seed below, to reproduce a schedule.")]
         [SerializeField] private bool randomEachRun = true;
         [SerializeField] private int seed = 23;
+        [Tooltip("CPU time per rendered frame for preparing the cloud pool, crater and fence; mesh copying/cooking waits run separately.")]
+        [SerializeField, Range(0.25f, 5f)] private float preparationFrameMilliseconds = 2f;
 
         [Header("Site (test values)")]
         [Tooltip("Curved Lit material assigned by Apply Meteor Strikes; the asset keeps the shader and its variants in builds.")]
@@ -97,8 +97,14 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float warningTrailWidth = 3.8f;
         [SerializeField, Min(0f)] private float warningTrailWobble = 0.9f;
         [SerializeField, Min(1f)] private float warningDiveTrailScale = 1.6f;
-        [SerializeField, Min(0.1f)] private float warningSmokeTrailSeconds = 1.2f;
-        [SerializeField, Min(0f)] private float warningSmokePerMetre = 0.6f;
+        [SerializeField, Min(0.1f)] private float warningSmokeTrailSeconds = 0.9f;
+        [SerializeField, Min(0f)] private float warningSmokePerMetre = 0.3f;
+        [Tooltip("Base width of the smoke heap, independent of the fire trail's width.")]
+        [SerializeField, Min(0.1f)] private float warningSmokeWidth = 2.65f;
+        [Tooltip("Shared world-space wind velocity for flight smoke, in metres per second.")]
+        [SerializeField] private Vector3 warningSmokeWind = new Vector3(0.7f, 0.35f, 0.25f);
+        [Tooltip("Variation in sideways drift as each flight puff ages (metres per second squared).")]
+        [SerializeField, Min(0f)] private float warningSmokeSpread = 0.6f;
         [SerializeField, Min(0f)] private float warningSparksPerSecond = 18f;
         [Header("Warning visibility across the map (test values)")]
         [SerializeField] private Material skyMaterial;
@@ -110,6 +116,21 @@ namespace DeliveryRider
         [SerializeField] private bool warningDirectionGuide = true;
         [SerializeField] private TMP_FontAsset warningGuideFont;
         [SerializeField] private Sprite warningGuideCard;
+        [Header("Mesh dust and smoke (test values)")]
+        [Tooltip("Existing Cloud material and walking-dust meshes; assigned by Update Meteor Visibility Assets.")]
+        [SerializeField] private Material cloudMaterial;
+        [SerializeField] private Mesh[] cloudPuffShapes;
+        [Tooltip("Rounded airborne meshes used only by the flight trail; ground dust keeps the walking-dust meshes.")]
+        [SerializeField] private Mesh[] warningSmokeShapes;
+        [Tooltip("Shared hard limit for trail, impact cover, rising dust and lingering smoke. Prepared during the warning.")]
+        [SerializeField, Range(8, 32)] private int cloudPuffCapacity = 32;
+        [SerializeField, Range(1, 24)] private int impactCoverPuffs = 16;
+        [SerializeField, Range(0, 16)] private int impactRisingPuffs = 8;
+        [SerializeField, Range(0, 12)] private int aftermathLivePuffs = 8;
+        [SerializeField] private Color cloudDustTint = new Color(0.66f, 0.57f, 0.46f, 1f);
+        [SerializeField] private Color cloudSmokeTint = new Color(0.48f, 0.45f, 0.41f, 1f);
+        [SerializeField] private Color cloudTrailTint = new Color(0.37f, 0.34f, 0.30f, 1f);
+        [SerializeField, Range(0f, 0.1f)] private float cloudBillow = 0.045f;
         [Header("Impact visuals (test values)")]
         [Tooltip("Seconds the orange impact light stays on.")]
         [SerializeField, Min(0.01f)] private float impactFlashSeconds = 0.28f;
@@ -121,15 +142,15 @@ namespace DeliveryRider
         [SerializeField, Min(0.5f)] private float impactShockwaveRadius = 16f;
         [SerializeField, Min(0.05f)] private float impactShockwaveSeconds = 0.6f;
         [SerializeField, Min(0.01f)] private float impactShockwaveWidth = 0.55f;
-        [Tooltip("Dust puffs thrown out at impact; they cover the blocked footprint.")]
-        [SerializeField, Min(0)] private int impactDustParticles = 64;
+        // Retained for existing serialized assets; the mesh controller uses impactCoverPuffs instead.
+        [SerializeField, HideInInspector] private int impactDustParticles = 64;
         [Tooltip("Seconds the dust stays after the site walls switch on, before it fades out.")]
         [SerializeField, Min(0.05f)] private float impactDustClearSeconds = 1f;
         [Header("Impact sequence and flying debris (test values)")]
         [SerializeField, Min(0.1f)] private float impactFlashSize = 10f;
         [Tooltip("Delay before the footprint dust. The shockwave starts at one quarter, ejecta at half this delay.")]
         [SerializeField, Min(0f)] private float impactDustDelay = 0.12f;
-        [SerializeField, Range(0, 64)] private int impactEjectaParticles = 18;
+        [SerializeField, HideInInspector] private int impactEjectaParticles = 18;
         [Tooltip("Initial upward speed of the rising dust, in metres per second.")]
         [SerializeField, Min(0f)] private float impactEjectaLift = 7f;
         [SerializeField, Range(0, 96)] private int impactFlyingDebrisCount = 26;
@@ -178,10 +199,9 @@ namespace DeliveryRider
         public float OrderPointClearance => Mathf.Max(0f, orderPointClearance);
         public float MinimumSidewalkWidth => Mathf.Max(0f, minimumSidewalkWidth);
         public float FootprintMargin => Mathf.Max(0f, footprintMargin);
-        // Existing settings assets predate this field and may read it as zero; keep the tested 6 m until it is set.
-        public float MapClosedLaneClearance => mapClosedLaneClearance > 0f ? mapClosedLaneClearance : 6f;
         public bool RandomEachRun => randomEachRun;
         public int Seed => seed;
+        public float PreparationFrameMilliseconds => Mathf.Clamp(preparationFrameMilliseconds, 0.25f, 5f);
         public Material SiteMaterial => siteMaterial;
         public float RevealSeconds => Mathf.Max(0f, revealSeconds);
         public float RelocateClearance => Mathf.Max(0f, relocateClearance);
@@ -226,6 +246,9 @@ namespace DeliveryRider
         public float WarningDiveTrailScale => Mathf.Max(1f, warningDiveTrailScale);
         public float WarningSmokeTrailSeconds => Mathf.Max(0.1f, warningSmokeTrailSeconds);
         public float WarningSmokePerMetre => Mathf.Max(0f, warningSmokePerMetre);
+        public float WarningSmokeWidth => Mathf.Max(0.1f, warningSmokeWidth);
+        public Vector3 WarningSmokeWind => warningSmokeWind;
+        public float WarningSmokeSpread => Mathf.Max(0f, warningSmokeSpread);
         public float WarningSparksPerSecond => Mathf.Max(0f, warningSparksPerSecond);
         public Material SkyMaterial => skyMaterial;
         public float WarningViewDistance => Mathf.Max(250f, warningViewDistance);
@@ -234,6 +257,17 @@ namespace DeliveryRider
         public bool WarningDirectionGuide => warningDirectionGuide;
         public TMP_FontAsset WarningGuideFont => warningGuideFont;
         public Sprite WarningGuideCard => warningGuideCard;
+        public Material CloudMaterial => cloudMaterial;
+        public System.Collections.Generic.IReadOnlyList<Mesh> CloudPuffShapes => cloudPuffShapes;
+        public System.Collections.Generic.IReadOnlyList<Mesh> WarningSmokeShapes => warningSmokeShapes;
+        public int CloudPuffCapacity => Mathf.Clamp(cloudPuffCapacity, 8, 32);
+        public int ImpactCoverPuffs => Mathf.Clamp(impactCoverPuffs, 1, CloudPuffCapacity);
+        public int ImpactRisingPuffs => Mathf.Clamp(impactRisingPuffs, 0, CloudPuffCapacity - ImpactCoverPuffs);
+        public int AftermathLivePuffs => Mathf.Clamp(aftermathLivePuffs, 0, CloudPuffCapacity - ImpactCoverPuffs);
+        public Color CloudDustTint => cloudDustTint;
+        public Color CloudSmokeTint => cloudSmokeTint;
+        public Color CloudTrailTint => cloudTrailTint;
+        public float CloudBillow => Mathf.Clamp(cloudBillow, 0f, 0.1f);
         public float ImpactFlashSeconds => Mathf.Max(0.01f, impactFlashSeconds);
         public float ImpactLightIntensity => Mathf.Max(0f, impactLightIntensity);
         public float ImpactLightRange => Mathf.Max(0.1f, impactLightRange);
@@ -244,6 +278,7 @@ namespace DeliveryRider
         public float ImpactDustClearSeconds => Mathf.Max(0.05f, impactDustClearSeconds);
         public float ImpactFlashSize => Mathf.Max(0.1f, impactFlashSize);
         public float ImpactDustDelay => Mathf.Max(0f, impactDustDelay);
+        public float ImpactDustStartSeconds => Mathf.Min(ImpactDustDelay, Mathf.Max(RevealSeconds, 0.1f) * 0.25f);
         public int ImpactEjectaParticles => Mathf.Clamp(impactEjectaParticles, 0, 64);
         public float ImpactEjectaLift => Mathf.Max(0f, impactEjectaLift);
         public int ImpactFlyingDebrisCount => Mathf.Clamp(impactFlyingDebrisCount, 0, 96);

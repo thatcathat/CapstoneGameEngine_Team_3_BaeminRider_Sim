@@ -22,9 +22,9 @@ MonoBehaviour:
   orderPointClearance: 15
   minimumSidewalkWidth: 3
   footprintMargin: 1.5
-  mapClosedLaneClearance: 6
   randomEachRun: 1
   seed: 23
+  preparationFrameMilliseconds: 2
   siteMaterial: {fileID: 2100000, guid: a171773f848de764b9b267f40e26ea7e, type: 2}
   revealSeconds: 1.5
   relocateClearance: 1.5
@@ -69,8 +69,11 @@ MonoBehaviour:
   warningTrailWidth: 3.8
   warningTrailWobble: 0.9
   warningDiveTrailScale: 1.6
-  warningSmokeTrailSeconds: 1.2
-  warningSmokePerMetre: 0.6
+  warningSmokeTrailSeconds: 0.9
+  warningSmokePerMetre: 0.3
+  warningSmokeWidth: 2.65
+  warningSmokeWind: {x: 0.7, y: 0.35, z: 0.25}
+  warningSmokeSpread: 0.6
   warningSparksPerSecond: 18
   skyMaterial: {fileID: 2100000, guid: 3f4e044e1a5c58141827dde71ada95b2, type: 2}
   warningViewDistance: 600
@@ -79,6 +82,23 @@ MonoBehaviour:
   warningDirectionGuide: 1
   warningGuideFont: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
   warningGuideCard: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
+  cloudMaterial: {fileID: 2100000, guid: 41b28bc3b42e404448a72df71792dc41, type: 2}
+  cloudPuffShapes:
+  - {fileID: 4300000, guid: 8d27ae7580e05414cb5fb0f0b9e23583, type: 2}
+  - {fileID: 4300000, guid: 6244c5d5b31626344b062491f880ad72, type: 2}
+  - {fileID: 4300000, guid: 228e5640898e1594e899f427aad434b2, type: 2}
+  warningSmokeShapes:
+  - {fileID: 4300000, guid: 715b98c6c004b6042b6d9e47fd5180c2, type: 2}
+  - {fileID: 4300000, guid: d725785f2336441449756c544dfa922b, type: 2}
+  - {fileID: 4300000, guid: 28c1ef41ecc4ef74eb392c7d28941441, type: 2}
+  cloudPuffCapacity: 32
+  impactCoverPuffs: 16
+  impactRisingPuffs: 8
+  aftermathLivePuffs: 8
+  cloudDustTint: {r: 0.66, g: 0.57, b: 0.46, a: 1}
+  cloudSmokeTint: {r: 0.48, g: 0.45, b: 0.41, a: 1}
+  cloudTrailTint: {r: 0.37, g: 0.34, b: 0.3, a: 1}
+  cloudBillow: 0.045
   impactFlashSeconds: 0.28
   impactLightIntensity: 2500
   impactLightRange: 32

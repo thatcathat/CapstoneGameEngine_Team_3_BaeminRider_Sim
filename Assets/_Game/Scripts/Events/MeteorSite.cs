@@ -32,11 +32,14 @@ namespace DeliveryRider
         private Material postMaterial;
         private Material tapeMaterial;
         private MeteorCrater crater;
+        private MeteorGround ground;
+        private MeteorPreparationBudget budget;
         private float nextCheckAt;
         private float outwardSign = 1f;
         private bool ready;
         private bool impacted;
-        private double impactAt;
+        public bool IsRevealed { get; private set; }
+        public double RevealedAt { get; private set; }
 
         public IReadOnlyList<Vector2> BlockedFootprint => blocked;
         public Vector3 Centre => centre;
@@ -49,11 +52,12 @@ namespace DeliveryRider
         }
 
         // Driven by MeteorStrikeEvent while this root is inactive: no art or collider is exposed before impact.
-        public IEnumerator Prepare(Vector3 siteCentre, Vector2[] footprint, MeteorStrikeSettings siteSettings, DeliverySession deliverySession)
+        internal IEnumerator Prepare(Vector3 siteCentre, Vector2[] footprint, MeteorStrikeSettings siteSettings, DeliverySession deliverySession, MeteorGround siteGround, MeteorPreparationBudget preparationBudget)
         {
             centre = siteCentre;
             settings = siteSettings;
             session = deliverySession;
+            ground = siteGround;
             transform.SetPositionAndRotation(centre, Quaternion.identity);
             if (settings == null || footprint == null || footprint.Length < 3)
             {
@@ -68,30 +72,32 @@ namespace DeliveryRider
             rider = player != null ? player.GetComponent<RiderMotor>() : null;
             phone = player != null ? player.GetComponent<RiderPhoneRecovery>() : null;
             riderCapsule = player != null ? player.GetComponent<CapsuleCollider>() : null;
+            budget = preparationBudget;
             BuildMaterials();
             var craterObject = new GameObject("MeteorCrater");
             craterObject.transform.SetParent(transform, false);
             crater = craterObject.AddComponent<MeteorCrater>();
-            yield return crater.Prepare(centre, blocked, settings);
-            BuildBarricade();
-            yield return null;
-            BuildWalls();
+            yield return crater.Prepare(centre, blocked, settings, ground, budget);
+            yield return BuildBarricade();
+            yield return BuildWalls();
             SetWalls(false);
             ready = true;
             if (impacted) Reveal();
         }
 
-        public void Show(double impactTime)
+        public void Show()
         {
             impacted = true;
-            impactAt = impactTime;
             if (ready) Reveal();
         }
 
         private void Reveal()
         {
-            nextCheckAt = (float)impactAt + settings.RevealSeconds;
+            // A late preparation gets the same safety delay and dust cover as an on-time one.
+            RevealedAt = Time.timeAsDouble;
+            nextCheckAt = Time.time + settings.RevealSeconds;
             crater.Apply();
+            IsRevealed = true;
             gameObject.SetActive(true);
         }
 
@@ -147,19 +153,7 @@ namespace DeliveryRider
         }
 
         public bool Contains(Vector3 world)
-        {
-            if (blocked.Length < 3) return false;
-            var point = new Vector2(world.x, world.z);
-            bool inside = false;
-            for (int i = 0, j = blocked.Length - 1; i < blocked.Length; j = i++)
-            {
-                var a = blocked[j];
-                var b = blocked[i];
-                if ((a.y > point.y) != (b.y > point.y)
-                    && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
-            }
-            return inside;
-        }
+            => MeteorFootprint.Contains(new Vector2(world.x, world.z), blocked);
 
         // A relocation must not put the rider or a loose item behind a closed-zone wall.
         private bool OpenGround(Vector3 world)
@@ -321,7 +315,7 @@ namespace DeliveryRider
             return material;
         }
 
-        private void BuildBarricade()
+        private IEnumerator BuildBarricade()
         {
             var posts = new List<Vector2>();
             for (int i = 0; i < blocked.Length; i++)
@@ -332,8 +326,13 @@ namespace DeliveryRider
                 for (int p = 0; p < count; p++) AddUnique(posts, Vector2.Lerp(a, b, p / (float)count));
                 AddUnique(posts, b);
                 BuildTape(a, b);
+                if (budget.Exhausted) yield return null;
             }
-            foreach (var post in posts) BuildPost(post);
+            foreach (var post in posts)
+            {
+                BuildPost(post);
+                if (budget.Exhausted) yield return null;
+            }
         }
 
         private void BuildPost(Vector2 point)
@@ -364,7 +363,7 @@ namespace DeliveryRider
             Paint(tape, tapeMaterial);
         }
 
-        private void BuildWalls()
+        private IEnumerator BuildWalls()
         {
             for (int i = 0; i < blocked.Length; i++)
             {
@@ -382,6 +381,7 @@ namespace DeliveryRider
                 var box = go.AddComponent<BoxCollider>();
                 box.size = new Vector3(settings.WallThickness, settings.WallHeight, length);
                 walls.Add(box);
+                if (budget.Exhausted) yield return null;
             }
         }
 
@@ -393,19 +393,7 @@ namespace DeliveryRider
         }
 
         private float GroundY(Vector2 point)
-        {
-            var origin = new Vector3(point.x, centre.y + 4f, point.y);
-            // Building roofs also have normal.y ~ 1, so pick the deepest horizontal hit (the ground).
-            float best = float.NegativeInfinity;
-            float y = centre.y;
-            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 8f, settings.GroundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.normal.y < 0.7f || hit.distance <= best) continue;
-                best = hit.distance;
-                y = hit.point.y;
-            }
-            return y;
-        }
+            => ground.Height(point, centre.y);
 
         private static void AddUnique(List<Vector2> points, Vector2 point)
         {

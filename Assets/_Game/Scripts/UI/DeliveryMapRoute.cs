@@ -30,29 +30,26 @@ namespace DeliveryRider
             edgeAllowed = new bool[data?.edges?.Length ?? 0];
         }
 
-        // blockedFootprint is the meteor site's blocked polygon and meteor adds the closed traffic lanes. Every road
-        // edge that meets either is left out of the route.
+        // The rider cannot cross the meteor's physical footprint. Closed vehicle approaches remain walkable.
         public void Find(Vector3 fromWorld, Vector3 toWorld, DeliverySession session, List<Vector2> output,
-            IReadOnlyList<Vector2> blockedFootprint = null, MeteorStrikeEvent meteor = null)
+            IReadOnlyList<Vector2> blockedFootprint = null)
         {
             output.Clear();
             if (!compatible || data?.nodes == null || data.edges == null || data.nodes.Length == 0) return;
             var from = new Vector2(fromWorld.x, fromWorld.z);
             var to = new Vector2(toWorld.x, toWorld.z);
-            // Drawing a short line from a point already inside the crater or beside a closed lane would cross the
+            // Drawing a short line from a point already inside the crater would cross the
             // closed area; show no route instead until the rider or target is outside it again.
             if (InsideBlocked(from, blockedFootprint) || InsideBlocked(to, blockedFootprint)) return;
-            if (meteor != null && (meteor.IsClosedTrafficPathNear(from) || meteor.IsClosedTrafficPathNear(to))) return;
             // The road graph is small; test every edge once instead of repeating the closure query inside Dijkstra.
             for (int i = 0; i < data.edges.Length; i++)
-                edgeAllowed[i] = OpenEdge(data.edges[i], session, blockedFootprint, meteor);
+                edgeAllowed[i] = OpenEdge(data.edges[i], session, blockedFootprint);
             int first = NearestEdge(from, out var start);
             int last = NearestEdge(to, out var finish);
             if (first < 0 || last < 0) return;
             // The two connector segments are not graph edges, so check them too before drawing.
             if (blockedFootprint != null && blockedFootprint.Count >= 3
                 && (CrossesBlocked(from, start, blockedFootprint) || CrossesBlocked(finish, to, blockedFootprint))) return;
-            if (ClosedLaneNear(from, start, meteor) || ClosedLaneNear(finish, to, meteor)) return;
             output.Add(from); output.Add(start);
             if (first == last) { output.Add(finish); output.Add(to); return; }
             for (int i = 0; i < cost.Length; i++) { cost[i] = float.PositiveInfinity; previous[i] = -1; visited[i] = false; }
@@ -98,12 +95,10 @@ namespace DeliveryRider
             return result;
         }
 
-        private bool OpenEdge(Edge edge, DeliverySession session, IReadOnlyList<Vector2> blockedFootprint,
-            MeteorStrikeEvent meteor)
+        private bool OpenEdge(Edge edge, DeliverySession session, IReadOnlyList<Vector2> blockedFootprint)
         {
             var a = data.nodes[edge.a]; var b = data.nodes[edge.b];
             if (blockedFootprint != null && blockedFootprint.Count >= 3 && CrossesBlocked(a, b, blockedFootprint)) return false;
-            if (ClosedLaneNear(a, b, meteor)) return false;
             if (session?.ZoneMap == null) return true;
             for (int i = 0; i <= 4; i++)
             {
@@ -114,33 +109,14 @@ namespace DeliveryRider
             return true;
         }
 
-        // One-metre samples are enough for the junction-sized meteor polygon; an edge is removed when any sample lies
-        // inside it, so the drawn detour never crosses the crater's blocked area.
+        // Candidate validation and routing share exact intersections, including short clips across a corner.
         private static bool CrossesBlocked(Vector2 a, Vector2 b, IReadOnlyList<Vector2> polygon)
-        {
-            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b)));
-            for (int i = 0; i <= steps; i++)
-                if (Inside(Vector2.Lerp(a, b, i / (float)steps), polygon)) return true;
-            return false;
-        }
-
-        private static bool ClosedLaneNear(Vector2 a, Vector2 b, MeteorStrikeEvent meteor)
-            => meteor != null && meteor.IsClosedTrafficPathNear(a, b);
+            => MeteorFootprint.Crosses(a, b, polygon);
 
         private static bool InsideBlocked(Vector2 point, IReadOnlyList<Vector2> polygon)
             => polygon != null && polygon.Count >= 3 && Inside(point, polygon);
 
         private static bool Inside(Vector2 point, IReadOnlyList<Vector2> polygon)
-        {
-            bool inside = false;
-            for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
-            {
-                var a = polygon[j];
-                var b = polygon[i];
-                if ((a.y > point.y) != (b.y > point.y)
-                    && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
-            }
-            return inside;
-        }
+            => MeteorFootprint.Contains(point, polygon);
     }
 }

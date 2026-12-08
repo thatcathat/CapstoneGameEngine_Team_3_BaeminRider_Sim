@@ -124,6 +124,7 @@ namespace DeliveryRider.Editor
             var data = new SerializedObject(settings);
             AssignVisibilityAssets(data);
             data.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssetIfDirty(settings);
         }
 
@@ -144,6 +145,18 @@ namespace DeliveryRider.Editor
                 AssetDatabase.SaveAssetIfDirty(material);
             }
             data.FindProperty("skyMaterial").objectReferenceValue = material;
+            var clouds = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Cloud.mat");
+            if (clouds == null || clouds.shader == null || clouds.shader.name != "DeliveryRider/Cloud")
+                throw new InvalidOperationException("The existing Cloud material is missing or uses a different shader.");
+            data.FindProperty("cloudMaterial").objectReferenceValue = clouds;
+            var shapes = CloudShapes.LoadOrBuildDust();
+            var shapeData = data.FindProperty("cloudPuffShapes");
+            shapeData.arraySize = shapes.Length;
+            for (int i = 0; i < shapes.Length; i++) shapeData.GetArrayElementAtIndex(i).objectReferenceValue = shapes[i];
+            var smoke = CloudShapes.LoadOrBuildMeteorSmoke();
+            var smokeData = data.FindProperty("warningSmokeShapes");
+            smokeData.arraySize = smoke.Length;
+            for (int i = 0; i < smoke.Length; i++) smokeData.GetArrayElementAtIndex(i).objectReferenceValue = smoke[i];
             if (data.FindProperty("warningGuideFont").objectReferenceValue == null)
                 data.FindProperty("warningGuideFont").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset");
             if (data.FindProperty("warningGuideCard").objectReferenceValue == null)

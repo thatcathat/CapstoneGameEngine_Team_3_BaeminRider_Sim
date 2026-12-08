@@ -3,43 +3,41 @@ using UnityEngine.Rendering;
 
 namespace DeliveryRider
 {
-    // C of design doc 8.9: the thin smoke and the embers left after a strike. The smoke fades out after about twelve
-    // seconds and nothing stays for the rest of the day. Like the other meteor visuals, everything is made at runtime.
+    // The short-lived embers left after a strike (design doc 8.9). MeteorCloudPuffs owns the lingering mesh smoke.
     public sealed class MeteorAftermathVisual : MonoBehaviour
     {
         // Included in every build through Graphics Settings. The URP particle shader is only a fallback, as in B.
-        private const string SmokeShader = "Sprites/Default";
-        private const string FallbackSmokeShader = "Universal Render Pipeline/Particles/Unlit";
+        private const string EmberShader = "Sprites/Default";
+        private const string FallbackEmberShader = "Universal Render Pipeline/Particles/Unlit";
         private const int TextureSize = 32;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly int MainTexture = Shader.PropertyToID("_MainTex");
-        private static readonly Color SmokeBrown = new Color(0.44f, 0.41f, 0.37f, 1f);
         private static readonly Color EmberOrange = new Color(1f, 0.5f, 0.12f, 1f);
         private static readonly Color EmberRed = new Color(0.9f, 0.2f, 0.05f, 1f);
 
         private MeteorStrikeSettings settings;
+        private MeteorGround ground;
         private Material particleMaterial;
         private Texture2D particleTexture;
-        private ParticleSystem smoke;
         private ParticleSystem embers;
 
-        public void Begin(Vector3 siteCentre, MeteorStrikeSettings aftermathSettings)
+        internal void Begin(Vector3 siteCentre, MeteorStrikeSettings aftermathSettings, MeteorGround siteGround)
         {
             settings = aftermathSettings;
+            ground = siteGround;
             transform.position = siteCentre;
             BuildMaterial();
-            float ground = GroundY(new Vector2(siteCentre.x, siteCentre.z), siteCentre.y);
-            BuildSmoke(new Vector3(siteCentre.x, ground + 0.4f, siteCentre.z));
-            BuildEmbers(new Vector3(siteCentre.x, ground + 0.6f, siteCentre.z));
-            Destroy(gameObject, settings.ImpactSmokeSeconds + 0.5f);
+            float groundHeight = GroundY(new Vector2(siteCentre.x, siteCentre.z), siteCentre.y);
+            BuildEmbers(new Vector3(siteCentre.x, groundHeight + 0.6f, siteCentre.z));
+            Destroy(gameObject, settings.ImpactEmberSeconds + 0.25f);
         }
 
         private void BuildMaterial()
         {
-            var shader = Shader.Find(SmokeShader);
-            if (shader == null) shader = Shader.Find(FallbackSmokeShader);
+            var shader = Shader.Find(EmberShader);
+            if (shader == null) shader = Shader.Find(FallbackEmberShader);
             if (shader == null) return;
             particleTexture = BuildSoftTexture();
             particleMaterial = new Material(shader) { hideFlags = HideFlags.DontSave, name = "MeteorAftermath" };
@@ -47,45 +45,6 @@ namespace DeliveryRider
             else if (particleMaterial.HasProperty(ColorId)) particleMaterial.SetColor(ColorId, Color.white);
             if (particleMaterial.HasProperty(BaseMap)) particleMaterial.SetTexture(BaseMap, particleTexture);
             if (particleMaterial.HasProperty(MainTexture)) particleMaterial.SetTexture(MainTexture, particleTexture);
-        }
-
-        private void BuildSmoke(Vector3 at)
-        {
-            smoke = BuildSystem("MeteorSmoke", at);
-            var main = smoke.main;
-            // Emission plus the longest puff ends as the object's life does, so the smoke never cuts off mid-puff.
-            main.duration = Mathf.Max(1f, settings.ImpactSmokeSeconds * 0.55f);
-            main.loop = false;
-            main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.maxParticles = Mathf.Max(20, settings.ImpactSmokeParticles * 2);
-            main.startLifetime = new ParticleSystem.MinMaxCurve(
-                Mathf.Max(2f, settings.ImpactSmokeSeconds * 0.3f),
-                Mathf.Max(3f, settings.ImpactSmokeSeconds * 0.45f));
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.7f);
-            main.startSize = new ParticleSystem.MinMaxCurve(2.4f, 4.6f);
-            main.startColor = SmokeBrown;
-            main.gravityModifier = -0.02f;
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            var emission = smoke.emission;
-            emission.rateOverTime = settings.ImpactSmokeParticles / Mathf.Max(1f, main.duration);
-            var shape = smoke.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            float width = Mathf.Max(2f, settings.CraterRadius * 1.4f);
-            shape.scale = new Vector3(width, 0.5f, width);
-            var size = smoke.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f,
-                new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(0.5f, 1.1f), new Keyframe(1f, 1.7f)));
-            // Thin from the start, thickest in the first half and gone by the end; the object's life matches.
-            var fade = new Gradient();
-            fade.SetKeys(
-                new[] { new GradientColorKey(SmokeBrown, 0f), new GradientColorKey(SmokeBrown, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.28f, 0.2f), new GradientAlphaKey(0.16f, 0.65f), new GradientAlphaKey(0f, 1f) });
-            var color = smoke.colorOverLifetime;
-            color.enabled = true;
-            color.color = fade;
-            smoke.Play();
         }
 
         private void BuildEmbers(Vector3 at)
@@ -135,28 +94,15 @@ namespace DeliveryRider
             renderer.alignment = ParticleSystemRenderSpace.View;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            // Move the whole local-space effect with the curved world, including puffs already emitted.
+            // Move the whole local-space ember effect with the curved world.
             go.AddComponent<CurvedWorldFollower>();
             return system;
         }
 
         private float GroundY(Vector2 point, float fallback)
-        {
-            if (settings == null) return fallback;
-            var origin = new Vector3(point.x, 200f, point.y);
-            float best = float.PositiveInfinity;
-            float y = fallback;
-            // Ignore cars and other moving bodies, as the impact ring and dust do.
-            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 400f, settings.GroundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.rigidbody != null || hit.normal.y < 0.7f || hit.distance >= best) continue;
-                best = hit.distance;
-                y = hit.point.y;
-            }
-            return y;
-        }
+            => ground.Height(point, fallback);
 
-        // A soft round puff, shared by the smoke and the embers.
+        // A soft round sprite for the embers.
         private static Texture2D BuildSoftTexture()
         {
             var texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false)

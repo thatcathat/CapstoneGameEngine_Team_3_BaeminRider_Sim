@@ -131,15 +131,19 @@ namespace DeliveryRider
         // A closed path can still reach an open path through other closed paths; a car on one that cannot is replaced.
         public bool CanEscapeClosure(int path) => canEscapeClosure == null || !IsPathClosed(path) || canEscapeClosure[path];
 
-        // A point/edge check for the phone map: closed traffic paths are lane centrelines, so a map road edge near
-        // one is hidden from the drawn route. This is a presentation query only; it never changes car permissions.
+        // Vehicle-closure geometry queries, without changing car permissions. These paths are not pedestrian walls;
+        // rider routes use the physical meteor footprint instead.
         public bool IsClosedPathNear(Vector2 point, float radius)
+            => IsClosedPathNear(point, radius, meteorClosed);
+
+        // A predicted closure uses the same map queries, without changing any car permissions.
+        internal bool IsClosedPathNear(Vector2 point, float radius, bool[] closure)
         {
-            if (meteorClosed == null || radius < 0f) return false;
+            if (closure == null || radius < 0f) return false;
             float reach = radius * radius;
             for (int i = 0; i < paths.Length; i++)
             {
-                if (!meteorClosed[i]) continue;
+                if (!closure[i]) continue;
                 var points = paths[i].points;
                 if (points == null || points.Length < 2) continue;
                 for (int p = 1; p < points.Length; p++)
@@ -155,12 +159,15 @@ namespace DeliveryRider
         // A map-edge query avoids sampling the whole map edge at every closed path. Segment distance also catches a
         // path that crosses between two path points without needing a point of the path to land on the edge.
         public bool IsClosedPathNearSegment(Vector2 a, Vector2 b, float radius)
+            => IsClosedPathNearSegment(a, b, radius, meteorClosed);
+
+        internal bool IsClosedPathNearSegment(Vector2 a, Vector2 b, float radius, bool[] closure)
         {
-            if (meteorClosed == null || radius < 0f) return false;
+            if (closure == null || radius < 0f) return false;
             float reach = radius * radius;
             for (int i = 0; i < paths.Length; i++)
             {
-                if (!meteorClosed[i]) continue;
+                if (!closure[i]) continue;
                 var points = paths[i].points;
                 if (points == null || points.Length < 2) continue;
                 for (int p = 1; p < points.Length; p++)
@@ -681,6 +688,15 @@ namespace DeliveryRider
         // paths, or -1 when no traffic junction sits at centre.
         public int CloseAt(Vector3 centre)
         {
+            var closure = PreviewMeteorClosure(centre);
+            if (closure == null) return -1;
+            meteorClosed = closure;
+            return ApplyMeteorClosure();
+        }
+
+        // Compute the vehicle closure without changing live permissions; CloseAt applies it at impact.
+        internal bool[] PreviewMeteorClosure(Vector3 centre)
+        {
             int junction = -1;
             float closest = JunctionMatch * JunctionMatch;
             for (int i = 0; i < junctions.Length; i++)
@@ -688,21 +704,21 @@ namespace DeliveryRider
                 float distance = (junctions[i].center - centre).sqrMagnitude;
                 if (distance <= closest) { closest = distance; junction = i; }
             }
-            if (junction < 0) return -1;
+            if (junction < 0) return null;
 
-            if (meteorClosed == null) meteorClosed = new bool[paths.Length];
+            var closure = meteorClosed != null ? (bool[])meteorClosed.Clone() : new bool[paths.Length];
             for (int i = 0; i < paths.Length; i++)
             {
                 if (paths[i].IsConnector)
                 {
-                    if (paths[i].junction == junction) meteorClosed[i] = true;
+                    if (paths[i].junction == junction) closure[i] = true;
                     continue;
                 }
                 // A lane is an approach when its next path is a connector of this junction.
                 foreach (int next in paths[i].next)
                 {
                     if (next < 0 || next >= paths.Length || !paths[next].IsConnector || paths[next].junction != junction) continue;
-                    meteorClosed[i] = true;
+                    closure[i] = true;
                     break;
                 }
             }
@@ -713,21 +729,26 @@ namespace DeliveryRider
                 changed = false;
                 for (int i = 0; i < paths.Length; i++)
                 {
-                    if (meteorClosed[i]) continue;
+                    if (closure[i]) continue;
                     bool exit = false;
                     foreach (int next in paths[i].next)
-                        if (next >= 0 && next < paths.Length && !meteorClosed[next]) { exit = true; break; }
+                        if (next >= 0 && next < paths.Length && !closure[next]) { exit = true; break; }
                     if (exit) continue;
-                    meteorClosed[i] = true;
+                    closure[i] = true;
                     changed = true;
                 }
             } while (changed);
+            return closure;
+        }
 
+        private int ApplyMeteorClosure()
+        {
             // A closed component with no open boundary would trap permitted cars forever. Mark the paths from which
             // an open path is still reachable; any other closed path is replaced at once (TrafficCar/NoExit).
             canEscapeClosure = new bool[paths.Length];
             for (int i = 0; i < paths.Length; i++)
                 if (!meteorClosed[i] && (openPaths == null || openPaths[i])) canEscapeClosure[i] = true;
+            bool changed;
             do
             {
                 changed = false;

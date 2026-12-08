@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace DeliveryRider
 {
-    // Design doc 8.9: flash, shockwave, ejecta, then the dust cover. Cosmetic timing never delays the actual hit/site.
+    // Design doc 8.9: hot flash, shockwave and flying fragments. MeteorCloudPuffs owns the mesh dust cover.
     [DefaultExecutionOrder(1100)]
     public sealed class MeteorImpactVisual : MonoBehaviour
     {
@@ -14,63 +14,55 @@ namespace DeliveryRider
         private static readonly Color FlashWhite = new Color(1f, 0.88f, 0.64f, 1f);
         private static readonly Color FlashOrange = new Color(1f, 0.55f, 0.18f, 1f);
         private static readonly Color WaveOrange = new Color(1f, 0.5f, 0.12f, 1f);
-        private static readonly Color DustBrown = new Color(0.45f, 0.39f, 0.33f, 0.75f);
 
         private MeteorStrikeSettings settings;
+        private MeteorGround ground;
         private Light flash;
         private LineRenderer shockwave;
-        private ParticleSystem dust;
-        private ParticleSystem ejecta;
         private ParticleSystem debris;
         private Material waveMaterial;
-        private Material dustMaterial;
         private Material flashMaterial;
         private Material debrisMaterial;
         private Mesh debrisMesh;
         private System.Random random;
         private Vector3 centre;
         private float groundY;
-        private float elapsed;
+        private double beganAt;
         private float dustDelay;
-        private float dustSeconds;
-        private Vector2 dustSize;
-        private Vector2 dustOffset;
-        private bool dustStarted, ejectaStarted;
+        private float effectLife;
+        private bool debrisStarted;
         private bool active;
-        private readonly List<Renderer> renderers = new List<Renderer>(5);
+        private readonly List<Renderer> renderers = new List<Renderer>(3);
 
-        public void Begin(Vector3 siteCentre, Vector2[] footprint, MeteorStrikeSettings impactSettings)
+        internal void Begin(Vector3 siteCentre, MeteorStrikeSettings impactSettings, MeteorGround siteGround)
         {
             settings = impactSettings;
+            beganAt = Time.timeAsDouble;
+            ground = siteGround;
             centre = siteCentre;
             groundY = GroundY(new Vector2(centre.x, centre.z), centre.y);
             int seed = Mathf.RoundToInt(centre.x * 100f) ^ (Mathf.RoundToInt(centre.z * 100f) * 397);
             random = new System.Random(seed);
-            dustSize = DustSize(footprint, out dustOffset);
-            // Dust must already be present when the site walls turn on, even with a very short reveal setting.
-            dustDelay = Mathf.Min(settings.ImpactDustDelay, Mathf.Max(settings.RevealSeconds, 0.1f) * 0.25f);
+            dustDelay = settings.ImpactDustStartSeconds;
             waveMaterial = MakeImpactMaterial(false, false, true);
             waveMaterial.SetFloat("_TrailFeather", 1f);
-            dustMaterial = MakeImpactMaterial(true);
             flashMaterial = MakeImpactMaterial(true, false, true);
             debrisMaterial = MakeImpactMaterial(false, true);
             debrisMaterial.SetColor(BaseColor, new Color(0.28f, 0.24f, 0.19f));
             BuildFlash();
             BuildShockwave();
-            BuildDust();
-            BuildEjecta();
             BuildDebris();
             active = true;
             float life = Mathf.Max(dustDelay * 0.25f + settings.ImpactShockwaveSeconds, settings.ImpactFlashSeconds);
-            life = Mathf.Max(life, dustDelay + dustSeconds);
-            life = Mathf.Max(life, dustDelay * 0.5f + Mathf.Max(1.1f, settings.ImpactFlyingDebrisSeconds)) + 0.25f;
-            Destroy(gameObject, life);
+            life = Mathf.Max(life, dustDelay * 0.5f + settings.ImpactFlyingDebrisSeconds) + 0.25f;
+            effectLife = life;
         }
 
         private void Update()
         {
             if (!active) return;
-            elapsed += Time.deltaTime;
+            // Match the cloud controller's scaled clock, including the first impact frame and pauses.
+            float elapsed = Mathf.Max(0f, (float)(Time.timeAsDouble - beganAt));
             if (flash != null)
             {
                 float t = 1f - Mathf.Clamp01(elapsed / settings.ImpactFlashSeconds);
@@ -92,16 +84,12 @@ namespace DeliveryRider
                 shockwave.startColor = shockwave.endColor = color;
                 shockwave.enabled = waveElapsed >= 0f && t < 1f;
             }
-            if (!ejectaStarted && elapsed >= dustDelay * 0.5f)
+            if (!debrisStarted && elapsed >= dustDelay * 0.5f)
             {
-                EmitEjecta();
-                ejectaStarted = true;
+                EmitDebris();
+                debrisStarted = true;
             }
-            if (!dustStarted && elapsed >= dustDelay)
-            {
-                EmitDust();
-                dustStarted = true;
-            }
+            if (elapsed >= effectLife) Destroy(gameObject);
         }
 
         private void LateUpdate()
@@ -186,71 +174,6 @@ namespace DeliveryRider
             }
         }
 
-        private void BuildDust()
-        {
-            dust = MakeParticles("MeteorDust", dustMaterial, settings.ImpactDustParticles, 0.5f);
-            dust.transform.position += new Vector3(dustOffset.x, 0f, dustOffset.y);
-            var main = dust.main;
-            // The walls switch on at RevealSeconds. Keep the dust dense through that moment, then let it clear over
-            // ImpactDustClearSeconds, so the switch is hidden instead of being revealed by a fading cloud.
-            float reveal = Mathf.Max(settings.RevealSeconds, 0.1f);
-            dustSeconds = reveal + settings.ImpactDustClearSeconds - dustDelay;
-            float hold = Mathf.Clamp((reveal - dustDelay) / dustSeconds, 0.05f, 0.99f);
-            main.startLifetime = dustSeconds;
-            main.startSize = new ParticleSystem.MinMaxCurve(2f, 3.6f);
-            main.gravityModifier = -0.03f;
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            var limit = dust.limitVelocityOverLifetime;
-            limit.enabled = true;
-            limit.dampen = 0.45f;
-            limit.limit = 4f;
-            var size = dust.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(hold, 1.25f), new Keyframe(1f, 1.6f)));
-            var fade = new Gradient();
-            fade.SetKeys(
-                new[] { new GradientColorKey(DustBrown, 0f), new GradientColorKey(DustBrown, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, Mathf.Min(0.08f, hold * 0.5f)), new GradientAlphaKey(0.85f, hold), new GradientAlphaKey(0f, 1f) });
-            var color = dust.colorOverLifetime;
-            color.enabled = true;
-            color.color = fade;
-        }
-
-        private void EmitDust()
-        {
-            dust.Play();
-            for (int i = 0; i < settings.ImpactDustParticles; i++)
-            {
-                var position = new Vector3(Range(-0.5f, 0.5f) * dustSize.x, Range(0f, 0.7f), Range(-0.5f, 0.5f) * dustSize.y);
-                var outward = new Vector3(position.x + dustOffset.x, 0f, position.z + dustOffset.y).normalized;
-                var particle = new ParticleSystem.EmitParams
-                {
-                    position = position,
-                    velocity = outward * Range(0.8f, 2f) + Vector3.up * Range(0.35f, 0.9f),
-                };
-                dust.Emit(particle, 1);
-            }
-        }
-
-        private void BuildEjecta()
-        {
-            ejecta = MakeParticles("MeteorRisingDust", dustMaterial, settings.ImpactEjectaParticles, 0.5f);
-            var main = ejecta.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.1f);
-            main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
-            main.gravityModifier = 0.4f;
-            var size = ejecta.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.45f, 1.1f), new Keyframe(1f, 1.8f)));
-            var color = ejecta.colorOverLifetime;
-            color.enabled = true;
-            var fade = new Gradient();
-            fade.SetKeys(
-                new[] { new GradientColorKey(new Color(0.65f, 0.42f, 0.22f), 0f), new GradientColorKey(DustBrown, 0.35f), new GradientColorKey(new Color(0.55f, 0.5f, 0.44f), 1f) },
-                new[] { new GradientAlphaKey(0.6f, 0f), new GradientAlphaKey(0.8f, 0.2f), new GradientAlphaKey(0.45f, 0.65f), new GradientAlphaKey(0f, 1f) });
-            color.color = fade;
-        }
-
         private void BuildDebris()
         {
             debris = MakeParticles("MeteorFlyingDebris", debrisMaterial, settings.ImpactFlyingDebrisCount, 0.7f);
@@ -287,18 +210,8 @@ namespace DeliveryRider
             renderer.mesh = debrisMesh;
         }
 
-        private void EmitEjecta()
+        private void EmitDebris()
         {
-            ejecta.Play();
-            for (int i = 0; i < settings.ImpactEjectaParticles; i++)
-            {
-                var direction = RadialDirection();
-                ejecta.Emit(new ParticleSystem.EmitParams
-                {
-                    position = direction * Range(0f, settings.CraterRadius * 0.3f),
-                    velocity = direction * Range(1.5f, 3.5f) + Vector3.up * (settings.ImpactEjectaLift * Range(0.7f, 1f)),
-                }, 1);
-            }
             debris.Play();
             for (int i = 0; i < settings.ImpactFlyingDebrisCount; i++)
             {
@@ -355,35 +268,7 @@ namespace DeliveryRider
         }
 
         private float GroundY(Vector2 point, float fallback)
-        {
-            if (settings == null) return fallback;
-            var origin = new Vector3(point.x, 200f, point.y);
-            float best = float.NegativeInfinity;
-            float y = fallback;
-            // Buildings and cars can sit above the road; the ring and dust belong on the deepest horizontal surface.
-            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 400f, settings.GroundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.rigidbody != null || hit.normal.y < 0.7f || hit.distance <= best) continue;
-                best = hit.distance;
-                y = hit.point.y;
-            }
-            return y;
-        }
-
-        private Vector2 DustSize(Vector2[] footprint, out Vector2 offset)
-        {
-            offset = Vector2.zero;
-            if (footprint == null || footprint.Length < 3) return new Vector2(8f, 8f);
-            var min = footprint[0];
-            var max = footprint[0];
-            for (int i = 1; i < footprint.Length; i++)
-            {
-                min = Vector2.Min(min, footprint[i]);
-                max = Vector2.Max(max, footprint[i]);
-            }
-            offset = (min + max) * 0.5f - new Vector2(centre.x, centre.z);
-            return new Vector2(Mathf.Max(4f, max.x - min.x + 2f), Mathf.Max(4f, max.y - min.y + 2f));
-        }
+            => ground.Height(point, fallback);
 
         private Material MakeImpactMaterial(bool round, bool opaque = false, bool additive = false)
         {
@@ -408,7 +293,6 @@ namespace DeliveryRider
         private void OnDestroy()
         {
             if (waveMaterial != null) Destroy(waveMaterial);
-            if (dustMaterial != null) Destroy(dustMaterial);
             if (flashMaterial != null) Destroy(flashMaterial);
             if (debrisMaterial != null) Destroy(debrisMaterial);
             if (debrisMesh != null) Destroy(debrisMesh);
