@@ -116,7 +116,7 @@ namespace DeliveryRider
             { "runSpeed", "기준 달리기 속도" }, { "limitRatio", "제한시간 배율" }, { "limitPadding", "제한시간 여유(초)" },
             { "limitRounding", "제한시간 반올림 단위" }, { "minimumDistance", "최소 배달 거리" }, { "rewardTiers", "보상 구간" },
             { "maximumDistance", "최대 거리" }, { "reward", "보상" }, { "lateRatio", "지각 보상 비율" }, { "startingDebt", "시작 빚" },
-            { "livingCost", "생활비" }, { "inlinePrice", "인라인 가격" }, { "inlineSaleDay", "인라인 판매 일차" },
+            { "livingCost", "생활비" }, { "upgradeStarPrice", "업그레이드 별점 가격" }, { "inlineSaleDay", "인라인 판매 일차" },
             { "inlineSpeedMultiplier", "인라인 속도 배율" }, { "inlineAccelerationMultiplier", "인라인 가속 배율" },
             { "MusclemanHazard.routeRetrySeconds", "경로 없을 때 다시 찾는 간격(초)" },
             // Zone unlock and distance reward

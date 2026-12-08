@@ -45,9 +45,9 @@ MonoBehaviour:
   lateRatio: 0.6
   startingDebt: 95000
   livingCost: 5000
-  inlinePrice: 8000
+  upgradeStarPrice: 10
   inlineSaleDay: 2
-  inlineSpeedMultiplier: 1.6
+  inlineSpeedMultiplier: 1.5
   inlineAccelerationMultiplier: 0.64
   customerNames:
   - "\uBBFC\uC9C0"
@@ -69,3 +69,7 @@ MonoBehaviour:
   - "\uD584\uBC84\uAC70"
   - "\uD53C\uC790"
   - "\uAD6D\uBC25"
+  manekiDoubleChance: 0.5
+  wristbandPhoneDropChance: 0.03
+  premiumBagDropChance: 0.1
+  premiumBagTheftBlockChance: 0.4

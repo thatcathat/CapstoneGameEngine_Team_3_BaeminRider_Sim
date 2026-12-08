@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    public sealed class DeliveryDayHud : MonoBehaviour
+    public sealed partial class DeliveryDayHud : MonoBehaviour
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private TMP_Text dayClock;
@@ -59,7 +59,7 @@ namespace DeliveryRider
             // 정산을 마치는 두 버튼 모두 세션이 다음 날을 저장한 뒤 씬을 전환한다.
             backToTitle.onClick.AddListener(session.SaveAndLeaveToTitle);
             replay.onClick.AddListener(session.ContinueToNextDay);
-            if (buyInline != null) buyInline.onClick.AddListener(() => session.TryBuyInline());
+            if (buyInline != null) buyInline.onClick.AddListener(OpenUpgradeShop);
             if (repay != null) repay.onClick.AddListener(() => session.TryRepayDebt());
         }
         private void OnEnable() { session.Changed += Refresh; Refresh(); }
@@ -75,6 +75,7 @@ namespace DeliveryRider
             string day = $"{run.Day}일차{(!session.IsSettled && run.HasInline ? " · 인라인" : "")}";
             cashLabel.text = twoLineCash ? $"<size=72%>{day} · 빚 {run.Debt:N0}원</size>\n{cash:N0}원"
                 : $"{day} · 보유 {cash:N0}원 · 빚 {run.Debt:N0}원";
+            cashLabel.text += $" · 별점 {run.Stars:N0}점";
             RefreshClocks();
             if (session.IsSettled) RefreshSettlement();
         }
@@ -133,6 +134,7 @@ namespace DeliveryRider
                     cartoonRoutes[row].text = $"{result.Restaurant} → {result.Customer}";
                     cartoonMetadata[row].text = $"#{result.Number:000} · {(result.WasLate ? "지각" : "정시")} · 소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}";
                     cartoonRewards[row].text = $"+{result.Reward:N0}원";
+                    cartoonMetadata[row].text += $" · 별점 +{result.Stars}{(result.Doubled ? " · 두 배!" : "")}";
                 }
                 text.Append($"#{result.Number:000}  {result.Restaurant} → {result.Customer}\n");
                 text.Append($"{(result.WasLate ? "지각" : "정시")}  ·  소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}  ·  +{result.Reward:N0}원\n");
@@ -155,7 +157,7 @@ namespace DeliveryRider
                 else text.Append($"오늘 수익  +{session.Cash:N0}원\n");
                 text.Append($"생활비  -{run.LivingCostPaid:N0}원\n");
                 if (run.DebtAddedToday > 0) text.Append($"<color=#994D40>생활비 부족분 빚으로  +{run.DebtAddedToday:N0}원</color>\n");
-                text.Append($"\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
+                text.Append($"\n별점 {run.Stars:N0}점\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
                 ledger.text = text.ToString();
             }
             if (buyInline != null)
@@ -163,9 +165,8 @@ namespace DeliveryRider
                 buyInline.gameObject.SetActive(hasEconomy);
                 if (hasEconomy)
                 {
-                    buyInline.interactable = session.CanBuyInline;
-                    SetLabel(buyInline, run.HasInline ? "인라인 보유 중" : run.Day < economy.InlineSaleDay
-                        ? $"인라인은 {economy.InlineSaleDay}일차부터 판매" : $"인라인 구매  {economy.InlinePrice:N0}원  (다음 날부터)");
+                    buyInline.interactable = true;
+                    SetLabel(buyInline, "상점 · 업그레이드");
                 }
             }
             if (repay != null)

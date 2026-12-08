@@ -44,9 +44,9 @@ namespace DeliveryRider
         [Header("Run economy")]
         [SerializeField, Min(0)] private int startingDebt = 100000;
         [SerializeField, Min(0)] private int livingCost = 5000;
-        [SerializeField, Min(0)] private int inlinePrice = 8000;
+        [SerializeField, Min(0)] private int upgradeStarPrice = 10;
         [SerializeField, Min(1)] private int inlineSaleDay = 2;
-        [SerializeField, Min(1f)] private float inlineSpeedMultiplier = 1.6f;
+        [SerializeField, Min(1f)] private float inlineSpeedMultiplier = 1.5f;
         [Tooltip("Lower than 1 gives the inline skates some inertia.")]
         [SerializeField, Range(0.1f, 1f)] private float inlineAccelerationMultiplier = 0.6f;
         [Header("Flavour text")]
@@ -69,7 +69,15 @@ namespace DeliveryRider
             : Tier(distance).reward;
         public int StartingDebt => startingDebt;
         public int LivingCost => livingCost;
-        public int InlinePrice => inlinePrice;
+        [SerializeField, Range(0f, 1f)] private float manekiDoubleChance = 0.5f;
+        [SerializeField, Range(0f, 1f)] private float wristbandPhoneDropChance = 0.03f;
+        [SerializeField, Range(0f, 1f)] private float premiumBagDropChance = 0.10f;
+        [SerializeField, Range(0f, 1f)] private float premiumBagTheftBlockChance = 0.40f;
+        public float ManekiDoubleChance => manekiDoubleChance;
+        public float WristbandPhoneDropChance => wristbandPhoneDropChance;
+        public float PremiumBagDropChance => premiumBagDropChance;
+        public float PremiumBagTheftBlockChance => premiumBagTheftBlockChance;
+        public int UpgradeStarPrice => upgradeStarPrice;
         public int InlineSaleDay => inlineSaleDay;
         public float InlineSpeedMultiplier => inlineSpeedMultiplier;
         public float InlineAccelerationMultiplier => inlineAccelerationMultiplier;

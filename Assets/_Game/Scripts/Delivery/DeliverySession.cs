@@ -171,7 +171,7 @@ namespace DeliveryRider
 
         public void TryDropFoodOnAccident(Vector3 position, LayerMask groundMask)
         {
-            if (Stage != DeliveryStage.Carrying || ActiveOrder == null || UnityEngine.Random.value >= accidentFoodDropChance) return;
+            if (Stage != DeliveryStage.Carrying || ActiveOrder == null || UnityEngine.Random.value >= (economy != null && Progress.Owns(UpgradeKind.PremiumBag) ? economy.PremiumBagDropChance : accidentFoodDropChance)) return;
             TryPlaceDroppedFood(position, groundMask);
         }
 
@@ -238,6 +238,7 @@ namespace DeliveryRider
         {
             RefreshDayPhase();
             if (!CanMove || ActiveOrder == null || Stage != DeliveryStage.Carrying) return false;
+            if (economy != null && Progress.Owns(UpgradeKind.PremiumBag) && UnityEngine.Random.value < economy.PremiumBagTheftBlockChance) return false;
             recoveryTarget = thief;
             awaitingThief = thief != null;
             Stage = DeliveryStage.FoodLost;
@@ -358,7 +359,10 @@ namespace DeliveryRider
             if (!CanMove || Stage != DeliveryStage.Carrying || ActiveOrder == null || recipient != ActiveOrder.Recipient) return false;
             bool late = IsOrderLate;
             int reward = late ? activeLateReward : activeOnTimeReward;
-            var result = new DeliveryResult(ActiveOrder, Time.timeAsDouble - pickedUpTime, late, reward);
+            int stars = late ? 1 : 2;
+            bool doubled = economy != null && Progress.Owns(UpgradeKind.ManekiNeko) && UnityEngine.Random.value < economy.ManekiDoubleChance;
+            if (doubled) { reward *= 2; stars *= 2; }
+            var result = new DeliveryResult(ActiveOrder, Time.timeAsDouble - pickedUpTime, late, reward, stars, doubled);
             LastCompletedOrder = ActiveOrder;
             if (ActiveOrder.DoorIndex >= 0)
             {
@@ -374,6 +378,7 @@ namespace DeliveryRider
             LastResult = result;
             results.Add(result);
             Cash += reward;
+            Progress.AwardStars(stars);
             if (IsDayClosed) EnterSettlement();
             else
             {
@@ -548,11 +553,13 @@ namespace DeliveryRider
 
 
         // Settlement actions. RunProgress applies the money rules; the session is the only caller.
-        public bool CanBuyInline => economy != null && Progress.CanBuyInline(economy.InlinePrice, economy.InlineSaleDay);
+        public bool CanBuyUpgrade(UpgradeKind kind) => economy != null && IsSettled && Progress.CanBuy(kind, economy.UpgradeStarPrice, kind == UpgradeKind.Inline ? economy.InlineSaleDay : 1);
+        public bool TryBuyUpgrade(UpgradeKind kind) { if (!CanBuyUpgrade(kind) || !Progress.TryBuy(kind, economy.UpgradeStarPrice, kind == UpgradeKind.Inline ? economy.InlineSaleDay : 1)) return false; Notify(); return true; }
+        public bool CanBuyInline => economy != null && Progress.CanBuyInline(economy.UpgradeStarPrice, economy.InlineSaleDay);
 
         public bool TryBuyInline()
         {
-            if (!IsSettled || !CanBuyInline || !Progress.TryBuyInline(economy.InlinePrice, economy.InlineSaleDay)) return false;
+            if (!IsSettled || !CanBuyInline || !Progress.TryBuyInline(economy.UpgradeStarPrice, economy.InlineSaleDay)) return false;
             Notify();
             return true;
         }

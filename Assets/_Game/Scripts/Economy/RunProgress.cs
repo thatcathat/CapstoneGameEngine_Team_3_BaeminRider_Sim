@@ -12,6 +12,12 @@ namespace DeliveryRider
         public long Cash { get; private set; }
         public long Debt { get; private set; }
         public bool HasInline { get; private set; }
+        public long Stars { get; private set; }
+        public void AwardStars(int amount) { if (!DayClosed && !IsEnded && amount > 0) Stars += amount; }
+        private int upgrades;
+        public bool Owns(UpgradeKind kind) => kind == UpgradeKind.Inline ? HasInline : (upgrades & (1 << (int)kind)) != 0;
+        public bool CanBuy(UpgradeKind kind, int price, int saleDay) => System.Enum.IsDefined(typeof(UpgradeKind), kind) && price >= 0 && DayClosed && !IsEnded && !Owns(kind) && Day >= saleDay && Stars >= price;
+        public bool TryBuy(UpgradeKind kind, int price, int saleDay) { if (!CanBuy(kind, price, saleDay)) return false; Stars -= price; if (kind == UpgradeKind.Inline) HasInline = true; else upgrades |= 1 << (int)kind; return true; }
         public int TotalDeliveries { get; private set; }
         public bool IsEnded { get; private set; }
 
@@ -40,12 +46,12 @@ namespace DeliveryRider
             Debt += DebtAddedToday;
         }
 
-        public bool CanBuyInline(int price, int saleDay) => DayClosed && !IsEnded && !HasInline && Day >= saleDay && Cash >= price;
+        public bool CanBuyInline(int price, int saleDay) => DayClosed && !IsEnded && !HasInline && Day >= saleDay && Stars >= price;
 
         public bool TryBuyInline(int price, int saleDay)
         {
             if (!CanBuyInline(price, saleDay)) return false;
-            Cash -= price;
+            Stars -= price;
             HasInline = true;
             return true;
         }
@@ -76,8 +82,8 @@ namespace DeliveryRider
             public int version = SaveVersion;
             public int day;
             public long cash;
-            public long debt;
-            public bool hasInline;
+            public long debt; public long stars;
+            public bool hasInline; public int upgrades;
             public int totalDeliveries;
         }
 
@@ -88,7 +94,7 @@ namespace DeliveryRider
         // Saves the start of the next day; call after StartNextDay.
         public void Save()
         {
-            var data = new SaveData { day = Day, cash = Cash, debt = Debt, hasInline = HasInline, totalDeliveries = TotalDeliveries };
+            var data = new SaveData { day = Day, cash = Cash, stars = Stars, debt = Debt, hasInline = HasInline, upgrades = upgrades, totalDeliveries = TotalDeliveries };
             try { File.WriteAllText(SavePath, JsonUtility.ToJson(data)); }
             catch (Exception exception) { Debug.LogWarning("Save failed: " + exception.Message); }
         }
@@ -100,7 +106,7 @@ namespace DeliveryRider
                 if (!HasSave) return null;
                 var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
                 if (data == null || data.version != SaveVersion || data.day < 1) return null;
-                return new RunProgress(data.day, data.debt) { Cash = Math.Max(0, data.cash), HasInline = data.hasInline, TotalDeliveries = data.totalDeliveries };
+                return new RunProgress(data.day, data.debt) { Cash = Math.Max(0, data.cash), Stars = Math.Max(0, data.stars), HasInline = data.hasInline, upgrades = data.upgrades, TotalDeliveries = data.totalDeliveries };
             }
             catch (Exception exception)
             {
