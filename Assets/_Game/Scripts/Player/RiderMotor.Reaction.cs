@@ -90,7 +90,7 @@ namespace DeliveryRider
             if (capsule.sharedMaterial != material) capsule.sharedMaterial = material;
         }
 
-        private void SetReactionState(RiderReactionState state)
+        private void SetReactionState(RiderReactionState state, UnityEngine.Object accidentSource = null)
         {
             if (state != RiderReactionState.Normal) ClearMonkeyCarry();
             if (state != RiderReactionState.Normal) ClearChickenAttachments();
@@ -99,7 +99,8 @@ namespace DeliveryRider
             bool enteringAccident = trafficRecoveryActive &&
                 (ReactionState == RiderReactionState.Normal || ReactionState == RiderReactionState.Sliding);
             ReactionState = state;
-            if (enteringAccident) session.TryDropFoodOnAccident(body.position, groundMask);
+            if (enteringAccident && !GroundContactHazard.KeepsCarriedItems(accidentSource))
+                session.TryDropFoodOnAccident(body.position, groundMask);
             UpdateCollisionMaterial();
             if (state == RiderReactionState.Normal) physicalTumble = false;
             stableGroundTime = 0f;
@@ -107,7 +108,7 @@ namespace DeliveryRider
             ReactionChanged?.Invoke(state);
         }
 
-        private void BeginFlight(Vector3 velocity)
+        private void BeginFlight(Vector3 velocity, UnityEngine.Object accidentSource = null)
         {
             normalJumpActive = false;
             jumpQueued = false;
@@ -120,7 +121,7 @@ namespace DeliveryRider
             pendingStrength = 0f;
             collisionVelocity = velocity;
             nextContactAt = Time.time + Time.fixedDeltaTime;
-            SetReactionState(RiderReactionState.Airborne);
+            SetReactionState(RiderReactionState.Airborne, accidentSource);
             ReactionImpulse?.Invoke(velocity);
         }
 

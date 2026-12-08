@@ -162,7 +162,7 @@ namespace DeliveryRider
             lastHazard = null;
             hazardChainCount = 0;
             velocity.y *= contactLiftScale;
-            ApplyContactCrash(velocity, recoverySeconds);
+            ApplyContactCrash(velocity, recoverySeconds, source);
             Mishap?.Invoke(source);
             AudioManager.Instance?.PlaySFX("vehicle_hit");
             return true;
@@ -175,7 +175,7 @@ namespace DeliveryRider
             lastHazard = null;
             hazardChainCount = 0;
             impulse.y *= contactLiftScale;
-            ApplyContactCrash(impulse, recoverySeconds);
+            ApplyContactCrash(impulse, recoverySeconds, source);
             Mishap?.Invoke(source);
             return true;
         }
@@ -191,7 +191,7 @@ namespace DeliveryRider
             hazardChainCount = lastHazard != null && Time.time - lastHazardHitAt <= 8f ? hazardChainCount + 1 : 1;
             lastHazard = source;
             lastHazardHitAt = Time.time;
-            ApplyContactCrash(velocity, recoverySeconds);
+            ApplyContactCrash(velocity, recoverySeconds, source);
             // HazardHit only (not Mishap): alerts, the phone drop and the accident count each react once.
             HazardHit?.Invoke(source);
             return true;
@@ -201,7 +201,7 @@ namespace DeliveryRider
         public bool TryHazardCrash(UnityEngine.Object source, Vector3 impulse, float recoverySeconds, bool allowJumpRecontact = false)
         {
             if (!AcceptHazard(source, allowJumpRecontact)) return false;
-            ApplyContactCrash(impulse, recoverySeconds);
+            ApplyContactCrash(impulse, recoverySeconds, source);
             HazardHit?.Invoke(source);
             return true;
         }
@@ -219,7 +219,7 @@ namespace DeliveryRider
             }
             else if (!AcceptHazard(source)) return false;
             // Preserve contact motion, with an optional small horizontal shove for an already downed rider.
-            ApplyContactCrash(body.linearVelocity + Vector3.ProjectOnPlane(extraVelocity, Vector3.up), recoverySeconds);
+            ApplyContactCrash(body.linearVelocity + Vector3.ProjectOnPlane(extraVelocity, Vector3.up), recoverySeconds, source);
             HazardHit?.Invoke(source);
             return true;
         }
@@ -260,7 +260,7 @@ namespace DeliveryRider
             return true;
         }
 
-        private void ApplyContactCrash(Vector3 impulse, float recoverySeconds)
+        private void ApplyContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source)
         {
             physicalTumble = false;
             slipOwner = null;
@@ -271,7 +271,7 @@ namespace DeliveryRider
             movement = Vector2.zero;
             body.linearVelocity = Vector3.zero;
             body.AddForce(impulse, ForceMode.VelocityChange);
-            BeginFlight(impulse);
+            BeginFlight(impulse, source);
             ContactImpact?.Invoke(impulse.magnitude);
         }
 

@@ -59,6 +59,7 @@ namespace DeliveryRider
         private void Start() => RememberGround();
         private void OnHazard(Object source)
         {
+            if (GroundContactHazard.KeepsCarriedItems(source)) return;
             // Match the comic accident sources: ordinary contacts, recoil and bounce strength are not accidents.
             var target = source is Component component ? component.gameObject : source as GameObject;
             var slot = target != null ? target.GetComponentInParent<HazardSlot>() : null;

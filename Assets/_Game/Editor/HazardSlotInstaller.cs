@@ -547,6 +547,15 @@ namespace DeliveryRider.Editor
             pigeon.transform.localPosition = perch.localPosition;
             Child(Shape("Body", PrimitiveType.Sphere, new Vector3(0.35f, 0.3f, 0.45f), gray, pigeon.transform), Vector3.zero);
             Child(Shape("Head", PrimitiveType.Sphere, new Vector3(0.18f, 0.18f, 0.18f), gray, pigeon.transform), new Vector3(0f, 0.15f, 0.2f));
+            var wings = new Transform[2];
+            for (int i = 0; i < wings.Length; i++)
+            {
+                float side = i == 0 ? -1f : 1f;
+                var wing = Shape(i == 0 ? "LeftWing" : "RightWing", PrimitiveType.Cube, new Vector3(0.42f, 0.06f, 0.28f), gray, pigeon.transform);
+                Child(wing, new Vector3(side * 0.3f, 0.02f, 0f));
+                wing.transform.localRotation = Quaternion.Euler(0f, 0f, -side * 65f);
+                wings[i] = wing.transform;
+            }
             var bag = Shape("StolenFood", PrimitiveType.Cube, new Vector3(0.3f, 0.22f, 0.3f), Material("StolenFood", new Color(0.95f, 0.6f, 0.2f)), pigeon.transform);
             Child(bag, new Vector3(0f, -0.25f, 0f));
             bag.SetActive(false);
@@ -569,7 +578,7 @@ namespace DeliveryRider.Editor
             {
                 var point = new GameObject("Point_" + i).transform;
                 point.SetParent(routeRoot, false);
-                point.localPosition = new Vector3(0f, 1.5f, 4f + i * 3f);
+                point.localPosition = new Vector3(0f, thief.FlightHeight, 4f + i * 3f);
                 route[i] = point;
             }
 
@@ -579,6 +588,8 @@ namespace DeliveryRider.Editor
             data.FindProperty("perch").objectReferenceValue = perch;
             SetArray(data.FindProperty("escapeRoute"), route);
             data.FindProperty("warningLamp").objectReferenceValue = lamp.GetComponent<Renderer>();
+            data.FindProperty("leftWing").objectReferenceValue = wings[0];
+            data.FindProperty("rightWing").objectReferenceValue = wings[1];
             data.ApplyModifiedPropertiesWithoutUndo();
             return SavePrefab(obj);
         }

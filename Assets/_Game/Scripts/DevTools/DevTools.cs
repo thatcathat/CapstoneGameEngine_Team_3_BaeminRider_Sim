@@ -62,10 +62,12 @@ namespace DeliveryRider
         private readonly List<HazardPart> hazardParts = new List<HazardPart>();
         private readonly List<DevTarget> vehicleTargets = new List<DevTarget>();
         private DevTarget walkerTarget, walkerAngerTarget;
+        private DevTarget pigeonAttackTarget, pigeonFlightTarget;
         private DevTarget seedTarget;
         private RunStats stats;
         private readonly Dictionary<DevValue, string> controlNames = new Dictionary<DevValue, string>();
         private readonly Dictionary<DevValue, string> typing = new Dictionary<DevValue, string>();
+        private readonly Dictionary<DevTarget, float> foldoutPositions = new Dictionary<DevTarget, float>();
         private readonly Dictionary<string, int> placed = new Dictionary<string, int>();
         private readonly StringBuilder summary = new StringBuilder();
         private readonly Vector2[] scroll = new Vector2[TabNames.Length];
@@ -143,6 +145,8 @@ namespace DeliveryRider
 
         private void Build()
         {
+            pigeonAttackTarget = pigeonFlightTarget = null;
+            foldoutPositions.Clear();
             tabs = new List<DevTarget>[TabNames.Length];
             for (int i = 0; i < tabs.Length; i++) tabs[i] = new List<DevTarget>();
 
@@ -210,6 +214,9 @@ namespace DeliveryRider
                 tabs[6].Add(shadows);
             }
 
+            if (meteorEvent == null) meteorEvent = FindFirstObjectByType<MeteorStrikeEvent>();
+            Single(tabs[2], "운석 · MeteorStrikeSettings", meteorEvent != null ? meteorEvent.Settings : null, ShowMeteorPercentages);
+
             int id = 0;
             foreach (var list in tabs)
             {
@@ -237,6 +244,14 @@ namespace DeliveryRider
             float gravity = Mathf.Max(0.01f, -Physics.gravity.y);
             values[index] = values[index].Converted("점프 높이 (m)", speed => speed * speed / (2f * gravity),
                 height => Mathf.Sqrt(2f * gravity * height), 0.1f, 6f);
+        }
+
+        private static void ShowMeteorPercentages(List<DevValue> values)
+        {
+            for (int i = 0; i < values.Count; i++)
+                if (values[i].PropertyPath.StartsWith("chancePerDay.", System.StringComparison.Ordinal)
+                    || values[i].PropertyPath.StartsWith("strikeWindow.", System.StringComparison.Ordinal))
+                    values[i] = values[i].Converted(values[i].Label + " (%)", raw => raw * 100f, percent => percent / 100f, 0f, 100f);
         }
 
         // Objects place their daily count; triggers place a pool and a few of them light up per call.
@@ -284,6 +299,12 @@ namespace DeliveryRider
                     entry.Target.Add(values);
                     hazardParts.Add(entry);
                     list.Add(entry.Target);
+                    // Keep separate backing targets for prefab writes/spawn copies, but draw one pigeon foldout.
+                    if (kind.type == "theft")
+                    {
+                        if (part is PigeonSnatchHazard) pigeonAttackTarget = entry.Target;
+                        else if (part is FoodThief) pigeonFlightTarget = entry.Target;
+                    }
                 }
             }
         }
@@ -431,6 +452,7 @@ namespace DeliveryRider
         private void OnGUI()
         {
             if (!open || tabs == null) return;
+            if (tab >= TabNames.Length) tab = 2;
             EnsureStyles();
             GUI.skin = skin;
             float scale = Mathf.Max(1f, Screen.height / 1080f);
@@ -448,7 +470,11 @@ namespace DeliveryRider
             DrawTabActions();
             scroll[tab] = GUILayout.BeginScrollView(scroll[tab]);
             if (tab == 0) DrawResults();
-            else foreach (var target in tabs[tab]) if (target != seedTarget) DrawTarget(target);
+            else foreach (var target in tabs[tab])
+            {
+                if (target == seedTarget || target == pigeonFlightTarget && pigeonAttackTarget != null) continue;
+                DrawTarget(target, target == pigeonAttackTarget ? pigeonFlightTarget : null);
+            }
             GUILayout.EndScrollView();
             DrawFooter();
             GUILayout.EndArea();
@@ -511,22 +537,39 @@ namespace DeliveryRider
                 daySky.Sun.shadows = shadows ? LightShadows.None : LightShadows.Soft;
         }
 
-        private void DrawTarget(DevTarget target)
+        private void DrawTarget(DevTarget target, DevTarget companion = null)
         {
-            int changes = target.ChangeCount;
+            int changes = target.ChangeCount + (companion != null ? companion.ChangeCount : 0);
             string label = (target.Expanded ? "▼ " : "▶ ") + target.Title + (changes > 0 ? $"  (변경 {changes})" : "");
-            if (GUILayout.Button(label, foldout))
+            bool clicked = GUILayout.Button(label, foldout);
+            // Cache during Repaint, when GetLastRect is valid. Long end-of-list groups need room below the header.
+            if (Event.current.type == EventType.Repaint) foldoutPositions[target] = GUILayoutUtility.GetLastRect().y;
+            if (clicked)
             {
                 target.Expanded = !target.Expanded;
+                if (target.Expanded && foldoutPositions.TryGetValue(target, out float y))
+                    scroll[tab].y = Mathf.Max(0f, y);
                 GUIUtility.ExitGUI();
             }
             if (!target.Expanded) return;
+            if (companion != null) GUILayout.Label("공격·탈취", note);
+            DrawTargetValues(target);
+            if (companion != null)
+            {
+                GUILayout.Space(6f);
+                GUILayout.Label("비행 속도·높이", note);
+                DrawTargetValues(companion);
+            }
+            GUILayout.Space(6f);
+        }
+
+        private void DrawTargetValues(DevTarget target)
+        {
             foreach (var value in target.Values)
             {
                 if (value.Header != null) GUILayout.Label(value.Header, note);
                 DrawValue(target, value);
             }
-            GUILayout.Space(6f);
         }
 
         private void DrawValue(DevTarget target, DevValue value)

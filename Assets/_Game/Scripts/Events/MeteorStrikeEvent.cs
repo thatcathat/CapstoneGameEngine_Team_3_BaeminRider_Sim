@@ -75,6 +75,7 @@ namespace DeliveryRider
         private bool roadBoundsBuilt;
 
         public bool HasStruckToday => strikesToday > 0;
+        public MeteorStrikeSettings Settings => settings;
         public Vector3 SiteCentre => siteCentre;
         public MeteorSite Site => siteObject;
         public IReadOnlyList<Vector2> SiteFootprint => siteFootprint;

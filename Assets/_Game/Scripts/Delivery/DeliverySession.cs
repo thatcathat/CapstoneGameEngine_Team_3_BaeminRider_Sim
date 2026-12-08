@@ -36,6 +36,8 @@ namespace DeliveryRider
         [Tooltip("District polygons. With them, zones open one by one over the days (economy zone order); without, all are open.")]
         [SerializeField] private ZoneMap zoneMap;
         public event Action Changed;
+        public event Action FoodTheftBlocked;
+        public Transform CarriedFood => Stage == DeliveryStage.Carrying && foodBag != null ? foodBag.transform : null;
         public event Action<float> PigeonFlockObscured;
         private float pigeonFlockObscuredUntil;
 
@@ -243,7 +245,12 @@ namespace DeliveryRider
         {
             RefreshDayPhase();
             if (!CanMove || ActiveOrder == null || Stage != DeliveryStage.Carrying) return false;
-            if (economy != null && Progress.Owns(UpgradeKind.PremiumBag) && UnityEngine.Random.value < economy.PremiumBagTheftBlockChance) return false;
+            if (economy != null && Progress != null && Progress.Owns(UpgradeKind.PremiumBag)
+                && UnityEngine.Random.value < economy.PremiumBagTheftBlockChance)
+            {
+                FoodTheftBlocked?.Invoke();
+                return false;
+            }
             recoveryTarget = thief;
             awaitingThief = thief != null;
             Stage = DeliveryStage.FoodLost;

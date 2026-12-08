@@ -29,6 +29,11 @@ namespace DeliveryRider
         private HazardSlot slot;
         private bool CanStrike => slot == null || slot.StrikeAllowed;
 
+        // Manhole/hydrant launches keep both carried items, including hazards without planner slot metadata.
+        internal static bool KeepsCarriedItems(Object source)
+            => source is GroundContactHazard hazard
+                && (hazard.kind == GroundHazardKind.Manhole || hazard.kind == GroundHazardKind.Hydrant);
+
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot) => session = owner;
 
         private void Awake()

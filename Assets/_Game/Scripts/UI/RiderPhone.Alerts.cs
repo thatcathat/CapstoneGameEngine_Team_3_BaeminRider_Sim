@@ -27,7 +27,11 @@ namespace DeliveryRider
         private void SubscribeAlerts()
         {
             if (rider != null) { rider.HazardHit += OnAccident; rider.Mishap += OnAccident; }
-            if (session != null) session.PigeonFlockObscured += OnPigeonFlock;
+            if (session != null)
+            {
+                session.PigeonFlockObscured += OnPigeonFlock;
+                session.FoodTheftBlocked += OnFoodTheftBlocked;
+            }
             CelebrityCrowdHazard.Appeared += OnCelebrity;
             if (truckEvent == null) truckEvent = FindFirstObjectByType<MovingTruckEvent>();
             if (truckEvent != null) truckEvent.Announced += OnTruckMessage;
@@ -43,7 +47,11 @@ namespace DeliveryRider
         {
             if (rider != null) { rider.HazardHit -= OnAccident; rider.Mishap -= OnAccident; }
             ClearComicEffects();
-            if (session != null) session.PigeonFlockObscured -= OnPigeonFlock;
+            if (session != null)
+            {
+                session.PigeonFlockObscured -= OnPigeonFlock;
+                session.FoodTheftBlocked -= OnFoodTheftBlocked;
+            }
             CelebrityCrowdHazard.Appeared -= OnCelebrity;
             if (truckEvent != null) truckEvent.Announced -= OnTruckMessage;
             if (meteorEvent != null)
@@ -177,6 +185,9 @@ namespace DeliveryRider
             if (enableSituationHud) ShowComic(ComicKind.Pigeon);
             else Notify(Tone.Warn, "비둘기 떼가 몰려와요!", $"{seconds:0}초 동안 앞이 잘 안 보여요");
         }
+
+        private void OnFoodTheftBlocked()
+            => Notify(Tone.Done, "가방이 막아냈다!", "고급 철가방이 음식 탈취를 막았어요");
 
         private void OnMeteorMessage(string text)
         {
