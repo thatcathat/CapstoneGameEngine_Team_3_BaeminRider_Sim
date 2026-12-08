@@ -13,7 +13,7 @@ namespace DeliveryRider
     {
         [Header("새 사건 콜별 추첨 (다음 콜부터 적용)")]
         [Tooltip("Pool events woken per call on day 1, 2, 3, 4; later days repeat the last value [가정].")]
-        [SerializeField] private int[] varietyPerDay = { 6, 8, 10, 12 };
+        [SerializeField] private int[] varietyPerDay = { 12, 20, 30, 36 };
         [Tooltip("A pool event type woken in one of the last this-many calls is not drawn (0: weights only).")]
         [SerializeField, Min(0)] private int varietyRestCalls = 1;
 

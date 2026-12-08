@@ -10,9 +10,9 @@ namespace DeliveryRider
     {
         [Header("HTML 콜별 추첨 (다음 콜부터 적용)")]
         [Tooltip("Team triggers woken per call on day 1, 2, 3, 4; later days repeat the last value. Pool events come on top (varietyPerDay) [가정].")]
-        [SerializeField] private int[] activePerDay = { 2, 3, 4, 5 };
+        [SerializeField] private int[] activePerDay = { 3, 4, 5, 6 };
         [Tooltip("Share of the woken triggers and pool events taken within 7 m of the call's route.")]
-        [SerializeField, Range(0f, 1f)] private float routeShare = 0.7f;
+        [SerializeField, Range(0f, 1f)] private float routeShare = 0.85f;
         [Tooltip("Chance that each trigger type near the route gets one place first.")]
         [SerializeField, Range(0f, 1f)] private float typeGuarantee = 0.5f;
         [Tooltip("How far bundle members move up the draw order.")]
