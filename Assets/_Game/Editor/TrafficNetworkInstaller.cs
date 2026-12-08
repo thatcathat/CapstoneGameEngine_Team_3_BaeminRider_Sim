@@ -282,18 +282,18 @@ namespace DeliveryRider.Editor
             if (!AssetDatabase.IsValidFolder(PrefabFolder)) AssetDatabase.CreateFolder("Assets/_Game/Prefabs", "Traffic");
             return new[]
             {
-                Kind(Vehicle("Car", new Vector3(1.8f, 1.45f, 4.2f), 12f, false, false), 0.5f,
+                Kind(Vehicle("Car", new Vector3(1.8f, 1.45f, 4.2f), false, false), 0.5f,
                     new Color(0.82f, 0.2f, 0.2f), new Color(0.2f, 0.35f, 0.75f), new Color(0.78f, 0.79f, 0.8f), new Color(0.15f, 0.16f, 0.18f), new Color(0.95f, 0.95f, 0.93f)),
-                Kind(Vehicle("Taxi", new Vector3(1.8f, 1.45f, 4.3f), 13f, true, false), 0.2f, new Color(0.98f, 0.78f, 0.15f)),
-                Kind(Vehicle("Van", new Vector3(1.9f, 2f, 4.8f), 10f, false, false), 0.2f, new Color(0.93f, 0.93f, 0.9f), new Color(0.6f, 0.62f, 0.64f)),
-                Kind(Vehicle("Bus", new Vector3(2.5f, 3f, 10f), 8f, false, true), 0.1f, new Color(0.2f, 0.6f, 0.35f), new Color(0.2f, 0.45f, 0.75f)),
+                Kind(Vehicle("Taxi", new Vector3(1.8f, 1.45f, 4.3f), true, false), 0.2f, new Color(0.98f, 0.78f, 0.15f)),
+                Kind(Vehicle("Van", new Vector3(1.9f, 2f, 4.8f), false, false), 0.2f, new Color(0.93f, 0.93f, 0.9f), new Color(0.6f, 0.62f, 0.64f)),
+                Kind(Vehicle("Bus", new Vector3(2.5f, 3f, 10f), false, true), 0.1f, new Color(0.2f, 0.6f, 0.35f), new Color(0.2f, 0.45f, 0.75f)),
             };
         }
 
         private static TrafficNetwork.VehicleKind Kind(TrafficCar prefab, float share, params Color[] colors) =>
             new TrafficNetwork.VehicleKind { prefab = prefab, share = share, colors = colors };
 
-        private static TrafficCar Vehicle(string name, Vector3 size, float cruise, bool taxi, bool bus)
+        private static TrafficCar Vehicle(string name, Vector3 size, bool taxi, bool bus)
         {
             const float clearance = 0.25f;
             var root = new GameObject(name);
@@ -334,10 +334,15 @@ namespace DeliveryRider.Editor
             var lightRenderer = lights.GetComponent<Renderer>();
             lightRenderer.enabled = false;
 
+            // Driving values come from the one table TrafficDrivingInstaller also writes (2026-12-05).
+            var driving = TrafficDrivingInstaller.For(name);
             var data = new SerializedObject(car);
-            data.FindProperty("cruiseSpeed").floatValue = cruise;
-            data.FindProperty("braking").floatValue = bus ? 5f : 7f;
-            data.FindProperty("acceleration").floatValue = bus ? 1.6f : 2.5f;
+            data.FindProperty("cruiseSpeed").floatValue = driving.cruise;
+            data.FindProperty("braking").floatValue = driving.braking;
+            data.FindProperty("acceleration").floatValue = driving.acceleration;
+            data.FindProperty("slopeSpeed").floatValue = driving.slope;
+            data.FindProperty("overtakeChance").floatValue = driving.overtake;
+            data.FindProperty("laneChangeSeconds").floatValue = TrafficDrivingInstaller.LaneChangeSeconds;
             data.FindProperty("followGap").floatValue = bus ? 3.5f : 2.5f;
             data.FindProperty("bodyRenderer").objectReferenceValue = shell.GetComponent<Renderer>();
             data.FindProperty("brakeLights").objectReferenceValue = lightRenderer;

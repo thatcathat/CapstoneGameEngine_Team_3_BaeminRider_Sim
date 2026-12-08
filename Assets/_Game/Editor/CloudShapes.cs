@@ -39,6 +39,9 @@ namespace DeliveryRider.Editor
 
         public static Mesh[] LoadOrBuildDust() => LoadOrBuild("DustPuff", DustCount, BuildDust);
 
+        // Airborne meteor wake: the same inexpensive three-lobe construction, without a ground-facing flat base.
+        public static Mesh[] LoadOrBuildMeteorSmoke() => LoadOrBuild("MeteorSmokePuff", DustCount, BuildMeteorSmoke);
+
         private static Mesh[] LoadOrBuild(string name, int count, System.Func<int, Mesh, Mesh> build)
         {
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/_Game/Art", "Clouds");
@@ -62,7 +65,9 @@ namespace DeliveryRider.Editor
             for (int i = 0; i < shapes.Length; i++) Save(Build(Seed(i), shapes[i]));
             var dust = LoadOrBuildDust();
             for (int i = 0; i < dust.Length; i++) Save(BuildDust(Seed(i), dust[i]));
-            Debug.Log($"Rebuilt {shapes.Length} cloud shapes and {dust.Length} dust puffs in {Folder}.");
+            var smoke = LoadOrBuildMeteorSmoke();
+            for (int i = 0; i < smoke.Length; i++) Save(BuildMeteorSmoke(Seed(i), smoke[i]));
+            Debug.Log($"Rebuilt {shapes.Length} cloud shapes, {dust.Length} dust puffs and {smoke.Length} meteor smoke puffs in {Folder}.");
         }
 
         private static void Save(Mesh mesh)
@@ -87,6 +92,19 @@ namespace DeliveryRider.Editor
                 new Puff { centre = new Vector3(0.29f, right * 0.55f, Range(-0.12f, -0.04f)), radii = new Vector3(right, right * 0.9f, right), turn = 0.65f },
             };
             return Assemble(puffs, DustSubdivisions, random, mesh, DustGapShade);
+        }
+
+        private static Mesh BuildMeteorSmoke(int seed, Mesh mesh)
+        {
+            var random = new System.Random(seed);
+            float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
+            var puffs = new List<Puff>
+            {
+                new Puff { centre = Vector3.zero, radii = new Vector3(Range(0.31f, 0.36f), Range(0.32f, 0.37f), Range(0.31f, 0.36f)), turn = 0f },
+                new Puff { centre = new Vector3(-0.2f, Range(0.06f, 0.13f), 0.07f), radii = new Vector3(0.24f, Range(0.21f, 0.26f), 0.23f), turn = 0.3f },
+                new Puff { centre = new Vector3(0.2f, Range(-0.13f, -0.06f), -0.07f), radii = new Vector3(0.22f, Range(0.22f, 0.26f), 0.24f), turn = 0.55f },
+            };
+            return Assemble(puffs, DustSubdivisions, random, mesh, DustGapShade, false);
         }
 
         private static Mesh Build(int seed, Mesh mesh)
@@ -136,7 +154,7 @@ namespace DeliveryRider.Editor
             return Assemble(puffs, Subdivisions, random, mesh, CloudGapShade);
         }
 
-        private static Mesh Assemble(List<Puff> puffs, int subdivisions, System.Random random, Mesh mesh, float gapShade)
+        private static Mesh Assemble(List<Puff> puffs, int subdivisions, System.Random random, Mesh mesh, float gapShade, bool flatBase = true)
         {
             float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
             float top = 0f;
@@ -155,9 +173,9 @@ namespace DeliveryRider.Editor
                 {
                     var corner = puffs[p].centre + Vector3.Scale(direction, radii) * Range(0.98f, 1.02f);
                     // The surface normal of the squashed sphere; the flat base faces down.
-                    var normal = corner.y > 0f ? new Vector3(direction.x / radii.x, direction.y / radii.y, direction.z / radii.z).normalized : Vector3.down;
-                    corner.y = Mathf.Max(corner.y, 0f);
-                    byte open = (byte)Mathf.RoundToInt(Openness(puffs, p, corner, normal, top, gapShade) * 255f);
+                    var normal = !flatBase || corner.y > 0f ? new Vector3(direction.x / radii.x, direction.y / radii.y, direction.z / radii.z).normalized : Vector3.down;
+                    if (flatBase) corner.y = Mathf.Max(corner.y, 0f);
+                    byte open = (byte)Mathf.RoundToInt(Openness(puffs, p, corner, normal, top, gapShade, flatBase) * 255f);
                     vertices.Add(corner);
                     colors.Add(new Color32(open, open, open, 255));
                     growth.Add(new Vector4(puffs[p].centre.x, puffs[p].centre.y, puffs[p].centre.z, puffs[p].turn));
@@ -185,11 +203,11 @@ namespace DeliveryRider.Editor
         // Lower points, points turned down and points close to (or inside) a neighbouring puff are less open. The
         // upper part stays fully open, so the heap keeps a white top. The flat bases of overlapping puffs share one
         // plane, so they all take the same value there; anything else would flicker when seen from below.
-        private static float Openness(List<Puff> puffs, int own, Vector3 point, Vector3 normal, float top, float gapShade)
+        private static float Openness(List<Puff> puffs, int own, Vector3 point, Vector3 normal, float top, float gapShade, bool flatBase)
         {
-            float height = Mathf.Lerp(0.45f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(point.y / (top * 0.6f))));
-            float facing = Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(normal.y + 0.6f));
-            if (point.y <= 0f) return height * facing;
+            float height = flatBase ? Mathf.Lerp(0.45f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(point.y / (top * 0.6f)))) : 1f;
+            float facing = flatBase ? Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(normal.y + 0.6f)) : 1f;
+            if (flatBase && point.y <= 0f) return height * facing;
             float crowd = 0f;
             for (int q = 0; q < puffs.Count; q++)
             {

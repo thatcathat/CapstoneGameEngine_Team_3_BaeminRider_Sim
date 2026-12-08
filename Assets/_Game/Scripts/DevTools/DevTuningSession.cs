@@ -22,7 +22,8 @@ namespace DeliveryRider
         {
             foreach (var kind in settings.Kinds)
             {
-                if (kind.role != HazardRole.Object || kind.countPerDay.Length >= 4 || originalDayCounts.ContainsKey(kind)) continue;
+                // An object without day counts (the sky dancer, placed per shop) has none to edit.
+                if (kind.role != HazardRole.Object || kind.countPerDay.Length == 0 || kind.countPerDay.Length >= 4 || originalDayCounts.ContainsKey(kind)) continue;
                 originalDayCounts[kind] = kind.countPerDay;
                 var expanded = new int[4];
                 for (int i = 0; i < expanded.Length; i++) expanded[i] = kind.Count(i + 1);

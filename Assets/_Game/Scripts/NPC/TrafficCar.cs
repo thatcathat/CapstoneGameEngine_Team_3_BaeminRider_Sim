@@ -4,8 +4,11 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // A road vehicle on the TrafficNetwork: follows lanes and junction connectors, keeps distance to the car ahead,
-    // waits for junction reservations and for room on the exit lane, and brakes only for the rider in its lane (some cars, by chance, do not).
-    // Kinematic; hitting the rider knocks them away (same rule as the former pilot vans).
+    // waits for junction reservations and for room on the exit lane. Each car drives at its own share of its kind's
+    // cruise speed and may overtake a slower car on the oncoming lane (TrafficCar.Overtake.cs). No car slows or stops
+    // for the rider, the map open or not (user choice 2026-12-05): touching the rider throws them by a bonnet bounce,
+    // closing the map first if it is open. People in its way (walkers, crowd, the delivery recipient) are thrown by
+    // the same bounce and the car drives on. Kinematic.
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed partial class TrafficCar : MonoBehaviour
     {
@@ -15,12 +18,8 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float braking = 7f;
         [SerializeField, Min(0.1f)] private float slopeSpeed = 9f;
         [SerializeField, Min(0.1f)] private float followGap = 2.5f;
-        [SerializeField, Min(0.1f)] private float obstacleClearance = 1f;
-        [SerializeField, Min(0f)] private float riderBrakeDelay = 2f;
-        [Tooltip("Chance, rolled once per encounter, that this car neither brakes nor stops for the rider. The map always brakes.")]
-        [SerializeField, Range(0f, 1f)] private float riderIgnoreChance = 0.3f;
-        [Tooltip("A new encounter (and a new roll) starts once the rider has been out of the lane this long.")]
-        [SerializeField, Min(0f)] private float riderForgetSeconds = 1f;
+        [Tooltip("Each car drives at cruiseSpeed times a factor drawn once between 1 - spread and 1 + spread (2026-12-05).")]
+        [SerializeField, Range(0f, 0.9f)] private float cruiseSpread = 0.2f;
         [Header("Hitting the rider (test values)")]
         [Tooltip("Total rider launch speed cap, including upward motion. 11 is half the previous full-speed head-on cap of 22.")]
         [SerializeField, Min(1f)] private float maximumLaunchSpeed = 11f;
@@ -30,42 +29,45 @@ namespace DeliveryRider
         [SerializeField, Range(0f, 1f)] private float restitution = 0.6f;
         [Tooltip("Share of the rider's own motion along the car's front (mostly sideways) kept through the hit.")]
         [SerializeField, Range(0f, 1f)] private float sideSpeedKeep = 0.5f;
-        [Tooltip("Shortest time between two relaunches of the rider by this kind of hit.")]
+        [Tooltip("Shortest time between two launches of the rider by this kind of car.")]
         [SerializeField, Min(0.05f)] private float relaunchInterval = 0.3f;
         [SerializeField] private LayerMask obstacleMask = ~0;
         [SerializeField] private Renderer bodyRenderer;
         [SerializeField] private Renderer brakeLights;
-        private const int ObstacleScanInterval = 3;
-        internal const float JunctionStopMargin = 0.3f;
+        public const float JunctionStopMargin = 0.3f;
         private const float JunctionEntryClearance = 1f;
+        // A car asks for the junction once within its stopping distance plus ReserveMargin of the line (4 m before
+        // 2026-12-05). Before that it slows to the connector's cap, reaching it ApproachMargin short of where it would
+        // ask at full speed, so a turning car holds the junction only from close by.
+        private const float ReserveMargin = 1f, ApproachMargin = 2f;
         private struct JunctionClearance
         {
             public int junction;
             public float remaining;
         }
-        private readonly Collider[] hits = new Collider[16];
+        private readonly Collider[] peopleHits = new Collider[16];
         private readonly List<JunctionClearance> clearingJunctions = new List<JunctionClearance>(2);
         private TrafficNetwork network;
         private Rigidbody body;
         private BoxCollider shape;
         private System.Random random;
-        private float speed;
-        private float contactHoldUntil;
+        private float speed, cruiseScale = 1f;
+        private Color paint = Color.white;
         private int heldJunction = -1;
-        private int scanFrame;
-        private float cachedObstacle = float.PositiveInfinity;
-        private float riderDetectedAt = -1f;
-        private float riderLastSeenAt = float.NegativeInfinity;
-        private bool ignoringRider;
 
         public int PathIndex { get; private set; } = -1;
         public int NextIndex { get; private set; } = -1;
         public float Distance { get; private set; }
+        public float Speed => speed;
+        // This car's own cruise speed: the kind's value times its drawn factor, so tuning cruiseSpeed still applies.
+        public float Cruise => cruiseSpeed * cruiseScale;
+        public Color PaintColor => paint;
         private float length = -1f;
         public float Length => length > 0f ? length : length = GetComponent<BoxCollider>().size.z;
 
         public void Paint(Color color)
         {
+            paint = color;
             if (bodyRenderer == null) return;
             var block = new MaterialPropertyBlock();
             bodyRenderer.GetPropertyBlock(block);
@@ -76,8 +78,9 @@ namespace DeliveryRider
         public void Initialize(TrafficNetwork owner, int path, float distance, int randomSeed)
         {
             network = owner;
-            riderDetectedAt = -1f;
             random = new System.Random(randomSeed);
+            cruiseScale = 1f + ((float)random.NextDouble() * 2f - 1f) * cruiseSpread;
+            overtaker = random.NextDouble() < overtakeChance;
             body = GetComponent<Rigidbody>();
             shape = GetComponent<BoxCollider>();
             body.isKinematic = true;
@@ -89,7 +92,7 @@ namespace DeliveryRider
             network.Enter(this, path);
             network.Sample(path, distance, out var position, out var forward);
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
-            speed = cruiseSpeed * 0.5f;
+            speed = Cruise * 0.5f;
         }
 
         private void FixedUpdate()
@@ -98,56 +101,70 @@ namespace DeliveryRider
             if (network == null || PathIndex < 0) return;
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
+            // A meteor closure can leave a car with nowhere to go; never let it stop at the end of the lane.
+            if (network.IsPathClosed(PathIndex) && !network.CanEscapeClosure(PathIndex))
+            {
+                network.NoExit(this);
+                return;
+            }
+            // A path chosen before the closure may now be a closed dead end. Drop that plan and choose a usable exit.
+            if (NextIndex >= 0 && network.IsPathClosed(NextIndex) && !network.CanEscapeClosure(NextIndex)) NextIndex = -1;
+            if (NextIndex < 0 && !TryChooseOpenExit()) return;
             float step = Time.fixedDeltaTime;
             var path = network.Path(PathIndex);
             float half = Length * 0.5f;
             float stopping = speed * speed / (2f * braking);
             float lookAhead = Mathf.Max(8f, stopping + followGap + 6f);
 
-            // Car ahead along the planned paths.
-            float available = network.GapAhead(this, lookAhead) - followGap;
+            // Car ahead along the planned paths (an overtaken car alongside is passed by, not followed).
+            float available = network.GapAhead(this, lookAhead, OvertakeIgnore) - followGap;
 
-            // Junction ahead: reserve it and make sure the exit lane has room, otherwise stop at the lane end.
+            // Junction ahead: slow to the connector's cap, then reserve it (the lane's front car only) and make sure the
+            // exit lane has room, otherwise stop at the lane end.
+            float approachCap = float.MaxValue;
             if (!path.IsConnector && NextIndex >= 0)
             {
                 var connector = network.Path(NextIndex);
                 float toStopLine = path.length - Distance - half - JunctionStopMargin;
-                if (connector.IsConnector && toStopLine < stopping + 4f && heldJunction != connector.junction)
+                if (connector.IsConnector)
+                    approachCap = Mathf.Max(network.SpeedLimit(NextIndex), Mathf.Sqrt(2f * braking * Mathf.Max(0f, toStopLine - ApproachMargin)));
+                // An overtaker crossing on the oncoming connector: a reckless one barges in unreserved; a safe one asks
+                // early for its connector and the oncoming one, and falls back behind the passed car if refused.
+                bool crossing = connector.IsConnector && CrossingJunctionAhead;
+                bool barging = crossing && reckless;
+                float window = stopping + ReserveMargin + (crossing ? PassReserveLead : 0f);
+                if (!barging && connector.IsConnector && toStopLine < window && heldJunction != connector.junction)
                 {
                     int exitLane = connector.next.Length > 0 ? connector.next[0] : -1;
-                    bool room = exitLane < 0 || network.HasEntryRoom(exitLane, this, followGap, JunctionEntryClearance);
-                    if (room && network.TryEnterJunction(connector.junction, this, NextIndex)) heldJunction = connector.junction;
+                    bool room = exitLane < 0 || network.HasEntryRoom(exitLane, this, followGap, JunctionEntryClearance, NextIndex);
+                    // In line, the lane's front car asks; out of line, only an overtaker crossing the junction.
+                    bool mayAsk = crossing || shift <= 0f && network.IsLaneHead(this);
+                    int against = crossing ? network.Pair(NextIndex) : -1;
+                    if (room && mayAsk && network.TryEnterJunction(connector.junction, this, NextIndex, against)) heldJunction = connector.junction;
                     else
                     {
                         // Waiting for exit room must not hold a place in the junction queue.
                         if (!room) network.LeaveJunction(connector.junction, this);
                         available = Mathf.Min(available, toStopLine);
+                        // Refused through the first half of its early window, it keeps asking; after that it gives up.
+                        if (crossing && toStopLine < stopping + ReserveMargin + PassReserveLead * 0.5f) aborting = true;
                     }
                 }
             }
 
-            // Only the rider in the lane stops the car; props and other people are driven through (other cars are handled above).
-            if (++scanFrame >= ObstacleScanInterval || speed < 0.5f)
-            {
-                scanFrame = 0;
-                cachedObstacle = RiderDistance(Mathf.Min(14f, stopping + obstacleClearance + 4f));
-            }
-            available = Mathf.Min(available, cachedObstacle - obstacleClearance);
-
             network.Sample(PathIndex, Distance, out _, out var forward);
-            float desired = Mathf.Min(cruiseSpeed, path.speedLimit);
+            float desired = Mathf.Min(Mathf.Min(DriveTarget, network.SpeedLimit(PathIndex)), approachCap);
             if (Mathf.Abs(forward.y) > 0.03f) desired = Mathf.Min(desired, slopeSpeed);
             desired = Mathf.Min(desired, Mathf.Sqrt(2f * braking * Mathf.Max(0f, available)));
-            if (Time.time < contactHoldUntil) desired = 0f;
             speed = Mathf.MoveTowards(speed, desired, (desired < speed ? braking : acceleration) * step);
             float travel = Mathf.Clamp(Mathf.Min(speed * step, available), 0f, speed * step);
             if (travel < speed * step) speed = travel / step;
+            UpdateOvertake(step);
+            HitPeopleAhead(travel);
+            if (CheckHeadOn()) return;
             Advance(travel);
-
-            network.Sample(PathIndex, Distance, out var position, out forward);
-            body.MovePosition(position);
-            body.MoveRotation(Quaternion.LookRotation(forward, Vector3.up));
-            if (brakeLights != null) brakeLights.enabled = desired < cruiseSpeed * 0.7f;
+            PlaceBody();
+            if (brakeLights != null) brakeLights.enabled = desired < Cruise * 0.7f;
         }
 
         private void Advance(float travel)
@@ -160,10 +177,16 @@ namespace DeliveryRider
                 if (NextIndex < 0) { Distance = network.Path(PathIndex).length; return; }
                 Distance -= network.Path(PathIndex).length;
                 bool leavingConnector = network.Path(PathIndex).IsConnector;
+                // Never onto a connector out of line, except along a pass crossing the junction: an unfinished
+                // overtake snaps back here.
+                bool carry = CarriesOver(NextIndex);
+                if (!carry) EndOvertake();
                 network.Leave(this, PathIndex);
                 PathIndex = NextIndex;
                 network.Enter(this, PathIndex);
-                NextIndex = network.ChooseNext(PathIndex, random);
+                // A car already inside the meteor closure may keep crossing closed paths until it finds an open exit.
+                NextIndex = network.ChooseNext(PathIndex, random, network.IsPathClosed(PathIndex));
+                if (carry) MoveOvertake(PathIndex);
                 if (leavingConnector && heldJunction >= 0)
                 {
                     // Distance includes this step's overshoot beyond the connector's end.
@@ -174,6 +197,16 @@ namespace DeliveryRider
                     heldJunction = -1;
                 }
             }
+        }
+
+        // A closure can leave a car with no open exit. Retry one; a car already inside the closure may keep crossing
+        // closed paths to reach the boundary. If no selectable exit exists, the network replaces it.
+        private bool TryChooseOpenExit()
+        {
+            int next = network.ChooseNext(PathIndex, random, network.IsPathClosed(PathIndex));
+            if (next >= 0) { NextIndex = next; return true; }
+            network.NoExit(this);
+            return false;
         }
 
         private void ClearJunctionsAfterTravel(float travel)
@@ -191,70 +224,65 @@ namespace DeliveryRider
             }
         }
 
-        // Steps along the planned lane ahead and returns the distance to the rider, once the brake delay has passed.
-        private float RiderDistance(float scan)
+        // On the lane, or moved across toward the oncoming lane while overtaking; it faces the way it actually moves.
+        private void PlaceBody()
         {
-            var half = new Vector3(shape.size.x * 0.5f + 0.1f, shape.size.y * 0.5f, 0.6f);
-            float riderDistance = float.PositiveInfinity;
-            for (float d = 1f; d <= scan && float.IsPositiveInfinity(riderDistance); d += 1f)
+            network.Sample(PathIndex, Distance, out var position, out var forward);
+            position += OvertakeOffset(position);
+            var move = Vector3.ProjectOnPlane(position - body.position, Vector3.up);
+            var facing = forward;
+            if (shift > 0f && shift < 1f && move.sqrMagnitude > 0.0004f)
             {
-                float along = Distance + Length * 0.5f + d;
-                int path = PathIndex;
-                if (along > network.Path(path).length && NextIndex >= 0) { along -= network.Path(path).length; path = NextIndex; }
-                network.Sample(path, along, out var p, out var forward);
-                var rotation = Quaternion.LookRotation(forward, Vector3.up);
-                int count = Physics.OverlapBoxNonAlloc(p + Vector3.up * shape.center.y, half, hits, rotation, obstacleMask, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < count; i++)
-                    if (IsRider(hits[i].attachedRigidbody)) { riderDistance = d; break; }
+                facing = move.normalized;
+                facing.y = forward.y;
             }
-            if (float.IsPositiveInfinity(riderDistance)) { riderDetectedAt = -1f; return riderDistance; }
-            bool ignore = IgnoresRider();
-            if (riderDetectedAt < 0f) riderDetectedAt = Time.time;
-            if (ignore) return float.PositiveInfinity;
-            bool mapOpen = network.Session != null && network.Session.IsMapOpen;
-            return mapOpen || Time.time - riderDetectedAt >= riderBrakeDelay ? riderDistance : float.PositiveInfinity;
+            body.MovePosition(position);
+            body.MoveRotation(Quaternion.LookRotation(facing, Vector3.up));
         }
 
         private static bool IsRider(Rigidbody other) => other != null && other.TryGetComponent<RiderMotor>(out _);
 
-        // One roll per encounter; the decision holds until the rider has left the lane for riderForgetSeconds.
-        // While the map is open the car always brakes, since the rider cannot move.
-        private bool IgnoresRider()
-        {
-            if (Time.time - riderLastSeenAt > riderForgetSeconds) ignoringRider = random.NextDouble() < riderIgnoreChance;
-            riderLastSeenAt = Time.time;
-            return ignoringRider && !(network.Session != null && network.Session.IsMapOpen);
-        }
-
-        // Bumping props or other people never stops the car; rider contact does unless this car ignores the rider.
+        // Every contact the car can bounce the rider off throws them (no car stops for the rider). An open map closes
+        // first, so the rider flies like in any car accident; a side scrape neither throws nor closes it.
         private void OnCollisionEnter(Collision collision)
         {
             if (IsWrecked) { WreckContact(collision); return; }
-            if (!IsRider(collision.rigidbody)) return;
-            var rider = collision.rigidbody.GetComponent<RiderMotor>();
-            // Every car throws the rider by the same bounce; a car that does not stop may throw again on any contact.
-            if (IgnoresRider())
-            {
-                if (TryBounce(rider, collision, speed, out var again)) rider.TryTrafficRelaunch(again, 1.1f, relaunchInterval, this);
-                return;
-            }
-            if (TryBounce(rider, collision, speed, out var launch)) rider.TryTrafficCrash(launch, 1.1f, this);
-            riderDetectedAt = Time.time - riderBrakeDelay;
-            speed = 0f;
-            contactHoldUntil = Time.time + 0.5f;
+            HitRider(collision);
         }
 
         private void OnCollisionStay(Collision collision)
         {
-            if (IsWrecked || !IsRider(collision.rigidbody)) return;
-            if (IgnoresRider())
+            if (!IsWrecked) HitRider(collision);
+        }
+
+        private void HitRider(Collision collision)
+        {
+            if (!IsRider(collision.rigidbody)) return;
+            var rider = collision.rigidbody.GetComponent<RiderMotor>();
+            if (!TryBounce(rider, collision, speed, out var launch)) return;
+            if (network != null && network.Session != null) network.Session.CloseMapForAccident();
+            rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this);
+        }
+
+        // Walking people are kinematic like the car, so no collision event would ever tell it about them: every step the
+        // car checks the strip its front is about to sweep (this step's travel plus a margin, so a fast car cannot pass
+        // over anyone between two steps) and throws whoever is there. No braking, no stop.
+        // Non-allocating query; components are looked up only on bodies found in the strip.
+        private void HitPeopleAhead(float travel)
+        {
+            if (speed < 1f) return;
+            var forward = body.rotation * Vector3.forward;
+            float depth = travel + 0.4f;
+            var center = body.position + body.rotation * shape.center + forward * (Length * 0.5f + depth * 0.5f - 0.2f);
+            var half = new Vector3(shape.size.x * 0.5f, shape.size.y * 0.5f, depth * 0.5f);
+            int count = Physics.OverlapBoxNonAlloc(center, half, peopleHits, body.rotation, obstacleMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                var rider = collision.rigidbody.GetComponent<RiderMotor>();
-                if (TryBounce(rider, collision, speed, out var launch)) rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this);
-                return;
+                var other = peopleHits[i].attachedRigidbody;
+                if (other == null || other == body || !other.TryGetComponent<IVehicleHittable>(out var person)) continue;
+                if (!Bounce(other.position, other.isKinematic ? Vector3.zero : other.linearVelocity, other.position - body.position, speed, out var launch)) continue;
+                if (person.TryVehicleHit(launch)) AudioManager.Instance?.PlaySFX3D("vehicle_hit", other.position);
             }
-            speed = 0f;
-            contactHoldUntil = Time.time + 0.2f;
         }
 
         // The rider bounces off the car like off a much heavier body whose front is a bonnet sloping up by
@@ -263,33 +291,39 @@ namespace DeliveryRider
         // its motion along the front is kept. Motion away from the car (being pushed) does not soften the
         // bounce, so a pushed rider is thrown clear.
         private bool TryBounce(RiderMotor rider, Collision collision, float carSpeed, out Vector3 launch)
+            => Bounce(rider.transform.position, rider.ContactVelocity,
+                collision.contactCount > 0 ? collision.GetContact(0).normal : Vector3.zero, carSpeed, out launch);
+
+        // The same bounce for anyone: the rider, a walker or the recipient.
+        private bool Bounce(Vector3 target, Vector3 targetVelocity, Vector3 contactNormal, float carSpeed, out Vector3 launch)
         {
             launch = Vector3.zero;
-            var toRider = Vector3.ProjectOnPlane(rider.transform.position - body.position, Vector3.up);
-            var flat = collision.contactCount > 0 ? Vector3.ProjectOnPlane(collision.GetContact(0).normal, Vector3.up) : toRider;
-            if (flat.sqrMagnitude < 0.0001f) flat = toRider;
+            var toTarget = Vector3.ProjectOnPlane(target - body.position, Vector3.up);
+            var flat = Vector3.ProjectOnPlane(contactNormal, Vector3.up);
+            if (flat.sqrMagnitude < 0.0001f) flat = toTarget;
             flat.Normalize();
-            if (Vector3.Dot(flat, toRider) < 0f) flat = -flat;
+            if (Vector3.Dot(flat, toTarget) < 0f) flat = -flat;
             var carVelocity = transform.forward * carSpeed;
-            // A side scrape, or a car crawling, does not throw the rider.
+            // A side scrape, or a car crawling, does not throw anyone.
             if (Vector3.Dot(carVelocity, flat) < 1f) return false;
             float slope = bonnetAngle * Mathf.Deg2Rad;
             var normal = flat * Mathf.Cos(slope) + Vector3.up * Mathf.Sin(slope);
             float carAlong = Vector3.Dot(carVelocity, normal);
-            var riderVelocity = Vector3.ProjectOnPlane(rider.ContactVelocity, Vector3.up);
-            float riderAlong = Vector3.Dot(riderVelocity, normal);
-            float approach = Mathf.Min(riderAlong, 0f);
-            var alongFront = (riderVelocity - normal * riderAlong) * sideSpeedKeep;
+            var ownVelocity = Vector3.ProjectOnPlane(targetVelocity, Vector3.up);
+            float ownAlong = Vector3.Dot(ownVelocity, normal);
+            float approach = Mathf.Min(ownAlong, 0f);
+            var alongFront = (ownVelocity - normal * ownAlong) * sideSpeedKeep;
             launch = Vector3.ClampMagnitude(alongFront + normal * ((1f + restitution) * carAlong - restitution * approach), maximumLaunchSpeed);
             return true;
         }
 
         private void OnDisable() => ReleasePlaces();
 
-        // Gives back the lane and every junction place this car holds or is clearing.
+        // Gives back the lane and every junction place this car holds or is clearing, and any overtake it is in.
         private void ReleasePlaces()
         {
             if (network == null) return;
+            EndOvertake();
             network.Leave(this, PathIndex);
             if (heldJunction >= 0) network.LeaveJunction(heldJunction, this);
             foreach (var clearance in clearingJunctions) network.LeaveJunction(clearance.junction, this);

@@ -68,6 +68,8 @@ namespace DeliveryRider
             if (roadLines.Count == 0) BuildRoadLines();
             PreparePlaces();
             plan.Clear(); planned.Clear(); bundleCenters.Clear(); PlacedCombos = 0;
+            // Sky dancers first: each open zone gets its shop-front ones, and the rest keeps its spacing from them.
+            PlaceSkyDancers(random);
             // Settings hold whole-map counts; with zones closed, the open part keeps the same hazards per metre.
             float mainOpen = 0f, mainTotal = 0f, alleyOpen = 0f, alleyTotal = 0f;
             foreach (var road in ground.Roads)
@@ -89,6 +91,8 @@ namespace DeliveryRider
             for (int priority = 0; priority < 5; priority++)
                 foreach (var kind in settings.Kinds)
                 {
+                    // Sky dancers stand in front of shops, laid first (PlaceSkyDancers).
+                    if (kind.type == SkyDancerHazard.Type) continue;
                     if (kind.prefab == null || kind.unlockDay > day || PlacementPriority(kind) != priority) continue;
                     int total = kind.Count(day);
                     if (kind.alleyShare < 0f) { PlaceLoose(kind, null, HazardZoneFilter.ScaleCount(total, allShare), random); continue; }

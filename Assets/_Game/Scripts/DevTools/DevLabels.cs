@@ -9,7 +9,7 @@ namespace DeliveryRider
         private static readonly Dictionary<string, string> HazardTypes = new Dictionary<string, string>
         {
             { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "수박" }, { "duck", "오리" },
-            { "chicken", "닭" }, { "monkey", "원숭이" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" },
+            { "chicken", "닭" }, { "monkey", "원숭이" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "skydancer", "스카이댄서" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" }
         };
 
         private static readonly Dictionary<string, string> Fields = new Dictionary<string, string>
@@ -109,8 +109,20 @@ namespace DeliveryRider
             // Traffic and walkers
             { "vehicleCount", "차량 수" }, { "minimumSpacing", "차량 간 최소 간격" }, { "playerClearance", "플레이어 주변 비움 거리" },
             { "share", "등장 비율" }, { "cruiseSpeed", "주행 속도" }, { "TrafficCar.acceleration", "가속도" }, { "braking", "제동력" },
-            { "slopeSpeed", "경사 주행 속도" }, { "followGap", "앞차 간격" }, { "obstacleClearance", "장애물 여유" },
-            { "riderBrakeDelay", "라이더 앞 제동 지연" }, { "riderIgnoreChance", "라이더 무시 확률" }, { "riderForgetSeconds", "라이더 잊는 시간" },
+            { "slopeSpeed", "경사 주행 속도" }, { "followGap", "앞차 간격" },
+            // Traffic driving, overtaking and head-on crashes (2026-12-05)
+            { "cruiseSpread", "주행 속도 편차" }, { "overtakeChance", "추월 성향 확률" }, { "recklessChance", "무모한 추월 확률" },
+            { "overtakeSpeedMargin", "추월 속도 차 기준" }, { "overtakeBoost", "추월 가속 배율" }, { "overtakeTriggerGap", "추월 시작 거리" },
+            { "returnGap", "추월 후 복귀 간격" }, { "laneChangeSeconds", "차선 변경 시간" },
+            { "headOnThrowPerSpeed", "정면충돌 날림 배율" }, { "headOnLiftPerSpeed", "정면충돌 띄움 배율" }, { "headOnSpinTurns", "정면충돌 회전 수" },
+            { "crashEffect", "정면충돌 효과" }, { "connectorSpeedScale", "연결로 속도 배율" },
+            { "conflictMargin", "교차로 동시 통과 여유 폭" }, { "platoonFollowers", "같은 방향 연속 통과 대수" },
+            { "CarCrashEffect.debrisCount", "파편 수" }, { "CarCrashEffect.debrisSize", "파편 크기" }, { "CarCrashEffect.debrisSpeed", "파편 속도" },
+            { "CarCrashEffect.debrisSeconds", "파편 남는 시간(초)" }, { "CarCrashEffect.debrisFadeSeconds", "파편 사라지는 시간(초)" },
+            { "CarCrashEffect.debrisDark", "파편 어두운 색" }, { "CarCrashEffect.smokeCount", "연기 수" }, { "CarCrashEffect.smokeRise", "연기 오르는 속도" },
+            { "CarCrashEffect.smokeSize", "연기 크기" }, { "CarCrashEffect.smokeGrowSeconds", "연기 커지는 시간(초)" },
+            { "CarCrashEffect.smokeFadeSeconds", "연기 사라지는 시간(초)" }, { "CarCrashEffect.puffSize", "날아가는 차 연기 크기" },
+            { "CarCrashEffect.puffSeconds", "날아가는 차 연기 시간(초)" },
             { "maximumLaunchSpeed", "최대 튕김 속도" }, { "bonnetAngle", "보닛 각도" }, { "restitution", "반발 계수" },
             { "sideSpeedKeep", "옆 속도 유지" }, { "relaunchInterval", "재충돌 간격" },
             { "spawnSpacing", "배치 간격" }, { "population", "보행자 수" }, { "walkingSpeed", "걷기 속도" }, { "laneOffset", "길 안쪽 간격" },
@@ -157,6 +169,38 @@ namespace DeliveryRider
             { "MovingTruckEvent.dropSpin", "짐 회전" }, { "MovingTruckEvent.leaveSeconds", "트럭이 떠나는 시간(초)" },
             { "MovingTruckEvent.bonus", "목표 보상(원)" }, { "MovingTruckEvent.cleanupDelay", "짐 정리 대기(초)" },
             { "MovingTruckEvent.sinkSeconds", "짐 가라앉는 시간(초)" },
+            // Angry people (2026-12-05)
+            { "NpcAnger.angerChance", "화날 확률 (팬 제외, 0~1)" },
+            { "NpcAnger.pivotHeight", "몸 기준점 높이" }, { "NpcAnger.chaseSpeedShare", "추격 속도 (라이더 달리기 대비)" },
+            { "NpcAnger.chaseAcceleration", "추격 가속도" }, { "NpcAnger.chaseSeconds", "추격 제한 시간(초)" },
+            { "NpcAnger.giveUpDistance", "포기 거리(m)" }, { "NpcAnger.stuckSeconds", "막힘 판정 시간(초)" },
+            { "NpcAnger.stuckProgress", "막힘 판정 거리(m)" }, { "NpcAnger.stepHeight", "넘는 턱 높이" },
+            { "NpcAnger.attackRange", "펀치 사거리(m)" }, { "NpcAnger.windupSeconds", "펀치 예고(초)" },
+            { "NpcAnger.strikeSeconds", "펀치 판정(초)" }, { "NpcAnger.missRecoverySeconds", "빗나간 뒤 회복(초)" },
+            { "NpcAnger.punchForward", "펀치 앞 속도" }, { "NpcAnger.punchUp", "펀치 띄움" },
+            { "NpcAnger.punchRecovery", "맞은 라이더 회복(초)" }, { "NpcAnger.punchHeightLimit", "펀치 높이 차 한도(m)" },
+            { "NpcAnger.angryBody", "화난 몸 색" }, { "NpcAnger.angryHead", "화난 얼굴 색" }, { "NpcAnger.tintAmount", "붉어짐 정도" },
+            { "RiderMotor.angryPunchInterval", "화난 사람 펀치 최소 간격(초)" },
+            { "DeliveryResident.recoveryRadius", "자리 복귀 반경(m)" }, { "DeliveryResident.deliveredLaunchSpeed", "배달 완료 날림 속도" },
+            { "DeliveryResident.deliveredLaunchLift", "배달 완료 띄움" }, { "DeliveryResident.flightSeconds", "날아가는 시간(초)" },
+            { "DeliveryResident.shoveSpeed", "밀리는 속도" }, { "DeliveryResident.knockMinimumSpeed", "분노하는 몸 충돌 속도" },
+            { "DeliveryResident.angerLeash", "분노 포기 거리 (문 앞 기준, m)" }, { "DeliveryResident.walkHomeSpeed", "문 앞 복귀 걷기 속도" },
+            { "DeliveryResident.walkHomeSlack", "문 앞 복귀 여유 시간(초)" },
+            // Sky dancer (2026-12-05)
+            { "skyDancerShopsPerZone", "스카이댄서: 구역마다 가게 수" }, { "skyDancerPairChance", "스카이댄서: 가게에 2개 세울 확률" },
+            { "skyDancerPairGap", "스카이댄서: 같은 가게 두 개 최소 간격(m)" },
+            { "SkyDancerHazard.colours", "색 후보" }, { "SkyDancerHazard.segmentLength", "몸통 마디 길이" },
+            { "SkyDancerHazard.bodyRadius", "몸통 두께(반지름)" }, { "SkyDancerHazard.armSegmentLength", "팔 마디 길이" }, { "SkyDancerHazard.armSegment", "팔이 달린 몸통 관절" },
+            { "SkyDancerHazard.armRadius", "팔 두께(반지름)" }, { "SkyDancerHazard.headRadius", "머리 반지름" },
+            { "SkyDancerHazard.swayAngle", "휘청임 각도(맨 위 마디)" }, { "SkyDancerHazard.swaySpeed", "휘청임 속도" },
+            { "SkyDancerHazard.armSwing", "팔 휘두름 각도" }, { "SkyDancerHazard.armSpeed", "팔 휘두름 속도" },
+            { "SkyDancerHazard.foldChance", "꺾임 빈도(초당 확률)" }, { "SkyDancerHazard.foldAngle", "꺾이는 각도" },
+            { "SkyDancerHazard.foldSeconds", "꺾였다 펴지는 시간(초)" }, { "SkyDancerHazard.speedSpread", "개체별 속도 차이" },
+            { "SkyDancerHazard.launchSpeed", "날리는 속도" }, { "SkyDancerHazard.launchLift", "날릴 때 띄움" },
+            { "SkyDancerHazard.recoverySeconds", "맞은 라이더 회복(초)" }, { "SkyDancerHazard.rearmDistance", "다시 준비되는 거리(m)" },
+            { "SkyDancerHazard.pickupClearance", "수령 범위 밖 여유(m)" },
+            { "SkyDancerHazard.foldJoint", "꺾이는 몸통 관절" }, { "SkyDancerHazard.waveLag", "관절마다 늦게 따라오는 정도" },
+            { "SkyDancerHazard.armBend", "팔 관절 굽힘 각도" },
         };
 
         public static string Find(string type, string field)

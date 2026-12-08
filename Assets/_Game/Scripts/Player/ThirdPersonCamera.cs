@@ -38,7 +38,7 @@ namespace DeliveryRider
         private readonly Collider[] overlaps = new Collider[32];
         private Camera lens;
         private float yaw, baseFov, fovVelocity, distanceVelocity, currentDistance;
-        private float groundHeight, shakeRemaining, shakeStrength;
+        private float groundHeight, shakeRemaining, shakeLength, shakeStrength;
         private Vector3 focus, focusVelocity, lastTarget;
         private bool initialized;
 
@@ -61,11 +61,24 @@ namespace DeliveryRider
             if (lens != null) lens.fieldOfView = baseFov;
         }
         private void ResetTracking() { initialized = false; shakeRemaining = 0f; }
-        private void OnImpact(float impulse)
+        private void OnImpact(float impulse) => Shake(impulse);
+
+        // Other systems (the meteor strike) can add a shake with their own length. A stronger shake that is still
+        // running wins, so the rider's crash shake and the meteor shake never add up.
+        public void Shake(float impulse, float seconds = 0f)
         {
-            if (!motor.CanLook) return;
-            shakeStrength = Mathf.Max(shakeRemaining > 0f ? shakeStrength : 0f, Mathf.Clamp01(impulse / Mathf.Max(0.1f, fullShakeImpulse)));
-            shakeRemaining = shakeDuration;
+            if (motor == null || !motor.CanLook || impulse <= 0f) return;
+            float strength = Mathf.Clamp01(impulse / Mathf.Max(0.1f, fullShakeImpulse));
+            float length = seconds > 0f ? seconds : shakeDuration;
+            // Only one shake runs at a time. A weaker hit that arrives while a stronger one runs (the rider's crash
+            // after the meteor hit) must not cut it short, and a refresh must not shorten the remaining shake.
+            if (shakeRemaining > 0f)
+            {
+                if (strength < shakeStrength) return;
+                length = Mathf.Max(length, shakeRemaining);
+            }
+            shakeStrength = strength;
+            shakeRemaining = shakeLength = length;
         }
 
         private void LateUpdate()
@@ -111,7 +124,7 @@ namespace DeliveryRider
             if (shakeRemaining > 0f)
             {
                 shakeRemaining = Mathf.Max(0f, shakeRemaining - dt);
-                float amplitude = shakeAmplitude * GameSettings.ShakeScale * shakeStrength * (shakeRemaining / Mathf.Max(0.01f, shakeDuration))
+                float amplitude = shakeAmplitude * GameSettings.ShakeScale * shakeStrength * (shakeRemaining / Mathf.Max(0.01f, shakeLength))
                     * Mathf.Clamp01(currentDistance / Mathf.Max(0.1f, distance));
                 candidate += rotation * new Vector3(Mathf.Sin(Time.time * 113f), Mathf.Sin(Time.time * 157f), 0f) * amplitude;
             }

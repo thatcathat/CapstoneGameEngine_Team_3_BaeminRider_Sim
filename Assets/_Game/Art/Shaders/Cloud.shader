@@ -17,6 +17,7 @@ Shader "DeliveryRider/Cloud"
         [HideInInspector] _Fade ("Fade (set per cloud)", Range(0, 1)) = 1
         [HideInInspector] _Seed ("Seed (set per cloud)", Float) = 0
         [HideInInspector] _Tint ("Tint (set per dust puff, RiderDust)", Color) = (1, 1, 1, 1)
+        [HideInInspector] _BaseLock ("Keep Flat Base Still", Range(0, 1)) = 1
     }
 
     SubShader
@@ -33,7 +34,7 @@ Shader "DeliveryRider/Cloud"
         #include "DaySkyFog.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
-        float _FadeStart, _FadeEnd, _Fade, _Seed;
+        float _FadeStart, _FadeEnd, _Fade, _Seed, _BaseLock;
         float4 _Tint;
         CBUFFER_END
 
@@ -93,8 +94,8 @@ Shader "DeliveryRider/Cloud"
             const float delta = 0.15;
             float3 slope = (float3(Billow(p + float3(delta, 0.0, 0.0), phase), Billow(p + float3(0.0, delta, 0.0), phase),
                 Billow(p + float3(0.0, 0.0, delta), phase)) - height) / delta;
-            // Nothing moves at the flat base.
-            float amount = _NearCloudSwell.x * saturate(local.y * 8.0) * growth;
+            // Ground clouds keep their base still. Airborne meteor smoke billows over the whole rounded surface.
+            float amount = _NearCloudSwell.x * lerp(1.0, saturate(local.y * 8.0), _BaseLock) * growth;
             positionWS += normalWS * (height * amount * size);
             normalWS = normalize(normalWS - amount * _NearCloudSwell.z * (slope - normalWS * dot(slope, normalWS)));
             positionWS.y -= CurvedWorldDrop(origin) * _NearCloudCurve;

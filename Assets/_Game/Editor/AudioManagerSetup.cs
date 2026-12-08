@@ -97,13 +97,16 @@ namespace DeliveryRider.Editor
             AssignHazard(effects, "cargo_throw", "throw", 0.6f, 0.15f);
             AssignHazard(effects, "cargo_hit", "moving_cargo_hit", 1f, 0.15f);
             AssignHazard(effects, "bed_hit", "trampoline", 1f, 0.15f);
+            AssignHazard(effects, "meteor_impact", "explosion", 1f, 1f, 0.9f, 95f);
+            AssignHazard(effects, "meteor_warning", "explosion", 0.35f, 0.5f, 0.32f, 80f);
             serialized.ApplyModifiedProperties();
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             Debug.Log("Hazard sounds assigned.");
         }
 
-        private static void AssignHazard(SerializedProperty entries, string id, string filename, float volume, float interval)
+        private static void AssignHazard(SerializedProperty entries, string id, string filename, float volume, float interval,
+            float pitch = 1f, float maxDistance = 35f)
         {
             for (int i = 0; i < entries.arraySize; i++)
                 if (entries.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == id)
@@ -112,6 +115,8 @@ namespace DeliveryRider.Editor
             var entry = entries.GetArrayElementAtIndex(entries.arraySize - 1);
             entry.FindPropertyRelative("volume").floatValue = volume;
             entry.FindPropertyRelative("minimumInterval").floatValue = interval;
+            entry.FindPropertyRelative("pitch").floatValue = pitch;
+            entry.FindPropertyRelative("maxDistance").floatValue = maxDistance;
         }
 
         private static void AssignClip(SerializedProperty entries, string id, string filename)

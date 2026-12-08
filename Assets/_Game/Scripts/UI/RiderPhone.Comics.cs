@@ -173,7 +173,7 @@ namespace DeliveryRider
             "chicken" => ComicKind.Chicken,
             "pigeonflock" => ComicKind.Pigeon,
             "celebrity" => ComicKind.Crowd,
-            "boxercat" => ComicKind.Punch,
+            "boxercat" or "angry_pedestrian" or "angry_fan" or "angry_celebrity" or "angry_recipient" or "skydancer" => ComicKind.Punch,
             "monkey" => ComicKind.Air,
             "cargo" => ComicKind.Truck,
             _ => ComicKind.Collision

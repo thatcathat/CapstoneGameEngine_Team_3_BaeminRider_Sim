@@ -282,15 +282,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4d37574f32d49f4eb03c2f14207ed74, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.TrafficCar
-  cruiseSpeed: 13
-  acceleration: 2.5
-  braking: 7
-  slopeSpeed: 9
+  overtakeChance: 1
+  recklessChance: 0.3
+  overtakeSpeedMargin: 2
+  overtakeBoost: 1.2
+  overtakeTriggerGap: 6
+  returnGap: 3
+  laneChangeSeconds: 0.5
+  headOnThrowPerSpeed: 0.4
+  headOnLiftPerSpeed: 0.25
+  headOnSpinTurns: {x: 1, y: 3}
+  crashEffect: {fileID: 2210985618152969982, guid: 154464546ebe52c44be00e220b9bc8f9, type: 3}
+  wreckMass: 1500
+  wreckKnockSpeed: 4
+  wreckKnockShare: 0.8
+  wreckKnockLift: 4
+  wreckRestSeconds: 5
+  wreckMaximumSeconds: 15
+  wreckSinkSeconds: 1.5
+  cruiseSpeed: 20
+  acceleration: 4.5
+  braking: 10
+  slopeSpeed: 13
   followGap: 2.5
-  obstacleClearance: 1
-  riderBrakeDelay: 2
-  riderIgnoreChance: 0.3
-  riderForgetSeconds: 1
+  cruiseSpread: 0.2
   maximumLaunchSpeed: 11
   bonnetAngle: 30
   restitution: 0.6

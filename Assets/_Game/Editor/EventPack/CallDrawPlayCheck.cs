@@ -89,6 +89,13 @@ namespace DeliveryRider.Editor
                 var records = new List<CallRecord>();
                 var effect = Object.FindFirstObjectByType<DayEffectDirector>()?.Today;
                 Debug.Log($"[CallDraw] day {day} start: effect {(effect != null ? $"{effect.id} ({effect.label}) families {Biases(effect.archetypeBias)} types {Biases(effect.typeBias)}" : "none")}; {Places(Object.FindFirstObjectByType<HazardPlanner>())}");
+                // Team meteor (KSJ, 운석): its warning starts now so it strikes during this day's calls, beside the call draw.
+                var meteor = Object.FindFirstObjectByType<MeteorStrikeEvent>();
+                bool warned = meteor != null && meteor.StrikeNow();
+                var dayPlanner = Object.FindFirstObjectByType<HazardPlanner>();
+                int dancers = dayPlanner == null ? 0 : dayPlanner.Slots.Count(s => s != null && s.Type == SkyDancerHazard.Type);
+                Debug.Log($"[CallDraw] day {day} meteor warning {(meteor == null ? "no meteor event" : warned ? "started" : "refused")} ({meteor?.Status}); sky dancers {dancers}");
+                if (meteor == null || !warned) failures.Add($"day {day}: meteor warning did not start");
                 for (int call = 1; call <= Calls; call++)
                 {
                     var record = new CallRecord { Call = call };
@@ -97,6 +104,8 @@ namespace DeliveryRider.Editor
                     records.Add(record);
                 }
                 Summarize(day, records);
+                Debug.Log($"[CallDraw] day {day} meteor after calls: {meteor?.Status}");
+                if (warned && !meteor.HasStruckToday) failures.Add($"day {day}: meteor warned but never struck");
             }
         }
 

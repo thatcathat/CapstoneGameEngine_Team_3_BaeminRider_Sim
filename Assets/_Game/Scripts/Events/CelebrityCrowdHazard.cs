@@ -32,7 +32,7 @@ namespace DeliveryRider
         private readonly List<TrafficPedestrian> actors = new List<TrafficPedestrian>();
         private readonly List<Vector3> spawnPoints = new List<Vector3>();
 
-        // The celebrity has just shown up and the fans are rushing in (the rider phone announces it).
+        // The celebrity has just shown up with the extra fans (the rider phone announces it).
         public static event System.Action Appeared;
 
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot)
@@ -146,6 +146,8 @@ namespace DeliveryRider
             hand.transform.localScale = Vector3.one * 0.13f;
             var head = actor.transform.Find("Visual/Head");
             if (head != null) hand.GetComponent<Renderer>().sharedMaterial = head.GetComponent<Renderer>().sharedMaterial;
+            // The fists replace the glow stick while the fan is angry.
+            if (actor.Anger != null) { actor.Anger.HideWhileAngry(stick); actor.Anger.HideWhileAngry(hand); }
             return actor;
         }
 
@@ -153,7 +155,7 @@ namespace DeliveryRider
         {
             var actor = Instantiate(network.Prefab, spot, transform.rotation, transform);
             actor.InitializeCrowd(network, route, along, Random.Range(1, 100000) + seed, coat,
-                transform, spot, fan, speed, resistance, fan ? fanMassMultiplier : 1f);
+                transform, spot, fan, speed, resistance, fan ? fanMassMultiplier : 1f, this);
             actors.Add(actor);
             return actor;
         }
@@ -210,6 +212,13 @@ namespace DeliveryRider
                 }
             }
             return route >= 0;
+        }
+
+        // Knocking down the celebrity always angers its fans, even when the celebrity's own anger roll failed.
+        public void SpreadAnger(TrafficPedestrian source)
+        {
+            if (!source.IsCelebrity) return;
+            foreach (var actor in actors) if (actor != null && actor != source) actor.JoinAnger();
         }
 
         private void OnDisable() => ClearActors();

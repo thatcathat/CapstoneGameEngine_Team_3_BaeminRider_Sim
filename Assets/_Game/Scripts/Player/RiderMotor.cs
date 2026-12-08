@@ -50,6 +50,10 @@ namespace DeliveryRider
         private bool trafficRecoveryActive;
         private UnityEngine.Object lastHazard;
         private float lastHazardHitAt = float.NegativeInfinity;
+        [Header("Angry people (test values)")]
+        [Tooltip("Shortest time between two angry people's punches landing on the rider.")]
+        [SerializeField, Min(0f)] private float angryPunchInterval = 0.35f;
+        private float lastAngryPunchAt = float.NegativeInfinity;
         private int hazardChainCount;
         [SerializeField, Min(0)] private float slipSteering = 4;
         [SerializeField, Min(0.1f)] private float slipMaximumSpeed = 8;
@@ -117,6 +121,8 @@ namespace DeliveryRider
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
         public float Speed => speed * inlineSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f) * VarietySpeedScale;
+        // Running speed before inline skates and chickens (angry people chase at a share of it).
+        public float BaseSpeed => speed;
         public bool HasInline { get; private set; }
         // Inline skates scale the tuned base values at runtime; the serialized speed and acceleration stay the base.
         private float inlineSpeedScale = 1f, inlineAccelerationScale = 1f;
@@ -201,6 +207,23 @@ namespace DeliveryRider
             impulse.y *= contactLiftScale;
             ApplyContactCrash(impulse, recoverySeconds);
             Mishap?.Invoke(source);
+            return true;
+        }
+
+        // An angry person's punch (user choice 2026-12-05) lands wherever the rider is: flying, rolling, getting up or
+        // just up. It starts a fresh flight. Only time stopped, the map or call screen, a zone hop, and two punches
+        // closer than angryPunchInterval are refused, so several angry people can knock the rider down in turn.
+        public bool TryAngryPunch(UnityEngine.Object source, Vector3 velocity, float recoverySeconds)
+        {
+            if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
+            if (Time.time - lastAngryPunchAt < angryPunchInterval) return false;
+            lastAngryPunchAt = Time.time;
+            hazardChainCount = lastHazard != null && Time.time - lastHazardHitAt <= 8f ? hazardChainCount + 1 : 1;
+            lastHazard = source;
+            lastHazardHitAt = Time.time;
+            ApplyContactCrash(velocity, recoverySeconds);
+            // HazardHit only (not Mishap): alerts, the phone drop and the accident count each react once.
+            HazardHit?.Invoke(source);
             return true;
         }
 
@@ -478,12 +501,17 @@ namespace DeliveryRider
             for (int i = 0; i < count; i++)
             {
                 var other = bodyHits[i].rigidbody;
-                if (other != null && other != body && other.TryGetComponent<TrafficPedestrian>(out var person)
-                    && person.TryBodyKnock(velocity) && person.BodyResistance > 1f)
+                if (other == null || other == body) continue;
+                if (other.TryGetComponent<TrafficPedestrian>(out var person))
                 {
-                    var current = body.linearVelocity;
-                    body.linearVelocity = new Vector3(current.x / person.BodyResistance, current.y, current.z / person.BodyResistance);
+                    if (person.TryBodyKnock(velocity) && person.BodyResistance > 1f)
+                    {
+                        var current = body.linearVelocity;
+                        body.linearVelocity = new Vector3(current.x / person.BodyResistance, current.y, current.z / person.BodyResistance);
+                    }
                 }
+                // The delivery recipient is only angered by it (and pushed), never delivered to.
+                else if (other.TryGetComponent<DeliveryResident>(out var recipient)) recipient.TryBodyKnock(velocity);
             }
         }
 

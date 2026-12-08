@@ -97,6 +97,13 @@ MonoBehaviour:
     countPerDay: 03000000
     poolSize: 29
     alleyShare: 0.55
+  - type: skydancer
+    prefab: {fileID: 316863100650001553, guid: 85d4660cc10d29241865b6393ae3059f, type: 3}
+    role: 0
+    unlockDay: 1
+    countPerDay: 
+    poolSize: 10
+    alleyShare: -1
   spacing: 8
   sameTypeSpacing: 25
   combos:
@@ -457,3 +464,6 @@ MonoBehaviour:
       side: 1
       lateralFraction: -1
       optional: 1
+  skyDancerShopsPerZone: 1
+  skyDancerPairChance: 0.5
+  skyDancerPairGap: 3

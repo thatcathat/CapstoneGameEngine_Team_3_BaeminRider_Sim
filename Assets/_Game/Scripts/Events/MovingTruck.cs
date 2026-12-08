@@ -158,7 +158,7 @@ namespace DeliveryRider
                 return;
             }
             var person = other.GetComponentInParent<TrafficPedestrian>();
-            if (person != null) person.TryHazardKnock(push * hitSpeed * 0.7f + Vector3.up * hitLift * 0.7f);
+            if (person != null) person.TryVehicleHit(push * hitSpeed * 0.7f + Vector3.up * hitLift * 0.7f);
         }
     }
 }

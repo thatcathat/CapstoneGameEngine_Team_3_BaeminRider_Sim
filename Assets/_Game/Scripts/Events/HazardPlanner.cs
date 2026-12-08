@@ -55,6 +55,82 @@ namespace DeliveryRider
             PlaceDailyLayout(random);
         }
 
+        // Sky dancers (team KSJ) stand in front of shops, outside the usual shop keep-out (user choice 2026-12-05): in
+        // every open zone a random shop (skyDancerShopsPerZone of them) gets one, or with skyDancerPairChance two at
+        // least skyDancerPairGap apart. They are objects, up all day and never drawn per call. They are laid first in the
+        // daily layout (PlaceDailyLayout), so the denser call-draw layout cannot crowd a zone out of its dancer; the rest
+        // then keeps its usual spacing from them. A shop's candidates are the ones nearest its pickup point (the
+        // installer bakes them 4 to 7 m out).
+        private void PlaceSkyDancers(System.Random random)
+        {
+            var kind = KindFor(SkyDancerHazard.Type);
+            var shops = session.ShopPoints;
+            if (kind == null || settings.SkyDancerShopsPerZone <= 0 || shops == null || shops.Count == 0) return;
+            var byShop = new List<int>[shops.Count];
+            AddSkyDancerPlaces(false, shops, byShop);
+            AddSkyDancerPlaces(true, shops, byShop);
+            // Shops grouped by their zone, in shop order, closed zones left out.
+            var table = session.RouteTable;
+            var zones = new List<(string zone, List<int> shops)>();
+            for (int s = 0; s < shops.Count; s++)
+            {
+                if (byShop[s] == null) continue;
+                string zone = table != null && table.IsValid && s < table.ShopCount ? table.ShopZone(s) : "";
+                if (!session.IsZoneOpen(zone)) continue;
+                int at = zones.FindIndex(z => z.zone == zone);
+                if (at < 0) { zones.Add((zone, new List<int>())); at = zones.Count - 1; }
+                zones[at].shops.Add(s);
+            }
+            foreach (var (_, zoneShops) in zones)
+            {
+                Shuffle(zoneShops, random);
+                int chosen = 0;
+                foreach (int shop in zoneShops)
+                {
+                    if (chosen >= settings.SkyDancerShopsPerZone) break;
+                    var spots = byShop[shop];
+                    Shuffle(spots, random);
+                    if (spots.Count == 0) continue;
+                    int a = spots[0];
+                    plan.Add((kind, a, -1));
+                    planned.Add(a);
+                    chosen++;
+                    if (random.NextDouble() >= settings.SkyDancerPairChance) continue;
+                    float gap = settings.SkyDancerPairGap;
+                    int second = spots.FindIndex(i => i != a && Flat(places[i].position - places[a].position).sqrMagnitude >= gap * gap);
+                    if (second < 0) continue;
+                    plan.Add((kind, spots[second], -1));
+                    planned.Add(spots[second]);
+                }
+            }
+        }
+
+        // Today's open sky dancer places, each filed under the shop whose pickup point is nearest.
+        private void AddSkyDancerPlaces(bool alley, IReadOnlyList<Transform> shops, List<int>[] byShop)
+        {
+            if (!placesByKey.TryGetValue(PlaceKey(SkyDancerHazard.Type, alley), out var list)) return;
+            foreach (int index in list)
+            {
+                var position = places[index].position;
+                int nearest = -1;
+                float best = float.PositiveInfinity;
+                for (int s = 0; s < shops.Count; s++)
+                {
+                    if (shops[s] == null) continue;
+                    float squared = Flat(shops[s].position - position).sqrMagnitude;
+                    if (squared < best) { best = squared; nearest = s; }
+                }
+                if (nearest >= 0) (byShop[nearest] ??= new List<int>()).Add(index);
+            }
+        }
+
+        private static Vector3 Flat(Vector3 value) => new Vector3(value.x, 0f, value.z);
+
+        private static void Shuffle(List<int> list, System.Random random)
+        {
+            for (int i = list.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); }
+        }
+
         // Developer tools: replaces today's hazards with a fresh layout from the current settings. Switching a hazard
         // off first runs its teardown (chicken control and slips end; a pigeon holding food sends the rider back to
         // the shop).

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -39,6 +40,7 @@ namespace DeliveryRider
         [SerializeField] private CurvedWorld curvedWorld;
         [SerializeField] private HazardPlanner hazards;
         [SerializeField] private MovingTruckEvent truckEvent;
+        [SerializeField] private MeteorStrikeEvent meteorEvent;
         [SerializeField] private HazardSpawnSettings hazardSettings;
         [SerializeField] private TrafficNetwork traffic;
         [SerializeField] private PedestrianNetwork pedestrians;
@@ -59,7 +61,7 @@ namespace DeliveryRider
         private List<DevTarget>[] tabs;
         private readonly List<HazardPart> hazardParts = new List<HazardPart>();
         private readonly List<DevTarget> vehicleTargets = new List<DevTarget>();
-        private DevTarget walkerTarget;
+        private DevTarget walkerTarget, walkerAngerTarget;
         private DevTarget seedTarget;
         private RunStats stats;
         private readonly Dictionary<DevValue, string> controlNames = new Dictionary<DevValue, string>();
@@ -177,9 +179,22 @@ namespace DeliveryRider
                 walkerTarget = new DevTarget("보행자", pedestrians.Prefab, () => pedestrians.Pedestrians);
                 walkerTarget.Add(DevValue.Discover(pedestrians.Prefab));
                 tabs[3].Add(walkerTarget);
+                // Anger of walkers and crowd members (crowds spawn from the same prefab).
+                if (pedestrians.Prefab.Anger != null)
+                {
+                    walkerAngerTarget = new DevTarget("행인·팬·연예인 분노·반격", pedestrians.Prefab.Anger,
+                        () => pedestrians.Pedestrians.Where(p => p != null && p.Anger != null).Select(p => (UnityEngine.Object)p.Anger));
+                    walkerAngerTarget.Add(DevValue.Discover(pedestrians.Prefab.Anger));
+                    tabs[3].Add(walkerAngerTarget);
+                }
             }
 
             Single(tabs[4], "배달 진행", session);
+            if (session != null && session.Recipient != null)
+            {
+                Single(tabs[4], "받는 사람", session.Recipient);
+                Single(tabs[4], "받는 사람 분노·반격", session.Recipient.Anger);
+            }
             Single(tabs[4], "하루 길이", daySettings);
             Single(tabs[4], "경제·보상", session != null ? session.Economy : null);
 
@@ -321,6 +336,14 @@ namespace DeliveryRider
                 vehicleTargets.Add(target);
                 list.Add(target);
             }
+            // The head-on crash's debris and smoke: one prefab shared by every kind; new crashes use the tuned values.
+            var effect = traffic.Kinds.Select(k => k.prefab != null ? k.prefab.CrashEffect : null).FirstOrDefault(e => e != null);
+            if (effect != null)
+            {
+                var effectTarget = new DevTarget("차량 · 정면충돌 효과", effect, () => new UnityEngine.Object[] { effect });
+                effectTarget.Add(DevValue.Discover(effect));
+                list.Add(effectTarget);
+            }
         }
 
         private IEnumerable<UnityEngine.Object> Cars(string prefix)
@@ -347,6 +370,7 @@ namespace DeliveryRider
         {
             pedestrians.Respawn();
             if (walkerTarget != null) { walkerTarget.Refresh(); walkerTarget.ReapplyChanges(); }
+            if (walkerAngerTarget != null) { walkerAngerTarget.Refresh(); walkerAngerTarget.ReapplyChanges(); }
             status = $"보행자 {pedestrians.PedestrianCount}명을 다시 배치했습니다.";
         }
 
@@ -437,6 +461,12 @@ namespace DeliveryRider
                 if (GUILayout.Button("이삿짐 트럭 지금 시작"))
                     status = truckEvent.StartNow() ? "이삿짐 트럭 사건을 시작했습니다." : "시작할 수 없습니다 (가까운 차로가 없거나 진행 중).";
                 GUILayout.Label("이삿짐 트럭: " + truckEvent.Status, note);
+            }
+            if (tab == 2 && meteorEvent != null)
+            {
+                if (GUILayout.Button("운석 경고 시작"))
+                    status = meteorEvent.StrikeNow() ? "운석 경고를 시작했습니다. 경고가 끝나면 낙하합니다." : "경고를 시작할 수 없습니다 (후보 없음 또는 이미 경고 중).";
+                GUILayout.Label("운석: " + meteorEvent.Status, note);
             }
             if (tab == 2 && hazards != null && hazardSettings != null)
             {

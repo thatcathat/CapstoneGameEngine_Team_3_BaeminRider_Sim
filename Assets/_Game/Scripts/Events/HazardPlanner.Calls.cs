@@ -168,7 +168,8 @@ namespace DeliveryRider
         {
             if (!DeliveryInProgress(session) || callRandom == null || !(source is Component component)) return;
             var from = component.GetComponentInParent<HazardSlot>(true);
-            bool helpful = from != null && (from.Role == HazardRole.Object || from.Variety != null && from.Variety.beneficial);
+            // Sky dancers are objects too, but they only throw the rider; they ignite like any trigger.
+            bool helpful = from != null && (from.Role == HazardRole.Object && from.Type != SkyDancerHazard.Type || from.Variety != null && from.Variety.beneficial);
             if (from == null || callRandom.NextDouble() >= (helpful ? objectIgniteChance : igniteChance)) return;
             var at = from.transform.position;
             if (callRandom.NextDouble() < VarietyShare()) { if (!IgniteVariety(at)) IgniteTrigger(at); }
