@@ -93,7 +93,7 @@ namespace DeliveryRider.Editor
                 host.transform.SetParent(planner.transform.parent, false);
                 variety = host.AddComponent<VarietyEventPlanner>();
             }
-            EventArt.Set(variety, ("session", ctx.Session), ("hazards", planner), ("ground", ctx.Ground), ("candidates", ctx.Candidates), ("pool", pool));
+            EventArt.Set(variety, ("session", ctx.Session), ("hazards", planner), ("pool", pool));
             EditorSceneManager.MarkSceneDirty(scene);
             lines.Add($"total {entries.Count} pool entries ({string.Join(", ", entries.GroupBy(e => e.archetype).Select(g => g.Key + " " + g.Count()))})");
             if (ctx.Report.Length > 0) lines.Add(ctx.Report.ToString().TrimEnd());

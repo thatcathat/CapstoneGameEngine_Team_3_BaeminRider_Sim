@@ -275,9 +275,11 @@ namespace DeliveryRider
             return clear;
         }
 
+        // Open places of every type a team hazard or a pool event of today stands on.
         private void PreparePlaces()
         {
             places.Clear(); placeState.Clear(); placesByKey.Clear(); placeGrid.Clear();
+            PrepareVarietyTypes();
             Physics.SyncTransforms();
             bool bakedAlleyMonkeys = false;
             foreach (var c in candidates.Candidates) if (c.type == "monkey" && c.alley) { bakedAlleyMonkeys = true; break; }
@@ -285,17 +287,19 @@ namespace DeliveryRider
             foreach (var source in candidates.Candidates)
             {
                 var c = source;
-                if (KindFor(c.type) == null || !CandidateOpen(c)) continue;
+                bool pool = IsVarietyPlaceType(c.type);
+                if (KindFor(c.type) == null && !pool || !CandidateOpen(c)) continue;
                 // The bake marked every sidewalk place as main road; the nearest road decides.
                 if (c.type == "muscleman" || c.type == "celebrity") c.alley = NearestRoadIsAlley(c.position, c.alley);
-                AddPlace(c);
+                int index = AddPlace(c);
+                if (pool) AddVarietyPlace(c.type, index);
                 // [가정] Monkeys stand in for the HTML dog. The wide map baked them on main-road kerbs only, so alley
                 // bundles borrow the boxer cat's alley-edge places.
                 if (c.type == "boxercat" && c.alley && monkey != null && !bakedAlleyMonkeys) { c.type = "monkey"; AddPlace(c); }
             }
         }
 
-        private void AddPlace(HazardCandidate c)
+        private int AddPlace(HazardCandidate c)
         {
             int index = places.Count;
             places.Add(c);
@@ -306,6 +310,7 @@ namespace DeliveryRider
             var cell = (key, Mathf.FloorToInt(c.position.x / PlaceGridCell), Mathf.FloorToInt(c.position.z / PlaceGridCell));
             if (!placeGrid.TryGetValue(cell, out var members)) placeGrid[cell] = members = new List<int>();
             members.Add(index);
+            return index;
         }
 
         // Nothing goes into a closed zone or against its wall; a pigeon thief also needs room to flee before the wall.

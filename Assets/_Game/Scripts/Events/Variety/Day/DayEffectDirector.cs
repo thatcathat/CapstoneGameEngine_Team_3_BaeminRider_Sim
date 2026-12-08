@@ -5,8 +5,8 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // events-trial pack Day: picks today's whole-day effect (list #88-96) and runs it. Awake sets the pool bias before
-    // VarietyEventPlanner draws in its Start; Start spawns the effect prefab and shows the one-line banner. Yesterday's
-    // effect is never picked again. Execution order 10: after DeliverySession.Awake (run progress), before the planner (50).
+    // HazardPlanner draws pool events (on every call); Start spawns the effect prefab and shows the one-line banner.
+    // Yesterday's effect is never picked again. Execution order 10: after DeliverySession.Awake (run progress).
     [DefaultExecutionOrder(10)]
     public sealed class DayEffectDirector : MonoBehaviour
     {

@@ -9,9 +9,9 @@ namespace DeliveryRider
     public sealed partial class HazardPlanner
     {
         [Header("HTML 콜별 추첨 (다음 콜부터 적용)")]
-        [Tooltip("Triggers woken per call on day 1, 2, 3, 4; later days repeat the last value [가정].")]
-        [SerializeField] private int[] activePerDay = { 5, 8, 10, 13 };
-        [Tooltip("Share of the woken triggers taken within 7 m of the call's route.")]
+        [Tooltip("Team triggers woken per call on day 1, 2, 3, 4; later days repeat the last value. Pool events come on top (varietyPerDay) [가정].")]
+        [SerializeField] private int[] activePerDay = { 2, 3, 4, 5 };
+        [Tooltip("Share of the woken triggers and pool events taken within 7 m of the call's route.")]
         [SerializeField, Range(0f, 1f)] private float routeShare = 0.7f;
         [Tooltip("Chance that each trigger type near the route gets one place first.")]
         [SerializeField, Range(0f, 1f)] private float typeGuarantee = 0.5f;
@@ -58,7 +58,8 @@ namespace DeliveryRider
             SelectedTriggers = NearSelectedTriggers = 0;
             callCounts.Clear();
             stealAllowed = false;
-            if (rolledOrder != null) RollCall();
+            ClearVarietyCall();
+            if (rolledOrder != null) { RollCall(); RollVariety(Route); }
         }
 
         private void RollCall()
@@ -66,7 +67,7 @@ namespace DeliveryRider
             callPool.Clear(); nearPool.Clear(); rollKeys.Clear(); tried.Clear();
             foreach (var slot in slots)
             {
-                if (slot == null || slot.Role != HazardRole.Trigger || slot.Type == "celebrity" || slot.UnlockDay > day) continue;
+                if (slot == null || slot.Role != HazardRole.Trigger || slot.Variety != null || slot.Type == "celebrity" || slot.UnlockDay > day) continue;
                 callPool.Add(slot);
                 rollKeys[slot] = (float)callRandom.NextDouble() - (slot.Combo >= 0 ? comboFirst : 0f);
             }
@@ -75,8 +76,7 @@ namespace DeliveryRider
             foreach (var slot in callPool) if (slot.IsOnRoute(route)) nearPool.Add(slot);
             var types = new HashSet<string>();
             foreach (var slot in callPool) types.Add(slot.Type);
-            int want = activePerDay.Length == 0 ? 0 : activePerDay[Mathf.Clamp(day - 1, 0, activePerDay.Length - 1)];
-            want = Mathf.Min(want, callPool.Count);
+            int want = Mathf.Min(PerDay(activePerDay), callPool.Count);
             // No type takes more than a quarter of the call once four or more types are in play.
             int cap = types.Count >= 4 ? Mathf.Max(2, Mathf.CeilToInt(want * 0.25f)) : want;
             stealAllowed = callRandom.NextDouble() < stealChance;
@@ -99,10 +99,12 @@ namespace DeliveryRider
             {
                 var crowds = new List<HazardSlot>();
                 foreach (var slot in slots)
-                    if (slot != null && slot.Type == "celebrity" && slot.Role == HazardRole.Trigger && slot.UnlockDay <= day && slot.IsOnRoute(route) && CallRoom(slot, null)) crowds.Add(slot);
+                    if (slot != null && slot.Variety == null && slot.Type == "celebrity" && slot.Role == HazardRole.Trigger && slot.UnlockDay <= day && slot.IsOnRoute(route) && CallRoom(slot, null)) crowds.Add(slot);
                 if (crowds.Count > 0) Select(crowds[callRandom.Next(crowds.Count)], route);
             }
         }
+
+        private int PerDay(int[] values) => values.Length == 0 ? 0 : values[Mathf.Clamp(day - 1, 0, values.Length - 1)];
 
         private bool Eligible(HazardSlot slot) => !slot.Selected && slot.Type != "duck"
             && (slot.Type != "theft" || stealAllowed && !callCounts.ContainsKey("theft"));
@@ -133,13 +135,15 @@ namespace DeliveryRider
         }
 
         // Awake hazards keep 9 m apart, members of one bundle 2.9 m.
-        private bool CallRoom(HazardSlot candidate, List<HazardSlot> members)
+        private bool CallRoom(HazardSlot candidate, List<HazardSlot> members) => CallRoom(candidate.transform.position, candidate, members);
+
+        // The same rule for a place with no hazard yet (a pool event about to be spawned there): candidate is null.
+        private bool CallRoom(Vector3 at, HazardSlot candidate, List<HazardSlot> members)
         {
-            var at = candidate.transform.position;
             foreach (var other in slots)
             {
                 if (other == null || other == candidate || other.Role == HazardRole.Trigger && !other.Selected) continue;
-                float gap = candidate.Combo >= 0 && other.Combo == candidate.Combo ? BundleInnerGap : LooseGap;
+                float gap = candidate != null && candidate.Combo >= 0 && other.Combo == candidate.Combo ? BundleInnerGap : LooseGap;
                 if (Vector3.ProjectOnPlane(at - other.transform.position, Vector3.up).sqrMagnitude < gap * gap) return false;
             }
             if (members != null)
@@ -157,30 +161,43 @@ namespace DeliveryRider
             callCounts[slot.Type] = callCounts.TryGetValue(slot.Type, out int n) ? n + 1 : 1;
         }
 
-        // HTML ignite: a hit (or a chicken landing, a monkey grab) may wake the sleeping trigger nearest to that hazard.
+        // HTML ignite: a hit (or a chicken landing, a monkey grab) may wake the sleeping trigger nearest to that hazard,
+        // or a pool event at the nearest free place, each first about as often as it makes up a call's draw.
+        // Beneficial pool events ignite like the manholes and hydrants.
         private void OnRiderHazardHit(Object source)
         {
             if (!DeliveryInProgress(session) || callRandom == null || !(source is Component component)) return;
             var from = component.GetComponentInParent<HazardSlot>(true);
-            if (from == null || callRandom.NextDouble() >= (from.Role == HazardRole.Object ? objectIgniteChance : igniteChance)) return;
+            bool helpful = from != null && (from.Role == HazardRole.Object || from.Variety != null && from.Variety.beneficial);
+            if (from == null || callRandom.NextDouble() >= (helpful ? objectIgniteChance : igniteChance)) return;
+            var at = from.transform.position;
+            if (callRandom.NextDouble() < VarietyShare()) { if (!IgniteVariety(at)) IgniteTrigger(at); }
+            else if (!IgniteTrigger(at)) IgniteVariety(at);
+        }
+
+        private bool IgniteTrigger(Vector3 at)
+        {
             HazardSlot closest = null;
             float best = igniteRadius * igniteRadius;
             foreach (var slot in slots)
             {
-                if (slot == null || slot.Role != HazardRole.Trigger || slot.Selected || slot.UnlockDay > day
+                if (slot == null || slot.Role != HazardRole.Trigger || slot.Variety != null || slot.Selected || slot.UnlockDay > day
                     || slot.Type == "celebrity" || slot.Type == "duck" || slot.Type == "theft" && (!stealAllowed || callCounts.ContainsKey("theft"))) continue;
-                float distance = Vector3.ProjectOnPlane(slot.transform.position - from.transform.position, Vector3.up).sqrMagnitude;
+                float distance = Vector3.ProjectOnPlane(slot.transform.position - at, Vector3.up).sqrMagnitude;
                 if (distance < best && CallRoom(slot, null)) { best = distance; closest = slot; }
             }
             if (closest != null) Select(closest, Route);
+            return closest != null;
         }
 
         // Wakes drawn triggers while the food is out and puts the rest to sleep. Nothing pops in or out on screen
         // nearby: a hazard to wake waits until it is out of sight, one to put away is frozen in place until then.
+        // A pool event is spawned for one call: put away (or switched off by its own ending) it is removed.
         private void ApplySlots()
         {
             if (applying) return;
             applying = true;
+            bool removed = false;
             try
             {
                 bool delivering = DeliveryInProgress(session);
@@ -188,16 +205,19 @@ namespace DeliveryRider
                 for (int i = 0; i < slots.Count; i++)
                 {
                     var slot = slots[i];
-                    if (slot == null) continue;
+                    if (slot == null) { removed = true; continue; }
                     if (slot.Role == HazardRole.Object) { slot.StrikeAllowed = StrikeRule(slot); continue; }
                     bool awake = slot.Selected && delivering;
                     if (awake && slot.IsLive) { slot.StrikeAllowed = StrikeRule(slot); continue; }
+                    // Switched off and no longer drawn, or ended by itself while awake: a pool event is done.
+                    if (slot.Variety != null && !slot.gameObject.activeSelf && (!slot.Selected || awake && slot.Used)) { RemoveVariety(i); removed = true; continue; }
                     if (!awake && !slot.gameObject.activeSelf) continue;
                     bool inSight = InSight(slot);
                     if (!awake)
                     {
-                        if (!inSight) slot.gameObject.SetActive(false);
-                        else if (!slot.IsPaused) slot.PauseKeepingVisuals();
+                        if (inSight) { if (!slot.IsPaused) slot.PauseKeepingVisuals(); }
+                        else if (slot.Variety != null && !slot.Selected) { RemoveVariety(i); removed = true; }
+                        else slot.gameObject.SetActive(false);
                         continue;
                     }
                     if (inSight) continue;
@@ -207,7 +227,11 @@ namespace DeliveryRider
                     slot.gameObject.SetActive(true);
                 }
             }
-            finally { applying = false; }
+            finally
+            {
+                if (removed) slots.RemoveAll(slot => slot == null);
+                applying = false;
+            }
         }
 
         private bool InSight(HazardSlot slot)
@@ -224,7 +248,7 @@ namespace DeliveryRider
         private HazardSlot Replace(int index)
         {
             var old = slots[index];
-            var fresh = SpawnOne(old.Kind, old.Candidate, old.Combo, index);
+            var fresh = old.Variety != null ? SpawnVariety(old.Variety, old.Candidate, index) : SpawnOne(old.Kind, old.Candidate, old.Combo, index);
             fresh.Selected = old.Selected;
             old.gameObject.SetActive(false);
             Destroy(old.gameObject);

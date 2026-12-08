@@ -25,6 +25,8 @@ namespace DeliveryRider
 
         // Planner bookkeeping: where the slot was laid out, its bundle (-1: none) and this call's draw.
         public HazardSpawnSettings.Kind Kind { get; set; }
+        // A new event from the pool (null for the team's hazards); spawned fresh for one call, removed when it ends.
+        public VarietyEventPool.Entry Variety { get; set; }
         public HazardCandidate Candidate { get; set; }
         public int Combo { get; set; } = -1;
         public bool Selected { get; set; }

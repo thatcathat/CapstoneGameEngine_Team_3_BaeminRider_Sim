@@ -6,7 +6,8 @@ namespace DeliveryRider
     // HTML roll (html-tuning port): manholes and hydrants are objects that always strike; every other hazard is a trigger
     // laid out for the day but switched off until a call draws it. Each call wakes a few triggers, mostly along the
     // call's route and in whole combo bundles, while the food is out; a hit lights one more nearby (Calls).
-    // Bundles put the next hazard where the previous one throws the rider (Layout).
+    // Bundles put the next hazard where the previous one throws the rider (Layout). The same call draw also wakes the
+    // pool's new events, most of each call's hazards, under the same spacing, sight and ignite rules (Variety).
     public sealed partial class HazardPlanner : MonoBehaviour
     {
         [SerializeField] private DeliverySession session;
@@ -105,8 +106,9 @@ namespace DeliveryRider
 
         private void Update() => ApplySlots();
 
-        // Only the food thief needs carried food; everything awake may strike.
-        private bool StrikeRule(HazardSlot slot) => slot.Type != "theft" || session.Stage == DeliveryStage.Carrying;
+        // Only food thieves (the pigeon and the pool's snatchers) need carried food; everything awake may strike.
+        private bool StrikeRule(HazardSlot slot) => slot.Type != "theft" && (slot.Variety == null || !slot.Variety.needsFood)
+            || session.Stage == DeliveryStage.Carrying;
 
         // Triggers strike while the food is out: carried, stolen by a thief, or dropped on the road (FoodDropped).
         private static bool DeliveryInProgress(DeliverySession owner) => owner != null
