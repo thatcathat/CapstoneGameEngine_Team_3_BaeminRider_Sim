@@ -19,19 +19,24 @@ namespace DeliveryRider
         [SerializeField] private Vector2 openPosition = new Vector2(-330f, 540f);
         [SerializeField] private Vector3 openTilt = new Vector3(0f, 6f, 0f);
 
-        private const float MapHeight = 262f;
+        private const float MapHeight = 286f;
+        private const float CallCardHeight = 163f;
+        private const float WideCallCardWidth = 352f;
 
         private sealed class CallCard
         {
-            public GameObject root;
-            public TMP_Text order, reward, meta, route, zones, late;
+            public Image plate, inspect;
+            public TMP_Text order, reward, meta, route, total, legs, late;
+            public DeliveryOrderOffer shownOffer;
         }
 
         private readonly CallCard[] calls = new CallCard[2];
-        private RectTransform callsPanel, mapRect;
+        private RectTransform callsPanel, callMapCard;
         private GameObject hintPanel;
         private TMP_Text callsTitle;
         private DeliveryMapSurface callsMapSurface;
+        private bool callsWide;
+        private Vector3 lastCallOrigin;
 
         // Under the app header: a hint while closed, the calls while open.
         private void BuildCalls()
@@ -44,64 +49,107 @@ namespace DeliveryRider
             hintPanel = hint.gameObject;
 
             callsPanel = Rect("Calls", screenRoot);
-            Place(callsPanel, Vector2.zero, Vector2.one, new Vector2(18f, 18f), new Vector2(-18f, -222f));
             callsTitle = Label("Title", callsPanel, 22f, Ink, true, TextAlignmentOptions.MidlineLeft);
-            Place(callsTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -40f), new Vector2(-110f, 0f));
+            Place(callsTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -34f), new Vector2(-110f, 0f));
             var close = MakeButton("Close", callsPanel, SoftGray, 18f, "닫기", 17f, Ink);
-            Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-96f, -40f), Vector2.zero);
+            Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-83f, -33f), Vector2.zero);
             close.onClick.AddListener(() => session.CloseCall());
             var frozen = Label("Frozen", callsPanel, 14f, Muted, false, TextAlignmentOptions.MidlineLeft);
-            frozen.text = "콜을 보는 동안 시간이 멈춰요 · Tab 으로 닫기";
-            Place(frozen.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -66f), new Vector2(0f, -40f));
+            frozen.text = "콜을 보는 동안 시간이 멈춰요.";
+            Place(frozen.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -54f), new Vector2(0f, -33f));
 
-            var mapCard = Panel("MapCard", callsPanel, SoftGray, 20f);
-            Place(mapCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -70f - MapHeight), new Vector2(0f, -70f));
-            mapRect = MapPicture(mapCard.rectTransform);
-
-            // The shared map surface draws the rider and numbered call pins.
-            for (int i = 0; i < calls.Length; i++) calls[i] = BuildCall(i, 70f + MapHeight + 10f + i * 190f);
+            callMapCard = Panel("MapCard", callsPanel, SoftGray, 20f).rectTransform;
+            var mapRoot = Rect("Map", callMapCard);
+            Stretch(mapRoot, 5f);
+            callsMapSurface = CreateMapSurface(mapRoot, DeliveryMapSurface.Screen.Calls);
+            callsMapSurface.CallMapSizeToggled += () => SetCallsWide(!callsWide);
+            for (int i = 0; i < calls.Length; i++) calls[i] = BuildCall(i);
+            LayoutCalls();
         }
 
-        private CallCard BuildCall(int slot, float top)
+        private void SetCallsWide(bool wide)
         {
-            var call = new CallCard();
+            callsWide = wide;
+            callsPanel.SetParent(wide ? mapScreen : portraitRoot, false);
+            landscapeMapBody.gameObject.SetActive(!wide);
+            LayoutCalls();
+            callsMapSurface.SetCallMapExpanded(wide);
+        }
+
+        private void LayoutCalls()
+        {
+            float top = callsWide ? 59f : 64f;
+            if (callsWide)
+            {
+                Place(callsPanel, Vector2.zero, Vector2.one, new Vector2(24f, 12f), new Vector2(-24f, -40f));
+                Place(callMapCard, Vector2.zero, new Vector2(1f, 1f), Vector2.zero, new Vector2(-WideCallCardWidth - 12f, -top));
+            }
+            else
+            {
+                Place(callsPanel, Vector2.zero, Vector2.one, new Vector2(18f, 18f), new Vector2(-18f, -222f));
+                Band(callMapCard, top, MapHeight);
+                top += MapHeight + 10f;
+            }
+
+            foreach (var call in calls)
+            {
+                if (callsWide)
+                    Place(call.plate.rectTransform, Vector2.one, Vector2.one, new Vector2(-WideCallCardWidth, -top - CallCardHeight), new Vector2(0f, -top));
+                else
+                    Band(call.plate.rectTransform, top, CallCardHeight);
+                top += CallCardHeight + 8f;
+            }
+        }
+
+        private CallCard BuildCall(int slot)
+        {
             var card = Panel("Call" + (slot + 1), callsPanel, SoftGray, 22f);
-            Place(card.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -top - 180f), new Vector2(0f, -top));
-            call.root = card.gameObject;
+            var call = new CallCard { plate = card };
             var rect = card.rectTransform;
-            call.order = Label("Order", rect, 14f, Muted, false, TextAlignmentOptions.TopLeft);
-            Place(call.order.rectTransform, new Vector2(0f, 1f), new Vector2(0.6f, 1f), new Vector2(16f, -36f), new Vector2(0f, -10f));
-            call.meta = Label("Meta", rect, 15f, Muted, false, TextAlignmentOptions.TopRight);
-            Place(call.meta.rectTransform, new Vector2(0.4f, 1f), new Vector2(1f, 1f), new Vector2(0f, -36f), new Vector2(-16f, -10f));
+            card.raycastTarget = true;
+            var select = card.gameObject.AddComponent<Button>();
+            select.transition = Selectable.Transition.None;
+            select.navigation = new Navigation { mode = Navigation.Mode.None };
+            select.onClick.AddListener(() => callsMapSurface.SelectCall(slot));
+            var badge = Panel("CallNumber", rect, CartoonUiStyle.CallBadge(slot), 5f);
+            CartoonUiStyle.Frame(badge, false, 1f);
+            Place(badge.rectTransform, Vector2.up, Vector2.up, new Vector2(13f, -32f), new Vector2(36f, -9f));
+            var number = Label("Number", badge.rectTransform, 15f, Ink, true, TextAlignmentOptions.Center);
+            CartoonUiStyle.Display(number);
+            Stretch(number.rectTransform, 0f);
+            number.text = (slot + 1).ToString();
+            call.order = Label("Order", rect, 14f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Place(call.order.rectTransform, Vector2.up, Vector2.one, new Vector2(43f, -33f), new Vector2(-105f, -8f));
+            call.meta = Label("Meta", rect, 14f, Muted, false, TextAlignmentOptions.MidlineRight);
+            Place(call.meta.rectTransform, Vector2.one, Vector2.one, new Vector2(-100f, -33f), new Vector2(-13f, -8f));
             call.reward = Label("Reward", rect, 30f, Ink, true, TextAlignmentOptions.TopLeft);
-            Place(call.reward.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -80f), new Vector2(-16f, -32f));
-            call.route = Label("Route", rect, 18f, Ink, true, TextAlignmentOptions.TopLeft);
-            Place(call.route.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -106f), new Vector2(-16f, -76f));
-            call.zones = Label("Zones", rect, 14f, Muted, false, TextAlignmentOptions.TopLeft);
-            Place(call.zones.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -128f), new Vector2(-16f, -102f));
-            var accept = MakeButton("Accept", rect, Mint, 18f, "수락하기", 20f, Ink);
-            Place((RectTransform)accept.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 10f), new Vector2(-136f, 52f));
-            int index = slot;
+            Place(call.reward.rectTransform, Vector2.up, Vector2.one, new Vector2(13f, -79f), new Vector2(-110f, -31f));
+            call.route = Label("Route", rect, 16f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            Place(call.route.rectTransform, Vector2.up, Vector2.one, new Vector2(13f, -94f), new Vector2(-101f, -67f));
+            call.total = Label("Total", rect, 15f, Ink, true, TextAlignmentOptions.MidlineRight);
+            Place(call.total.rectTransform, Vector2.one, Vector2.one, new Vector2(-104f, -94f), new Vector2(-13f, -67f));
+            call.legs = Label("Legs", rect, 14f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            Place(call.legs.rectTransform, Vector2.up, Vector2.one, new Vector2(13f, -116f), new Vector2(-13f, -91f));
+            var accept = MakeButton("Accept", rect, Mint, 10f, "수락하기", 18f, Ink);
+            Place((RectTransform)accept.transform, Vector2.zero, Vector2.right, new Vector2(13f, 11f), new Vector2(-123f, 42f));
             accept.onClick.AddListener(() =>
             {
                 var list = session.Candidates;
-                if (index < list.Count) session.TryAcceptOrder(list[index]);
+                if (slot < list.Count) session.TryAcceptOrder(list[slot]);
             });
             call.late = Label("Late", rect, 14f, Muted, false, TextAlignmentOptions.MidlineRight);
-            Place(call.late.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-126f, 10f), new Vector2(-16f, 52f));
+            Place(call.late.rectTransform, Vector2.right, Vector2.right, new Vector2(-114f, 11f), new Vector2(-13f, 42f));
             var inspect = MakeButton("InspectMap", rect, ScreenColor, 8f, "지도 보기", 13f, Ink);
-            Place((RectTransform)inspect.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-108f, -75f), new Vector2(-16f, -43f));
-            inspect.onClick.AddListener(() => { session.SelectCandidate(index); callsMapSurface.FocusCurrentRoute(); });
+            Place((RectTransform)inspect.transform, Vector2.one, Vector2.one, new Vector2(-104f, -64f), new Vector2(-13f, -37f));
+            inspect.onClick.AddListener(() => callsMapSurface.SelectCall(slot));
+            call.inspect = (Image)inspect.targetGraphic;
             return call;
         }
 
-        // Fill the available card and fit the selected route; the surface preserves the map's aspect.
         private RectTransform MapPicture(RectTransform card)
         {
             var root = Rect("Map", card); Stretch(root, 5f);
-            var role = card.parent == callsPanel ? DeliveryMapSurface.Screen.Calls : DeliveryMapSurface.Screen.Order;
-            var surface = CreateMapSurface(root, role);
-            if (role == DeliveryMapSurface.Screen.Calls) callsMapSurface = surface;
+            CreateMapSurface(root, DeliveryMapSurface.Screen.Order);
             return root;
         }
 
@@ -127,26 +175,47 @@ namespace DeliveryRider
         private void RefreshCalls()
         {
             bool open = session.IsCallOpen;
-            if (callsPanel.gameObject.activeSelf != open) callsPanel.gameObject.SetActive(open);
+            bool wasOpen = callsPanel.gameObject.activeSelf;
+            if (wasOpen != open) callsPanel.gameObject.SetActive(open);
+            if (!open && callsWide) SetCallsWide(false);
             bool hint = !open && !session.IsOrderViewOpen;
             if (hintPanel.activeSelf != hint) hintPanel.SetActive(hint);
             if (!open) return;
             var list = session.Candidates;
             callsTitle.text = $"새 콜 {list.Count}건";
+            var origin = session.Player != null ? session.Player.position : Vector3.zero;
+            bool moved = !wasOpen || origin != lastCallOrigin;
+            lastCallOrigin = origin;
             for (int i = 0; i < calls.Length; i++)
             {
                 var call = calls[i];
                 bool has = i < list.Count && list[i] != null;
-                call.root.SetActive(has);
-                if (!has) continue;
+                call.plate.gameObject.SetActive(has);
+                if (!has) { call.shownOffer = null; continue; }
                 var offer = list[i];
-                call.order.text = $"{i + 1}번 · #{offer.Number:000} · {offer.FoodName}";
-                call.meta.text = $"{offer.Distance:0}m · {offer.TimeLimitSeconds:0}초 · {offer.TierLabel}";
-                call.reward.text = $"{offer.OnTimeReward:N0}원";
-                call.route.text = $"{offer.RestaurantName} → {offer.CustomerName}님";
-                call.zones.text = $"{ZoneLabel(offer.PickupZone)} → {ZoneLabel(offer.DestinationZone)}";
-                call.late.text = $"지각 {offer.LateReward:N0}원";
-                call.root.GetComponent<Image>().color = session.SelectedOrder == offer ? new Color32(230, 242, 219, 255) : ScreenColor;
+                if (moved || offer != call.shownOffer)
+                {
+                    call.shownOffer = offer;
+                    call.order.text = $"#{offer.Number:000} · {offer.FoodName}";
+                    call.meta.text = $"제한 {offer.TimeLimitSeconds:0}초";
+                    call.reward.text = $"{offer.OnTimeReward:N0}원";
+                    call.route.text = $"{offer.RestaurantName} → {offer.CustomerName}님";
+                    int delivery = Mathf.RoundToInt(offer.Distance);
+                    if (callsMapSurface.TryPickupDistance(offer, out int pickup))
+                    {
+                        call.legs.text = $"수령까지 {pickup}m · 배달 {delivery}m";
+                        call.total.text = $"총 {pickup + delivery}m";
+                    }
+                    else
+                    {
+                        call.legs.text = $"수령까지 — · 배달 {delivery}m";
+                        call.total.text = "총 —";
+                    }
+                    call.late.text = $"지각 {offer.LateReward:N0}원";
+                }
+                bool selected = session.SelectedOrder == offer;
+                call.plate.color = selected ? new Color32(230, 242, 219, 255) : ScreenColor;
+                call.inspect.color = selected ? SoftGray : ScreenColor;
             }
         }
 

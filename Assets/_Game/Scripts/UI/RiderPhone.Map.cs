@@ -29,7 +29,7 @@ namespace DeliveryRider
         private static readonly Color MapShop = new Color32(240, 170, 45, 255);
         private static readonly Color MapCustomer = new Color32(40, 197, 177, 255);
 
-        private RectTransform canvasArea, portraitRoot, mapScreen, mapHost;
+        private RectTransform canvasArea, portraitRoot, mapScreen, mapHost, landscapeMapBody;
         private CanvasGroup portraitGroup, mapGroup;
         private TMP_Text mapStatusLeft, mapStatusRight, mapTitle, mapSubtitle, mapTimerText, mapZones;
         private DeliveryMapSurface mainMapSurface;
@@ -62,24 +62,26 @@ namespace DeliveryRider
             mapStatusRight = Label("Debt", bar, 13f, Muted, false, TextAlignmentOptions.MidlineRight);
             Place(mapStatusRight.rectTransform, new Vector2(0.5f, 0f), Vector2.one, Vector2.zero, new Vector2(-28f, 0f));
 
-            var heading = Label("Title", mapScreen, 24f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            landscapeMapBody = Rect("LandscapeMapBody", mapScreen);
+            Stretch(landscapeMapBody, 0f);
+            var heading = Label("Title", landscapeMapBody, 24f, Ink, true, TextAlignmentOptions.MidlineLeft);
             heading.text = "배달 지도";
             Place(heading.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -82f), new Vector2(180f, -40f));
-            mapZones = Label("Zones", mapScreen, 12f, Muted, false, TextAlignmentOptions.MidlineLeft);
+            mapZones = Label("Zones", landscapeMapBody, 12f, Muted, false, TextAlignmentOptions.MidlineLeft);
             Place(mapZones.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(188f, -78f), new Vector2(-150f, -42f));
-            var close = MakeButton("Close", mapScreen, ScreenColor, 10f, "M  닫기", 13f, Ink);
+            var close = MakeButton("Close", landscapeMapBody, ScreenColor, 10f, "M  닫기", 13f, Ink);
             Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-100f, -72f), new Vector2(-28f, -44f));
             close.onClick.AddListener(() => session.ToggleMap());
 
             float cardWidth = LandscapeWidth - MapInfoWidth - 76f;
-            var mapCard = Panel("MapCard", mapScreen, new Color32(237, 242, 229, 255), 16f);
+            var mapCard = Panel("MapCard", landscapeMapBody, new Color32(237, 242, 229, 255), 16f);
             Place(mapCard.rectTransform, Vector2.zero, new Vector2(0f, 1f), new Vector2(28f, 30f), new Vector2(28f + cardWidth, -92f));
             mapHost = Rect("MapHost", mapCard.rectTransform); Stretch(mapHost, 5f);
             mainMapSurface = CreateMapSurface(mapHost, DeliveryMapSurface.Screen.Landscape);
             // The new surface owns presentation. Preserve the old serialized map for legacy scenes/installers.
             if (Application.isPlaying && mapOnPhone && mapView != null) mapView.enabled = false;
 
-            var info = Rect("Info", mapScreen);
+            var info = Rect("Info", landscapeMapBody);
             Place(info, Vector2.zero, Vector2.one, new Vector2(28f + cardWidth + 24f, 30f), new Vector2(-28f, -92f));
             mapPhase = Label("Phase", info, 13f, Muted, false, TextAlignmentOptions.MidlineLeft);
             Band(mapPhase.rectTransform, 0f, 22f);
@@ -122,6 +124,7 @@ namespace DeliveryRider
         {
             if (mapScreen == null || mapAmount < 0.01f && !OnMap) return;
             mapStatusLeft.text = statusLeft.text; mapStatusRight.text = statusRight.text;
+            if (callsWide) return;
             var order = session.ActiveOrder;
             bool fetching = session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
             bool recovery = session.IsChasingFood || session.Stage == DeliveryStage.FoodDropped;
@@ -146,7 +149,7 @@ namespace DeliveryRider
         // Steps the turn and returns how far it is (0 portrait, 1 on its side); crossfades the two screens.
         private float TurnForMap(float dt)
         {
-            mapVelocity += (-raiseStiffness * (mapAmount - (OnMap ? 1f : 0f)) - raiseDamping * mapVelocity) * dt;
+            mapVelocity += (-raiseStiffness * (mapAmount - (OnMap || callsWide ? 1f : 0f)) - raiseDamping * mapVelocity) * dt;
             mapAmount += mapVelocity * dt;
             float turned = Mathf.Clamp01(mapAmount);
             float portrait = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.45f, turned));

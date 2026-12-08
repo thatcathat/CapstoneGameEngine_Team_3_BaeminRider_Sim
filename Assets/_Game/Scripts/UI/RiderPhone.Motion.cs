@@ -148,8 +148,8 @@ namespace DeliveryRider
 
             // The call screen and the order screen raise it; the big map (M) turns it on its side in the middle
             // (RiderPhone.Map.cs). With the map left as a card in the middle, the phone steps aside for it instead.
-            bool raised = session.IsCallOpen || session.IsOrderViewOpen;
-            bool hidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !raised && !mapOnPhone;
+            bool raised = session.IsCallOpen && !callsWide || session.IsOrderViewOpen;
+            bool hidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !raised && !callsWide && !mapOnPhone;
             openVelocity += (-raiseStiffness * (openAmount - (raised ? 1f : 0f)) - raiseDamping * openVelocity) * dt;
             openAmount += openVelocity * dt;
             float turned = TurnForMap(dt);

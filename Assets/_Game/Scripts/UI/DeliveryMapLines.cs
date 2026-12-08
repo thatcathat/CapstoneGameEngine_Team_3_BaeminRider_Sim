@@ -12,14 +12,67 @@ namespace DeliveryRider
         public readonly List<Vector2> Future = new List<Vector2>(96);
         public readonly List<Vector2> Leaders = new List<Vector2>(16);
         public Color RouteColor = new Color32(37, 151, 123, 255);
+        public bool CallPreview;
+        private static readonly Color RouteOutline = new Color32(255, 254, 248, 240);
 
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
-            Path(vh, Future, 2f, new Color32(179, 197, 173, 220));
-            Path(vh, Route, 7f, new Color32(255, 254, 248, 240));
-            Path(vh, Route, 3.5f, RouteColor);
-            for (int i = 0; i + 1 < Leaders.Count; i += 2) Segment(vh, Leaders[i], Leaders[i + 1], 1f, new Color32(84, 128, 113, 180));
+            if (CallPreview)
+            {
+                DashedApproach(vh);
+                Path(vh, Future, 7f, RouteOutline);
+                Path(vh, Future, 3.5f, RouteColor);
+            }
+            else
+            {
+                Path(vh, Future, 2f, new Color32(179, 197, 173, 220));
+                Path(vh, Route, 7f, RouteOutline);
+                Path(vh, Route, 3.5f, RouteColor);
+            }
+            for (int i = 0; i + 1 < Leaders.Count; i += 2)
+            {
+                var color = new Color32(84, 128, 113, 180);
+                Segment(vh, Leaders[i], Leaders[i + 1], 1f, color);
+                if (CallPreview)
+                {
+                    Disc(vh, Leaders[i], 3.4f, RouteOutline);
+                    Disc(vh, Leaders[i], 2.3f, CartoonUiStyle.Ink);
+                }
+            }
+        }
+
+        private void DashedApproach(VertexHelper vh)
+        {
+            const float dash = 6f, gap = 5f;
+            float remaining = dash;
+            bool drawing = true;
+            for (int i = 1; i < Route.Count; i++)
+            {
+                var start = Route[i - 1];
+                var edge = Route[i] - start;
+                float length = edge.magnitude;
+                if (length < 0.001f) continue;
+                var direction = edge / length;
+                for (float offset = 0f; offset < length - 0.001f;)
+                {
+                    float step = Mathf.Min(length - offset, remaining);
+                    if (drawing)
+                    {
+                        var a = start + direction * offset;
+                        var b = start + direction * (offset + step);
+                        Segment(vh, a, b, 6f, RouteOutline);
+                        Segment(vh, a, b, 3f, RouteColor);
+                    }
+                    offset += step;
+                    remaining -= step;
+                    if (remaining < 0.001f)
+                    {
+                        drawing = !drawing;
+                        remaining = drawing ? dash : gap;
+                    }
+                }
+            }
         }
 
         private static void Path(VertexHelper vh, List<Vector2> path, float width, Color color)
