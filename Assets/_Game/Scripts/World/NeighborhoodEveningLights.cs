@@ -15,6 +15,9 @@ namespace DeliveryRider
         [SerializeField] private Surface[] windows = Array.Empty<Surface>();
         [SerializeField] private Surface[] lamps = Array.Empty<Surface>();
         [SerializeField] private Light[] streetLights = Array.Empty<Light>();
+        [SerializeField] private Renderer[] streetBeams = Array.Empty<Renderer>();
+        [SerializeField] private Material beamMaterial;
+        [SerializeField, Range(0f, .5f)] private float beamOpacity = .26f;
         [SerializeField, Range(0f, 1f)] private float lightsBegin = .72f;
         [SerializeField, Range(.01f, .3f)] private float fadeDuration = .14f;
         [SerializeField, Range(0f, .08f)] private float windowStagger = .035f;
@@ -25,11 +28,16 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float streetIntensity = 2.2f;
         [SerializeField, Min(1)] private int nearbyLightLimit = 8;
         [SerializeField, Min(1f)] private float lightDistance = 32f;
+        private static readonly int WindowNightMask = Shader.PropertyToID("_WindowNightMask");
+        private static readonly int WindowTiming = Shader.PropertyToID("_WindowNightTiming");
+        private static readonly int WindowWarm = Shader.PropertyToID("_WindowNightWarm");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        private static readonly int BeamColor = Shader.PropertyToID("_BeamColor");
+        private static readonly int BeamDistance = Shader.PropertyToID("_MaxDistance");
         private readonly Dictionary<Renderer, Material[]> originals = new Dictionary<Renderer, Material[]>();
         private Material[] windowCopies;
-        private Material lampCopy;
+        private Material lampCopy, beamCopy;
         private Camera viewer;
         private bool[] chosen;
         private float shown = float.NaN, nextLightUpdate;
@@ -48,10 +56,27 @@ namespace DeliveryRider
             if (windowCopies != null) return true;
             if (windowMaterial == null || lampMaterial == null) return false;
             windowCopies = new Material[4];
-            for (int i = 0; i < 4; i++) windowCopies[i] = new Material(windowMaterial) { name = "Evening Windows " + i, hideFlags = HideFlags.HideAndDontSave };
+            for (int i = 0; i < 4; i++)
+            {
+                windowCopies[i] = new Material(windowMaterial) { name = "Evening Windows " + i, hideFlags = HideFlags.HideAndDontSave };
+                windowCopies[i].EnableKeyword("_EMISSION");
+            }
             lampCopy = new Material(lampMaterial) { name = "Evening Lamps", hideFlags = HideFlags.HideAndDontSave };
+            lampCopy.EnableKeyword("_EMISSION");
+            if (beamMaterial != null)
+            {
+                beamCopy = new Material(beamMaterial) { name = "Evening Lamp Beams", hideFlags = HideFlags.HideAndDontSave };
+                beamCopy.SetFloat(BeamDistance, lightDistance);
+                foreach (var beam in streetBeams) Bind(new Surface { renderer = beam, slot = 0 }, beamCopy);
+            }
             chosen = new bool[streetLights.Length];
-            foreach (var surface in windows) Bind(surface, windowCopies[Mathf.Clamp(surface.group, 0, 3)]);
+            foreach (var surface in windows)
+            {
+                if (surface.renderer == null) continue;
+                var materials = surface.renderer.sharedMaterials;
+                if (surface.slot >= 0 && surface.slot < materials.Length && materials[surface.slot] != null && materials[surface.slot].HasProperty(WindowNightMask)) continue;
+                Bind(surface, windowCopies[Mathf.Clamp(surface.group, 0, 3)]);
+            }
             foreach (var surface in lamps) Bind(surface, lampCopy);
             shown = float.NaN;
             return true;
@@ -81,6 +106,8 @@ namespace DeliveryRider
         }
         private void ApplyMaterials(float timeline)
         {
+            Shader.SetGlobalVector(WindowTiming, new Vector4(timeline, lightsBegin, fadeDuration, windowStagger));
+            Shader.SetGlobalColor(WindowWarm, new Color(windowWarm.r, windowWarm.g, windowWarm.b, windowEmission));
             for (int i = 0; i < 4; i++)
             {
                 float blend = Blend(timeline, i);
@@ -90,6 +117,7 @@ namespace DeliveryRider
             float lampsOn = Blend(timeline, 0);
             lampCopy.SetColor(BaseColor, Color.Lerp(lampMaterial.GetColor(BaseColor), lampWarm, lampsOn));
             lampCopy.SetColor(EmissionColor, lampWarm * (lampEmission * lampsOn));
+            if (beamCopy != null) beamCopy.SetColor(BeamColor, new Color(lampWarm.r, lampWarm.g, lampWarm.b, beamOpacity * lampsOn));
             shown = timeline;
         }
         private void UpdateNearbyLights(float timeline, Vector3 viewPosition)
@@ -114,6 +142,8 @@ namespace DeliveryRider
                 streetLights[i].intensity = streetIntensity * brightness;
                 streetLights[i].enabled = chosen[i];
             }
+            for (int i = 0; i < streetBeams.Length; i++) if (streetBeams[i] != null)
+                streetBeams[i].enabled = beamCopy != null && i < chosen.Length && chosen[i] && brightness > .01f;
         }
         // Editor previews use the same appearance code without entering Play Mode or changing the clock.
         public void PreviewAt(float timeline, Vector3 viewPosition)
@@ -124,12 +154,16 @@ namespace DeliveryRider
         }
         public void Restore()
         {
+            Shader.SetGlobalVector(WindowTiming, Vector4.zero);
+            Shader.SetGlobalColor(WindowWarm, Color.clear);
             foreach (var pair in originals) if (pair.Key != null) pair.Key.sharedMaterials = pair.Value;
             originals.Clear();
             foreach (var light in streetLights) if (light != null) { light.enabled = false; light.intensity = 0f; }
+            foreach (var beam in streetBeams) if (beam != null) beam.enabled = false;
             if (windowCopies != null) foreach (var material in windowCopies) Release(material);
             Release(lampCopy);
-            windowCopies = null; lampCopy = null; chosen = null; shown = float.NaN;
+            Release(beamCopy);
+            windowCopies = null; lampCopy = null; beamCopy = null; chosen = null; shown = float.NaN;
         }
         private static void Release(UnityEngine.Object value)
         {
@@ -138,3 +172,4 @@ namespace DeliveryRider
         }
     }
 }
+
