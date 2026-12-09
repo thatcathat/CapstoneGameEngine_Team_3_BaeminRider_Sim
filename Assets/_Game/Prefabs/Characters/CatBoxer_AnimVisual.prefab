@@ -116,6 +116,34 @@ PrefabInstance:
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 27527ea7e5d5e5649b1ce9d24a436537, type: 2}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: 0.052330628
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0.3331188
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.08750138
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.19934948
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.21656364
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.2039646
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: e84fa4bc56b9f2d4fb701b2ceee7f578, type: 3}
       propertyPath: m_Controller
       value: 
@@ -166,6 +194,7 @@ MonoBehaviour:
   - {fileID: 4833923607453865207}
   rightHand: {fileID: 0}
   poseSpace: {fileID: 5590864214115428726}
+  ragdoll: {fileID: 0}
   height: 1.4
 --- !u!137 &1679782950038818794 stripped
 SkinnedMeshRenderer:

@@ -35,6 +35,13 @@ namespace DeliveryRider
         private Rigidbody[] bodies;
         private CharacterJoint[] joints;
         private readonly List<Collider> shapes = new List<Collider>(13);
+        private readonly List<int> shapeBones = new List<int>(13);
+        private readonly Vector3[] previousVisualPositions = new Vector3[13];
+        private readonly Quaternion[] previousVisualRotations = new Quaternion[13];
+        private readonly Collider[] visualOverlaps = new Collider[32];
+        private readonly RaycastHit[] visualCastHits = new RaycastHit[32];
+        private Vector3 visualContactOffset;
+        private bool hasVisualContacts, protectRecovery;
         private Collider[] ownerShapes;
         private readonly RaycastHit[] groundHits = new RaycastHit[24];
         private SkinnedMeshRenderer[] skins;
@@ -43,7 +50,9 @@ namespace DeliveryRider
         private GameObject physicsRoot;
         private Rigidbody ownerBody;
         private TrafficPedestrian walker;
-        private bool active, wasKinematic, animationWasEnabled;
+        private bool active, wasKinematic, animationWasEnabled, visualOnly;
+        private float recoveryBlendSeconds;
+        private Vector3 visualVelocity;
         private CollisionDetectionMode ownerCollisionMode;
         private Vector3 hipsOffset;
         private Vector3 lastVelocity;
@@ -54,12 +63,20 @@ namespace DeliveryRider
         public Vector3 Velocity => active && bodies != null && bodies[0] != null ? bodies[0].linearVelocity : Vector3.zero;
         public void Configure(Animator value) => animator = value;
 
-        public bool Begin(Component owner, Rigidbody root)
+        public bool Begin(Component owner, Rigidbody root) => BeginCore(owner, root, false);
+
+        // The player capsule remains authoritative. Only the displayed skeleton goes limp.
+        public bool BeginVisual(Component owner, Rigidbody root) => BeginCore(owner, root, true);
+
+        private bool BeginCore(Component owner, Rigidbody root, bool driven)
         {
             if (animator == null || !animator.isHuman || owner == null || root == null) return false;
             if (active) return true;
             Owner = owner; ownerBody = root; walker = owner as TrafficPedestrian;
             if (!Prepare()) return false;
+            visualOnly = driven;
+            visualContactOffset = Vector3.zero;
+            hasVisualContacts = protectRecovery = false;
             recoveringSince = -1f;
             // Capture once before touching any physics state. Rigidbody teleports do not immediately
             // update Transform, so anchors must not mix a new body pose with an old Transform pose.
@@ -73,16 +90,19 @@ namespace DeliveryRider
             var spin = Finite(root.angularVelocity) ? root.angularVelocity : Vector3.zero;
             spin = Vector3.ClampMagnitude(spin + Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(velocity, Vector3.up).normalized) * tumbleSpeed, MaximumSpin);
             hipsOffset = startPositions[0] - root.position;
-            lastVelocity = velocity;
+            lastVelocity = visualVelocity = velocity;
             wasKinematic = root.isKinematic; ownerCollisionMode = root.collisionDetectionMode;
             animationWasEnabled = animator.enabled;
             animator.enabled = false;
             for (int i = 0; i < skins.Length; i++)
             { skinUpdates[i] = skins[i].updateWhenOffscreen; skins[i].updateWhenOffscreen = true; }
-            root.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            root.isKinematic = true;
-            for (int i = 0; i < ownerShapes.Length; i++)
-            { ownerShapeStates[i] = ownerShapes[i].enabled; ownerShapes[i].enabled = false; }
+            if (!visualOnly)
+            {
+                root.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                root.isKinematic = true;
+                for (int i = 0; i < ownerShapes.Length; i++)
+                { ownerShapeStates[i] = ownerShapes[i].enabled; ownerShapes[i].enabled = false; }
+            }
             for (int i = 0; i < bodies.Length; i++)
             {
                 bodies[i].isKinematic = true; bodies[i].detectCollisions = false;
@@ -103,17 +123,23 @@ namespace DeliveryRider
                 joint.connectedAnchor = Quaternion.Inverse(startRotations[parent]) * (startPositions[i] - startPositions[parent]);
             }
             physicsRoot.SetActive(true);
+            // An enabled shape is required for ComputePenetration. For the visual rig,
+            // detectCollisions stays false, so the shapes are not in gameplay simulation or queries.
             foreach (var shape in shapes) shape.enabled = true;
             for (int i = 0; i < bodies.Length; i++)
             {
-                var body = bodies[i]; body.detectCollisions = true; body.isKinematic = false;
+                var body = bodies[i];
+                body.detectCollisions = !visualOnly;
+                if (visualOnly && i == 0) continue;
+                body.isKinematic = false;
                 body.linearVelocity = Vector3.ClampMagnitude(velocity + Vector3.Cross(spin, body.worldCenterOfMass - root.worldCenterOfMass), MaximumSpeed);
                 body.angularVelocity = spin; body.WakeUp();
             }
             // Reapply after activation and collision detection are enabled, including on reused rigs.
             // The owner colliders stay disabled until every proxy has been disabled again in End.
-            for (int i = 0; i < shapes.Count; i++)
-                for (int j = i + 1; j < shapes.Count; j++) Physics.IgnoreCollision(shapes[i], shapes[j]);
+            if (!visualOnly)
+                for (int i = 0; i < shapes.Count; i++)
+                    for (int j = i + 1; j < shapes.Count; j++) Physics.IgnoreCollision(shapes[i], shapes[j]);
             active = true; return true;
         }
 
@@ -131,7 +157,7 @@ namespace DeliveryRider
             if (bodies != null && physicsRoot != null) return true;
             // A scene teardown can destroy the separate physics root before its owner. If the
             // owner survives, discard those destroyed proxies before the next knockdown.
-            shapes.Clear();
+            shapes.Clear(); shapeBones.Clear();
             bones = new Transform[BoneIds.Length];
             for (int i = 0; i < bones.Length; i++)
             {
@@ -172,12 +198,12 @@ namespace DeliveryRider
                 capsule.direction = axis; capsule.center = local * 0.5f;
                 capsule.radius = Radii[i] * scale;
                 capsule.height = Mathf.Max(capsule.radius * 2f, delta.magnitude * 0.85f);
-                capsule.contactOffset = 0.005f; capsule.enabled = false; shapes.Add(capsule);
+                capsule.contactOffset = 0.005f; capsule.enabled = false; shapes.Add(capsule); shapeBones.Add(i);
                 if (i == 8 || i == 10)
                 {
                     var foot = go.AddComponent<SphereCollider>(); foot.radius = 0.08f * scale;
                     foot.center = local + Quaternion.Inverse(bones[i].rotation) * (Vector3.down * 0.02f * scale);
-                    foot.enabled = false; shapes.Add(foot);
+                    foot.enabled = false; shapes.Add(foot); shapeBones.Add(i);
                 }
                 go.AddComponent<RagdollBody>().Configure(this);
                 if (i == 0) continue;
@@ -201,9 +227,45 @@ namespace DeliveryRider
             return true;
         }
 
+        public bool VisualOnBack(Vector3 up)
+        {
+            if (!active || !visualOnly || !HasValidPhysicsPose()) return false;
+            var shoulders = bodies[5].position - bodies[3].position;
+            var torsoUp = bodies[2].position - bodies[0].position;
+            return Vector3.Dot(Vector3.Cross(shoulders, torsoUp), up) > 0f;
+        }
+
+        public void GuideVisual(Vector3 position, Quaternion rotation, Vector3 velocity,
+            bool grounded, Vector3 groundPoint, Vector3 groundNormal)
+        {
+            if (!active || !visualOnly || !HasValidPhysicsPose()) return;
+            float dt = Time.fixedDeltaTime;
+            var anchor = bodies[0];
+            // A teleport is not a physical flail. Keep all joint offsets on a large correction.
+            var jump = position - anchor.position;
+            if (jump.sqrMagnitude > 2.25f)
+                foreach (var body in bodies) body.position += jump;
+            anchor.MovePosition(position);
+            anchor.MoveRotation(Quaternion.RotateTowards(anchor.rotation, rotation, 430f * dt));
+            var change = Vector3.ClampMagnitude(velocity - visualVelocity, 10f);
+            visualVelocity = velocity;
+            for (int i = 1; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                if (change.sqrMagnitude > .16f)
+                    body.AddForce(change * (i < 3 ? .60f : .42f), ForceMode.VelocityChange);
+                if (!grounded) continue;
+                // Contact against the motor's measured support plane, without generating gameplay collisions.
+                float penetration = Radii[i] * bodyScale - Vector3.Dot(body.worldCenterOfMass - groundPoint, groundNormal);
+                if (penetration <= 0f) continue;
+                float towardPlane = Mathf.Min(0f, Vector3.Dot(body.linearVelocity, groundNormal));
+                body.AddForce(groundNormal * Mathf.Min(85f, 185f * penetration - 15f * towardPlane), ForceMode.Acceleration);
+            }
+        }
+
         public void SyncOwner()
         {
-            if (!active || ownerBody == null) return;
+            if (!active || visualOnly || ownerBody == null) return;
             if (!HasValidPhysicsPose()) { AbortFall(); return; }
             lastVelocity = bodies[0].linearVelocity;
             ownerBody.position = bodies[0].position - hipsOffset;
@@ -231,7 +293,9 @@ namespace DeliveryRider
         private void AbortFall()
         {
             var velocity = lastVelocity;
+            bool wasVisual = visualOnly;
             End(true);
+            if (wasVisual) return;
             // Continue the owner's ordinary flight/recovery rather than leaving its collider off.
             if (ownerBody != null && !ownerBody.isKinematic) ownerBody.linearVelocity = velocity;
         }
@@ -247,6 +311,93 @@ namespace DeliveryRider
             // even a temporary anchor error. Only the hips translate; descendants keep bone lengths.
             for (int i = 1; i < bones.Length; i++) bones[i].rotation = bodies[i].transform.rotation;
         }
+        // The motor owns gameplay collision. Constrain the displayed skeleton only, using
+        // the same primitive shapes as the rig and leaving the proxies out of collision callbacks.
+        private void ConstrainVisualPose()
+        {
+            var scene = ownerBody.gameObject.scene.GetPhysicsScene();
+            const float skin = 0.015f;
+            var offset = Vector3.MoveTowards(visualContactOffset, Vector3.zero, 4f * Time.deltaTime);
+            for (int pass = 0; pass < 4; pass++)
+            {
+                Vector3 correction = Vector3.zero;
+                for (int i = 0; i < shapes.Count; i++)
+                {
+                    var shape = shapes[i];
+                    var bone = bones[shapeBones[i]];
+                    Vector3 position = bone.position + offset;
+                    Quaternion rotation = bone.rotation;
+                    GetVisualCapsule(shape, position, rotation, out var a, out var b, out var radius);
+                    if (pass == 0 && hasVisualContacts)
+                    {
+                        // An overlap alone would miss a thin wall already crossed by a fast limb.
+                        GetVisualCapsule(shape, previousVisualPositions[i], previousVisualRotations[i],
+                            out var oldA, out var oldB, out _);
+                        var travel = (a + b - oldA - oldB) * 0.5f;
+                        float length = travel.magnitude;
+                        if (length > skin && length < 1.5f)
+                        {
+                            var direction = travel / length;
+                            int hits = scene.CapsuleCast(oldA, oldB, radius, direction, visualCastHits, length,
+                                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                            for (int j = 0; j < hits; j++)
+                            {
+                                var hit = visualCastHits[j];
+                                if (!IsVisualSurface(hit.collider)) continue;
+                                float approach = -Vector3.Dot(direction, hit.normal);
+                                if (approach <= .05f || hit.distance <= 0f) continue;
+                                var push = hit.normal * ((length - hit.distance) * approach + skin);
+                                if (push.sqrMagnitude > correction.sqrMagnitude) correction = push;
+                            }
+                        }
+                    }
+                    int count = scene.OverlapCapsule(a, b, radius + skin, visualOverlaps,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    for (int j = 0; j < count; j++)
+                    {
+                        var surface = visualOverlaps[j];
+                        if (!IsVisualSurface(surface)) continue;
+                        if (!Physics.ComputePenetration(shape, position, rotation, surface,
+                                surface.transform.position, surface.transform.rotation, out var normal, out var depth))
+                            continue;
+                        var push = normal * (depth + skin);
+                        if (push.sqrMagnitude > correction.sqrMagnitude) correction = push;
+                    }
+                }
+                if (correction.sqrMagnitude < 0.000001f) break;
+                offset += correction;
+            }
+            bones[0].position += offset; // Move the intact pose, without stretching its joints.
+            for (int i = 0; i < shapes.Count; i++)
+            {
+                var bone = bones[shapeBones[i]];
+                previousVisualPositions[i] = bone.position;
+                previousVisualRotations[i] = bone.rotation;
+            }
+            visualContactOffset = offset;
+            hasVisualContacts = true;
+        }
+        private bool IsVisualSurface(Collider collider)
+            => collider != null && !collider.isTrigger && !collider.transform.IsChildOf(ownerBody.transform)
+                && (collider.attachedRigidbody == null ||
+                    (collider.attachedRigidbody.isKinematic && HazardPhysics.IsBuildingOrBarrier(collider)));
+
+        private static void GetVisualCapsule(Collider shape, Vector3 position, Quaternion rotation,
+            out Vector3 a, out Vector3 b, out float radius)
+        {
+            if (shape is CapsuleCollider capsule)
+            {
+                var center = position + rotation * capsule.center;
+                var axis = capsule.direction == 0 ? Vector3.right : capsule.direction == 1 ? Vector3.up : Vector3.forward;
+                Vector3 extent = rotation * axis * Mathf.Max(0f, .5f * capsule.height - capsule.radius);
+                a = center - extent; b = center + extent; radius = capsule.radius;
+                return;
+            }
+            var sphere = (SphereCollider)shape;
+            a = b = position + rotation * sphere.center;
+            radius = sphere.radius;
+        }
+
         private void StandRootOnGround()
         {
             if (ownerBody == null) return;
@@ -267,16 +418,30 @@ namespace DeliveryRider
         }
         public void End(bool immediate)
         {
-            if (!active) { if (immediate) recoveringSince = -1f; return; }
+            if (!active)
+            {
+                if (immediate)
+                {
+                    recoveringSince = -1f;
+                    if (protectRecovery) DisableShapeQueries();
+                    protectRecovery = false;
+                }
+                return;
+            }
             bool valid = HasValidPhysicsPose();
             // Stop callbacks/repeated End calls before disabling or restoring any objects.
             active = false;
             recoveringSince = -1f;
             if (!valid) immediate = true;
-            if (!immediate) StandRootOnGround();
+            if (!immediate && !visualOnly) StandRootOnGround();
             // Capture the get-up pose relative to the restored owner, not its previous physics frame.
-            if (ownerBody != null) ownerBody.transform.position = ownerBody.position;
-            if (valid) CopyPhysicsPose();
+            if (!visualOnly && ownerBody != null) ownerBody.transform.position = ownerBody.position;
+            if (valid)
+            {
+                CopyPhysicsPose();
+                if (visualOnly && !immediate) ConstrainVisualPose();
+            }
+            protectRecovery = visualOnly && !immediate;
             for (int i = 0; i < poseBones.Length; i++)
             {
                 var node = poseBones[i];
@@ -290,33 +455,44 @@ namespace DeliveryRider
                 if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
                 body.isKinematic = true; body.detectCollisions = false;
             }
-            foreach (var shape in shapes) if (shape != null) shape.enabled = false;
-            if (physicsRoot != null) physicsRoot.SetActive(false);
-            if (ownerBody != null)
+            if (!protectRecovery) DisableShapeQueries();
+            if (!visualOnly && ownerBody != null)
             {
                 ownerBody.isKinematic = wasKinematic;
                 ownerBody.collisionDetectionMode = ownerCollisionMode;
                 if (!ownerBody.isKinematic) ownerBody.linearVelocity = ownerBody.angularVelocity = Vector3.zero;
             }
-            for (int i = 0; i < ownerShapes.Length; i++) if (ownerShapes[i] != null) ownerShapes[i].enabled = ownerShapeStates[i];
+            if (!visualOnly)
+                for (int i = 0; i < ownerShapes.Length; i++) if (ownerShapes[i] != null) ownerShapes[i].enabled = ownerShapeStates[i];
             for (int i = 0; i < poseBones.Length; i++)
             { if (poseBones[i] != null) { poseBones[i].localPosition = restPositions[i]; poseBones[i].localRotation = restRotations[i]; } }
             for (int i = 0; i < skins.Length; i++) if (skins[i] != null) skins[i].updateWhenOffscreen = skinUpdates[i];
             if (animator != null) animator.enabled = animationWasEnabled;
-            if (valid && gameObject.activeInHierarchy && animator != null && animator.enabled)
+            if (!visualOnly && valid && gameObject.activeInHierarchy && animator != null && animator.enabled)
             { animator.Rebind(); animator.Play("Base Layer.Idle", 0, 0f); animator.Update(0f); }
+            recoveryBlendSeconds = visualOnly ? .18f : recoverySeconds;
+            visualOnly = false;
             recoveringSince = immediate ? -1f : Time.time;
+        }
+        private void DisableShapeQueries()
+        {
+            foreach (var shape in shapes) if (shape != null) shape.enabled = false;
+            if (physicsRoot != null) physicsRoot.SetActive(false);
         }
         private void LateUpdate()
         {
             if (active)
             {
                 if (!HasValidPhysicsPose()) AbortFall();
-                else CopyPhysicsPose();
+                else
+                {
+                    CopyPhysicsPose();
+                    if (visualOnly) ConstrainVisualPose();
+                }
                 return;
             }
             if (recoveringSince < 0f) return;
-            float t = Mathf.SmoothStep(0f, 1f, (Time.time - recoveringSince) / recoverySeconds);
+            float t = Mathf.SmoothStep(0f, 1f, (Time.time - recoveringSince) / recoveryBlendSeconds);
             for (int i = 0; i < poseBones.Length; i++)
             {
                 var node = poseBones[i];
@@ -324,7 +500,18 @@ namespace DeliveryRider
                 node.localPosition = Vector3.Lerp(recoveryPositions[i], node.localPosition, t);
                 node.localRotation = Quaternion.Slerp(recoveryRotations[i], node.localRotation, t);
             }
-            if (t >= 1f) recoveringSince = -1f;
+            if (protectRecovery)
+            {
+                // Recovery starts from the corrected pose: do not add its old offset twice.
+                visualContactOffset = Vector3.zero;
+                ConstrainVisualPose();
+            }
+            if (t >= 1f)
+            {
+                recoveringSince = -1f;
+                if (protectRecovery) DisableShapeQueries();
+                protectRecovery = false;
+            }
         }
         internal void ContactEnter(Collision collision) { if (active && walker != null) walker.RagdollCollisionEnter(collision); }
         internal void ContactStay(Collision collision) { if (active && walker != null) walker.RagdollCollisionStay(collision); }

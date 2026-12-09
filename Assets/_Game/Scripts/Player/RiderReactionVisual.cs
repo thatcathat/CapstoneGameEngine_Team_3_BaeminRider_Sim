@@ -3,6 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Shared accident orientation; model-backed riders supply their own get-up pose.
+    [DefaultExecutionOrder(100)]
     public sealed class RiderReactionVisual : MonoBehaviour
     {
         [SerializeField] private RiderMotor motor;
@@ -16,7 +17,14 @@ namespace DeliveryRider
         private Quaternion restRotation;
         private float spin, hitUntil, getUpStarted;
         private Quaternion getUpRotation;
-        private bool ready;
+        private bool ready, attemptedRig;
+        private Animator riderAnimator;
+        private Rigidbody riderBody;
+        private CharacterRagdoll riderRig;
+        private Vector3 uprightHipsOffset, guidedOffset, impactHeading;
+        private Quaternion uprightHipsRotation;
+        private float rollAngle, rigAge;
+        public bool GetUpOnBack { get; private set; }
 
         private void Awake()
         {
@@ -26,6 +34,11 @@ namespace DeliveryRider
             restScale = visualRoot.localScale;
             var mesh = visualRoot.GetComponent<MeshFilter>();
             capsuleMeshBounds = mesh != null && mesh.sharedMesh != null ? mesh.sharedMesh.bounds : new Bounds(Vector3.zero, new Vector3(1f, 2f, 1f));
+            if (animatedGetUp)
+            {
+                riderAnimator = visualRoot.GetComponentInChildren<Animator>();
+                riderBody = motor.GetComponent<Rigidbody>();
+            }
             ready = true;
         }
         private void OnEnable()
@@ -52,13 +65,102 @@ namespace DeliveryRider
             {
                 getUpStarted = Time.time;
                 getUpRotation = visualRoot.localRotation;
+                var up = motor.IsReactionGrounded ? motor.ReactionGroundNormal : Vector3.up;
+                GetUpOnBack = riderRig != null && riderRig.IsActive
+                    ? riderRig.VisualOnBack(up) : Vector3.Dot(visualRoot.forward, up) > 0f;
+                if (riderRig != null) riderRig.End(false);
+                attemptedRig = false;
             }
-            if (state == RiderReactionState.Normal) Restore();
+            if (UsesLimpPose(state)) TryStartRig();
+            if (state == RiderReactionState.Normal)
+            {
+                // Let a completed get-up blend finish; an explicit safe-position restore cancels it.
+                if (riderRig != null && riderRig.IsActive) riderRig.End(true);
+                ResetRoot();
+            }
         }
-        private void OnImpulse(Vector3 velocity) { hitUntil = Time.time + poseSmoothTime; }
+        private void OnImpulse(Vector3 velocity)
+        {
+            hitUntil = Time.time + poseSmoothTime;
+            var horizontal = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            if (horizontal.sqrMagnitude > .04f) impactHeading = horizontal.normalized;
+        }
+
+        private static bool UsesLimpPose(RiderReactionState state)
+            => state == RiderReactionState.Airborne || state == RiderReactionState.Rolling || state == RiderReactionState.Sliding;
+
+        private void TryStartRig()
+        {
+            if (attemptedRig || riderAnimator == null || !riderAnimator.isHuman || riderBody == null) return;
+            attemptedRig = true;
+            var hips = riderAnimator.GetBoneTransform(HumanBodyBones.Hips);
+            if (hips == null) return;
+            uprightHipsOffset = guidedOffset = hips.position - riderBody.position;
+            uprightHipsRotation = Quaternion.Inverse(motor.transform.rotation) * hips.rotation;
+            impactHeading = Vector3.ProjectOnPlane(motor.Velocity, Vector3.up).normalized;
+            if (impactHeading.sqrMagnitude < .01f) impactHeading = motor.transform.forward;
+            rollAngle = rigAge = 0f;
+            if (riderRig == null)
+            {
+                riderRig = riderAnimator.gameObject.AddComponent<CharacterRagdoll>();
+                riderRig.Configure(riderAnimator);
+            }
+            if (!riderRig.BeginVisual(motor, riderBody)) return;
+            visualRoot.localPosition = restPosition;
+            visualRoot.localRotation = restRotation;
+            visualRoot.localScale = restScale;
+        }
+
+        private void FixedUpdate()
+        {
+            if (!ready || motor.CameraFrozen || riderRig == null || !riderRig.IsActive) return;
+            var state = motor.ReactionState;
+            if (!UsesLimpPose(state)) return;
+            float dt = Time.fixedDeltaTime;
+            rigAge += dt;
+            var velocity = motor.Velocity;
+            var planar = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            if (planar.sqrMagnitude > 1f)
+                impactHeading = Vector3.Slerp(impactHeading, planar.normalized, 1f - Mathf.Exp(-dt * 7f));
+            bool grounded = motor.IsReactionGrounded;
+            var up = grounded ? motor.ReactionGroundNormal : Vector3.up;
+            var forward = Vector3.ProjectOnPlane(impactHeading, up).normalized;
+            if (forward.sqrMagnitude < .01f) forward = motor.transform.forward;
+            var facing = Quaternion.LookRotation(forward, up);
+            float rollSpeed = Mathf.Clamp(planar.magnitude * 31f, 0f, 290f);
+            if (state == RiderReactionState.Airborne) rollSpeed = Mathf.Max(85f, rollSpeed);
+            if (state == RiderReactionState.Sliding) rollSpeed = 0f;
+            // Keep momentum at the first contact, then let the body settle on the closest side.
+            rollAngle += dt * rollSpeed;
+            if (state == RiderReactionState.Rolling && rollSpeed < 52f)
+            {
+                float rest = 90f + 180f * Mathf.Round((rollAngle - 90f) / 180f);
+                rollAngle = Mathf.MoveTowardsAngle(rollAngle, rest, dt * 180f);
+            }
+            float pitch = state == RiderReactionState.Sliding ? -78f : rollAngle;
+            var target = facing * Quaternion.Euler(pitch, 0f, Mathf.Lerp(14f, 3f, Mathf.Clamp01(rigAge * 2f)))
+                * uprightHipsRotation;
+            float engage = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rigAge / .16f));
+            target = Quaternion.Slerp(motor.transform.rotation * uprightHipsRotation, target, engage);
+            Vector3 position = riderBody.position + uprightHipsOffset;
+            if (grounded)
+            {
+                float height = Mathf.Clamp(uprightHipsOffset.magnitude * .42f, .22f, .40f);
+                position += up * (height - Vector3.Dot(position - motor.ReactionGroundPoint, up));
+            }
+            guidedOffset = Vector3.Lerp(guidedOffset, position - riderBody.position, 1f - Mathf.Exp(-dt * 13f));
+            riderRig.GuideVisual(riderBody.position + guidedOffset, target, velocity, grounded, motor.ReactionGroundPoint, up);
+        }
         private void Restore()
         {
+            if (riderRig != null) riderRig.End(true);
+            ResetRoot();
+        }
+
+        private void ResetRoot()
+        {
             if (!ready || visualRoot == null) return;
+            attemptedRig = false;
             visualRoot.localPosition = restPosition;
             visualRoot.localRotation = restRotation;
             visualRoot.localScale = restScale;
@@ -68,6 +170,11 @@ namespace DeliveryRider
         {
             if (!ready || motor.CameraFrozen || Time.deltaTime <= 0f) return;
             var state = motor.ReactionState;
+            if (UsesLimpPose(state))
+            {
+                TryStartRig();
+                if (riderRig != null && riderRig.IsActive) return;
+            }
             Quaternion pose = restRotation;
             var horizontal = Vector3.ProjectOnPlane(motor.Velocity, Vector3.up);
             var forward = horizontal.sqrMagnitude > 0.01f ? horizontal.normalized : motor.transform.forward;

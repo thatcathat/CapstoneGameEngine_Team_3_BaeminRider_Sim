@@ -106,6 +106,8 @@ namespace DeliveryRider.Editor
                 if (name == "CatBoxer_Anim") Orient(alignment, "Nose", "Head");
                 else Orient(alignment, "Eyes");
                 Fit(alignment, new Vector3(0f, height, 0f));
+                if (name.StartsWith("Npc") || name == "Doll_Anim" || name == "Muscle" || name == "CatBoxer_Anim")
+                    CharacterEyesInstaller.Correct(wrapper, name, height);
                 var renderers = model.GetComponentsInChildren<Renderer>(true);
                 var head = renderers.Where(r => r.name == "Head" || r.name == "Hand").ToArray();
                 var body = renderers.Where(r => !head.Contains(r) && r.name != "Eyes" && r.name != "Hair" && r.name != "Beard"
