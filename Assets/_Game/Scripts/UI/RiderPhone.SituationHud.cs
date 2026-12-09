@@ -19,8 +19,11 @@ namespace DeliveryRider
         private static readonly Color HudMint = CartoonUiStyle.Mint;
         private static readonly Color HudOrange = CartoonUiStyle.Yellow;
         private static readonly Color HudBlue = new Color32(118, 179, 238, 255);
-        private Canvas situationCanvas;
+        private Canvas situationCanvas, escapeHudCanvas;
+        internal Canvas EscapeHudCanvas => escapeHudCanvas;
         private RectTransform objectiveRoot, directionIcon, dayFill, rewardRoot, dayRoot;
+        private (RectTransform Root, RectTransform Fill) chickenEscape, monkeyEscape;
+        private const float EscapeHudBottom = 138f, EscapeHudStackGap = 96f;
         private Image directionPlate, objectiveClockPlate, dayIcon;
         private TMP_Text objectiveTitle, objectiveDetail, objectiveClock, dayCaption, rewardAmount, rewardDetail;
         private CanvasGroup rewardOpacity;
@@ -52,15 +55,7 @@ namespace DeliveryRider
         {
             if (!enableSituationHud) return;
             var root = Rect("SituationHUD", transform);
-            situationCanvas = root.gameObject.AddComponent<Canvas>();
-            situationCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            situationCanvas.sortingOrder = 0;
-            var scaler = root.gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
-            // No raycaster: these cues never steal phone, map or gameplay input.
+            situationCanvas = CreateHudCanvas(root, 0);
 
             var objectiveShadow = Panel("ObjectiveShadow", root, new Color(0f, 0f, 0f, 0.12f), 34f);
             objectiveRoot = Rect("Objective", root);
@@ -123,6 +118,76 @@ namespace DeliveryRider
             BuildComicEffects();
         }
 
+        private static Canvas CreateHudCanvas(RectTransform root, int sortingOrder)
+        {
+            var canvas = root.gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+            var scaler = root.gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f;
+            return canvas;
+        }
+
+        private void BuildEscapeHud()
+        {
+            var root = Rect("EscapeHUD", transform);
+            escapeHudCanvas = CreateHudCanvas(root, 51);
+            chickenEscape = BuildEscapeCue(root, "ChickenEscape", "닭 떼어내기 · 연타", HudOrange, "SPACE");
+            monkeyEscape = BuildEscapeCue(root, "MonkeyEscape", "원숭이 탈출 · 연타", HudMint, "A", "D");
+        }
+
+        private (RectTransform Root, RectTransform Fill) BuildEscapeCue(RectTransform canvas, string name, string prompt,
+            Color color, string firstKey, string secondKey = null)
+        {
+            var root = Rect(name, canvas);
+            HudBox(root, new Vector2(0.5f, 0f), new Vector2(0f, EscapeHudBottom), new Vector2(316f, 82f));
+            var card = Panel("Card", root, CartoonUiStyle.Paper, 16f);
+            Stretch(card.rectTransform, 0f);
+            var caption = Label("EscapePrompt", root, 20f, Ink, true, TextAlignmentOptions.MidlineLeft);
+            caption.text = prompt;
+            HudBox(caption.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(194f, 34f));
+            if (secondKey == null) BuildEscapeKey(root, firstKey, -16f, 80f, color);
+            else
+            {
+                BuildEscapeKey(root, firstKey, -58f, 34f, color);
+                BuildEscapeKey(root, secondKey, -16f, 34f, color);
+            }
+            var track = Panel("DayTrack", root, SoftGray, 6f);
+            Place(track.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(16f, 14f), new Vector2(-16f, 27f));
+            var fill = Panel("Progress", track.transform, color, 6f);
+            Stretch(fill.rectTransform, 0f);
+            root.gameObject.SetActive(false);
+            return (root, fill.rectTransform);
+        }
+
+        private void BuildEscapeKey(RectTransform root, string key, float x, float width, Color color)
+        {
+            var chip = Panel("Key" + key, root, color, 6f);
+            HudBox(chip.rectTransform, Vector2.one, new Vector2(x, -8f), new Vector2(width, 34f));
+            var text = Label("KeyLabel", chip.rectTransform, 18f, Ink, true, TextAlignmentOptions.Center);
+            text.text = key;
+            Stretch(text.rectTransform, 0f);
+        }
+
+        private void RefreshEscapeHud()
+        {
+            bool visible = rider != null && session.CanMove && !SceneController.IsLoading;
+            float chickens = visible ? rider.ChickenEscapeRemaining : 0f;
+            float monkey = visible ? rider.MonkeyEscapeRemaining : 0f;
+            ShowEscapeCue(monkeyEscape, monkey, EscapeHudBottom);
+            ShowEscapeCue(chickenEscape, chickens, EscapeHudBottom + (monkey > 0f ? EscapeHudStackGap : 0f));
+        }
+
+        private static void ShowEscapeCue((RectTransform Root, RectTransform Fill) cue, float remaining, float height)
+        {
+            cue.Root.gameObject.SetActive(remaining > 0f);
+            if (remaining <= 0f) return;
+            cue.Root.anchoredPosition = new Vector2(0f, height);
+            cue.Fill.anchorMax = new Vector2(remaining, 1f);
+        }
+
         private void DeliverySituation(int reward, bool late)
         {
             if (rewardAmount == null) return;
@@ -133,8 +198,7 @@ namespace DeliveryRider
 
         private void RefreshSituationHud(float dt)
         {
-            if (situationCanvas == null) return;
-            situationCanvas.enabled = true;
+            if (!enableSituationHud || situationCanvas == null) return;
             bool covered = session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsCallOpen || session.IsOrderViewOpen;
             var order = session.ActiveOrder;
             objectiveRoot.gameObject.SetActive(!covered && order != null);

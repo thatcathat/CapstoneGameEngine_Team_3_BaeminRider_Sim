@@ -30,6 +30,8 @@ namespace DeliveryRider
         private readonly System.Collections.Generic.List<IPunchable> punched = new System.Collections.Generic.List<IPunchable>(8);
         private float nextPunchAt;
         private bool jumpQueued;
+        private const float ChickenEscapeSecondsPerPress = 0.25f, MonkeyEscapeSecondsPerPress = 0.1f;
+        private int chickenEscapePresses, monkeyEscapePresses;
         private bool normalJumpActive;
         private bool playerJump;
         public event System.Action<float> Jumped;
@@ -78,9 +80,13 @@ namespace DeliveryRider
         [SerializeField, Range(0f, 1f)] private float chickenSpeedScale = 0.7f;
         [SerializeField, Min(0.1f)] private float chickenHopInterval = 1.5f;
         [SerializeField, Range(0f, 1f)] private float chickenHopHeightScale = 0.5f;
-        private float chickenAttachedUntil, nextChickenHopAt;
+        private float chickenAttachedUntil, chickenAttachmentDuration, nextChickenHopAt;
         private readonly System.Collections.Generic.List<UnityEngine.Object> chickenSources = new System.Collections.Generic.List<UnityEngine.Object>(4);
         private bool HasAttachedChickens => chickenSources.Count > 0 && Time.time < chickenAttachedUntil;
+        internal float ChickenEscapeRemaining => HasAttachedChickens
+            ? Mathf.Clamp01((chickenAttachedUntil - Time.time) / chickenAttachmentDuration) : 0f;
+        internal float MonkeyEscapeRemaining => IsMonkeyCarried && monkeyOwner is MonkeyHazard monkey
+            ? monkey.EscapeRemaining : 0f;
 
         public bool TryAttachChicken(UnityEngine.Object source, float initialSeconds, float extraSeconds)
         {
@@ -91,7 +97,9 @@ namespace DeliveryRider
             if (!chickenSources.Contains(source)) chickenSources.Add(source);
             if (firstAttachment) nextChickenHopAt = Time.time + Mathf.Max(0.1f, chickenHopInterval);
             float duration = firstAttachment ? initialSeconds : extraSeconds;
-            chickenAttachedUntil = Mathf.Max(Time.time, chickenAttachedUntil) + Mathf.Max(0.1f, duration);
+            float added = Mathf.Max(0.1f, duration);
+            chickenAttachmentDuration += added;
+            chickenAttachedUntil = Mathf.Max(Time.time, chickenAttachedUntil) + added;
             // More birds landing only lengthen the same clinging.
             if (firstAttachment) Mishap?.Invoke(source);
             return true;
@@ -109,7 +117,8 @@ namespace DeliveryRider
         private void ClearChickenAttachments()
         {
             chickenSources.Clear();
-            chickenAttachedUntil = nextChickenHopAt = 0f;
+            chickenAttachedUntil = chickenAttachmentDuration = nextChickenHopAt = 0f;
+            chickenEscapePresses = 0;
         }
         private Vector3 spawn;
         public Vector2 Look => session.CanMove ? look.ReadValue<Vector2>() : Vector2.zero;
@@ -297,6 +306,12 @@ namespace DeliveryRider
             punch = gameplay.AddAction("Punch", InputActionType.Button, "<Keyboard>/f");
             punch.AddBinding("<Mouse>/leftButton");
             jump = gameplay.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
+            jump.performed += OnChickenEscapePress;
+            // Pass-through reports each key independently, even if the other key is already held.
+            var monkeyEscape = gameplay.AddAction("MonkeyEscape", InputActionType.PassThrough);
+            monkeyEscape.AddBinding("<Keyboard>/a");
+            monkeyEscape.AddBinding("<Keyboard>/d");
+            monkeyEscape.performed += OnMonkeyEscapePress;
             recover = gameplay.AddAction("Recover", InputActionType.Button, "<Keyboard>/r");
         }
 
@@ -310,6 +325,7 @@ namespace DeliveryRider
         {
             gameplay.Disable();
             movement = Vector2.zero;
+            chickenEscapePresses = monkeyEscapePresses = 0;
             ResetReaction();
             capsule.sharedMaterial = originalCollisionMaterial;
         }
@@ -323,7 +339,13 @@ namespace DeliveryRider
 
         private void Update()
         {
-            if (SceneController.IsLoading) { movement = airMovement = Vector2.zero; jumpQueued = false; return; }
+            if (SceneController.IsLoading)
+            {
+                movement = airMovement = Vector2.zero;
+                jumpQueued = false;
+                chickenEscapePresses = monkeyEscapePresses = 0;
+                return;
+            }
             if (session.IsSettled)
             {
                 ClearUfoCarry();
@@ -339,13 +361,38 @@ namespace DeliveryRider
             if (pause.WasPressedThisFrame()) session.HandleEscape();
             else if (call.WasPressedThisFrame()) session.ToggleCall();
             else if (map.WasPressedThisFrame()) session.ToggleMap();
+            bool spaceUsedForEscape = ApplyEscapePresses();
             movement = session.CanMove && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             airMovement = CanLook && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             if (CanLook && recover.WasPressedThisFrame()) RestoreSafePosition();
             if (session.CanPickup) session.TryPickup();
             if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
             if (IsUfoPulling) jumpQueued = false;
-            else if (session.CanMove && !IsCarried && jump.WasPressedThisFrame()) jumpQueued = true;
+            else if (session.CanMove && !IsCarried && !spaceUsedForEscape && jump.WasPressedThisFrame()) jumpQueued = true;
+        }
+
+        private void OnChickenEscapePress(InputAction.CallbackContext _)
+        {
+            if (session.CanMove && HasAttachedChickens) chickenEscapePresses++;
+        }
+
+        private void OnMonkeyEscapePress(InputAction.CallbackContext input)
+        {
+            if (session.CanMove && IsMonkeyCarried && monkeyOwner is MonkeyHazard && input.ReadValueAsButton())
+                monkeyEscapePresses++;
+        }
+
+        private bool ApplyEscapePresses()
+        {
+            int chickenPresses = chickenEscapePresses;
+            int monkeyPresses = monkeyEscapePresses;
+            chickenEscapePresses = monkeyEscapePresses = 0;
+            if (!session.CanMove || inputBlocked) return false;
+            if (chickenPresses > 0 && HasAttachedChickens)
+                chickenAttachedUntil = Mathf.Max(Time.time, chickenAttachedUntil - chickenPresses * ChickenEscapeSecondsPerPress);
+            if (monkeyPresses > 0 && IsMonkeyCarried && monkeyOwner is MonkeyHazard monkey)
+                monkey.ShortenCarry(monkeyPresses * MonkeyEscapeSecondsPerPress);
+            return chickenPresses > 0;
         }
 
         // Punches go where the camera looks, so a standing rider can still aim at the recipient.

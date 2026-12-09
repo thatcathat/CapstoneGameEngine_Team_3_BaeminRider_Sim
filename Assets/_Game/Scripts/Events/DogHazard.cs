@@ -6,7 +6,10 @@ namespace DeliveryRider
     [DefaultExecutionOrder(-10)]
     public sealed class DogHazard : MonoBehaviour, IPlacedHazard
     {
-        private enum Phase { Wander, Bark, Charge, Carry, Dizzy, Return }
+        private enum Phase { Wander, Bark, Charge, Carry, Dizzy, Return, Retreat, FadeOut, Spent }
+        private const int MaximumCharges = 3;
+        private const float RetreatSeconds = 5f;
+        private const float FadeSeconds = 2f;
         [SerializeField] private AnimalModelVisual model;
         [SerializeField] private Transform head;
         [SerializeField] private MonkeyHazard monkeyReference;
@@ -20,13 +23,15 @@ namespace DeliveryRider
         private RoadNetwork ground;
         private RiderMotor rider;
         private CapsuleCollider riderShape;
+        private AnimalModelFade fade;
         private Phase phase;
         private Vector3 home, target, heading, previousRider;
         private Quaternion headPose;
         private float timer, wanderTimer, distance, height;
-        private bool passed;
+        private int charges;
+        private bool passed, retiring;
         private bool headOffsetApplied;
-        // Retrace the traversed route so a curved pursuit cannot strand the dog behind a building.
+        // Keep a route back between attacks. The final retreat heads directly toward home.
         private readonly List<Vector3> route = new List<Vector3>();
         private RaycastHit[] hits = new RaycastHit[64];
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot) { session = owner; ground = roads; }
@@ -40,14 +45,15 @@ namespace DeliveryRider
             home = transform.position;
             Resize();
         }
-        private void OnEnable() { if (rider != null) rider.SafePositionRestored += ResetHome; }
+        private void OnEnable() { if (rider != null) rider.SafePositionRestored += OnSafeReturn; }
         private void OnDisable()
         {
             RestoreHead();
             if (rider == null) return;
-            rider.SafePositionRestored -= ResetHome;
+            rider.SafePositionRestored -= OnSafeReturn;
             rider.EndMonkeyCarry(this);
         }
+        private void OnDestroy() => fade?.Dispose();
         private void Resize()
         {
             height = Mathf.Max(0.05f, rider.JumpHeight * jumpHeightRatio);
@@ -100,9 +106,22 @@ namespace DeliveryRider
         }
         private void FixedUpdate()
         {
-            if (rider == null || session.IsPaused) return;
-            if (session.IsSettled) { ResetHome(); return; }
+            if (rider == null || session.IsPaused || session.IsSettled) return;
             float dt = Time.fixedDeltaTime;
+            if (phase == Phase.Retreat)
+            {
+                float stepTime = Mathf.Min(timer, dt);
+                Walk(home, returnSpeed, stepTime, false);
+                model.SetMoving(Flat(home - transform.position).sqrMagnitude >= 0.0001f);
+                timer -= stepTime;
+                if (timer <= 0.0001f)
+                {
+                    model.SetMoving(false);
+                    phase = Phase.FadeOut;
+                    timer = FadeSeconds;
+                }
+                return;
+            }
             if (phase == Phase.Wander || phase == Phase.Return)
             {
                 Resize();
@@ -129,7 +148,8 @@ namespace DeliveryRider
                 {
                     var destination = route.Count > 0 ? route[route.Count - 1] : home;
                     Walk(destination, returnSpeed, dt, false);
-                    if (Flat(destination - transform.position).sqrMagnitude < 0.01f)
+                    float remaining = Flat(destination - transform.position).sqrMagnitude;
+                    if (remaining < 0.0001f)
                     {
                         if (route.Count > 0) route.RemoveAt(route.Count - 1);
                         else { phase = Phase.Wander; wanderTimer = 0f; }
@@ -141,13 +161,21 @@ namespace DeliveryRider
             {
                 Face(Flat(rider.transform.position - transform.position));
                 timer -= dt;
-                if (timer <= 0f) { heading = transform.forward; passed = false; distance = 0f; phase = Phase.Charge; }
+                if (timer <= 0f)
+                {
+                    charges++;
+                    retiring = charges >= MaximumCharges;
+                    heading = transform.forward;
+                    passed = false;
+                    distance = 0f;
+                    phase = Phase.Charge;
+                }
                 return;
             }
             if (phase == Phase.Dizzy)
             {
                 timer -= dt;
-                if (timer <= 0f) { model.transform.localRotation = Quaternion.identity; phase = Phase.Return; }
+                if (timer <= 0f) { model.transform.localRotation = Quaternion.identity; BeginReturn(); }
                 return;
             }
             if (phase == Phase.Carry)
@@ -157,7 +185,6 @@ namespace DeliveryRider
                 distance += Flat(rider.transform.position - previousRider).magnitude;
                 previousRider = rider.transform.position;
                 transform.position = Ground(rider.transform.position - heading * (height * 0.4f));
-                Remember(transform.position);
                 if (distance >= carryDistance - 0.001f) { Release(false, -heading); return; }
                 rider.SteerMonkeyCarry(this, heading);
                 rider.SetMonkeyCarrySpeed(this, Mathf.Min(chargeSpeed, (carryDistance - distance) / dt));
@@ -185,13 +212,14 @@ namespace DeliveryRider
                 if ((riderShape.ClosestPoint(centre) - centre).sqrMagnitude <= radius * radius
                     && rider.TryBeginMonkeyCarry(this, heading, carryDistance / chargeSpeed + 2f, chargeSpeed))
                 {
+                    retiring = true;
                     distance = 0f; transform.position = p; previousRider = rider.transform.position;
                     rider.SetMonkeyCarrySpeed(this, Mathf.Min(chargeSpeed, carryDistance / dt));
                     phase = Phase.Carry; passed = true; return;
                 }
             }
             transform.position = Ground(start + heading * clear);
-            Remember(start);
+            if (!retiring) Remember(start);
             if (passed) distance += clear;
             else if (Vector3.Dot(Flat(rider.transform.position - transform.position), heading) <= 0f)
             {
@@ -199,7 +227,14 @@ namespace DeliveryRider
                 distance = Mathf.Max(0f, clear - untilPassing);
             }
             if (clear < step) BeginDizzy();
-            else if (passed && distance >= maximumDistance - 0.001f) phase = Phase.Return;
+            else if (passed && distance >= maximumDistance - 0.001f) BeginReturn();
+        }
+        private void BeginReturn()
+        {
+            phase = retiring ? Phase.Retreat : Phase.Return;
+            if (!retiring) return;
+            route.Clear();
+            timer = RetreatSeconds;
         }
         private void Walk(Vector3 destination, float speed, float dt, bool remember)
         {
@@ -224,7 +259,7 @@ namespace DeliveryRider
         }
         private void Release(bool collision, Vector3 normal)
         {
-            if (collision) BeginDizzy(); else phase = Phase.Return;
+            if (collision) BeginDizzy(); else BeginReturn();
             float forward = monkeyReference != null ? monkeyReference.ThrowSpeed * 0.5f : 9.4f;
             float vertical = monkeyReference != null ? monkeyReference.ThrowLift * 0.5f : 7.8f;
             var impulse = collision ? Vector3.Reflect(heading, Flat(normal).normalized) * chargeSpeed + Vector3.up * vertical
@@ -237,7 +272,19 @@ namespace DeliveryRider
             if (headOffsetApplied && head != null) head.localRotation = headPose;
             headOffsetApplied = false;
         }
-        private void Update() => RestoreHead();
+        private void Update()
+        {
+            RestoreHead();
+            if (phase != Phase.FadeOut || session.IsPaused || session.IsSettled) return;
+            timer = Mathf.Max(0f, timer - Time.deltaTime);
+            fade ??= new AnimalModelFade(model.transform);
+            fade.SetOpacity(timer / FadeSeconds);
+            if (timer > 0f) return;
+            phase = Phase.Spent;
+            gameObject.SetActive(false);
+            fade.Dispose();
+            fade = null;
+        }
         private void LateUpdate()
         {
             if (model == null || rider == null) return;
@@ -253,9 +300,17 @@ namespace DeliveryRider
             model.transform.localRotation = phase == Phase.Dizzy
                 ? Quaternion.Euler(0f, 0f, Mathf.Sin((dizzySeconds - timer) * 12f) * 12f) : Quaternion.identity;
         }
-        private void ResetHome()
+        private void OnSafeReturn()
         {
-            rider.EndMonkeyCarry(this); phase = Phase.Wander; route.Clear(); wanderTimer = 0f;
+            rider.EndMonkeyCarry(this);
+            if (retiring)
+            {
+                if (phase == Phase.Charge || phase == Phase.Carry) BeginReturn();
+                return;
+            }
+            phase = Phase.Wander;
+            route.Clear();
+            wanderTimer = 0f;
             transform.position = home; model.transform.localRotation = Quaternion.identity;
         }
     }

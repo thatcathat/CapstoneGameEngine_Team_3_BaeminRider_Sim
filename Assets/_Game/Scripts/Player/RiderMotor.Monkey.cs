@@ -58,6 +58,7 @@ namespace DeliveryRider
         private void ClearMonkeyCarry()
         {
             monkeyOwner = null;
+            monkeyEscapePresses = 0;
             monkeySpeed = -1f;
             monkeyUntil = 0f;
             monkeyDirection = Vector3.zero;

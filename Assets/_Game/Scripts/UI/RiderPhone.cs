@@ -41,6 +41,7 @@ namespace DeliveryRider
             if (rider == null) rider = FindFirstObjectByType<RiderMotor>();
             Build();
             BuildSituationHud();
+            BuildEscapeHud();
             ResetMotion();
             // The phone in the rider's hand is made only in play: in edit mode it would sit on the scene's rider
             // (RiderPhone.Hands.cs).
@@ -51,7 +52,9 @@ namespace DeliveryRider
 
         private void OnEnable()
         {
+            if (situationCanvas != null) situationCanvas.enabled = true;
             if (comicCanvas != null) comicCanvas.enabled = true;
+            if (escapeHudCanvas != null) escapeHudCanvas.enabled = true;
             SubscribeAlerts();
             if (rider == null) return;
             rider.Jumped += OnJumped;
@@ -64,6 +67,7 @@ namespace DeliveryRider
             UnsubscribeAlerts();
             if (situationCanvas != null) situationCanvas.enabled = false;
             if (comicCanvas != null) comicCanvas.enabled = false;
+            if (escapeHudCanvas != null) escapeHudCanvas.enabled = false;
             if (rider == null) return;
             rider.Jumped -= OnJumped;
             rider.ReactionChanged -= OnReactionChanged;
@@ -94,6 +98,7 @@ namespace DeliveryRider
             if (session == null || screenRoot == null) return;
             // Unscaled: the call screen stops game time, and the phone should still settle while it is open.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            RefreshEscapeHud();
             bool missing = SuppressMissingPhone();
             if (!missing)
             {

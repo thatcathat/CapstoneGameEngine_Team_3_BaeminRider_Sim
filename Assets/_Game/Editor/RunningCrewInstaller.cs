@@ -19,8 +19,8 @@ namespace DeliveryRider.Editor
             {
                 var hazard=root.AddComponent<RunningCrewHazard>();
                 var collider=root.GetComponent<BoxCollider>();collider.isTrigger=true;collider.center=Vector3.up*2.5f;collider.size=new Vector3(12,5,2);
-                var data=new SerializedObject(hazard);var array=data.FindProperty("runners");array.arraySize=18;
-                for(int i=0;i<18;i++)
+                var data=new SerializedObject(hazard);var array=data.FindProperty("runners");array.arraySize=RunningCrewHazard.RunnerCount;
+                for(int i=0;i<array.arraySize;i++)
                 {
                     var runner=new GameObject("Runner_"+i);runner.transform.SetParent(root.transform,false);
                     var source=(GameObject)variants.GetArrayElementAtIndex(i%variants.arraySize).objectReferenceValue;
@@ -44,7 +44,7 @@ namespace DeliveryRider.Editor
                 foreach(var spot in places.Where(c=>c.type=="manhole"&&!c.alley).ToArray()){var copy=spot;copy.type="runningcrew";places.Add(copy);}
                 candidates.Configure(candidates.Spots.ToArray(),places.ToArray());EditorUtility.SetDirty(candidates);AssetDatabase.SaveAssetIfDirty(candidates);
             }
-            Debug.Log("Running crew installed: 18 runners; base walking speed 1.2x; day 1, pool 4 (test count).");
+            Debug.Log($"Running crew installed: {RunningCrewHazard.RunnerCount} runners; base walking speed 1.2x; day 1, pool 4 (test count).");
         }
     }
 }

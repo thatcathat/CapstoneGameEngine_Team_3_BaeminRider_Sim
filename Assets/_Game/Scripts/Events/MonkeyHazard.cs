@@ -31,10 +31,18 @@ namespace DeliveryRider
         private Vector3 home, jumpStart, jumpTarget, heading;
         private Quaternion homeRotation;
         private Phase phase;
-        private float elapsed, turnAt, carryEndsAt;
+        private float elapsed, turnAt, carryEndsAt, carryDuration;
         private readonly RaycastHit[] hits = new RaycastHit[32];
         public float ThrowSpeed => throwSpeed;
         public float ThrowLift => throwLift;
+        internal float EscapeRemaining => phase == Phase.Carrying ? Mathf.Clamp01((carryEndsAt - Time.time) / carryDuration) : 0f;
+
+        internal void ShortenCarry(float seconds)
+        {
+            if (phase != Phase.Carrying) return;
+            carryEndsAt -= seconds;
+            if (Time.time >= carryEndsAt) CompleteCarry();
+        }
 
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot) { session = owner; ground = roads; }
         private void Awake()
@@ -121,7 +129,15 @@ namespace DeliveryRider
                         var center = Vector3.Lerp(before, next, (float)i / steps) + Vector3.up * 0.65f;
                         if (riderShape != null && (riderShape.ClosestPoint(center) - center).sqrMagnitude <= contactRadius * contactRadius
                             && rider.TryBeginMonkeyCarry(this, heading, carrySeconds))
-                        { phase = Phase.Carrying; carryEndsAt = Time.time + Mathf.Max(0.1f, carrySeconds); elapsed = turnAt = 0f; Pose(true); AudioManager.Instance?.PlaySFX("monkey_grab"); return; }
+                        {
+                            phase = Phase.Carrying;
+                            carryDuration = Mathf.Max(0.1f, carrySeconds);
+                            carryEndsAt = Time.time + carryDuration;
+                            elapsed = turnAt = 0f;
+                            Pose(true);
+                            AudioManager.Instance?.PlaySFX("monkey_grab");
+                            return;
+                        }
                     }
                     transform.position = next;
                     if (t >= 1f) phase = Phase.Returning;
@@ -134,6 +150,7 @@ namespace DeliveryRider
                     if (delta.sqrMagnitude <= 0.01f) ResetHome();
                     break;
                 case Phase.Carrying:
+                    if (Time.time >= carryEndsAt) { CompleteCarry(); break; }
                     elapsed += dt;
                     if (elapsed >= turnAt)
                     {
@@ -180,7 +197,7 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (phase != Phase.Carrying || rider == null) return;
-            if (!rider.IsMonkeyCarried) { CompleteCarry(); return; }
+            if (Time.time >= carryEndsAt || !rider.IsMonkeyCarried) { CompleteCarry(); return; }
             var feet = rider.transform.position;
             if (riderShape != null) feet.y = riderShape.bounds.min.y;
             transform.SetPositionAndRotation(feet - rider.transform.forward * 0.55f, rider.transform.rotation);
@@ -194,11 +211,11 @@ namespace DeliveryRider
         }
         private void CompleteCarry()
         {
-            bool throwRider = Time.time >= carryEndsAt && !session.IsMapOpen && !session.IsSettled
+            bool reachedDeadline = Time.time >= carryEndsAt && !session.IsMapOpen && !session.IsSettled
                 && rider.ReactionState == RiderReactionState.Normal;
             Finish();
-            if (!throwRider) return;
-            GetComponent<HazardSlot>()?.CompleteEncounter();
+            if (!reachedDeadline) return;
+            slot?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
             rider.TryHazardCrash(this, direction * throwSpeed + Vector3.up * throwLift, 0.8f);
         }
