@@ -406,7 +406,7 @@ namespace DeliveryRider.Editor
             yield return WaitFor(() => rider.ReactionState != RiderReactionState.Airborne, 4, "떨어짐");
             float distance = Flat(rider.transform.position - door.position).magnitude;
             Check(session.CompletedCount == done && session.Stage == DeliveryStage.Carrying,
-                $"공중 배달 1(8m): 문에서 {distance:0.0}m에 떨어지면 배달 안 됨");
+                $"공중 배달 1(8m): 문에서 {distance:0.0}m에 떨어지면 배달 안 됨 (끝낸 배달 +{session.CompletedCount - done}, 단계 {session.Stage}, 라이더 {rider.ReactionState})");
             yield return Settle(false);
             GrowthTree.DevApply("use:airdrop=2");
             Teleport(landing, door.position - landing);
@@ -703,11 +703,18 @@ namespace DeliveryRider.Editor
                 $"연쇄 펀치 1: 날린 행인이 맨홀에 닿자 맨홀이 터져 행인을 다시 띄움(위로 {person.FlightVelocity.y:0.0} m/s), 더 이어지지 않음 (실제 행인·맨홀)");
 
             GrowthTree.DevApply("fight:chain=2");
-            person = NearestWalker(spotFeet, person);
-            hole = PunchIntoManhole(person);
-            yield return WaitFor(() => hole.ChainBursts > 0, 1.5, "첫 맨홀 터짐");
-            yield return null;
-            int left = person.ChainLinksLeft;
+            // A real walker on a real street can spend a link on something else (another walker, a car) before the
+            // manhole (12/10: "남은 연결 0" now and then). Such a try is staged again, up to three times.
+            int left = -1;
+            for (int attempt = 1; attempt <= 3 && left != 1; attempt++)
+            {
+                if (attempt > 1) { yield return Settle(); Log($"연쇄 펀치 2 다시 놓음 ({attempt}번째, 앞 시도 남은 연결 {left})"); }
+                person = NearestWalker(spotFeet, person);
+                hole = PunchIntoManhole(person);
+                yield return WaitFor(() => hole.ChainBursts > 0, 1.5, "첫 맨홀 터짐", soft: attempt < 3);
+                yield return null;
+                left = hole.ChainBursts > 0 ? person.ChainLinksLeft : -1;
+            }
             var flier = person.GetComponent<Rigidbody>();
             float floorY = hole.transform.position.y;
             // Put the next manhole right under the falling walker just before it lands: the thrown ragdoll's limbs drag
@@ -718,7 +725,16 @@ namespace DeliveryRider.Editor
             Log($"두 번째 맨홀: 첫 맨홀에서 {Flat(landing - hole.transform.position).magnitude:0.0}m, 행인 높이 {flier.position.y - floorY:0.00}m");
             var second = Spawn<GroundContactHazard>("Manhole.prefab", landing, Quaternion.LookRotation(Flat(velocity).sqrMagnitude > 0.01f ? Flat(velocity) : spotForward));
             Physics.SyncTransforms();
-            yield return WaitFor(() => second.ChainBursts > 0, 3, "두 번째 맨홀 터짐", soft: true);
+            // Keep the manhole under the tumbling walker until they touch (12/10: a single guess still missed now and
+            // then, so the check failed on placement, not on the chain). What is checked is the chain on contact.
+            for (float waited = 0f; waited < 3f && second.ChainBursts == 0 && person.IsFlying; waited += Time.deltaTime)
+            {
+                Ground(flier.position + Flat(person.FlightVelocity) * Time.fixedDeltaTime, out var under);
+                second.transform.position = under;
+                Physics.SyncTransforms();
+                yield return null;
+            }
+            yield return WaitFor(() => second.ChainBursts > 0, 1, "두 번째 맨홀 터짐", soft: true);
             Check(left == 1 && second.ChainBursts == 1,
                 $"연쇄 펀치 2: 터진 맨홀이 띄운 행인이 이어서 떨어진 자리의 맨홀도 터뜨림 (첫 맨홀 뒤 남은 연결 {left}, 두 번째 맨홀 {(second.ChainBursts > 0 ? "터짐" : "안 터짐")})");
 
