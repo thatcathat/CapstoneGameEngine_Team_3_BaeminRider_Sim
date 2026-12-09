@@ -79,7 +79,7 @@ namespace DeliveryRider.Editor
                         if (Mathf.Abs(feet.y - center.y) > 0.5f || !CelebrityCrowdHazard.Clear(feet)) { clear = false; break; }
                     }
                     if (!clear) continue;
-                    // Match runtime radial spawning, including a clear straight approach past low kerbs.
+                    // Leave enough pedestrian room for the fans to settle after entering from nearby buildings.
                     var waveSpots = new List<Vector3>();
                     for (float radius = 4f; radius <= 15f && waveSpots.Count < 40; radius += 2f)
                     {

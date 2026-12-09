@@ -66,7 +66,19 @@ namespace DeliveryRider
                     replacementCandidates.Add(i);
                 }
                 if (replacementCandidates.Count == 0) continue; // Retry later without relaxing placement rules.
-                var chosen = candidates.Candidates[replacementCandidates[replacementRandom.Next(replacementCandidates.Count)]];
+                int first = replacementRandom.Next(replacementCandidates.Count);
+                var chosen = candidates.Candidates[replacementCandidates[first]];
+                var crowd = kind.prefab.GetComponent<CelebrityCrowdHazard>();
+                if (crowd != null)
+                {
+                    for (int j = 0; j < replacementCandidates.Count; j++)
+                    {
+                        var spot = candidates.Candidates[replacementCandidates[(first + j) % replacementCandidates.Count]];
+                        if (!crowd.HasBuildingExit(ground, spot.position)) continue;
+                        chosen = spot;
+                        break;
+                    }
+                }
                 var staging = new GameObject("HazardReplacementStaging"); staging.SetActive(false);
                 try { SpawnOne(kind, chosen, staging.transform); }
                 finally { Destroy(staging); }
@@ -104,8 +116,9 @@ namespace DeliveryRider
 
             var target = rider.transform.position + Flat(rider.transform.forward).normalized * DevelopmentTargetDistance;
             var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
-            float nearest = float.PositiveInfinity;
-            HazardCandidate chosen = default;
+            float nearest = float.PositiveInfinity, fallbackDistance = float.PositiveInfinity;
+            HazardCandidate chosen = default, fallback = default;
+            var crowd = kind.prefab.GetComponent<CelebrityCrowdHazard>();
             foreach (var candidate in candidates.Candidates)
             {
                 if (candidate.type != type) continue;
@@ -113,8 +126,18 @@ namespace DeliveryRider
                 if (distance >= nearest || !CandidateOpen(candidate, open)) continue;
                 if (type == "duck" && !CrossingFlockHazard.CanPlace(ground, candidate)) continue;
                 if (candidate.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, candidate.position)) continue;
+                if (crowd != null && !crowd.HasBuildingExit(ground, candidate.position))
+                {
+                    if (distance < fallbackDistance) { fallback = candidate; fallbackDistance = distance; }
+                    continue;
+                }
                 nearest = distance;
                 chosen = candidate;
+            }
+            if (float.IsPositiveInfinity(nearest) && !float.IsPositiveInfinity(fallbackDistance))
+            {
+                chosen = fallback;
+                nearest = fallbackDistance;
             }
             if (float.IsPositiveInfinity(nearest))
             {
@@ -222,6 +245,9 @@ namespace DeliveryRider
                         }
                         for (int i = shuffled.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]); }
                         int inspected = 0;
+                        var crowd = kind.prefab.GetComponent<CelebrityCrowdHazard>();
+                        var crowdFallbacks = crowd != null ? new List<HazardCandidate>() : null;
+                        var crowdOneSided = crowd != null ? new List<HazardCandidate>() : null;
                         foreach (int index in shuffled)
                         {
                             inspected++;
@@ -236,10 +262,34 @@ namespace DeliveryRider
                             if (!HasRoom(placed, spot.position, kind.type)) continue;
                             if (kind.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
                             if (spot.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, spot.position)) continue;
+                            if (crowd != null)
+                            {
+                                int coverage = crowd.BuildingApproachCoverage(ground, spot.position);
+                                if (coverage == 0) { crowdFallbacks.Add(spot); continue; }
+                                if (coverage == 1)
+                                {
+                                    crowdOneSided.Add(spot);
+                                    // Keep the shuffled choice fair and don't scan the whole map in search of a perfect site.
+                                    if (crowdOneSided.Count >= Mathf.Max(6, want * 3)) break;
+                                    continue;
+                                }
+                            }
                             SpawnOne(kind, spot, staging.transform);
                             placed.Add((spot.position, kind.type));
                             count++;
                         }
+                        // Preserve narrower but usable building approaches before the no-wave fallback.
+                        if (crowdOneSided != null) crowdOneSided.AddRange(crowdFallbacks);
+                        // Maps without suitable buildings can still show and announce the celebrity.
+                        if (crowdOneSided != null)
+                            foreach (var spot in crowdOneSided)
+                            {
+                                if (count >= want) break;
+                                if (!HasRoom(placed, spot.position, kind.type)) continue;
+                                SpawnOne(kind, spot, staging.transform);
+                                placed.Add((spot.position, kind.type));
+                                count++;
+                            }
                         if (count < want) Debug.LogWarning($"Hazards: placed {count} of {want} {kind.type} (not enough spaced candidates).", this);
                         progress?.Invoke(++completedKinds / (float)totalKinds);
                     }
