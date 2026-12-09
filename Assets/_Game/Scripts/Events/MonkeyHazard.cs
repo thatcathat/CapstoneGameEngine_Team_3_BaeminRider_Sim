@@ -7,6 +7,7 @@ namespace DeliveryRider
     {
         private enum Phase { Sitting, Jumping, Returning, Carrying, Spent }
         [SerializeField] private Transform model, leftArm, rightArm;
+        [SerializeField] private MonkeyModelVisual modelVisual;
         [Header("Test values")]
         [SerializeField, Min(0.1f)] private float detectionRadius = 10f;
         [SerializeField, Min(0.1f)] private float jumpSeconds = 0.7f;
@@ -67,6 +68,18 @@ namespace DeliveryRider
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
         private Vector3 Ground(Vector3 point) => ground != null ? ground.OnGround(point, 0f) : new Vector3(point.x, home.y, point.z);
 
+        private void Update()
+        {
+            if (modelVisual == null || session == null || phase == Phase.Spent) return;
+            modelVisual.SetPaused(session.IsPaused || session.IsMapOpen || session.IsSettled);
+            switch (phase)
+            {
+                case Phase.Sitting: modelVisual.SetMotion(MonkeyModelVisual.Motion.Idle); break;
+                case Phase.Jumping: modelVisual.SetMotion(MonkeyModelVisual.Motion.Jump, elapsed / Mathf.Max(.01f, jumpSeconds)); break;
+                case Phase.Returning: modelVisual.SetMotion(MonkeyModelVisual.Motion.Walk, 0f, Mathf.Clamp(returnSpeed / 3f, .5f, 1.8f)); break;
+                case Phase.Carrying: modelVisual.SetMotion(MonkeyModelVisual.Motion.Carry); break;
+            }
+        }
         private void FixedUpdate()
         {
             if (rider == null) return;
@@ -174,6 +187,7 @@ namespace DeliveryRider
         }
         private void Pose(bool standing)
         {
+            if (modelVisual != null) { model.localPosition = Vector3.zero; return; }
             model.localPosition = standing ? Vector3.up * 0.25f : Vector3.zero;
             if (leftArm != null) leftArm.localRotation = Quaternion.Euler(standing ? -65f : 15f, 0f, -15f);
             if (rightArm != null) rightArm.localRotation = Quaternion.Euler(standing ? -65f : 15f, 0f, 15f);

@@ -63,7 +63,7 @@ namespace DeliveryRider
             }
             lampCopy = new Material(lampMaterial) { name = "Evening Lamps", hideFlags = HideFlags.HideAndDontSave };
             lampCopy.EnableKeyword("_EMISSION");
-            if (beamMaterial != null)
+            if (beamMaterial != null && beamOpacity > .001f)
             {
                 beamCopy = new Material(beamMaterial) { name = "Evening Lamp Beams", hideFlags = HideFlags.HideAndDontSave };
                 beamCopy.SetFloat(BeamDistance, lightDistance);
@@ -143,7 +143,7 @@ namespace DeliveryRider
                 streetLights[i].enabled = chosen[i];
             }
             for (int i = 0; i < streetBeams.Length; i++) if (streetBeams[i] != null)
-                streetBeams[i].enabled = beamCopy != null && i < chosen.Length && chosen[i] && brightness > .01f;
+                streetBeams[i].enabled = beamOpacity > .001f && beamCopy != null && i < chosen.Length && chosen[i] && brightness > .01f;
         }
         // Editor previews use the same appearance code without entering Play Mode or changing the clock.
         public void PreviewAt(float timeline, Vector3 viewPosition)
