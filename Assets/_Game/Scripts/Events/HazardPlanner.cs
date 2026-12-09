@@ -55,6 +55,7 @@ namespace DeliveryRider
                         || Flat(spot.position - old.SpawnPosition).sqrMagnitude < Mathf.Max(1f, settings.SameTypeSpacing * settings.SameTypeSpacing)
                         || !CandidateOpen(spot, open) || !HasRoom(replacementOccupied, spot.position, spot.type)) continue;
                     if (spot.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
+                    if (spot.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, spot.position)) continue;
                     replacementCandidates.Add(i);
                 }
                 if (replacementCandidates.Count == 0) continue; // Retry later without relaxing placement rules.
@@ -78,6 +79,33 @@ namespace DeliveryRider
             }
         }
         public IReadOnlyList<HazardSlot> Slots => slots;
+        public bool SummonCreeperForDevelopment(out string message)
+        {
+            message = "지금은 크리퍼를 배치할 수 없습니다.";
+            if (session == null || !session.CanMove || session.IsDayClosed || rider.IsCarried || settings == null || candidates == null) return false;
+            HazardSpawnSettings.Kind kind = null;
+            foreach (var option in settings.Kinds) if (option.type == CreeperHazard.Type) { kind = option; break; }
+            if (kind == null || kind.prefab == null) { message = "크리퍼 프리팹이 설치되지 않았습니다."; return false; }
+            var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+            var target = rider.transform.position + rider.transform.forward * 8f;
+            var chosen = default(HazardCandidate); bool found = false; float best = float.PositiveInfinity;
+            foreach (var spot in candidates.Candidates)
+            {
+                float gap = Flat(spot.position-rider.transform.position).magnitude;
+                if (spot.type != CreeperHazard.Type || gap < 4f || gap > 20f || !open.PointOpen(spot.position)) continue;
+                float score = Flat(spot.position-target).sqrMagnitude;
+                if (score >= best || !CreeperHazard.CanPlace(ground, spot.position)) continue;
+                bool occupied = false;
+                foreach (var slot in slots)
+                    if (slot != null && slot.Type == CreeperHazard.Type && !slot.Consumed && Flat(slot.transform.position-spot.position).sqrMagnitude < 1f) occupied = true;
+                if (occupied) continue;
+                chosen=spot; best=score; found=true;
+            }
+            if (!found) { message = "근처에 크리퍼가 설 빈 도로·인도 후보가 없습니다."; return false; }
+            var staging = new GameObject("CreeperDevelopmentStaging"); staging.SetActive(false);
+            try { SpawnOne(kind,chosen,staging.transform); message="근처에 크리퍼를 배치했습니다. 접촉하면 1초 뒤 폭발합니다."; return true; }
+            finally { Destroy(staging); }
+        }
         public bool SummonUfoForDevelopment(out string message)
         {
             message = "일시정지·지도·정산·다른 포획 중에는 소환할 수 없습니다.";
@@ -183,6 +211,7 @@ namespace DeliveryRider
                             var spot = candidates.Candidates[index];
                             if (!HasRoom(placed, spot.position, kind.type)) continue;
                             if (kind.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
+                            if (kind.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, spot.position)) continue;
                             SpawnOne(kind, spot, staging.transform);
                             placed.Add((spot.position, kind.type));
                             count++;

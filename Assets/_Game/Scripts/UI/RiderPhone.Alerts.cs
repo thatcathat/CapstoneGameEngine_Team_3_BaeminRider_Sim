@@ -150,6 +150,7 @@ namespace DeliveryRider
         {
             if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
             if (cause == "ufo") { Notify(Tone.Warn, "UFO에 붙잡혔어요!", "다른 도로로 옮겨져요. 불빛을 피하세요."); return; }
+            if (cause == "creeper") { Notify(Tone.Warn, "크리퍼가 폭발했어요!", "접촉하면 잠깐 뒤 폭발해요."); return; }
             if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }
             if (rider != null && rider.IsRecovering && !accidentCauses.Add(cause)) return;
             if (enableSituationHud) { ShowComic(ComicForCause(cause)); return; }

@@ -109,6 +109,12 @@ MonoBehaviour:
     unlockDay: 3
     countPerDay: 
     poolSize: 3
+  - type: creeper
+    prefab: {fileID: 3729173081942805574, guid: 4c364801c9ec51047b1f401e2b42e546, type: 3}
+    role: 0
+    unlockDay: 3
+    countPerDay: 04000000
+    poolSize: 10
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1

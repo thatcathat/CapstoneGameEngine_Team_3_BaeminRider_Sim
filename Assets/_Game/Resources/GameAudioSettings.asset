@@ -399,3 +399,17 @@ MonoBehaviour:
     minDistance: 5
     maxDistance: 45
     minimumInterval: 0.2
+  - id: creeper_fuse
+    clip: {fileID: 8300000, guid: 7d0aa12b6dcdba54f97546cc8bf4a803, type: 3}
+    volume: 0.6
+    pitch: 1
+    minDistance: 3
+    maxDistance: 18
+    minimumInterval: 0
+  - id: creeper_explode
+    clip: {fileID: 8300000, guid: 9e0bbcef6370f9e4ca66545c09040881, type: 3}
+    volume: 0.85
+    pitch: 1
+    minDistance: 3
+    maxDistance: 45
+    minimumInterval: 0

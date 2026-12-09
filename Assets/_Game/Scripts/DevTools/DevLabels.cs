@@ -8,12 +8,18 @@ namespace DeliveryRider
     {
         private static readonly Dictionary<string, string> HazardTypes = new Dictionary<string, string>
         {
-            { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "수박" }, { "duck", "오리" }, { "ufo", "UFO" },
+            { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "수박" }, { "duck", "오리" }, { "ufo", "UFO" }, { "creeper", "크리퍼" },
             { "chicken", "닭" }, { "monkey", "원숭이" }, { "dog", "개 패턴" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "skydancer", "스카이댄서" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" }
         };
 
         private static readonly Dictionary<string, string> Fields = new Dictionary<string, string>
         {
+            { "CreeperHazard.patrolSpeed", "크리퍼 배회 속도(m/s)" }, { "CreeperHazard.approachSpeed", "플레이어 접근 속도(m/s)" },
+            { "CreeperHazard.detectionRadius", "플레이어 발견 거리(m)" }, { "CreeperHazard.lostSightSeconds", "시야 상실 후 포기(초)" },
+            { "CreeperHazard.turnSpeed", "크리퍼 방향 전환 속도" }, { "CreeperHazard.fuseSeconds", "접촉 후 폭발 대기(초)" },
+            { "CreeperHazard.stepHeight", "크리퍼 오를 수 있는 단차(m)" },
+            { "CreeperHazard.blastRadius", "크리퍼 폭발 반경(m)" }, { "CreeperHazard.blastSpeed", "크리퍼 폭발 수평 날림(m/s)" },
+            { "CreeperHazard.blastLift", "크리퍼 폭발 상승 속도(m/s)" },
             { "UfoHazard.detectionRadius", "UFO 출현 감지 거리(m)" }, { "UfoHazard.warningSeconds", "불빛 활성화 예고(초)" },
             { "UfoHazard.searchSeconds", "불빛 수색 시간(초)" }, { "UfoHazard.searchRadius", "UFO 기준 목표 탐색 거리(m)" },
             { "UfoHazard.beamRadiusRange", "출현별 불빛 반경 범위(m)" }, { "UfoHazard.beamSpeed", "불빛 접근 속도(m/s)" },

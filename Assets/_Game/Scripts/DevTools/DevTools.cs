@@ -510,6 +510,8 @@ namespace DeliveryRider
             {
                 if (GUILayout.Button("UFO 지금 출현"))
                 { hazards.SummonUfoForDevelopment(out var ufoMessage); status = ufoMessage; }
+                if (GUILayout.Button("크리퍼 지금 배치"))
+                { hazards.SummonCreeperForDevelopment(out var creeperMessage); status = creeperMessage; }
                 GUILayout.Label("배치 시드 (아래 값을 바꾼 뒤 다시 배치)", note);
                 if (seedTarget != null) foreach (var value in seedTarget.Values) DrawValue(seedTarget, value);
                 if (GUILayout.Button("사건 다시 배치")) RespawnHazards();

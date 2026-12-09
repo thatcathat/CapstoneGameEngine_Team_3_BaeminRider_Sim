@@ -82,6 +82,7 @@ namespace DeliveryRider.Editor
             MonkeyInstaller.AppendCandidates(bake.candidates);
             DogInstaller.AppendCandidates(bake.candidates);
             UfoInstaller.AppendCandidates(bake.candidates);
+            CreeperInstaller.AppendCandidates(bake.candidates);
             AssignRoutes(bake, shops, doors);
             MusclemanInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
             CelebrityCrowdInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
@@ -125,6 +126,7 @@ namespace DeliveryRider.Editor
                 Kind("chicken", prefabs.chickens, HazardRole.Trigger, 1),
                 Kind("monkey", prefabs.monkey, HazardRole.Object, 1, 3),
                 Kind("dog", DogInstaller.CreatePrefab(), HazardRole.Object, 1, 3),
+                Kind(CreeperHazard.Type, CreeperInstaller.CreatePrefab(), HazardRole.Object, 3, 4),
                 new HazardSpawnSettings.Kind { type = UfoHazard.Type, prefab = UfoInstaller.CreatePrefab(),
                     role = HazardRole.Trigger, unlockDay = 3, poolSize = 3 },
                 Kind("tire", prefabs.tire, HazardRole.Trigger, 2),
