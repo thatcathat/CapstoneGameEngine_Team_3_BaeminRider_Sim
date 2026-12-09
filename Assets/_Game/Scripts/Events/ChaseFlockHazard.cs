@@ -242,6 +242,7 @@ namespace DeliveryRider
 
         private void Finish()
         {
+            GetComponent<HazardSlot>()?.CompleteEncounter();
             EndAttachedBirds();
             if (attached != null)
                 for (int i = 0; i < birds.Length; i++)

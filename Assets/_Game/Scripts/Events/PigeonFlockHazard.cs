@@ -83,6 +83,7 @@ namespace DeliveryRider
                 || session.IsPaused || session.IsMapOpen || session.IsSettled || slot != null && !slot.StrikeAllowed) return;
             // Consume this encounter even when another flock already obscures the screen: no duration stacking.
             contactConsumed = true;
+            slot?.CompleteEncounter();
             nextContactAt = Time.time + contactCooldown;
             if (session.TryObscureWithPigeons(obscureSeconds)) AudioManager.Instance?.PlaySFX("bird_flock");
         }

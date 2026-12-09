@@ -285,6 +285,7 @@ namespace DeliveryRider
 
         private void Finish()
         {
+            GetComponent<HazardSlot>()?.CompleteEncounter();
             if (runner != null) runner.gameObject.SetActive(false);
             phase = Phase.Spent;
         }

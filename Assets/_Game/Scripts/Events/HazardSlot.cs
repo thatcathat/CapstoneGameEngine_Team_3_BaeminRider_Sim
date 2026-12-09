@@ -20,6 +20,20 @@ namespace DeliveryRider
         public string Type => type;
         public HazardRole Role => role;
         public int UnlockDay => unlockDay;
+        public Vector3 SpawnPosition { get; private set; }
+        public bool Consumed { get; private set; }
+        public bool Relocates => IsRelocatingType(type);
+        public static bool IsRelocatingType(string type) => type == "melon" || type == "duck" || type == "chicken" || type == "muscleman"
+            || type == "celebrity" || type == "boxercat" || type == "monkey"
+            || type == "tire" || type == "theft" || type == "pigeonflock" || type == "runningcrew";
+
+        // Completion is idempotent. Never consume a slot merely because the planner disables it.
+        public void CompleteEncounter()
+        {
+            if (!isActiveAndEnabled || !Relocates || Consumed) return;
+            Consumed = true;
+            StrikeAllowed = false;
+        }
         // Set by the planner; hazards check it before starting an attack.
         public bool StrikeAllowed { get; set; } = true;
 
@@ -28,6 +42,7 @@ namespace DeliveryRider
         public void Configure(string slotType, HazardRole slotRole, int slotUnlockDay, int[] slotRoutes)
         {
             type = slotType;
+            SpawnPosition = transform.position;
             role = slotRole;
             unlockDay = slotUnlockDay;
             routes = slotRoutes ?? Array.Empty<int>();

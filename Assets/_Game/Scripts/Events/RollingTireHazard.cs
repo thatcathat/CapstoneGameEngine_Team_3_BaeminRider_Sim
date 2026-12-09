@@ -188,7 +188,8 @@ namespace DeliveryRider
         private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Rolling) AudioManager.Instance?.PlaySFX3D("tire_roll", transform.position); }
         private void SetLamp(bool on) { if (warningLamp != null) warningLamp.enabled = on; }
         private void ResetWheel() { spin = 0; wheel.localPosition = localPath[0]; wheel.localRotation = initialRotation; wheel.gameObject.SetActive(true); }
-        private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); SetLamp(false); wheel.gameObject.SetActive(false); }
+        private void Finish() {
+            GetComponent<HazardSlot>()?.CompleteEncounter(); if (phase != Phase.Spent) Enter(Phase.Spent); SetLamp(false); wheel.gameObject.SetActive(false); }
         private void OnDrawGizmosSelected()
         {
             Gizmos.matrix = transform.localToWorldMatrix;
