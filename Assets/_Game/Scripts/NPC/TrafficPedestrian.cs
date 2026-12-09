@@ -410,7 +410,9 @@ namespace DeliveryRider
         {
             if (!CanReact || network.Session != null && network.Session.IsMapOpen) return false;
             var away = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-            Launch(away * punchSpeed + Vector3.up * punchLift, 0, true);
+            // The punch power node (growth tree) throws harder.
+            float power = network.Session != null ? network.Session.Growth.PunchPower : 1f;
+            Launch((away * punchSpeed + Vector3.up * punchLift) * power, 0, true);
             Enrage();
             return true;
         }

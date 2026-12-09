@@ -8,7 +8,7 @@ namespace DeliveryRider
     public enum DeliveryStage { Available, Pickup, Carrying, Complete, FoodLost, FoodDropped }
     public enum WorkDayPhase { Working, Overtime, Settlement }
 
-    public sealed class DeliverySession : MonoBehaviour
+    public sealed partial class DeliverySession : MonoBehaviour
     {
         [SerializeField] private Transform player;
         [SerializeField, Range(1, 2)] private int candidateCount = 2;
@@ -160,8 +160,7 @@ namespace DeliveryRider
                 Progress = new RunProgress(1, economy != null ? economy.StartingDebt : 0);
                 if (controller != null) controller.Progress = Progress;
             }
-            if (Progress.HasInline && economy != null && rider != null)
-                rider.EquipInline(economy.InlineSpeedMultiplier, economy.InlineAccelerationMultiplier);
+            SetUpGrowth();
             homePosition = player.position;
             CurrentZone = startZone;
             openZones = TodaysZones();
@@ -181,7 +180,7 @@ namespace DeliveryRider
 
         public void TryDropFoodOnAccident(Vector3 position, LayerMask groundMask)
         {
-            if (Stage != DeliveryStage.Carrying || ActiveOrder == null || UnityEngine.Random.value >= (economy != null && Progress.Owns(UpgradeKind.PremiumBag) ? economy.PremiumBagDropChance : accidentFoodDropChance)) return;
+            if (Stage != DeliveryStage.Carrying || ActiveOrder == null || UnityEngine.Random.value >= FoodDropChance) return;
             TryPlaceDroppedFood(position, groundMask);
         }
 
@@ -248,8 +247,8 @@ namespace DeliveryRider
         {
             RefreshDayPhase();
             if (!CanMove || ActiveOrder == null || Stage != DeliveryStage.Carrying) return false;
-            if (economy != null && Progress != null && Progress.Owns(UpgradeKind.PremiumBag)
-                && UnityEngine.Random.value < economy.PremiumBagTheftBlockChance)
+            // The steel bag node (growth tree) may hold on to the food.
+            if (UnityEngine.Random.value < Growth.TheftBlockChance)
             {
                 FoodTheftBlocked?.Invoke();
                 return false;
@@ -376,9 +375,7 @@ namespace DeliveryRider
             bool late = IsOrderLate;
             int reward = late ? activeLateReward : activeOnTimeReward;
             int stars = late ? 1 : 2;
-            bool doubled = economy != null && Progress.Owns(UpgradeKind.ManekiNeko) && UnityEngine.Random.value < economy.ManekiDoubleChance;
-            if (doubled) { reward *= 2; stars *= 2; }
-            var result = new DeliveryResult(ActiveOrder, Time.timeAsDouble - pickedUpTime, late, reward, stars, doubled);
+            var result = new DeliveryResult(ActiveOrder, Time.timeAsDouble - pickedUpTime, late, reward, stars);
             LastCompletedOrder = ActiveOrder;
             if (ActiveOrder.DoorIndex >= 0)
             {
@@ -578,18 +575,8 @@ namespace DeliveryRider
         public void ResumeAfterLoading() { ApplyTimeScale(); Notify(); }
 
 
-        // Settlement actions. RunProgress applies the money rules; the session is the only caller.
-        public bool CanBuyUpgrade(UpgradeKind kind) => economy != null && IsSettled && Progress.CanBuy(kind, economy.UpgradeStarPrice, kind == UpgradeKind.Inline ? economy.InlineSaleDay : 1);
-        public bool TryBuyUpgrade(UpgradeKind kind) { if (!CanBuyUpgrade(kind) || !Progress.TryBuy(kind, economy.UpgradeStarPrice, kind == UpgradeKind.Inline ? economy.InlineSaleDay : 1)) return false; Notify(); return true; }
-        public bool CanBuyInline => economy != null && Progress.CanBuyInline(economy.UpgradeStarPrice, economy.InlineSaleDay);
-
-        public bool TryBuyInline()
-        {
-            if (!IsSettled || !CanBuyInline || !Progress.TryBuyInline(economy.UpgradeStarPrice, economy.InlineSaleDay)) return false;
-            Notify();
-            return true;
-        }
-
+        // Settlement actions. RunProgress applies the money rules; the session is the only caller. Tree points are spent
+        // in DeliverySession.Growth.
         public bool TryRepayDebt()
         {
             if (!IsSettled || !Progress.TryRepay()) return false;
@@ -636,6 +623,7 @@ namespace DeliveryRider
 
         private void OnDestroy()
         {
+            TearDownGrowth();
             Time.timeScale = SceneController.IsLoading ? 0f : 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

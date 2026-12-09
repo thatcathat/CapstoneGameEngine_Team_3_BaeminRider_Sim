@@ -6,18 +6,14 @@ namespace DeliveryRider
 {
     // Progress that survives scene reloads and is saved when a day is closed.
     // Day-only values (today's income, deliveries) stay in DeliverySession.
-    public sealed class RunProgress
+    public sealed partial class RunProgress
     {
         public int Day { get; private set; }
         public long Cash { get; private set; }
         public long Debt { get; private set; }
-        public bool HasInline { get; private set; }
+        // Accumulated like experience and never spent (growth plan v1): tree points and the vehicle follow it.
         public long Stars { get; private set; }
         public void AwardStars(int amount) { if (!DayClosed && !IsEnded && amount > 0) Stars += amount; }
-        private int upgrades;
-        public bool Owns(UpgradeKind kind) => kind == UpgradeKind.Inline ? HasInline : (upgrades & (1 << (int)kind)) != 0;
-        public bool CanBuy(UpgradeKind kind, int price, int saleDay) => System.Enum.IsDefined(typeof(UpgradeKind), kind) && price >= 0 && DayClosed && !IsEnded && !Owns(kind) && Day >= saleDay && Stars >= price;
-        public bool TryBuy(UpgradeKind kind, int price, int saleDay) { if (!CanBuy(kind, price, saleDay)) return false; Stars -= price; if (kind == UpgradeKind.Inline) HasInline = true; else upgrades |= 1 << (int)kind; return true; }
         public int TotalDeliveries { get; private set; }
         public bool IsEnded { get; private set; }
 
@@ -44,16 +40,6 @@ namespace DeliveryRider
             DebtAddedToday = livingCost - LivingCostPaid;
             Cash -= LivingCostPaid;
             Debt += DebtAddedToday;
-        }
-
-        public bool CanBuyInline(int price, int saleDay) => DayClosed && !IsEnded && !HasInline && Day >= saleDay && Stars >= price;
-
-        public bool TryBuyInline(int price, int saleDay)
-        {
-            if (!CanBuyInline(price, saleDay)) return false;
-            Stars -= price;
-            HasInline = true;
-            return true;
         }
 
         // Debt is repaid only in full, which ends the run.
@@ -83,18 +69,21 @@ namespace DeliveryRider
             public int day;
             public long cash;
             public long debt; public long stars;
-            public bool hasInline; public int upgrades;
             public int totalDeliveries;
+            // Tree ranks by GrowthNode index (the chosen star is the star node with a rank). Older saves have none: 0.
+            public int[] growth;
         }
 
         private const int SaveVersion = 1;
-        private static string SavePath => Path.Combine(Application.persistentDataPath, "save.json");
+        // Checks point this elsewhere so they never touch the player's save.
+        public static string SaveFileName { get; set; } = "save.json";
+        private static string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);
         public static bool HasSave => File.Exists(SavePath);
 
         // Saves the start of the next day; call after StartNextDay.
         public void Save()
         {
-            var data = new SaveData { day = Day, cash = Cash, stars = Stars, debt = Debt, hasInline = HasInline, upgrades = upgrades, totalDeliveries = TotalDeliveries };
+            var data = new SaveData { day = Day, cash = Cash, stars = Stars, debt = Debt, totalDeliveries = TotalDeliveries, growth = (int[])growthRanks.Clone() };
             try { File.WriteAllText(SavePath, JsonUtility.ToJson(data)); }
             catch (Exception exception) { Debug.LogWarning("Save failed: " + exception.Message); }
         }
@@ -106,7 +95,9 @@ namespace DeliveryRider
                 if (!HasSave) return null;
                 var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
                 if (data == null || data.version != SaveVersion || data.day < 1) return null;
-                return new RunProgress(data.day, data.debt) { Cash = Math.Max(0, data.cash), Stars = Math.Max(0, data.stars), HasInline = data.hasInline, upgrades = data.upgrades, TotalDeliveries = data.totalDeliveries };
+                var run = new RunProgress(data.day, data.debt) { Cash = Math.Max(0, data.cash), Stars = Math.Max(0, data.stars), TotalDeliveries = data.totalDeliveries };
+                run.LoadGrowth(data.growth);
+                return run;
             }
             catch (Exception exception)
             {

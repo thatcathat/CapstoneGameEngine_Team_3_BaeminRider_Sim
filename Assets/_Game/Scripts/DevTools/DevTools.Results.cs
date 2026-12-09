@@ -24,7 +24,7 @@ namespace DeliveryRider
             GUILayout.Label("현금과 빚은 읽기 전용입니다.", note);
             GUILayout.Space(10);
             GUILayout.Label("일차 시험", title);
-            GUILayout.Label("다음 날로: 현재 수입으로 조기 정산하고 진행합니다. 진행 중 주문은 건너뜁니다.\n지정 일차로 새 판 시작: 현금·인라인·이번 판 기록을 초기화합니다. 시험 이동은 저장파일을 기록하지 않습니다.", note);
+            GUILayout.Label("다음 날로: 현재 수입으로 조기 정산하고 진행합니다. 진행 중 주문은 건너뜁니다.\n지정 일차로 새 판 시작: 현금·별·특성·이번 판 기록을 초기화합니다. 시험 이동은 저장파일을 기록하지 않습니다.", note);
             bool canMove = progress != null && !progress.IsEnded && SceneController.Instance != null;
             GUI.enabled = canMove;
             if (GUILayout.Button("다음 날로 (시험)"))
@@ -50,6 +50,7 @@ namespace DeliveryRider
             GUILayout.EndHorizontal();
             if (!valid) GUILayout.Label("시작 일차는 1 이상의 정수로 입력하세요.", note);
             if (SceneController.Instance == null) GUILayout.Label("일차 이동에는 씬의 SceneController가 필요합니다.", note);
+            DrawGrowth();
         }
 
         private void ReloadForTest(RunProgress progress)

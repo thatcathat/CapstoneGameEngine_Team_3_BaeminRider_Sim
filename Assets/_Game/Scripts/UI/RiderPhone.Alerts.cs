@@ -193,7 +193,7 @@ namespace DeliveryRider
         }
 
         private void OnFoodTheftBlocked()
-            => Notify(Tone.Done, "가방이 막아냈다!", "고급 철가방이 음식 탈취를 막았어요");
+            => Notify(Tone.Done, "가방이 막아냈다!", "철가방이 음식 탈취를 막았어요");
 
         private void OnMeteorMessage(string text)
         {

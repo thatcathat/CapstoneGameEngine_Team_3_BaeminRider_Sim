@@ -23,10 +23,10 @@ namespace DeliveryRider
         private static readonly string[] TabNotes =
         {
             "기록은 이번 판 동안 유지됩니다. 정산·일시정지는 경과시간에서 제외합니다.",
-            "값은 바로 반영됩니다. 이동 속도는 인라인을 적용하기 전 기본값입니다.",
+            "값은 바로 반영됩니다. 이동 속도는 뚜벅이(탈것 없음) 기본값입니다. 탈것 속도는 '하루·경제' 탭의 성장 설정에 있습니다.",
             "개수·간격·등장 일차는 '사건 다시 배치'를 눌러야 반영됩니다. 사건 내부 값은 지금 있는 사건과 다시 배치될 사건에 모두 적용되며, 크기·배치에 쓰이는 일부 값은 다시 배치한 뒤 반영됩니다.",
             "차량 수·보행자 수·배치 간격은 다시 배치할 때, 주행·보행 값은 바로 반영됩니다.",
-            "보상·제한시간은 다음 콜부터, 하루 길이와 인라인 배율은 다음 날부터 반영됩니다.",
+            "보상·제한시간은 다음 콜부터, 하루 길이와 탈것 속도는 다음 날부터, 특성 값은 바로 반영됩니다.",
             "값은 바로 반영됩니다.",
             "미리보기는 하늘과 빛만 바꾸고 게임 시계는 그대로 둡니다. 해 그림자를 끄고 켜며 제목 줄의 프레임 시간을 비교할 수 있습니다. 색 그라디언트와 곡선은 설정 자산 Inspector에서 조정합니다.",
         };
@@ -85,7 +85,7 @@ namespace DeliveryRider
         private void Awake()
         {
             if (!Debug.isDebugBuild) { enabled = false; return; }
-            // Restore before DeliverySession.Awake captures the day length, economy and inline multipliers.
+            // Restore before DeliverySession.Awake captures the day length, economy and today's vehicle.
             Build();
             stats = gameObject.AddComponent<RunStats>();
             stats.Initialize(session, rider, daySettings);
@@ -204,6 +204,7 @@ namespace DeliveryRider
             }
             Single(tabs[4], "하루 길이", daySettings);
             Single(tabs[4], "경제·보상", session != null ? session.Economy : null);
+            Single(tabs[4], "성장 · 특성 포인트·칸 값·탈것", session != null ? session.GrowthSettings : null);
 
             Single(tabs[5], "3인칭 카메라", followCamera);
             Single(tabs[5], "커브드월드", curvedWorld);

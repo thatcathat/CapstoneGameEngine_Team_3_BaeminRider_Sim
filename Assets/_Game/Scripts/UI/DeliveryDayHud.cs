@@ -59,7 +59,8 @@ namespace DeliveryRider
             // 정산을 마치는 두 버튼 모두 세션이 다음 날을 저장한 뒤 씬을 전환한다.
             backToTitle.onClick.AddListener(session.SaveAndLeaveToTitle);
             replay.onClick.AddListener(session.ContinueToNextDay);
-            if (buyInline != null) buyInline.onClick.AddListener(OpenUpgradeShop);
+            // The old shop button reopens the growth tree window (it opens by itself once per settlement).
+            if (buyInline != null) buyInline.onClick.AddListener(OpenGrowthWindow);
             if (repay != null) repay.onClick.AddListener(() => session.TryRepayDebt());
         }
         private void OnEnable() { session.Changed += Refresh; Refresh(); }
@@ -72,12 +73,13 @@ namespace DeliveryRider
             settlementPanel.SetActive(session.IsSettled);
             var run = session.Progress;
             long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
-            string day = $"{run.Day}일차{(!session.IsSettled && run.HasInline ? " · 인라인" : "")}";
+            string day = $"{run.Day}일차{(!session.IsSettled && session.TodayVehicleTier > 0 ? " · " + session.VehicleName(session.TodayVehicleTier) : "")}";
             cashLabel.text = twoLineCash ? $"<size=72%>{day} · 빚 {run.Debt:N0}원</size>\n{cash:N0}원"
                 : $"{day} · 보유 {cash:N0}원 · 빚 {run.Debt:N0}원";
-            cashLabel.text += $" · 별점 {run.Stars:N0}점";
+            cashLabel.text += $" · 별 {run.Stars:N0}개";
             RefreshClocks();
             if (session.IsSettled) RefreshSettlement();
+            RefreshGrowth();
         }
 
         private void RefreshClocks()
@@ -134,7 +136,7 @@ namespace DeliveryRider
                     cartoonRoutes[row].text = $"{result.Restaurant} → {result.Customer}";
                     cartoonMetadata[row].text = $"#{result.Number:000} · {(result.WasLate ? "지각" : "정시")} · 소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}";
                     cartoonRewards[row].text = $"+{result.Reward:N0}원";
-                    cartoonMetadata[row].text += $" · 별점 +{result.Stars}{(result.Doubled ? " · 두 배!" : "")}";
+                    cartoonMetadata[row].text += $" · 별 +{result.Stars}";
                 }
                 text.Append($"#{result.Number:000}  {result.Restaurant} → {result.Customer}\n");
                 text.Append($"{(result.WasLate ? "지각" : "정시")}  ·  소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}  ·  +{result.Reward:N0}원\n");
@@ -157,7 +159,7 @@ namespace DeliveryRider
                 else text.Append($"오늘 수익  +{session.Cash:N0}원\n");
                 text.Append($"생활비  -{run.LivingCostPaid:N0}원\n");
                 if (run.DebtAddedToday > 0) text.Append($"<color=#994D40>생활비 부족분 빚으로  +{run.DebtAddedToday:N0}원</color>\n");
-                text.Append($"\n별점 {run.Stars:N0}점\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
+                text.Append($"\n별 {run.Stars:N0}개 (오늘 +{session.StarsToday})\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
                 ledger.text = text.ToString();
             }
             if (buyInline != null)
@@ -166,7 +168,7 @@ namespace DeliveryRider
                 if (hasEconomy)
                 {
                     buyInline.interactable = true;
-                    SetLabel(buyInline, "상점 · 업그레이드");
+                    SetLabel(buyInline, "특성 트리 · 탈것");
                 }
             }
             if (repay != null)

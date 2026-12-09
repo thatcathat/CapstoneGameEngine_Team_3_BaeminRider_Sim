@@ -1,0 +1,62 @@
+using UnityEngine;
+
+namespace DeliveryRider
+{
+    // What the vehicle ladder and the growth tree change on the rider. Tree values are read when they are used.
+    public sealed partial class RiderMotor
+    {
+        private float vehicleSpeed, vehicleAccelerationScale = 1f;
+        private float landingBoostUntil, landingBoostScale = 1f;
+        public int VehicleTier { get; private set; }
+        public string VehicleName { get; private set; } = "";
+        public float BasePunchRadius => punchRadius;
+        public float PunchRadius => session != null ? session.Growth.PunchRadius(punchRadius) : punchRadius;
+        public float AirSteering => airSteering * (session != null ? session.Growth.AirSteeringScale : 1f);
+        public float LandingBoost => Time.time < landingBoostUntil ? landingBoostScale : 1f;
+        private float GetUpScale => session != null ? session.Growth.GetUpTimeScale : 1f;
+        private bool LandsOnFeet => session != null && session.Growth.CatLanding
+            && Time.time - reactionStartedAt >= session.Growth.CatLandingMinimumAir;
+
+        // The held movement keys in world space (camera-relative), zero without input; launch hazards may aim by it.
+        public Vector3 SteerDirection
+        {
+            get
+            {
+                if (view == null) return Vector3.zero;
+                var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;
+                var right = Vector3.ProjectOnPlane(view.right, Vector3.up).normalized;
+                return forward * airMovement.y + right * airMovement.x;
+            }
+        }
+
+        // Today's vehicle (growth plan v1, section 8) only changes speed and inertia; time limits keep the economy's run
+        // speed. Walking (tier 0) keeps the tuned speed and acceleration.
+        public void EquipVehicle(int tier, string vehicleName, float topSpeed, float accelerationScale)
+        {
+            VehicleTier = Mathf.Max(0, tier);
+            VehicleName = vehicleName ?? "";
+            vehicleSpeed = VehicleTier > 0 ? Mathf.Max(0f, topSpeed) : 0f;
+            vehicleAccelerationScale = VehicleTier > 0 ? Mathf.Clamp(accelerationScale, 0.1f, 1f) : 1f;
+        }
+
+        // Back on the feet after being thrown: the landing boost node speeds up the next seconds.
+        private void BeginLandingBoost()
+        {
+            if (session == null) return;
+            landingBoostScale = session.Growth.LandingBoostScale;
+            landingBoostUntil = landingBoostScale > 1f ? Time.time + session.Growth.LandingBoostSeconds : 0f;
+        }
+
+        // Cat landing: a thrown rider who reaches the floor lands on the feet and runs on with the ground speed, with no
+        // bounce chain and no roll.
+        private void LandOnFeet(Vector3 velocity)
+        {
+            body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            collisionVelocity = body.linearVelocity;
+            nextTrafficHitAt = Mathf.Max(nextTrafficHitAt, Time.time + 1f);
+            if (SpawnAllowedHere) spawn = body.position;
+            SetReactionState(RiderReactionState.Normal);
+            BeginLandingBoost();
+        }
+    }
+}

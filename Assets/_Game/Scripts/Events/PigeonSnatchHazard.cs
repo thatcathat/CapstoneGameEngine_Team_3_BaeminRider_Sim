@@ -26,6 +26,9 @@ namespace DeliveryRider
         [SerializeField, Min(0.5f)] private float flyPastDistance = 2f;
         [SerializeField, Min(1f)] private float escapeSeconds = 35f;
         public float FlightSpeed => Mathf.Max(0.1f, rider != null ? rider.BaseSpeed : 7f) * (pigeon != null ? pigeon.SpeedMultiplier : 1.1f);
+        // The first strike node (growth tree) slows the swoop, so the incoming pigeon stays punchable for longer.
+        public float BlockWindowScale => session != null ? Mathf.Max(1f, session.Growth.PigeonBlockWindowScale) : 1f;
+        public float SwoopSpeed => FlightSpeed / BlockWindowScale;
         private RiderMotor rider;
         private RoadNetwork ground;
         private HazardSlot slot;
@@ -122,7 +125,7 @@ namespace DeliveryRider
                     break;
                 case Phase.Swoop:
                     if (!session.CanMove || session.Stage != DeliveryStage.Carrying) { BeginReturn(); break; }
-                    var next = Vector3.MoveTowards(pigeon.transform.position, swoopEnd, FlightSpeed * Time.fixedDeltaTime);
+                    var next = Vector3.MoveTowards(pigeon.transform.position, swoopEnd, SwoopSpeed * Time.fixedDeltaTime);
                     next.y = Mathf.Max(next.y, EyeLevel(next));
                     AdvanceSwoop(next);
                     if (phase == Phase.Swoop && Vector3.ProjectOnPlane(pigeon.transform.position - swoopEnd, Vector3.up).sqrMagnitude < 0.0001f) BeginReturn();

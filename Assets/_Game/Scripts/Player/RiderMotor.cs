@@ -120,22 +120,11 @@ namespace DeliveryRider
         public Vector3 Velocity => body == null ? Vector3.zero : body.linearVelocity;
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
-        public float Speed => speed * inlineSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f);
-        // Running speed before inline skates and chickens (angry people chase at a share of it).
+        // Today's vehicle sets the top speed (walking keeps the tuned speed); chickens and the landing boost scale it.
+        public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * (HasAttachedChickens ? chickenSpeedScale : 1f) * LandingBoost;
+        // Running speed before vehicles, chickens and boosts (angry people chase at a share of it).
         public float BaseSpeed => speed;
-        public bool HasInline { get; private set; }
-        // Inline skates scale the tuned base values at runtime; the serialized speed and acceleration stay the base.
-        private float inlineSpeedScale = 1f, inlineAccelerationScale = 1f;
         private bool inputBlocked;
-
-        // Inline skates only raise speed (with a little inertia); time limits are unchanged.
-        public void EquipInline(float speedMultiplier, float accelerationMultiplier)
-        {
-            if (HasInline) return;
-            HasInline = true;
-            inlineSpeedScale = Mathf.Max(1f, speedMultiplier);
-            inlineAccelerationScale = Mathf.Clamp(accelerationMultiplier, 0.1f, 1f);
-        }
 
         // Developer tools take the keyboard and mouse while their panel is open; the world keeps running.
         public void SetInputBlocked(bool blocked)
@@ -354,7 +343,7 @@ namespace DeliveryRider
             forward = forward.sqrMagnitude > 0.001f ? forward.normalized : transform.forward;
             body.MoveRotation(Quaternion.LookRotation(forward));
             var center = body.position + forward * punchReach + Vector3.up * punchHeight;
-            int count = Physics.OverlapSphereNonAlloc(center, punchRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(center, PunchRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
             punched.Clear();
             for (int i = 0; i < count; i++)
             {
@@ -417,7 +406,7 @@ namespace DeliveryRider
                 return;
             }
             var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * Speed,
-                acceleration * inlineAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
+                acceleration * vehicleAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
             if (IsMonkeyCarried && monkeySpeed >= 0f && session.CanMove) horizontal = monkeyDirection * monkeySpeed;
             bool chickenHop = HasAttachedChickens && Time.time >= nextChickenHopAt && session.CanMove && !IsMonkeyCarried;
             if (chickenHop)

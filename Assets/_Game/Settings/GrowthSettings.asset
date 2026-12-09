@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bacab0bfc7577264f9efd1dd2a3e5507, type: 3}
+  m_Name: GrowthSettings
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.GrowthSettings
+  starsPerPoint: 3
+  maximumPoints: 26
+  rowUnlockPoints: 0000000003000000060000000a000000
+  vehicles:
+  - name: "\uB69C\uBC85\uC774"
+    stars: 0
+    speed: 0
+    accelerationScale: 1
+  - name: "\uC778\uB77C\uC778"
+    stars: 10
+    speed: 15
+    accelerationScale: 0.64
+  - name: "\uC790\uC804\uAC70"
+    stars: 28
+    speed: 18
+    accelerationScale: 0.64
+  - name: "\uC624\uD1A0\uBC14\uC774"
+    stars: 44
+    speed: 22
+    accelerationScale: 0.64
+  phoneDropChance:
+  - 0.13
+  - 0.08
+  - 0.03
+  foodDropChance:
+  - 0.13
+  - 0.09
+  getUpTimeCut:
+  - 0.25
+  - 0.5
+  theftBlockChance:
+  - 0.25
+  - 0.5
+  catLandingMinimumAir: 0.15
+  angerChanceScale:
+  - 0.6
+  - 0.3
+  punchPower:
+  - 1.3
+  - 1.6
+  - 2
+  punchRadius:
+  - 1.15
+  - 1.4
+  pigeonBlockWindowScale:
+  - 1.5
+  - 2
+  boxerHitsToWin: 2
+  manholeAimDegrees:
+  - 30
+  - 60
+  airSteeringScale:
+  - 1.5
+  - 2
+  - 2.5
+  landingBoostScale:
+  - 1.2
+  - 1.4
+  landingBoostSeconds: 2

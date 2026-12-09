@@ -30,8 +30,12 @@ namespace DeliveryRider
         private Vector3 home, wanderTarget, strikeDirection;
         private Phase phase;
         private float timer, wait = -1f, wanderTime, orbitSign, recoveryGrace;
-        private int hits, hand;
+        private const int BaseHitsToWin = 3;
+        private int hits, hand, guardsLeft;
         private bool struck;
+        // The boxer hunter node (growth tree): rank 1 shrugs off one jab per fight, rank 2 also wins in fewer hits.
+        public int HitsToWin => session != null ? session.Growth.BoxerHitsToWin(BaseHitsToWin) : BaseHitsToWin;
+        public int GuardHits => session != null ? session.Growth.BoxerGuardHits : 0;
         private readonly RaycastHit[] obstacles = new RaycastHit[32];
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot) { session = owner; ground = roads; }
         private void Awake()
@@ -96,8 +100,8 @@ namespace DeliveryRider
         {
             if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Wander || phase == Phase.Rest) return false;
             hits++;
-            AudioManager.Instance?.PlaySFX3D(hits >= 3 ? "cat_ko" : "cat_hit", transform.position);
-            if (hits >= 3) ResetCat();
+            AudioManager.Instance?.PlaySFX3D(hits >= HitsToWin ? "cat_ko" : "cat_hit", transform.position);
+            if (hits >= HitsToWin) ResetCat();
             return true;
         }
         private bool Clear(Vector3 direction, float distance)
@@ -169,7 +173,7 @@ namespace DeliveryRider
                 wanderTime -= dt;
                 if (wanderTime <= 0f) { var p = Random.insideUnitCircle * 3f; wanderTarget = home + new Vector3(p.x, 0f, p.y); wanderTime = Random.Range(2f, 4f); }
                 Move(wanderTarget, 1f, false);
-                if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
+                if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; guardsLeft = GuardHits; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
                 return;
             }
             if (Flat(transform.position - home).magnitude >= leash) { ResetCat(); return; }
@@ -207,7 +211,11 @@ namespace DeliveryRider
                 var fist = hand == 0 ? leftHand : rightHand;
                 if (modelVisual == null) fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
-                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch"); }
+                {
+                    struck = true;
+                    if (guardsLeft > 0) { guardsLeft--; AudioManager.Instance?.PlaySFX("cat_punch"); }
+                    else if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch");
+                }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
             }
             else if (phase == Phase.Recover)

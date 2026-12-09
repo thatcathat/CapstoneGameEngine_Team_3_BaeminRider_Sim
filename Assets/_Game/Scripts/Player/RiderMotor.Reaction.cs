@@ -39,7 +39,8 @@ namespace DeliveryRider
         private PhysicsMaterial normalCollisionMaterial, rollingCollisionMaterial, originalCollisionMaterial;
         public RiderReactionState ReactionState { get; private set; }
         public bool IsAccidentAirborne => ReactionState == RiderReactionState.Airborne;
-        public float GetUpDuration => getUpSeconds;
+        // The breakfall node (growth tree) shortens lying still and getting up.
+        public float GetUpDuration => getUpSeconds * GetUpScale;
         public bool IsReactionGrounded { get; private set; }
         public Vector3 ReactionGroundNormal { get; private set; } = Vector3.up;
         public Vector3 ReactionGroundPoint { get; private set; }
@@ -191,14 +192,15 @@ namespace DeliveryRider
                         if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed) SetReactionState(RiderReactionState.Rolling);
                         break;
                     }
-                    if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed && Time.time >= trafficRecoveryUntil && Time.time >= nextContactAt)
+                    if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed && LandsOnFeet) LandOnFeet(body.linearVelocity);
+                    else if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed && Time.time >= trafficRecoveryUntil && Time.time >= nextContactAt)
                         SetReactionState(RiderReactionState.Rolling);
                     else
                     {
                         var horizontal = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
                         var direction = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized * airMovement.y
                             + Vector3.ProjectOnPlane(view.right, Vector3.up).normalized * airMovement.x;
-                        var controlled = horizontal + direction * (airSteering * dt);
+                        var controlled = horizontal + direction * (AirSteering * dt);
                         controlled = Vector3.ClampMagnitude(controlled, Mathf.Max(airInputSpeedLimit, horizontal.magnitude));
                         body.linearVelocity = controlled + Vector3.up * body.linearVelocity.y;
                     }
@@ -212,17 +214,18 @@ namespace DeliveryRider
                         if (stableGroundTime == 0f && tangent.magnitude <= getUpSpeed && TryBeginZoneHop()) break;
                         body.linearVelocity = tangent;
                         stableGroundTime = tangent.magnitude <= getUpSpeed ? stableGroundTime + dt : 0f;
-                        if (stableGroundTime >= stableGroundSeconds && (!physicalTumble || Time.time >= trafficRecoveryUntil)) SetReactionState(RiderReactionState.GettingUp);
+                        if (stableGroundTime >= stableGroundSeconds * GetUpScale && (!physicalTumble || Time.time >= trafficRecoveryUntil)) SetReactionState(RiderReactionState.GettingUp);
                     }
                     break;
                 case RiderReactionState.GettingUp:
                     if (!groundedForHazards) { SetReactionState(RiderReactionState.Airborne); break; }
                     body.linearVelocity = Vector3.zero;
-                    if (Time.time >= getUpStartedAt + getUpSeconds)
+                    if (Time.time >= getUpStartedAt + GetUpDuration)
                     {
                         nextTrafficHitAt = Mathf.Max(nextTrafficHitAt, Time.time + 1f);
                         if (SpawnAllowedHere) spawn = body.position;
                         SetReactionState(RiderReactionState.Normal);
+                        BeginLandingBoost();
                     }
                     break;
             }
@@ -291,6 +294,7 @@ namespace DeliveryRider
             nextContactAt = Time.time + contactInterval;
             bool floor = pendingNormal.y >= Mathf.Cos(maximumSlope * Mathf.Deg2Rad);
             if (ReactionState == RiderReactionState.Sliding && floor) return;
+            if (floor && ReactionState == RiderReactionState.Airborne && LandsOnFeet) { LandOnFeet(pendingVelocity); return; }
             if (floor && (strength < minimumBounceSpeed || floorBounces >= maximumFloorBounces))
             {
                 body.linearVelocity = Vector3.ProjectOnPlane(pendingVelocity, pendingNormal);

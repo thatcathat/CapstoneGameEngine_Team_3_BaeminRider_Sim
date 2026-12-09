@@ -88,7 +88,7 @@ namespace DeliveryRider
             AudioManager.Instance?.PlaySFX3D(kind == GroundHazardKind.Manhole ? "manhole_burst" : "hydrant_spray", transform.position);
             if (warningLamp != null) warningLamp.enabled = true;
             if (effect != null) effect.SetActive(true);
-            rider.TryHazardCrash(this, LaunchHorizontal() + transform.up * upwardImpulse, 0.6f);
+            rider.TryHazardCrash(this, AimedHorizontal() + transform.up * upwardImpulse, 0.6f);
         }
 
         // A manhole throws the rider onward the way they were heading (html-tuning); a hydrant pushes along its facing.
@@ -99,6 +99,17 @@ namespace DeliveryRider
             float speed = heading.magnitude;
             var direction = speed > 0.5f ? heading / speed : transform.forward;
             return direction * (forwardImpulse + speed * riderSpeedShare);
+        }
+        // The manhole aim node (growth tree) turns the throw toward the held movement keys, up to its angle.
+        public float AimLimitDegrees => session != null ? session.Growth.ManholeAimDegrees : 0f;
+        private Vector3 AimedHorizontal() => Aim(LaunchHorizontal(), rider.SteerDirection, AimLimitDegrees);
+
+        public static Vector3 Aim(Vector3 horizontal, Vector3 steer, float limitDegrees)
+        {
+            steer = Vector3.ProjectOnPlane(steer, Vector3.up);
+            if (limitDegrees <= 0f || steer.sqrMagnitude < 0.01f || horizontal.sqrMagnitude < 0.0001f) return horizontal;
+            float angle = Mathf.Clamp(Vector3.SignedAngle(horizontal, steer, Vector3.up), -limitDegrees, limitDegrees);
+            return Quaternion.AngleAxis(angle, Vector3.up) * horizontal;
         }
         private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Ready) contactConsumed = false; }
         private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); ClearEffects(); }

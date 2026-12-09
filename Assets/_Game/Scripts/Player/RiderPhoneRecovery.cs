@@ -28,6 +28,9 @@ namespace DeliveryRider
         public bool IsAvailable { get; private set; } = true;
         public Vector3 DroppedPosition => dropped != null ? dropped.position : dropPoint;
         public Transform DroppedPhone => dropped;
+        public float BaseDropChance => phoneDropChance;
+        // The phone grip node (growth tree) lowers the chance from its first rank.
+        public float DropChance => session != null ? session.Growth.PhoneDropChance(phoneDropChance) : phoneDropChance;
 
         // Meteor sites move a phone that fell inside the blocked footprint back to a standable point outside.
         public bool TryMoveDroppedPhone(Vector3 position)
@@ -98,7 +101,7 @@ namespace DeliveryRider
         private void Drop()
         {
             if (!IsAvailable || session == null || session.IsPaused || session.IsSettled || droppedPhonePrefab == null) return;
-            if (Random.value >= (session.Economy != null && session.Progress != null && session.Progress.Owns(UpgradeKind.Wristband) ? session.Economy.WristbandPhoneDropChance : phoneDropChance)) return;
+            if (Random.value >= DropChance) return;
             if (!FindDropPoint(out var floor, out var normal)) return;
             launchPoint = presentation != null ? presentation.PhoneDropOrigin : transform.position + Vector3.up * 0.3f;
             launchRotation = presentation != null ? presentation.PhoneDropRotation : transform.rotation;

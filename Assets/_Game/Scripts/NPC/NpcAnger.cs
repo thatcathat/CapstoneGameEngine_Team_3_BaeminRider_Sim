@@ -73,7 +73,8 @@ namespace DeliveryRider
         public bool IsAngry => phase != Phase.None;
         public bool IsChasing => phase >= Phase.Chase;
         public bool CanProvoke => Time.time - lastProvokedAt >= ProvokeCooldown;
-        public float AngerChance => kind == Kind.Fan ? 1f : Mathf.Clamp01(angerChance);
+        // Fans always join their celebrity; everyone else is scaled by the "욕먹어도 괜찮아" node (growth tree).
+        public float AngerChance => kind == Kind.Fan ? 1f : Mathf.Clamp01(angerChance * (session != null ? session.Growth.AngerChanceScale : 1f));
         public string Cause => kind switch
         {
             Kind.Fan => "angry_fan",

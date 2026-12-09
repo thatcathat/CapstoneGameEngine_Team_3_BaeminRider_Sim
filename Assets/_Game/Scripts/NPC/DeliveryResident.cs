@@ -115,6 +115,8 @@ namespace DeliveryRider
         public bool ReceivePunch(Vector3 direction)
         {
             var horizontal = Flat(direction).normalized;
+            // The punch power node (growth tree) throws harder.
+            float power = session != null ? session.Growth.PunchPower : 1f;
             if (session != null && session.TryDeliver(this))
             {
                 if (modelVisual != null) modelVisual.EndRagdoll(true);
@@ -122,13 +124,13 @@ namespace DeliveryRider
                 walkingHome = false;
                 flying = true;
                 flyingUntil = Time.time + flightSeconds;
-                body.linearVelocity = horizontal * deliveredLaunchSpeed + Vector3.up * deliveredLaunchLift;
+                body.linearVelocity = (horizontal * deliveredLaunchSpeed + Vector3.up * deliveredLaunchLift) * power;
                 body.angularVelocity = Random.onUnitSphere * 8f;
                 if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
                 return true;
             }
             if (flying) return false;
-            body.AddForce(horizontal * shoveSpeed, ForceMode.VelocityChange);
+            body.AddForce(horizontal * (shoveSpeed * power), ForceMode.VelocityChange);
             Enrage();
             return false;
         }
