@@ -14,13 +14,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DinosaurSettings
   unlockDay: 2
   startAfterSeconds: 120
-  spawnDistance: {x: 110, y: 190}
-  laneReach: 18
-  frontAngle: 35
-  height: 6.5
+  spawnDistance: {x: 80, y: 210}
+  buildingSpawnDistance: {x: 20, y: 180}
+  laneReach: 30
+  frontAngle: 85
+  height: 8
   runSpeed: 13
+  turnSpeed: 6
+  turnRadius: 5
+  maximumTurns: 4
+  personStompSpeed: 18
+  personStompLift: 9
+  carStompSpeed: 18
+  carStompLift: 11
   minimumReactionSeconds: 4
-  exitDistance: 45
+  exitDistance: 20
   maximumSeconds: 45
   biteWarningSeconds: 0.6
   biteRadius: 1.15

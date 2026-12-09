@@ -51,7 +51,7 @@ namespace DeliveryRider
         private float recoveringSince = -1f;
         public Component Owner { get; private set; }
         public bool IsActive => active;
-        public Vector3 Velocity => active && bodies != null ? bodies[0].linearVelocity : Vector3.zero;
+        public Vector3 Velocity => active && bodies != null && bodies[0] != null ? bodies[0].linearVelocity : Vector3.zero;
         public void Configure(Animator value) => animator = value;
 
         public bool Begin(Component owner, Rigidbody root)
@@ -65,6 +65,7 @@ namespace DeliveryRider
             // update Transform, so anchors must not mix a new body pose with an old Transform pose.
             for (int i = 0; i < bones.Length; i++)
             {
+                if (bones[i] == null) return false;
                 startPositions[i] = bones[i].position; startRotations[i] = bones[i].rotation;
                 if (!Finite(startPositions[i]) || !Finite(startRotations[i])) return false;
             }
@@ -127,7 +128,10 @@ namespace DeliveryRider
                 for (int i = 0; i < poseBones.Length; i++)
                 { restPositions[i] = poseBones[i].localPosition; restRotations[i] = poseBones[i].localRotation; }
             }
-            if (bodies != null) return true;
+            if (bodies != null && physicsRoot != null) return true;
+            // A scene teardown can destroy the separate physics root before its owner. If the
+            // owner survives, discard those destroyed proxies before the next knockdown.
+            shapes.Clear();
             bones = new Transform[BoneIds.Length];
             for (int i = 0; i < bones.Length; i++)
             {
@@ -210,10 +214,11 @@ namespace DeliveryRider
             => float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z) && float.IsFinite(value.w);
         private bool HasValidPhysicsPose()
         {
+            if (physicsRoot == null || bodies == null) return false;
             for (int i = 0; i < bodies.Length; i++)
             {
                 var body = bodies[i];
-                if (body == null || !Finite(body.position) || !Finite(body.rotation)
+                if (body == null || bones[i] == null || !Finite(body.position) || !Finite(body.rotation)
                     || !Finite(body.linearVelocity) || !Finite(body.angularVelocity)) return false;
                 if (i == 0) continue;
                 var joint = joints[i]; var parent = bodies[Parents[i]];
@@ -264,13 +269,20 @@ namespace DeliveryRider
         {
             if (!active) { if (immediate) recoveringSince = -1f; return; }
             bool valid = HasValidPhysicsPose();
+            // Stop callbacks/repeated End calls before disabling or restoring any objects.
+            active = false;
+            recoveringSince = -1f;
             if (!valid) immediate = true;
             if (!immediate) StandRootOnGround();
             // Capture the get-up pose relative to the restored owner, not its previous physics frame.
             if (ownerBody != null) ownerBody.transform.position = ownerBody.position;
             if (valid) CopyPhysicsPose();
             for (int i = 0; i < poseBones.Length; i++)
-            { recoveryPositions[i] = poseBones[i].localPosition; recoveryRotations[i] = poseBones[i].localRotation; }
+            {
+                var node = poseBones[i];
+                if (node == null) continue;
+                recoveryPositions[i] = node.localPosition; recoveryRotations[i] = node.localRotation;
+            }
             for (int i = 0; i < bodies.Length; i++)
             {
                 var body = bodies[i];
@@ -279,19 +291,19 @@ namespace DeliveryRider
                 body.isKinematic = true; body.detectCollisions = false;
             }
             foreach (var shape in shapes) if (shape != null) shape.enabled = false;
-            physicsRoot.SetActive(false); active = false;
+            if (physicsRoot != null) physicsRoot.SetActive(false);
             if (ownerBody != null)
             {
                 ownerBody.isKinematic = wasKinematic;
                 ownerBody.collisionDetectionMode = ownerCollisionMode;
                 if (!ownerBody.isKinematic) ownerBody.linearVelocity = ownerBody.angularVelocity = Vector3.zero;
-                for (int i = 0; i < ownerShapes.Length; i++) if (ownerShapes[i] != null) ownerShapes[i].enabled = ownerShapeStates[i];
             }
+            for (int i = 0; i < ownerShapes.Length; i++) if (ownerShapes[i] != null) ownerShapes[i].enabled = ownerShapeStates[i];
             for (int i = 0; i < poseBones.Length; i++)
             { if (poseBones[i] != null) { poseBones[i].localPosition = restPositions[i]; poseBones[i].localRotation = restRotations[i]; } }
             for (int i = 0; i < skins.Length; i++) if (skins[i] != null) skins[i].updateWhenOffscreen = skinUpdates[i];
             if (animator != null) animator.enabled = animationWasEnabled;
-            if (gameObject.activeInHierarchy && animator != null && animator.enabled)
+            if (valid && gameObject.activeInHierarchy && animator != null && animator.enabled)
             { animator.Rebind(); animator.Play("Base Layer.Idle", 0, 0f); animator.Update(0f); }
             recoveringSince = immediate ? -1f : Time.time;
         }
@@ -308,6 +320,7 @@ namespace DeliveryRider
             for (int i = 0; i < poseBones.Length; i++)
             {
                 var node = poseBones[i];
+                if (node == null) continue;
                 node.localPosition = Vector3.Lerp(recoveryPositions[i], node.localPosition, t);
                 node.localRotation = Quaternion.Slerp(recoveryRotations[i], node.localRotation, t);
             }

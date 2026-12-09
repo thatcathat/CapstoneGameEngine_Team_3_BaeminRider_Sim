@@ -6,10 +6,19 @@ namespace DeliveryRider
     [DefaultExecutionOrder(100)]
     public sealed class DinosaurModelVisual : MonoBehaviour
     {
+        [System.Serializable]
+        public struct Volume
+        {
+            public Transform start, end;
+            public Vector3 localStart, localEnd;
+            public Vector3 startOffset, endOffset;
+            public float radius;
+        }
         [SerializeField] private Animator animator;
         [SerializeField] private Transform head, jaw, mouth;
         [SerializeField, HideInInspector] private float authoredHeight = 6.5f;
         [SerializeField, HideInInspector] private float clearanceRadius = 3.2f;
+        [SerializeField] private Volume[] volumes = System.Array.Empty<Volume>();
         private bool running, started;
         private float headPitch, headYaw, jawAngle;
         private Quaternion animationHead;
@@ -17,6 +26,22 @@ namespace DeliveryRider
         public Transform Mouth => mouth;
         public float AuthoredHeight => authoredHeight;
         public float ClearanceRadius => clearanceRadius;
+        public int VolumeCount => volumes.Length;
+        public void ConfigureVolumes(Volume[] value) => volumes = value;
+        public void Capsule(int index, Vector3 position, Quaternion rotation, float scale, out Vector3 a, out Vector3 b, out float radius)
+        {
+            var volume = volumes[index];
+            a = position + rotation * (volume.localStart * scale);
+            b = position + rotation * (volume.localEnd * scale);
+            radius = volume.radius * scale;
+        }
+        public void LiveCapsule(int index, out Vector3 a, out Vector3 b, out float radius)
+        {
+            var volume = volumes[index];
+            a = volume.start != null ? volume.start.TransformPoint(volume.startOffset) : transform.TransformPoint(volume.localStart);
+            b = volume.end != null ? volume.end.TransformPoint(volume.endOffset) : transform.TransformPoint(volume.localEnd);
+            radius = volume.radius * transform.lossyScale.x;
+        }
         public void Configure(Animator animation, Transform neck, Transform chin, Transform anchor, float height, float width)
         { animator = animation; head = neck; jaw = chin; mouth = anchor; authoredHeight = height; clearanceRadius = width * 0.5f + 0.4f; }
         private void Awake()
@@ -40,6 +65,8 @@ namespace DeliveryRider
             }
             headPitch = pitch; headYaw = yaw; jawAngle = opening;
         }
+        public void SetTravelSpeed(float speed, float runSpeed)
+        { if (animator != null) animator.speed = Mathf.Clamp(speed / Mathf.Max(0.1f, runSpeed), 0f, 1.5f); }
         private void Update() { if (posed && head != null) head.localRotation = animationHead; }
         private void LateUpdate()
         {

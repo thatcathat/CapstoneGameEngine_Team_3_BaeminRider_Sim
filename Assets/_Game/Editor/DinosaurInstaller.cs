@@ -52,6 +52,7 @@ namespace DeliveryRider.Editor
             var data = new SerializedObject(host);
             data.FindProperty("session").objectReferenceValue = session;
             data.FindProperty("traffic").objectReferenceValue = traffic;
+            data.FindProperty("pedestrians").objectReferenceValue = Find<PedestrianNetwork>(scene);
             data.FindProperty("roads").objectReferenceValue = roads;
             data.FindProperty("settings").objectReferenceValue = settings;
             data.FindProperty("prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(Visual).GetComponent<DinosaurModelVisual>();
@@ -110,11 +111,94 @@ namespace DeliveryRider.Editor
                 mouth.position = bounds.center + root.transform.forward * (bounds.extents.z * 0.7f);
                 mouth.rotation = root.transform.rotation;
                 float width = ActorModelInstaller.BoundsOf(alignment).size.x;
-                root.AddComponent<DinosaurModelVisual>().Configure(animator, head, jaw, mouth, 6.5f, width);
+                var visual = root.AddComponent<DinosaurModelVisual>();
+                visual.Configure(animator, head, jaw, mouth, 6.5f, width);
+                ConfigureVolumes(root, visual);
                 PrefabUtility.SaveAsPrefabAsset(root, Visual, out bool saved);
                 if (!saved) throw new InvalidOperationException("Dinosaur prefab save failed.");
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        private static void ConfigureVolumes(GameObject root, DinosaurModelVisual visual)
+        {
+            var bones = root.GetComponentsInChildren<Transform>();
+            Transform Bone(string name) => bones.First(t => t.name == name);
+            DinosaurModelVisual.Volume Shape(string start, string end, float radius)
+            {
+                var a = Bone(start); var b = Bone(end);
+                return new DinosaurModelVisual.Volume { start = a, end = b, radius = radius,
+                    localStart = root.transform.InverseTransformPoint(a.position), localEnd = root.transform.InverseTransformPoint(b.position) };
+            }
+            // Bone-sized capsules avoid treating empty space below the head/tail as a solid cylinder.
+            var volumes = new[] {
+                Shape("Pelvis", "Chest", 1.05f), Shape("Chest", "Head", 0.85f), Shape("Head", "Head_end", 1.05f),
+                Shape("Tail.01", "Tail.02", 0.7f), Shape("Tail.02", "Tail.03", 0.45f), Shape("Tail.03", "Tail.03_end", 0.25f),
+                Shape("Leg.L.Thigh", "Leg.L.Shin", 0.65f), Shape("Leg.R.Thigh", "Leg.R.Shin", 0.65f),
+                Shape("Leg.L.Shin", "Leg.L.Foot_end", 0.48f), Shape("Leg.R.Shin", "Leg.R.Foot_end", 0.48f),
+                Shape("Arm.L.Upper", "Arm.L.Forearm_end", 0.3f), Shape("Arm.R.Upper", "Arm.R.Forearm_end", 0.3f)
+            };
+            // Keep the anatomical cores slender. Cover mesh details outside them with small
+            // bone-attached capsules, rather than inflating a whole leg to fit a single toe.
+            var details = new System.Collections.Generic.List<Vector3>[volumes.Length];
+            for (int i = 0; i < details.Length; i++) details[i] = new System.Collections.Generic.List<Vector3>();
+            foreach (var skin in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var mesh = new Mesh();
+                try
+                {
+                    skin.BakeMesh(mesh, true); // Compensate for the FBX import scale.
+                    foreach (var vertex in mesh.vertices)
+                    {
+                        var point = root.transform.InverseTransformPoint(skin.transform.TransformPoint(vertex));
+                        int closest = 0; float best = float.PositiveInfinity;
+                        for (int i = 0; i < volumes.Length; i++)
+                        {
+                            var edge = volumes[i].localEnd - volumes[i].localStart;
+                            float t = edge.sqrMagnitude > 0f ? Mathf.Clamp01(Vector3.Dot(point - volumes[i].localStart, edge) / edge.sqrMagnitude) : 0f;
+                            float surface = Vector3.Distance(point, volumes[i].localStart + edge * t) - volumes[i].radius;
+                            if (surface < best) { best = surface; closest = i; }
+                        }
+                        if (best > -0.04f) details[closest].Add(point);
+                    }
+                }
+                finally { Object.DestroyImmediate(mesh); }
+            }
+            var result = volumes.ToList();
+            void Cover(System.Collections.Generic.List<Vector3> points, Transform anchor, int depth)
+            {
+                if (points.Count == 0) return;
+                var bounds = new Bounds(points[0], Vector3.zero);
+                foreach (var point in points) bounds.Encapsulate(point);
+                int axis = bounds.size.x > bounds.size.y ? 0 : 1;
+                if (bounds.size.z > bounds.size[axis]) axis = 2;
+                var center = bounds.center;
+                float radius = 0f;
+                foreach (var point in points)
+                {
+                    var perpendicular = point - center; perpendicular[axis] = 0f;
+                    radius = Mathf.Max(radius, perpendicular.magnitude);
+                }
+                if (radius > 0.65f && depth < 8 && points.Count > 3)
+                {
+                    points.Sort((a,b) => a[axis].CompareTo(b[axis]));
+                    int half = points.Count / 2;
+                    Cover(points.GetRange(0, half), anchor, depth + 1);
+                    Cover(points.GetRange(half, points.Count - half), anchor, depth + 1);
+                    return;
+                }
+                var a = center; var b = center; a[axis] = bounds.min[axis]; b[axis] = bounds.max[axis];
+                result.Add(new DinosaurModelVisual.Volume { start = anchor, end = anchor, localStart = a, localEnd = b,
+                    startOffset = anchor.InverseTransformPoint(root.transform.TransformPoint(a)),
+                    endOffset = anchor.InverseTransformPoint(root.transform.TransformPoint(b)), radius = Mathf.Max(0.12f, radius + 0.04f) });
+            }
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                // Each cluster follows the corresponding limb/head/tail during animation.
+                var anchor = volumes[i].end;
+                Cover(details[i], anchor, 0);
+            }
+            visual.ConfigureVolumes(result.ToArray());
         }
     }
 }

@@ -3111,6 +3111,7 @@ MonoBehaviour:
   candidates: {fileID: 11400000, guid: 0ab704724f312854f94054f48c38994e, type: 2}
   randomEachRun: 1
   seed: 11
+  replacementDistance: 30
 --- !u!4 &32693208
 Transform:
   m_ObjectHideFlags: 0
@@ -165570,6 +165571,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DinosaurEvent
   session: {fileID: 421427440}
   traffic: {fileID: 160504038}
+  pedestrians: {fileID: 667766425}
   roads: {fileID: 1954410165}
   settings: {fileID: 11400000, guid: c27cc5d5dbbfad14aa08827f3ead0872, type: 2}
   prefab: {fileID: 6369490247991478477, guid: 2431a16e337a268449f895305e8b15b1, type: 3}

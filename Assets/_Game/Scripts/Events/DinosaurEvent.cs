@@ -2,11 +2,12 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    public sealed class DinosaurEvent : MonoBehaviour
+    public sealed partial class DinosaurEvent : MonoBehaviour
     {
         private enum Phase { Waiting, Running, Biting, Carrying, Leaving, Done }
         [SerializeField] private DeliverySession session;
         [SerializeField] private TrafficNetwork traffic;
+        [SerializeField] private PedestrianNetwork pedestrians;
         [SerializeField] private RoadNetwork roads;
         [SerializeField] private DinosaurSettings settings;
         [SerializeField] private DinosaurModelVisual prefab;
@@ -17,10 +18,16 @@ namespace DeliveryRider
         private DisasterDanger danger;
         private DinosaurModelVisual model;
         private DinosaurRoute route;
+        private DinosaurRouteGraph graph;
+        private DinosaurSpace space;
+        private Vector3? previousSpawn;
+        private static Vector3? recentSpawn;
+        private static string recentScene;
         private Coroutine search;
         private Phase phase;
         private int day;
         private float distance, startedAt, firstVisibleAt, biteAt, heldAt, nextAttempt, nextStepSound;
+        private float nextVisibilityCheck;
         private Vector3 heading, previousMouth;
         private bool mouthReady;
         private string lastFailure = "";
@@ -28,8 +35,8 @@ namespace DeliveryRider
         public DinosaurSettings Settings => settings;
         public bool IsActive => model != null;
         public event System.Action<string> Announced;
-        public string Status => search != null ? "지평선 출현 도로를 찾는 중" : IsActive ? $"진행: {phase} · {distance:0}m"
-            : phase == Phase.Done ? "오늘 사건 종료" : !string.IsNullOrEmpty(lastFailure) ? lastFailure
+        public string Status => search != null ? "지평선·건물 뒤 차도·인도 경로를 찾는 중" : IsActive ? $"진행: {phase} · {distance:0}m"
+            : !string.IsNullOrEmpty(lastFailure) ? lastFailure : phase == Phase.Done ? "오늘 사건 종료"
             : $"{settings?.UnlockDay ?? 2}일차부터 · 하루 시작 {settings?.StartAfterSeconds ?? 120f:0}초 뒤 전방 도로 대기";
         private void Awake()
         {
@@ -37,6 +44,9 @@ namespace DeliveryRider
             if (rider == null || traffic == null || roads == null || settings == null || prefab == null)
             { enabled = false; return; }
             riderShape = rider.GetComponent<CapsuleCollider>(); lens = Camera.main;
+            if (pedestrians == null) pedestrians = FindFirstObjectByType<PedestrianNetwork>();
+            graph = new DinosaurRouteGraph(traffic, pedestrians);
+            previousSpawn = recentScene == gameObject.scene.path ? recentSpawn : null;
             danger = gameObject.AddComponent<DisasterDanger>();
             day = session.Progress != null ? session.Progress.Day : 1;
         }
@@ -52,64 +62,100 @@ namespace DeliveryRider
             StartNow();
         }
         public bool StartNow()
+            => BeginSearch(false);
+        public bool SummonForDevelopment()
+            => BeginSearch(true);
+        private bool BeginSearch(bool development)
         {
-            if (!enabled || !isActiveAndEnabled || rider == null || IsActive || search != null || phase == Phase.Done || session.IsSettled || session.IsPaused) return false;
-            nextAttempt = Time.time + 3f;
+            if (!enabled || !isActiveAndEnabled || rider == null || search != null) return false;
+            if (session.IsSettled || session.IsDayClosed || session.IsPaused)
+            { lastFailure = "일시정지·영업 마감·정산 중에는 소환할 수 없습니다."; return false; }
+            if (!development && (IsActive || phase == Phase.Done)) return false;
+            if (development && (IsActive || phase == Phase.Done)) { Finish(true); phase = Phase.Waiting; }
+            nextAttempt = Time.time + 1f;
             if (lens == null) lens = Camera.main;
             if (lens == null) { lastFailure = "플레이 카메라가 없습니다."; return false; }
-            search = StartCoroutine(SearchRoute());
+            lastFailure = "";
+            search = StartCoroutine(SearchRoute(development));
             return true;
         }
-        private System.Collections.IEnumerator SearchRoute()
+        private System.Collections.IEnumerator SearchRoute(bool development)
         {
             // Ensure the handle is stored even if a search finishes within its first work slice.
             yield return null;
             var playerAt = rider.transform.position;
-            var facingAt = rider.transform.forward;
-            yield return DinosaurRoute.Find(session, traffic, roads, lens, settings, prefab.ClearanceRadius * settings.Height / prefab.AuthoredHeight,
-                (found, reason) => { route = found; lastFailure = reason; });
-            search = null; nextAttempt = Time.time + 3f;
+            float searchHeight = settings.Height;
+            space = new DinosaurSpace(prefab, searchHeight, roads, lens);
+            yield return DinosaurRoute.Find(session, graph, roads, lens, settings, space, previousSpawn,
+                (found, reason) => { route = found; lastFailure = reason; }, development);
+            search = null; nextAttempt = Time.time + 1f;
             if (route == null || session.IsSettled || session.IsPaused || session.IsMapOpen || session.IsDayClosed) yield break;
-            if (Vector3.Distance(playerAt, rider.transform.position) > settings.LaneReach || Vector3.Dot(facingAt, rider.transform.forward) < 0.8f)
-            { lastFailure = "탐색 중 플레이어 방향이 바뀌었습니다. 다시 시도합니다."; yield break; }
+            if (Vector3.Distance(playerAt, rider.transform.position) > settings.LaneReach)
+            { lastFailure = "탐색 중 플레이어가 경로에서 멀어졌습니다. 다시 시도합니다."; yield break; }
+            if (!Mathf.Approximately(searchHeight, settings.Height))
+            { lastFailure = "탐색 중 공룡 크기가 바뀌었습니다. 다시 시도합니다."; yield break; }
             route.Sample(0f, out var point, out heading);
+            var approach = Vector3.ProjectOnPlane(point - rider.transform.position, Vector3.up);
+            if (!development && Vector3.Dot(approach.normalized, Vector3.ProjectOnPlane(rider.transform.forward, Vector3.up).normalized)
+                < Mathf.Cos(settings.FrontAngle * Mathf.Deg2Rad))
+            { lastFailure = "탐색 중 출현 위치가 플레이어 정면을 벗어났습니다. 다시 시도합니다."; yield break; }
+            if (space.Hidden(point, heading, development) == DinosaurSpace.Concealment.None || !space.Clear(point, heading))
+            { lastFailure = "탐색 중 가림 상태나 통과 공간이 바뀌었습니다. 다시 시도합니다."; yield break; }
             model = Instantiate(prefab, roads.OnGround(point, 0f), Quaternion.LookRotation(heading));
             model.transform.localScale = Vector3.one * (settings.Height / model.AuthoredHeight);
             distance = 0f; startedAt = Time.time; firstVisibleAt = -1f; mouthReady = false;
+            nextVisibilityCheck = 0f; previousSpawn = point; ResetContacts();
+            recentSpawn = point; recentScene = gameObject.scene.path;
             phase = Phase.Running;
             model.Pose(true, 0f, 0f, 0f);
             danger.Set(point, heading, settings.EvacuationAhead, settings.EvacuationRadius);
             AudioManager.Instance?.PlaySFX3D("dinosaur_warning", point);
-            Announced?.Invoke("정면 도로에서 공룡이 달려옵니다! 인도나 골목으로 피하세요.");
+            Announced?.Invoke(development ? "근처에서 공룡이 달려옵니다! 진행 경로를 벗어나세요." : "정면에서 공룡이 달려옵니다! 진행 경로를 벗어나세요.");
         }
         private void FixedUpdate()
         {
             if (!IsActive || session.IsPaused) return;
             if (session.IsSettled || session.IsDayClosed || Time.time - startedAt > settings.MaximumSeconds)
             { Finish(true); return; }
+            if (firstVisibleAt < 0f && Time.time >= nextVisibilityCheck)
+            {
+                nextVisibilityCheck = Time.time + 0.1f;
+                if (space.Visible(model.transform.position, model.transform.forward)) firstVisibleAt = Time.time;
+            }
             if (phase == Phase.Carrying)
             {
                 if (!rider.IsDinosaurCarried) { phase = Phase.Leaving; model.Pose(true, 0f, 0f, 0f); return; }
                 float held = Time.time - heldAt;
                 float toss = Mathf.Clamp01((held - settings.CarrySeconds + 0.35f) / 0.35f);
                 model.Pose(false, Mathf.Lerp(65f, -12f, toss), Mathf.Sin(held * 9f) * 12f * (1f - toss), 3f);
+                HitActors();
                 if (held >= settings.CarrySeconds) Throw();
                 return;
             }
-            distance += settings.RunSpeed * Time.fixedDeltaTime;
+            route.Sample(Mathf.Min(route.Length, distance + 5f), out _, out var ahead);
+            float speed = Vector3.Dot(heading, ahead) < 0.97f ? Mathf.Min(settings.RunSpeed, settings.TurnSpeed) : settings.RunSpeed;
+            if (phase == Phase.Running && !ReactionReady)
+            {
+                float grace = firstVisibleAt < 0f ? settings.MinimumReactionSeconds : Mathf.Max(0f, settings.MinimumReactionSeconds - (Time.time - firstVisibleAt));
+                float mouth = Vector3.ProjectOnPlane(model.Mouth.position - model.transform.position, Vector3.up).magnitude;
+                float remaining = Mathf.Min(route.EncounterDistance - distance,
+                    Vector3.ProjectOnPlane(rider.transform.position - model.transform.position, Vector3.up).magnitude);
+                speed = Mathf.Min(speed, Mathf.Max(0f, remaining - mouth - settings.BiteRadius - 3f) / Mathf.Max(0.2f, grace + settings.BiteWarningSeconds));
+            }
+            model.SetTravelSpeed(speed, settings.RunSpeed);
+            distance += speed * Time.fixedDeltaTime;
             if (distance >= route.Length)
             { Finish(false); return; }
             route.Sample(distance, out var point, out heading);
             model.transform.SetPositionAndRotation(roads.OnGround(point, 0f), Quaternion.LookRotation(heading));
             danger.Set(point, heading, settings.EvacuationAhead, settings.EvacuationRadius);
-            if (firstVisibleAt < 0f && !DinosaurRoute.HiddenByHorizon(lens, roads, point, settings.Height)) firstVisibleAt = Time.time;
-            if (Time.time >= nextStepSound)
+            if (speed > 0.5f && Time.time >= nextStepSound)
             { nextStepSound = Time.time + 0.42f; AudioManager.Instance?.PlaySFX3D("dinosaur_step", point); }
             var delta = Vector3.ProjectOnPlane(rider.transform.position - point, Vector3.up);
-            float closingSpeed = settings.RunSpeed + Mathf.Max(0f, -Vector3.Dot(rider.Velocity, heading));
+            float closingSpeed = speed + Mathf.Max(0f, -Vector3.Dot(rider.Velocity, heading));
             float mouthReach = Vector3.ProjectOnPlane(model.Mouth.position - point, Vector3.up).magnitude;
             float warningReach = Mathf.Max(18f, mouthReach + closingSpeed * settings.BiteWarningSeconds + settings.BiteRadius + 1f);
-            if (phase == Phase.Running && firstVisibleAt >= 0f && Time.time - firstVisibleAt >= settings.MinimumReactionSeconds
+            if (phase == Phase.Running && ReactionReady
                 && delta.magnitude < warningReach && Vector3.Dot(delta, heading) > 0f)
             { phase = Phase.Biting; biteAt = Time.time; mouthReady = false; }
             if (phase == Phase.Biting)
@@ -122,7 +168,9 @@ namespace DeliveryRider
                 { phase = Phase.Leaving; model.Pose(true, 0f, 0f, 0f); }
             }
             if (phase == Phase.Running || phase == Phase.Leaving) model.Pose(true, 0f, 0f, 0f);
+            HitActors();
         }
+        private bool ReactionReady => firstVisibleAt >= 0f && Time.time - firstVisibleAt >= settings.MinimumReactionSeconds;
         private void TryGrab()
         {
             var mouth = model.Mouth.position;
@@ -138,6 +186,7 @@ namespace DeliveryRider
                 if (count == hitBuffer.Length) return;
                 for (int j = 0; j < count; j++) if (hitBuffer[j].rigidbody != null ? hitBuffer[j].rigidbody != riderShape.attachedRigidbody : true) return;
                 if (!rider.TryBeginDinosaurCarry(this, model.Mouth, settings.CarrySeconds)) return;
+                struckActors.Add(rider); // The captured rider must not be hit again by the feet after throwing.
                 heldAt = Time.time; phase = Phase.Carrying;
                 model.Pose(false, 65f, 0f, 3f);
                 AudioManager.Instance?.PlaySFX3D("dinosaur_grab", mouth);
@@ -164,6 +213,7 @@ namespace DeliveryRider
             if (rider != null) rider.EndDinosaurCarry(this, safeReturn);
             if (model != null) Destroy(model.gameObject);
             model = null; route = null; phase = Phase.Done;
+            struckActors.Clear(); previousContactA = previousContactB = null;
             if (danger != null) danger.Clear();
         }
         private void OnDisable() => Finish(true);

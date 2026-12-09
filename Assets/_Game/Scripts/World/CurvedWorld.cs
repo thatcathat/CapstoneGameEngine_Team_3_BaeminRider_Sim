@@ -25,10 +25,23 @@ namespace DeliveryRider
         // Same bend as CurvedWorld.hlsl, for objects placed or projected by hand.
         public static Vector3 Bend(Vector3 position)
         {
-            if (active == null) return position;
-            var center = active.Center;
+            return active != null ? active.BendPoint(position) : position;
+        }
+
+        public Vector3 BendPoint(Vector3 position)
+        {
+            var center = Center;
             float x = position.x - center.x, z = position.z - center.z;
-            position.y -= (x * x + z * z) * active.curvature;
+            position.y -= (x * x + z * z) * curvature;
+            return position;
+        }
+
+        // Convert a ray sampled in rendered space back into the flat physics world.
+        public Vector3 UnbendPoint(Vector3 position)
+        {
+            var center = Center;
+            float x = position.x - center.x, z = position.z - center.z;
+            position.y += (x * x + z * z) * curvature;
             return position;
         }
 

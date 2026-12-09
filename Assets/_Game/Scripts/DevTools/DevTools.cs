@@ -502,8 +502,8 @@ namespace DeliveryRider
             }
             if (tab == 2 && dinosaurEvent != null)
             {
-                if (GUILayout.Button("공룡 지금 출현"))
-                    status = dinosaurEvent.StartNow() ? "공룡 출현 경로를 찾습니다. 아래 상태를 확인하세요." : dinosaurEvent.Status;
+                if (GUILayout.Button("공룡 지금 출현 / 다시 소환"))
+                    status = dinosaurEvent.SummonForDevelopment() ? "주변 차도·인도의 공룡 출현 경로를 찾습니다. 아래 상태를 확인하세요." : dinosaurEvent.Status;
                 GUILayout.Label("공룡: " + dinosaurEvent.Status, note);
             }
             if (tab == 2 && hazards != null && hazardSettings != null)
