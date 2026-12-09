@@ -44,7 +44,7 @@ namespace DeliveryRider.Editor
             for (int i = 0; i < ground.arraySize; i++)
                 if (ground.GetArrayElementAtIndex(i).objectReferenceValue is Collider collider) terrain.Add(collider);
             var rider = Find<RiderMotor>(scene);
-            float pileHalf = RollingMelonHazard.PileHalfExtent(rider.GetComponent<CapsuleCollider>().height * Mathf.Abs(rider.transform.lossyScale.y) * 0.3f);
+            float pileHalf = SlidingShellInstaller.PlacementHalfExtent(rider);
             var roads = network.Roads.Where(r => r.Container != null).ToArray();
             Physics.SyncTransforms();
 

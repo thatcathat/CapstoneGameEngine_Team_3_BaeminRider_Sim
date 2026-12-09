@@ -85,7 +85,7 @@ namespace DeliveryRider
         {
             if (!isActiveAndEnabled || rider == null || active != null || !session.CanMove || rider.IsCarried || session.IsDayClosed) return false;
             if (IsActive) return false;
-            Begin(rider.transform.position); return true;
+            Begin(home); return true;
         }
         private void Begin(Vector3 centre)
         {

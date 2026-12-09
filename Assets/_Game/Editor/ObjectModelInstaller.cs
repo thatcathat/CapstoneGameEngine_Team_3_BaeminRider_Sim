@@ -8,7 +8,7 @@ using UnityEngine;
 namespace DeliveryRider.Editor
 {
     // Puts the team's object models (Art/Modeling, c253a02) on the hazards that already exist: hydrant, manhole, rolling
-    // tire and melon pile. Only the look changes. The old primitive renderers are switched off rather than removed,
+    // tire. Only the look changes. The old primitive renderers are switched off rather than removed,
     // because triggers, colliders and the hazard code keep using those objects. The models' materials move from URP Lit
     // to CurvedLit so they bend with the curved world like the rest of the city. Safe to run repeatedly.
     public static class ObjectModelInstaller
@@ -54,25 +54,6 @@ namespace DeliveryRider.Editor
                 var placed = Place(wheel, model, Vector3.zero, Quaternion.Euler(0f, 90f, 0f), diameter / Mathf.Max(size.x, size.y));
                 Center(placed, ShapeCenter(old[0]));
                 return $"wheel and marker, diameter {diameter:0.##} m";
-            }, report);
-            Edit("MelonPile", root =>
-            {
-                // Each rolling melon keeps its sphere collider; the model is scaled to the sphere's size and turned a little
-                // differently per melon so the pile does not look stamped.
-                var melons = root.GetComponentsInChildren<RollingMelon>(true);
-                var model = Load("Watermelon");
-                var size = Size(model);
-                float average = (size.x + size.y + size.z) / 3f;
-                for (int i = 0; i < melons.Length; i++)
-                {
-                    var renderer = melons[i].GetComponent<MeshRenderer>();
-                    renderer.enabled = false;
-                    var shape = ShapeSize(renderer);
-                    float diameter = Mathf.Max(shape.x, Mathf.Max(shape.y, shape.z));
-                    var placed = Place(melons[i].transform, model, Vector3.zero, Quaternion.Euler(0f, i * 137.5f, 0f), diameter / average);
-                    Center(placed, ShapeCenter(renderer));
-                }
-                return $"{melons.Length} melons";
             }, report);
             AssetDatabase.SaveAssets();
             return report.ToString();
@@ -134,8 +115,7 @@ namespace DeliveryRider.Editor
             return renderers;
         }
 
-        // The old shape's size along its own axes. World bounds would overstate it: the melons lie at random angles,
-        // and a tilted 0.6 m ball has a box of up to 1 m.
+        // The old shape's size along its own axes, independent of its rotation.
         private static Vector3 ShapeSize(MeshRenderer renderer)
         {
             var size = renderer.GetComponent<MeshFilter>().sharedMesh.bounds.size;
@@ -147,7 +127,7 @@ namespace DeliveryRider.Editor
             renderer.transform.TransformPoint(renderer.GetComponent<MeshFilter>().sharedMesh.bounds.center);
 
         // The model's own size, from its renderers at the identity pose.
-        private static Vector3 Size(GameObject model)
+        internal static Vector3 Size(GameObject model)
         {
             var copy = UnityEngine.Object.Instantiate(model);
             try
@@ -162,7 +142,7 @@ namespace DeliveryRider.Editor
         }
 
         // The scale is the model's world scale; the parent's own scale is divided out.
-        private static Transform Place(Transform parent, GameObject model, Vector3 localPosition, Quaternion localRotation, float worldScale)
+        internal static Transform Place(Transform parent, GameObject model, Vector3 localPosition, Quaternion localRotation, float worldScale)
         {
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, parent);
             instance.name = ModelName;
@@ -175,7 +155,7 @@ namespace DeliveryRider.Editor
         }
 
         // Moves the model so the middle of its renderers sits where the old shape's middle was.
-        private static void Center(Transform placed, Vector3 worldCenter)
+        internal static void Center(Transform placed, Vector3 worldCenter)
         {
             var renderers = placed.GetComponentsInChildren<Renderer>();
             var bounds = renderers[0].bounds;

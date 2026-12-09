@@ -57,14 +57,7 @@ namespace DeliveryRider
         private bool Terrain(Collider c)
         {
             if (c == null || c.transform.IsChildOf(transform) || c.transform.IsChildOf(rider.transform)) return false;
-            if (c.GetComponentInParent<ZoneBarrier>() != null || c.gameObject.layer == LayerMask.NameToLayer(HazardPhysics.BarrierLayerName)) return true;
-            // Use the map's building groups (also used by CrossingFlockHazard), not all static colliders.
-            // Road meshes have vertical edges too, so a surface-normal check cannot distinguish them from walls.
-            if (c.attachedRigidbody != null) return false;
-            for (var node = c.transform; node != null; node = node.parent)
-                if (node.name.StartsWith("Building", System.StringComparison.OrdinalIgnoreCase)
-                    || node.name == "NeighborhoodBuildings" || node.name == "MapBoundary") return true;
-            return false;
+            return HazardPhysics.IsBuildingOrBarrier(c);
         }
         private float ClearDistance(Vector3 origin, Vector3 direction, float length, float radius, bool wallsOnly = true)
         {

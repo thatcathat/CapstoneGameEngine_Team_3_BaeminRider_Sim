@@ -144,7 +144,7 @@ namespace DeliveryRider
         }
 
         // Every accident notifies, however soon after the same kind (user choice 2026-11-29). Only while the rider is
-        // still down does the same cause again count as the same accident: a pile of melons rolling over them, or a car
+        // still down does the same cause again count as the same accident: several shells hitting them, or a car
         // shoving them along the road.
         private void Accident(string cause)
         {
@@ -158,7 +158,7 @@ namespace DeliveryRider
             {
                 "manhole" => ("맨홀 주의!", "쏙 빠졌다 튀어 올랐어요"),
                 "hydrant" => ("물대포 맞았어요!", "소화전이 터졌어요, 시원하죠?"),
-                "melon" => ("수박 조심!", "수박 더미에 걸려 데굴데굴"),
+                "melon" => ("거북이 등껍질 조심!", "미끄러져 온 등껍질에 쾅"),
                 "skydancer" => ("스카이댄서에 얻어맞았어요!", "흐느적거려도 힘은 세요"),
                 "duck" => ("오리 떼 행진 중!", "꽥꽥… 길을 비켜 줬어야 했어요"),
                 "chicken" => ("닭이 달려들어요!", "꼬꼬댁! 매달린 닭 때문에 느려져요"),

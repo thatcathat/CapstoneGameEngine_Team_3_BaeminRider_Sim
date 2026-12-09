@@ -76,7 +76,7 @@ namespace DeliveryRider.Editor
                 layout = DistrictLayout.ReadLayout(),
                 terrain = new HashSet<Collider>(References<Collider>(new SerializedObject(network).FindProperty("ground"))),
                 keepOut = shops.Concat(doors).Select(t => t.position).Append(rider.transform.position).ToList(),
-                melonHalfExtent = RollingMelonHazard.PileHalfExtent(rider.GetComponent<CapsuleCollider>().height * Mathf.Abs(rider.transform.lossyScale.y) * 0.3f),
+                melonHalfExtent = SlidingShellInstaller.PlacementHalfExtent(rider),
             };
             foreach (var road in bake.roads) BakeRoad(bake, road);
             MonkeyInstaller.AppendCandidates(bake.candidates);
@@ -414,7 +414,7 @@ namespace DeliveryRider.Editor
                 throw new InvalidOperationException("Tire prefabs are required in Prefabs/Hazards.");
             prefabs.manhole = ManholePrefab();
             prefabs.hydrant = HydrantPrefab();
-            prefabs.melon = RollingMelonInstaller.CreatePrefab(session, PrefabFolder + "MelonPile.prefab").gameObject;
+            prefabs.melon = SlidingShellInstaller.CreatePrefab(session);
             prefabs.ducks = DuckPrefab();
             prefabs.chickens = ChickenPrefab();
             prefabs.monkey = MonkeyInstaller.CreatePrefab();

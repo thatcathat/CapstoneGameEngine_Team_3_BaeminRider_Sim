@@ -22,6 +22,7 @@ namespace DeliveryRider
         public int UnlockDay => unlockDay;
         public Vector3 SpawnPosition { get; private set; }
         public bool Consumed { get; private set; }
+        public bool IsDevelopmentSpawn { get; private set; }
         public bool Relocates => IsRelocatingType(type);
         public static bool IsRelocatingType(string type) => type == "melon" || type == "duck" || type == "chicken" || type == "muscleman"
             || type == "celebrity" || type == "boxercat" || type == "monkey"
@@ -39,13 +40,14 @@ namespace DeliveryRider
 
         public bool IsOnRoute(int route) => route >= 0 && Array.IndexOf(routes, route) >= 0;
 
-        public void Configure(string slotType, HazardRole slotRole, int slotUnlockDay, int[] slotRoutes)
+        public void Configure(string slotType, HazardRole slotRole, int slotUnlockDay, int[] slotRoutes, bool developmentSpawn = false)
         {
             type = slotType;
             SpawnPosition = transform.position;
             role = slotRole;
             unlockDay = slotUnlockDay;
             routes = slotRoutes ?? Array.Empty<int>();
+            IsDevelopmentSpawn = developmentSpawn;
         }
     }
 }
