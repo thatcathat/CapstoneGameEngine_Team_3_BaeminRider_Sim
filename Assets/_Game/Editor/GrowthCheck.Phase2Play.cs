@@ -354,7 +354,7 @@ namespace DeliveryRider.Editor
             Tap(Key.Q);
             yield return WaitFor(() => rider.IsStarActive, 1, "Q로 무적 질주 켜기");
             float startedAt = Time.time;
-            Check(rider.IsUnstoppable && !rider.StarCharged && Near(rider.StarSecondsLeft, 5f, 0.3f) && Near(rider.Speed, 22f, 0.01f),
+            Check(rider.IsUnstoppable && !rider.StarCharged && Near(rider.StarSecondsLeft, 3f, 0.3f) && Near(rider.Speed, 22f, 0.01f),
                 $"Q(가상 키보드) → 무적 질주 {rider.StarSecondsLeft:0.0}초, 충전 사라짐(쌓이지 않음), 속도 그대로 {rider.Speed:0.#} m/s");
             int mark = riderStates.Count;
             var hole = Spawn<GroundContactHazard>("Manhole.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
@@ -373,7 +373,7 @@ namespace DeliveryRider.Editor
                 "무적 중 사고 입구 10개(차·트럭·행인 주먹·사건·수박·미끄럼·원숭이·개·공룡·닭)가 모두 거부, 속도 그대로");
             yield return WaitFor(() => !rider.IsStarActive, 6.5, "무적 질주 끝");
             float lasted = Time.time - startedAt;
-            Check(Near(lasted, 5f, 0.2f), $"무적 질주 {lasted:0.00}초 뒤 꺼짐");
+            Check(Near(lasted, 3f, 0.2f), $"무적 질주 {lasted:0.00}초 뒤 꺼짐");
             ClearStaged();
             yield return Settle();
             mark = riderStates.Count;
@@ -488,7 +488,7 @@ namespace DeliveryRider.Editor
             yield return 0.3;
             Check(!ThrownSince(mark), "불도저 중에도 맨홀에 날아가지 않음");
             yield return WaitFor(() => !rider.IsStarActive, 6.5, "불도저 끝");
-            Check(Near(Time.time - startedAt, 5f, 0.2f) && Near(rider.Speed, 22f, 0.01f), $"불도저 {Time.time - startedAt:0.00}초 뒤 꺼짐, 속도 22로 돌아옴");
+            Check(Near(Time.time - startedAt, 3f, 0.2f) && Near(rider.Speed, 22f, 0.01f), $"불도저 {Time.time - startedAt:0.00}초 뒤 꺼짐, 속도 22로 돌아옴");
         }
 
         private static IEnumerator JetpackChecks()

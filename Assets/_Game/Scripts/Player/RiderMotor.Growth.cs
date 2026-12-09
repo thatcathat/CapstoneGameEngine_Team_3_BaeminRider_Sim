@@ -6,7 +6,7 @@ namespace DeliveryRider
     public sealed partial class RiderMotor
     {
         private float vehicleSpeed, vehicleAccelerationScale = 1f;
-        private float landingBoostUntil, landingBoostScale = 1f;
+        private float landingBoostFrom, landingBoostUntil, landingBoostScale = 1f, catStaggerUntil;
         public int VehicleTier { get; private set; }
         // The team's rider model has one vehicle look (inline skates); every tier uses it until the others get models.
         public bool HasInline => VehicleTier > 0;
@@ -14,7 +14,9 @@ namespace DeliveryRider
         public float BasePunchRadius => punchRadius;
         public float PunchRadius => session != null ? session.Growth.PunchRadius(punchRadius) : punchRadius;
         public float AirSteering => airSteering * (session != null ? session.Growth.AirSteeringScale : 1f);
-        public float LandingBoost => Time.time < landingBoostUntil ? landingBoostScale : 1f;
+        public float LandingBoost => Time.time >= landingBoostFrom && Time.time < landingBoostUntil ? landingBoostScale : 1f;
+        // Cat landing's stagger: a short slow walk after landing on the feet.
+        public float CatStagger => Time.time < catStaggerUntil && session != null ? session.Growth.CatLandingStaggerScale : 1f;
         private float GetUpScale => session != null ? session.Growth.GetUpTimeScale : 1f;
         private bool LandsOnFeet => session != null && session.Growth.CatLanding
             && Time.time - reactionStartedAt >= session.Growth.CatLandingMinimumAir;
@@ -41,16 +43,17 @@ namespace DeliveryRider
             vehicleAccelerationScale = VehicleTier > 0 ? Mathf.Clamp(accelerationScale, 0.1f, 1f) : 1f;
         }
 
-        // Back on the feet after being thrown: the landing boost node speeds up the next seconds.
-        private void BeginLandingBoost()
+        // Back on the feet after being thrown: the landing boost node speeds up the next seconds (after any stagger).
+        private void BeginLandingBoost(float delay = 0f)
         {
             if (session == null) return;
             landingBoostScale = session.Growth.LandingBoostScale;
-            landingBoostUntil = landingBoostScale > 1f ? Time.time + session.Growth.LandingBoostSeconds : 0f;
+            landingBoostFrom = Time.time + Mathf.Max(0f, delay);
+            landingBoostUntil = landingBoostScale > 1f ? landingBoostFrom + session.Growth.LandingBoostSeconds : 0f;
         }
 
-        // Cat landing: a thrown rider who reaches the floor lands on the feet and runs on with the ground speed, with no
-        // bounce chain and no roll.
+        // Cat landing: a thrown rider who reaches the floor lands on the feet, with no bounce chain and no roll, then
+        // staggers for a moment (slower) before running on.
         private void LandOnFeet(Vector3 velocity)
         {
             body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up);
@@ -58,7 +61,9 @@ namespace DeliveryRider
             nextTrafficHitAt = Mathf.Max(nextTrafficHitAt, Time.time + 1f);
             if (SpawnAllowedHere) spawn = body.position;
             SetReactionState(RiderReactionState.Normal);
-            BeginLandingBoost();
+            float stagger = session != null ? session.Growth.CatLandingStaggerSeconds : 0f;
+            catStaggerUntil = Time.time + stagger;
+            BeginLandingBoost(stagger);
         }
     }
 }

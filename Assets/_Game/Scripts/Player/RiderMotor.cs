@@ -133,7 +133,7 @@ namespace DeliveryRider
         // Today's vehicle sets the top speed (walking keeps the tuned speed); chickens, a UFO pull, the landing boost
         // and the bulldozer (★) scale it.
         public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * (HasAttachedChickens ? chickenSpeedScale : 1f)
-            * (IsUfoPulling ? ufoPullSpeedScale : 1f) * LandingBoost * StarSpeedScale;
+            * (IsUfoPulling ? ufoPullSpeedScale : 1f) * LandingBoost * CatStagger * StarSpeedScale;
         // Running speed before vehicles, chickens and boosts (angry people chase at a share of it).
         public float BaseSpeed => speed;
         private bool inputBlocked;

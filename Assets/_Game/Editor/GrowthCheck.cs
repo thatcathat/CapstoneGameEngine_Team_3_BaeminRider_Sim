@@ -210,9 +210,9 @@ namespace DeliveryRider.Editor
                 && Near(fx.TheftBlockChance, 0f) && !fx.CatLanding && Near(fx.AngerChanceScale, 1f) && Near(fx.PunchPower, 1f)
                 && Near(fx.PunchRadius(0.9f), 0.9f) && Near(fx.PigeonBlockWindowScale, 1f) && fx.BoxerGuardHits == 0 && fx.BoxerHitsToWin(3) == 3
                 && Near(fx.ManholeAimDegrees, 0f) && Near(fx.AirSteeringScale, 1f) && Near(fx.LandingBoostScale, 1f), "0단계는 지금 게임 값 그대로");
-            Ladder(run, fx, GrowthNode.PhoneGrip, () => fx.PhoneDropChance(0.18f), 0.18f, 0.13f, 0.08f, 0.03f);
-            Ladder(run, fx, GrowthNode.LidGrip, () => fx.FoodDropChance(0.18f), 0.18f, 0.13f, 0.09f);
-            Ladder(run, fx, GrowthNode.Breakfall, () => fx.GetUpTimeScale, 1f, 0.75f, 0.5f);
+            Ladder(run, fx, GrowthNode.PhoneGrip, () => fx.PhoneDropChance(0.18f), 0.18f, 0.15f, 0.12f, 0.09f);
+            Ladder(run, fx, GrowthNode.LidGrip, () => fx.FoodDropChance(0.18f), 0.18f, 0.15f, 0.12f);
+            Ladder(run, fx, GrowthNode.Breakfall, () => fx.GetUpTimeScale, 1f, 0.8f, 0.65f);
             Ladder(run, fx, GrowthNode.SteelBag, () => fx.TheftBlockChance, 0f, 0.25f, 0.5f);
             Ladder(run, fx, GrowthNode.CatLanding, () => fx.CatLanding ? 1f : 0f, 0f, 1f);
             Ladder(run, fx, GrowthNode.ThickSkin, () => fx.AngerChanceScale, 1f, 0.6f, 0.3f);

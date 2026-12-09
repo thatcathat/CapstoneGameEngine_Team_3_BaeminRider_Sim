@@ -33,19 +33,21 @@ MonoBehaviour:
     speed: 22
     accelerationScale: 0.64
   phoneDropChance:
-  - 0.13
-  - 0.08
-  - 0.03
-  foodDropChance:
-  - 0.13
+  - 0.15
+  - 0.12
   - 0.09
+  foodDropChance:
+  - 0.15
+  - 0.12
   getUpTimeCut:
-  - 0.25
-  - 0.5
+  - 0.2
+  - 0.35
   theftBlockChance:
   - 0.25
   - 0.5
   catLandingMinimumAir: 0.15
+  catLandingStaggerSeconds: 1
+  catLandingStaggerScale: 0.5
   angerChanceScale:
   - 0.6
   - 0.3
@@ -88,7 +90,7 @@ MonoBehaviour:
   reversalDegrees:
   - 45
   - 90
-  starSeconds: 5
+  starSeconds: 3
   bulldozerSpeedScale: 1.3
   bulldozerPersonSpeed: 14
   bulldozerPersonLift: 6

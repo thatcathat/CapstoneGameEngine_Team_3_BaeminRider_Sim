@@ -50,7 +50,7 @@ namespace DeliveryRider.Editor
             bool jet = fx.Star == GrowthNode.Jetpack;
             effects.SetGrowthRank(GrowthNode.Jetpack, 0);
             Check(jet && fx.Star == null, "고른 ★가 효과에 그대로 보임 (제트팩 → 없음)");
-            Check(Near(s.StarSeconds, 5f) && Near(s.BulldozerSpeedScale, 1.3f) && s.JetFuelCells == 3 && Near(s.JetCellSeconds, 1.5f)
+            Check(Near(s.StarSeconds, 3f) && Near(s.BulldozerSpeedScale, 1.3f) && s.JetFuelCells == 3 && Near(s.JetCellSeconds, 1.5f)
                 && s.JetStartCells == 1 && s.BreakFreePresses == 5 && Near(s.StepHeightScale, 2f) && s.AirDeliveryBonusStars == 1,
                 $"기획 값: ★ {s.StarSeconds}초, 불도저 ×{s.BulldozerSpeedScale}, 연료 {s.JetFuelCells}칸×{s.JetCellSeconds}초·시작 {s.JetStartCells}칸, A/D {s.BreakFreePresses}번·닭 ×{s.BreakFreeChickenScale}, 발판 {s.StepHeightScale}배, 공중 배달 별 +{s.AirDeliveryBonusStars}");
 

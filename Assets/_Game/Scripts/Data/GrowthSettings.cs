@@ -37,13 +37,16 @@ namespace DeliveryRider
             new Vehicle { name = "오토바이", stars = 55, speed = 22f, accelerationScale = 0.64f },
         };
         [Header("맞기 (values from rank 1)")]
-        [SerializeField, Range(0f, 1f)] private float[] phoneDropChance = { 0.13f, 0.08f, 0.03f };
-        [SerializeField, Range(0f, 1f)] private float[] foodDropChance = { 0.13f, 0.09f };
+        [SerializeField, Range(0f, 1f)] private float[] phoneDropChance = { 0.15f, 0.12f, 0.09f };
+        [SerializeField, Range(0f, 1f)] private float[] foodDropChance = { 0.15f, 0.12f };
         [Tooltip("Share cut from the time lying still and getting up after a tumble.")]
-        [SerializeField, Range(0f, 0.9f)] private float[] getUpTimeCut = { 0.25f, 0.5f };
+        [SerializeField, Range(0f, 0.9f)] private float[] getUpTimeCut = { 0.2f, 0.35f };
         [SerializeField, Range(0f, 1f)] private float[] theftBlockChance = { 0.25f, 0.5f };
         [Tooltip("Cat landing: shortest flight before a floor contact lands on the feet.")]
         [SerializeField, Min(0f)] private float catLandingMinimumAir = 0.15f;
+        [Tooltip("Cat landing: the rider staggers this long after landing on the feet (12/10 tone-down).")]
+        [SerializeField, Min(0f)] private float catLandingStaggerSeconds = 1f;
+        [SerializeField, Range(0.1f, 1f)] private float catLandingStaggerScale = 0.5f;
         [SerializeField, Range(0f, 1f)] private float[] angerChanceScale = { 0.6f, 0.3f };
         [Header("싸우기 (values from rank 1)")]
         [SerializeField, Min(0.1f)] private float[] punchPower = { 1.3f, 1.6f, 2f };
@@ -58,7 +61,7 @@ namespace DeliveryRider
         [SerializeField, Min(1f)] private float[] landingBoostScale = { 1.2f, 1.4f };
         [SerializeField, Min(0f)] private float landingBoostSeconds = 2f;
         [Header("◆ 뿌리치기 · 연쇄 펀치 (phase 2)")]
-        [Tooltip("F presses that break free from a monkey, dog or dinosaur.")]
+        [Tooltip("A/D presses that break free from a monkey, dog, dinosaur or UFO.")]
         [SerializeField, Min(1)] private int breakFreePresses = 5;
         [SerializeField, Min(1f)] private float breakFreeChickenScale = 2f;
         [Tooltip("A chain-punched flier this fast or faster sets off what it touches.")]
@@ -81,7 +84,7 @@ namespace DeliveryRider
         [SerializeField, Range(0f, 180f)] private float[] reversalDegrees = { 45f, 90f };
         [Header("★ Q (phase 2)")]
         [Tooltip("무적 질주 and 불도저 last this long.")]
-        [SerializeField, Min(0.1f)] private float starSeconds = 5f;
+        [SerializeField, Min(0.1f)] private float starSeconds = 3f;
         [SerializeField, Min(1f)] private float bulldozerSpeedScale = 1.3f;
         [Tooltip("Bulldozer: launch of the people, cars and loose hazard objects it touches (away from the rider, and up).")]
         [SerializeField, Min(0f)] private float bulldozerPersonSpeed = 14f;
@@ -109,6 +112,8 @@ namespace DeliveryRider
         public IReadOnlyList<float> GetUpTimeCut => getUpTimeCut;
         public IReadOnlyList<float> TheftBlockChance => theftBlockChance;
         public float CatLandingMinimumAir => catLandingMinimumAir;
+        public float CatLandingStaggerSeconds => catLandingStaggerSeconds;
+        public float CatLandingStaggerScale => catLandingStaggerScale;
         public IReadOnlyList<float> AngerChanceScale => angerChanceScale;
         public IReadOnlyList<float> PunchPower => punchPower;
         public IReadOnlyList<float> PunchRadius => punchRadius;

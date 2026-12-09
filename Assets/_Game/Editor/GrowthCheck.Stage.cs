@@ -232,7 +232,7 @@ namespace DeliveryRider.Editor
             shotSaved = File.Exists(shotPath) && new FileInfo(shotPath).Length > 10000;
         }
 
-        // A staged accident can drop the phone (the 폰 꽉 쥐기 ranks keep their own 3%): walk out and back onto it.
+        // A staged accident can drop the phone (the 폰 꽉 쥐기 ranks keep their own 9%): walk out and back onto it.
         private static IEnumerator EnsurePhone()
         {
             var phone = rider.GetComponent<RiderPhoneRecovery>();

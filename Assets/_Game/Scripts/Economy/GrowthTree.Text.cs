@@ -25,7 +25,8 @@ namespace DeliveryRider
                 case GrowthNode.LidGrip: return "사고 때 음식 떨굼 " + Steps(bases.FoodDrop, s.FoodDropChance, rank, Percent);
                 case GrowthNode.Breakfall: return "넘어진 뒤 일어나는 시간 " + Steps(0f, s.GetUpTimeCut, rank, v => v <= 0f ? "그대로" : "-" + Percent(v));
                 case GrowthNode.SteelBag: return "비둘기·음식 도둑 탈취를 막을 확률 " + Steps(0f, s.TheftBlockChance, rank, Percent);
-                case GrowthNode.CatLanding: return Mark("날려졌다 떨어질 때 튕기거나 구르지 않고 발로 착지해 바로 달림 (튕김 연쇄는 줄어듦)", rank > 0);
+                case GrowthNode.CatLanding:
+                    return Mark($"날려졌다 떨어질 때 튕기거나 구르지 않고 발로 착지, {Seconds(s.CatLandingStaggerSeconds)} 비틀(속도 {Times(s.CatLandingStaggerScale)}) 뒤 달림 (튕김 연쇄는 줄어듦)", rank > 0);
                 case GrowthNode.ThickSkin: return "날린 행인·수취인이 화나서 쫓아올 확률 " + Steps(1f, s.AngerChanceScale, rank, Times);
                 case GrowthNode.PunchPower: return "주먹 맞은 것이 날아가는 힘 " + Steps(1f, s.PunchPower, rank, Times);
                 case GrowthNode.LongArm: return "주먹 닿는 거리 " + Steps(bases.PunchRadius, s.PunchRadius, rank, v => v.ToString("0.##", CultureInfo.InvariantCulture) + "m");

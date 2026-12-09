@@ -52,6 +52,7 @@ namespace DeliveryRider.Editor
                     case 4: ThrowRider(); break;
                     case 5: WatchLanding(); break;
                     case 6: PhaseTwoTick(); break;
+                    case 7: WatchBoost(); break;
                 }
             }
             catch (Exception error)
@@ -136,7 +137,7 @@ namespace DeliveryRider.Editor
                 Check(run.GrowthRank(GrowthNode.Breakfall) == 0, "잠긴 2줄(낙법) 버튼은 눌러도 안 찍힘");
                 var detail = window.transform.Find("Detail").GetComponent<TMP_Text>();
                 ExecuteEvents.Execute(GameObject.Find("GrowthNode_PhoneGrip"), new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
-                Check(detail.text.Contains("18%") && detail.text.Contains("3%"), "마우스를 올리면 단계별 효과: " + StripTags(detail.text));
+                Check(detail.text.Contains("18%") && detail.text.Contains("9%"), "마우스를 올리면 단계별 효과: " + StripTags(detail.text));
                 Check(Click("GrowthReset") && GrowthTree.SpentPoints(run) == 0, "「초기화(무료)」 클릭 → 쓴 포인트 0");
             }
             else if (index == 1)
@@ -161,9 +162,9 @@ namespace DeliveryRider.Editor
         {
             var phone = rider.GetComponent<RiderPhoneRecovery>();
             float getUp = Serialized(rider, "getUpSeconds");
-            Check(phone != null && Near(phone.DropChance, 0.03f), $"폰 꽉 쥐기 3: 사고 폰 떨굼 {phone?.BaseDropChance:P0} → {phone?.DropChance:P0}");
-            Check(Near(session.FoodDropChance, 0.09f), $"뚜껑 꽉 2: 사고 음식 떨굼 → {session.FoodDropChance:P0}");
-            Check(Near(rider.GetUpDuration, getUp * 0.5f), $"낙법 2: 일어나는 시간 {getUp:0.###}초 → {rider.GetUpDuration:0.###}초");
+            Check(phone != null && Near(phone.DropChance, 0.09f), $"폰 꽉 쥐기 3: 사고 폰 떨굼 {phone?.BaseDropChance:P0} → {phone?.DropChance:P0}");
+            Check(Near(session.FoodDropChance, 0.12f), $"뚜껑 꽉 2: 사고 음식 떨굼 → {session.FoodDropChance:P0}");
+            Check(Near(rider.GetUpDuration, getUp * 0.65f), $"낙법 2: 일어나는 시간 {getUp:0.###}초 → {rider.GetUpDuration:0.###}초");
             Check(Near(session.Growth.TheftBlockChance, 0.5f), $"철가방 2: 탈취 막을 확률 {session.Growth.TheftBlockChance:P0}");
         }
 
@@ -210,8 +211,16 @@ namespace DeliveryRider.Editor
             if (!(sawAirborne && rider.ReactionState == RiderReactionState.Normal)) { due = EditorApplication.timeSinceStartup + 0.02; return; }
             rider.ReactionChanged -= Record;
             Check(!sawRoll, "고양이 착지: 구르기·일어나기 없이 " + string.Join(" → ", states));
-            Check(Near(rider.LandingBoost, 1.4f) && Near(rider.Speed, 22f * 1.4f, 0.01f),
-                $"착지 가속: 착지 직후 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s");
+            float stagger = session.Growth.CatLandingStaggerSeconds, slow = session.Growth.CatLandingStaggerScale;
+            Check(Near(rider.CatStagger, slow) && Near(rider.LandingBoost, 1f) && Near(rider.Speed, 22f * slow, 0.01f),
+                $"고양이 착지: 착지 직후 {stagger:0.#}초 비틀, 최고 속도 ×{rider.CatStagger:0.##} = {rider.Speed:0.#} m/s (착지 가속은 아직)");
+            Next(7, stagger + 0.1, stagger + 2);
+        }
+
+        private static void WatchBoost()
+        {
+            Check(Near(rider.CatStagger, 1f) && Near(rider.LandingBoost, 1.4f) && Near(rider.Speed, 22f * 1.4f, 0.01f),
+                $"착지 가속: 비틀이 끝나면 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s");
             Log($"1단계 확인 끝: 통과 {passed}, 실패 {failed}");
             BeginPhaseTwo();
         }

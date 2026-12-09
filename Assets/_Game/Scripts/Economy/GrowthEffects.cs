@@ -21,6 +21,8 @@ namespace DeliveryRider
         public float TheftBlockChance => Pick(settings.TheftBlockChance, GrowthNode.SteelBag, 0f);
         public bool CatLanding => Rank(GrowthNode.CatLanding) > 0;
         public float CatLandingMinimumAir => settings.CatLandingMinimumAir;
+        public float CatLandingStaggerSeconds => settings.CatLandingStaggerSeconds;
+        public float CatLandingStaggerScale => settings.CatLandingStaggerScale;
         public float AngerChanceScale => Pick(settings.AngerChanceScale, GrowthNode.ThickSkin, 1f);
         // 싸우기
         public float PunchPower => Pick(settings.PunchPower, GrowthNode.PunchPower, 1f);
