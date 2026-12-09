@@ -8,7 +8,7 @@ namespace DeliveryRider
     {
         private static readonly Dictionary<string, string> HazardTypes = new Dictionary<string, string>
         {
-            { "wetmud", "젖은 흙바닥" },
+            { "wetmud", "젖은 흙바닥" }, { "flyer", "전단지 돌풍" },
             { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "거북이 등껍질" }, { "duck", "오리" }, { "ufo", "UFO" }, { "creeper", "크리퍼" },
             { "chicken", "닭" }, { "monkey", "원숭이" }, { "dog", "개 패턴" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "skydancer", "스카이댄서" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" },
             { "boxercat", "고양이 복서" }, { "runningcrew", "러닝크루" }

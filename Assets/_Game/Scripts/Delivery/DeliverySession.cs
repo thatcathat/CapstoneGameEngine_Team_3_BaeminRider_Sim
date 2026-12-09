@@ -40,14 +40,24 @@ namespace DeliveryRider
         public event Action FoodTheftBlocked;
         public Transform CarriedFood => Stage == DeliveryStage.Carrying && foodBag != null ? foodBag.transform : null;
         public event Action<float> PigeonFlockObscured;
-        private float pigeonFlockObscuredUntil;
+        private float visionObscuredUntil;
 
         public bool TryObscureWithPigeons(float seconds)
         {
-            if (IsPaused || IsMapOpen || IsSettled || Time.time < pigeonFlockObscuredUntil) return false;
+            if (IsPaused || IsMapOpen || IsSettled || Time.time < visionObscuredUntil) return false;
             float duration = Mathf.Max(0.1f, seconds);
-            pigeonFlockObscuredUntil = Time.time + duration;
+            visionObscuredUntil = Time.time + duration;
             PigeonFlockObscured?.Invoke(duration);
+            return true;
+        }
+        public event Action<float, Vector3> FlyerObscured;
+
+        public bool TryObscureWithFlyer(float seconds, Vector3 direction)
+        {
+            if (IsPaused || IsMapOpen || IsSettled || Time.time < visionObscuredUntil) return false;
+            float duration = Mathf.Max(0.1f, seconds);
+            visionObscuredUntil = Time.time + duration;
+            FlyerObscured?.Invoke(duration, direction);
             return true;
         }
         public DeliveryStage Stage { get; private set; }

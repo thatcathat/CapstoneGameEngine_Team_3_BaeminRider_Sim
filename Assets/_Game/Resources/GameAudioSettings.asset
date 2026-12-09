@@ -427,3 +427,17 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.1
+  - id: flyer_rustle
+    clip: {fileID: 8300000, guid: e9fe852573bde1f4fb42623f26be2364, type: 3}
+    volume: 0.7
+    pitch: 1
+    minDistance: 3
+    maxDistance: 20
+    minimumInterval: 0.15
+  - id: flyer_slap
+    clip: {fileID: 8300000, guid: be70c3ba5a5080f419680e0a13c397c7, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 3
+    maxDistance: 20
+    minimumInterval: 0.15
