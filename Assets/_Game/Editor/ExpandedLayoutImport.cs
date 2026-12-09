@@ -208,7 +208,7 @@ namespace DeliveryRider.Editor
         public static HazardCandidates AddMainHazardTypes(StringBuilder report = null)
         {
             var candidates = AssetDatabase.LoadAssetAtPath<HazardCandidates>(CandidatesPath) ?? throw new InvalidOperationException("Missing " + CandidatesPath);
-            var places = candidates.Candidates.Where(c => c.type != "monkey" && c.type != "boxercat").ToList();
+            var places = candidates.Candidates.Where(c => c.type != "monkey" && c.type != "boxercat" && c.type != "dog").ToList();
             int monkeys = 0, cats = 0;
             foreach (var source in places.ToArray())
             {
@@ -216,6 +216,7 @@ namespace DeliveryRider.Editor
                 if (source.type == "hydrant") { copy.type = "monkey"; places.Add(copy); monkeys++; }
                 else if (source.type == "chicken") { copy.type = "boxercat"; places.Add(copy); cats++; }
             }
+            DogInstaller.AppendCandidates(places);
             candidates.Configure(candidates.Spots.ToArray(), places.ToArray());
             EditorUtility.SetDirty(candidates);
             AssetDatabase.SaveAssetIfDirty(candidates);

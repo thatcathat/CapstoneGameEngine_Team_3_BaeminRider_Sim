@@ -371,3 +371,10 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+  - id: dog_bark
+    clip: {fileID: 8300000, guid: 7b518dc8328ec2e428298c3c1444c9dd, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 4
+    maxDistance: 35
+    minimumInterval: 0

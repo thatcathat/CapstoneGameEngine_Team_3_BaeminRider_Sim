@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Free birds remain until contact or distance cleanup; contact effects have a separate timer.
+    // Unattached birds expire after activation; attached birds use the rider's independent effect timer.
     public sealed class ChaseFlockHazard : MonoBehaviour, IPlacedHazard
     {
         private enum Phase { Idle, Chasing, Spent }
@@ -11,6 +11,8 @@ namespace DeliveryRider
         [Header("Test values")]
         [SerializeField, Min(0.1f)] private float activationDistance = 20f;
         [SerializeField, Min(0.1f)] private float despawnDistance = 40f;
+        [SerializeField, Min(0.1f)] private float roamingSeconds = 9f;
+        [SerializeField, Min(0.01f)] private float fadeSeconds = 2f;
         [Tooltip("Attachment duration when the first chicken attaches.")]
         [SerializeField, Min(0.1f)] private float attachmentSeconds = 3f;
         [Tooltip("Time added for each additional chicken while attached.")]
@@ -36,6 +38,7 @@ namespace DeliveryRider
         private float elapsed;
         private bool hasAttachedBirds;
         private AnimalModelVisual[] models;
+        private BirdFade[] fades;
 
         public void Place(DeliverySession owner, RoadNetwork roadGround, HazardCandidate spot)
         {
@@ -55,6 +58,7 @@ namespace DeliveryRider
             turnAt = new float[birds.Length];
             attached = new bool[birds.Length];
             models = new AnimalModelVisual[birds.Length];
+            fades = new BirdFade[birds.Length];
             for (int i = 0; i < birds.Length; i++)
             {
                 if (birds[i] == null) { enabled = false; return; }
@@ -62,6 +66,7 @@ namespace DeliveryRider
                 facings[i] = birds[i].localRotation;
                 models[i] = birds[i].GetComponentInChildren<AnimalModelVisual>(true);
                 if (models[i] != null) models[i].SetPhase(i * 0.137f);
+                fades[i] = new BirdFade(birds[i]);
             }
         }
 
@@ -150,6 +155,12 @@ namespace DeliveryRider
             for (int i = 0; i < birds.Length; i++)
             {
                 if (attached[i] || !birds[i].gameObject.activeSelf) continue;
+                if (elapsed >= roamingSeconds)
+                {
+                    birds[i].gameObject.SetActive(false);
+                    continue;
+                }
+                fades[i].SetOpacity(Mathf.Clamp01((roamingSeconds - elapsed) / Mathf.Min(fadeSeconds, roamingSeconds)));
                 var before = birds[i].position;
                 if ((before - rider.transform.position).sqrMagnitude > despawnDistance * despawnDistance)
                 {
@@ -184,7 +195,12 @@ namespace DeliveryRider
                 float t = flatStep.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(feet - before, flatStep) / flatStep.sqrMagnitude) : 0f;
                 if (Near(Vector3.Lerp(before, position, t), contactRadius) && !rider.IsRecovering)
                 {
-                    if (rider.TryAttachChicken(this, attachmentSeconds, extraAttachmentSeconds)) { attached[i] = true; hasAttachedBirds = true; AudioManager.Instance?.PlaySFX("chicken_attach"); }
+                    if (rider.TryAttachChicken(this, attachmentSeconds, extraAttachmentSeconds))
+                    {
+                        fades[i].SetOpacity(1f);
+                        attached[i] = true; hasAttachedBirds = true;
+                        AudioManager.Instance?.PlaySFX("chicken_attach");
+                    }
                 }
             }
             bool anyBird = false;
@@ -220,6 +236,7 @@ namespace DeliveryRider
             for (int i = 0; i < birds.Length; i++)
             {
                 attached[i] = false;
+                fades[i].SetOpacity(1f);
                 if (models != null && models[i] != null) models[i].UseAutomaticMovement();
                 birds[i].localPosition = homes[i];
                 birds[i].localRotation = facings[i];
@@ -251,6 +268,82 @@ namespace DeliveryRider
                     if (birds[i] != null) birds[i].gameObject.SetActive(false);
                 }
             phase = Phase.Spent;
+        }
+
+        private void OnDestroy()
+        {
+            if (fades == null) return;
+            foreach (var fade in fades) fade?.Dispose();
+        }
+
+        // Clone materials only when fading starts; never change the shared animal materials.
+        // Restoring the originals also restores opaque depth/shadow rendering on attachment.
+        private sealed class BirdFade
+        {
+            private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+            private readonly Renderer[] renderers;
+            private readonly Material[][] originals, transparent;
+            private bool fading;
+            public BirdFade(Transform bird)
+            {
+                renderers = bird.GetComponentsInChildren<Renderer>(true);
+                originals = new Material[renderers.Length][];
+                transparent = new Material[renderers.Length][];
+                for (int i = 0; i < renderers.Length; i++) originals[i] = renderers[i].sharedMaterials;
+            }
+            public void SetOpacity(float alpha)
+            {
+                if (alpha >= 1f)
+                {
+                    if (fading)
+                        for (int i = 0; i < renderers.Length; i++)
+                            if (renderers[i] != null) renderers[i].sharedMaterials = originals[i];
+                    fading = false;
+                    return;
+                }
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] == null) continue;
+                    if (transparent[i] == null)
+                    {
+                        transparent[i] = new Material[originals[i].Length];
+                        for (int j = 0; j < originals[i].Length; j++)
+                        {
+                            if (originals[i][j] == null) continue;
+                            var m = new Material(originals[i][j]);
+                            m.SetFloat("_Surface", 1f);
+                            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                            m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+                            m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                            m.SetFloat("_ZWrite", 0f);
+                            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                            m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                            m.SetOverrideTag("RenderType", "Transparent");
+                            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                            m.SetShaderPassEnabled("ShadowCaster", false);
+                            transparent[i][j] = m;
+                        }
+                    }
+                    if (!fading) renderers[i].sharedMaterials = transparent[i];
+                    for (int j = 0; j < transparent[i].Length; j++)
+                    {
+                        var m = transparent[i][j];
+                        if (m == null || !m.HasProperty(BaseColor)) continue;
+                        var color = originals[i][j].GetColor(BaseColor);
+                        color.a *= alpha;
+                        m.SetColor(BaseColor, color);
+                    }
+                }
+                fading = true;
+            }
+            public void Dispose()
+            {
+                SetOpacity(1f);
+                foreach (var materials in transparent)
+                    if (materials != null)
+                        foreach (var material in materials) if (material != null) Object.Destroy(material);
+            }
         }
     }
 }

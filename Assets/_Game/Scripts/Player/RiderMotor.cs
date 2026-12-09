@@ -418,6 +418,7 @@ namespace DeliveryRider
             }
             var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * Speed,
                 acceleration * inlineAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
+            if (IsMonkeyCarried && monkeySpeed >= 0f && session.CanMove) horizontal = monkeyDirection * monkeySpeed;
             bool chickenHop = HasAttachedChickens && Time.time >= nextChickenHopAt && session.CanMove && !IsMonkeyCarried;
             if (chickenHop)
             {

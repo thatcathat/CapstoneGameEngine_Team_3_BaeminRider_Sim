@@ -32,6 +32,8 @@ namespace DeliveryRider
         private Phase phase;
         private float elapsed, turnAt, carryEndsAt;
         private readonly RaycastHit[] hits = new RaycastHit[32];
+        public float ThrowSpeed => throwSpeed;
+        public float ThrowLift => throwLift;
 
         public void Place(DeliverySession owner, RoadNetwork roads, HazardCandidate spot) { session = owner; ground = roads; }
         private void Awake()
