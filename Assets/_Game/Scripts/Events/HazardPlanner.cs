@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DeliveryRider
@@ -16,6 +16,58 @@ namespace DeliveryRider
         [SerializeField] private int seed = 11;
         private readonly List<HazardSlot> slots = new List<HazardSlot>();
         private int day = 1;
+        [SerializeField, Min(1f)] private float replacementDistance = 30f;
+        private float nextReplacementAt;
+        private readonly System.Random replacementRandom = new System.Random();
+        private readonly List<int> replacementCandidates = new List<int>();
+        private readonly List<(Vector3 position, string type)> replacementOccupied = new List<(Vector3, string)>();
+
+        private void LateUpdate()
+        {
+            if (session == null || session.IsPaused || session.IsSettled) return;
+            // End-of-frame teardown lets the hazard finish its own recovery/throw callbacks first.
+            foreach (var slot in slots)
+                if (slot != null && slot.Consumed && slot.gameObject.activeSelf) slot.gameObject.SetActive(false);
+            if (Time.time < nextReplacementAt || candidates == null || settings == null) return;
+            nextReplacementAt = Time.time + 1f;
+            var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+            float clearance = replacementDistance * replacementDistance;
+            for (int index = 0; index < slots.Count; index++)
+            {
+                var old = slots[index];
+                if (old == null || !old.Consumed || Flat(session.Player.position - old.SpawnPosition).sqrMagnitude < clearance) continue;
+                HazardSpawnSettings.Kind kind = null;
+                foreach (var option in settings.Kinds)
+                    if (option.type == old.Type && option.prefab != null)
+                    {
+                        kind = option;
+                        break;
+                    }
+                if (kind == null) continue;
+                replacementOccupied.Clear();
+                foreach (var other in slots)
+                    if (other != null && other != old && !other.Consumed) replacementOccupied.Add((other.SpawnPosition, other.Type));
+                replacementCandidates.Clear();
+                for (int i = 0; i < candidates.Candidates.Count; i++)
+                {
+                    var spot = candidates.Candidates[i];
+                    if (spot.type != kind.type || Flat(spot.position - session.Player.position).sqrMagnitude < clearance
+                        || Flat(spot.position - old.SpawnPosition).sqrMagnitude < Mathf.Max(1f, settings.SameTypeSpacing * settings.SameTypeSpacing)
+                        || !CandidateOpen(spot, open) || !HasRoom(replacementOccupied, spot.position, spot.type)) continue;
+                    if (spot.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
+                    replacementCandidates.Add(i);
+                }
+                if (replacementCandidates.Count == 0) continue; // Retry later without relaxing placement rules.
+                var chosen = candidates.Candidates[replacementCandidates[replacementRandom.Next(replacementCandidates.Count)]];
+                var staging = new GameObject("HazardReplacementStaging"); staging.SetActive(false);
+                try { SpawnOne(kind, chosen, staging.transform); }
+                finally { Destroy(staging); }
+                slots[index] = slots[slots.Count - 1];
+                slots.RemoveAt(slots.Count - 1);
+                Destroy(old.gameObject);
+                break; // Bound instantiation work to one replacement per second.
+            }
+        }
         public int LiveTriggers
         {
             get
@@ -264,7 +316,7 @@ namespace DeliveryRider
         private void OnSessionChanged()
         {
             foreach (var slot in slots)
-                if (slot != null) slot.StrikeAllowed = slot.Type != "theft" || session.Stage == DeliveryStage.Carrying;
+                if (slot != null) slot.StrikeAllowed = !slot.Consumed && (slot.Type != "theft" || session.Stage == DeliveryStage.Carrying);
         }
 
     }

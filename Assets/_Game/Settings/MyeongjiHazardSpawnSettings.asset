@@ -91,6 +91,12 @@ MonoBehaviour:
     unlockDay: 1
     countPerDay: 
     poolSize: 10
+  - type: runningcrew
+    prefab: {fileID: 7241351069555855891, guid: e84e28c2c9e1d8c41b5e1b8d0b3848f6, type: 3}
+    role: 1
+    unlockDay: 1
+    countPerDay: 
+    poolSize: 4
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1

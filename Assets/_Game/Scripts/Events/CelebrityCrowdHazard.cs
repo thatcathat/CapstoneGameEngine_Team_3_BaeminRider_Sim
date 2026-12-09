@@ -72,6 +72,7 @@ namespace DeliveryRider
                 activeSeconds += Time.deltaTime;
                 if (activeSeconds >= GatheringDuration)
                 {
+                    slot?.CompleteEncounter();
                     ClearActors();
                     appeared = false;
                     activeSeconds = 0f;

@@ -17,6 +17,7 @@ namespace DeliveryRider
         [Header("Wave (test values)")]
         [SerializeField, Min(0.1f)] private float activationDistance = 30f;
         [SerializeField, Min(0.1f)] private float despawnDistance = 50f;
+        [SerializeField, Min(1f)] private float encounterExitDistance = 30f;
         [SerializeField, Min(0.1f)] private float rollSpeed = 6f;
         [SerializeField, Min(0f)] private float burstLift = 1.2f;
         [SerializeField, Min(0.1f)] private float tumbleSeconds = 0.1f;
@@ -72,6 +73,7 @@ namespace DeliveryRider
                     if ((slot == null || slot.StrikeAllowed) && Mathf.Abs(offset.y) < 3f && distance < activationDistance) BeginWave();
                     break;
                 case Phase.Rolling:
+                    if (distance >= encounterExitDistance) { Finish(); break; }
                     bool anyLoose = false;
                     foreach (var melon in melons)
                     {
@@ -82,7 +84,7 @@ namespace DeliveryRider
                     if (!anyLoose) Finish();
                     break;
                 case Phase.Spent:
-                    if (elapsed >= rearmSeconds && distance > rearmDistance) ResetWave();
+                    if ((slot == null || !slot.Consumed) && elapsed >= rearmSeconds && distance > rearmDistance) ResetWave();
                     break;
             }
         }
@@ -163,6 +165,7 @@ namespace DeliveryRider
 
         private void Finish()
         {
+            if (phase == Phase.Rolling) slot?.CompleteEncounter();
             foreach (var melon in melons) if (melon != null) melon.Hide();
             if (phase != Phase.Spent) elapsed = 0f;
             phase = Phase.Spent;

@@ -83,6 +83,7 @@ namespace DeliveryRider
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
         private void ResetCat()
         {
+            if (phase != Phase.Wander && phase != Phase.Rest) GetComponent<HazardSlot>()?.CompleteEncounter();
             phase = Phase.Rest; timer = 10f; wait = -1f; hits = 0;
             hopTime = 0f;
             moveVelocity = Vector3.zero;

@@ -128,11 +128,11 @@ namespace DeliveryRider
                     if (phase == Phase.Swoop && Vector3.ProjectOnPlane(pigeon.transform.position - swoopEnd, Vector3.up).sqrMagnitude < 0.0001f) BeginReturn();
                     break;
                 case Phase.Flying:
-                    if (pigeon.Finished || !pigeon.gameObject.activeInHierarchy) { Perch(); Enter(Phase.Spent); }
+                    if (pigeon.Finished || !pigeon.gameObject.activeInHierarchy) { slot?.CompleteEncounter(); Enter(Phase.Spent); }
                     break;
                 case Phase.Returning:
                     SetPigeonPosition(Vector3.MoveTowards(pigeon.transform.position, perch.position, FlightSpeed * Time.fixedDeltaTime));
-                    if ((pigeon.transform.position - perch.position).sqrMagnitude < 0.0001f) { Perch(); Enter(Phase.Spent); }
+                    if ((pigeon.transform.position - perch.position).sqrMagnitude < 0.0001f) { slot?.CompleteEncounter(); Enter(Phase.Spent); }
                     break;
                 case Phase.Spent:
                     if (session.Stage == DeliveryStage.Carrying && Vector3.Distance(rider.transform.position, perch.position) > triggerRadius * 2f)

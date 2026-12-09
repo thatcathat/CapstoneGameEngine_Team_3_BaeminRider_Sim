@@ -182,6 +182,7 @@ namespace DeliveryRider
                 && rider.ReactionState == RiderReactionState.Normal;
             Finish();
             if (!throwRider) return;
+            GetComponent<HazardSlot>()?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
             rider.TryHazardCrash(this, direction * throwSpeed + Vector3.up * throwLift, 0.8f);
         }

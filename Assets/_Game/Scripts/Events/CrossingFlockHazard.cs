@@ -252,7 +252,8 @@ namespace DeliveryRider
             return Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
         }
 
-        private void Finish() { HideBirds(); phase = Phase.Spent; }
+        private void Finish() {
+            GetComponent<HazardSlot>()?.CompleteEncounter(); HideBirds(); phase = Phase.Spent; }
         private void HideBirds() { foreach (var bird in birds) if (bird != null) bird.gameObject.SetActive(false); }
 
         private void OnDrawGizmosSelected()
