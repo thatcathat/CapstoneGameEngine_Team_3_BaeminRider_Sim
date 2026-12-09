@@ -60,6 +60,7 @@ namespace DeliveryRider
         [Header("◆ 뿌리치기 · 연쇄 펀치 (phase 2)")]
         [Tooltip("F presses that break free from a monkey, dog or dinosaur.")]
         [SerializeField, Min(1)] private int breakFreePresses = 5;
+        [SerializeField, Min(1f)] private float breakFreeChickenScale = 2f;
         [Tooltip("A chain-punched flier this fast or faster sets off what it touches.")]
         [SerializeField, Min(0f)] private float chainMinimumSpeed = 2f;
         [Tooltip("Launch of a car set off by a chain: along the flier's flight, and up.")]
@@ -118,6 +119,7 @@ namespace DeliveryRider
         public IReadOnlyList<float> LandingBoostScale => landingBoostScale;
         public float LandingBoostSeconds => landingBoostSeconds;
         public int BreakFreePresses => Mathf.Max(1, breakFreePresses);
+        public float BreakFreeChickenScale => Mathf.Max(1f, breakFreeChickenScale);
         public float ChainMinimumSpeed => chainMinimumSpeed;
         public float ChainCarSpeed => chainCarSpeed;
         public float ChainCarLift => chainCarLift;

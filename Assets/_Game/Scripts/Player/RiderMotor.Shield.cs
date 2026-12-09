@@ -69,7 +69,6 @@ namespace DeliveryRider
                 return;
             }
             Component loose = owner.GetComponentInParent<MovingTruckCargo>();
-            if (loose == null) loose = owner.GetComponentInParent<RollingMelon>();
             var prop = loose != null ? loose.GetComponent<Rigidbody>() : null;
             if (prop != null && !prop.isKinematic && bulldozed.Add(prop)) prop.linearVelocity = personLaunch;
         }

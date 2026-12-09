@@ -35,7 +35,7 @@ namespace DeliveryRider
         private CapsuleCollider riderCapsule;
         private HazardSlot slot;
         private Phase phase;
-        private float head;
+        private float[] distances;
         private float jumpHeight;
         private float jumpVelocity;
         private bool contactConsumed;
@@ -66,6 +66,7 @@ namespace DeliveryRider
                 }
             }
             riderCapsule = rider.GetComponent<CapsuleCollider>();
+            distances = new float[birds.Length];
             for (int i = 0; i < birds.Length; i++)
             {
                 var model = birds[i].GetComponentInChildren<AnimalModelVisual>(true);
@@ -143,7 +144,7 @@ namespace DeliveryRider
 
         private void Begin()
         {
-            head = 0f;
+            for (int i = 0; i < distances.Length; i++) distances[i] = -i * spacing;
             contactConsumed = false;
             phase = Phase.Crossing;
             AudioManager.Instance?.PlaySFX3D("duck_cross", transform.position);
@@ -210,7 +211,6 @@ namespace DeliveryRider
 
         private void Advance()
         {
-            head += walkSpeed * Time.fixedDeltaTime;
             Vector3 start = transform.TransformPoint(localStart), end = transform.TransformPoint(localEnd);
             float approach = Vector3.Distance(entrance, start);
             float length = approach + Vector3.Distance(start, end);
@@ -218,7 +218,13 @@ namespace DeliveryRider
             Vector3 player = rider.transform.position;
             for (int i = 0; i < birds.Length; i++)
             {
-                float along = head - i * spacing;
+                float along = distances[i];
+                Vector3 feet = along < approach
+                    ? Vector3.MoveTowards(entrance, start, Mathf.Max(0f, along))
+                    : Vector3.MoveTowards(start, end, along - approach);
+                along += walkSpeed * WetMudHazard.SpeedScaleAt(feet) * Time.fixedDeltaTime;
+                if (i > 0) along = Mathf.Min(along, distances[i - 1] - spacing);
+                distances[i] = along;
                 if (along < 0f) continue;
                 bool visible = along <= length;
                 if (birds[i].gameObject.activeSelf != visible) birds[i].gameObject.SetActive(visible);
@@ -242,7 +248,7 @@ namespace DeliveryRider
                 if (contactConsumed) AudioManager.Instance?.PlaySFX("duck_hit");
             }
             if (!anyContact) contactConsumed = false;
-            if (head - (birds.Length - 1) * spacing > length) Finish();
+            if (distances[distances.Length - 1] > length) Finish();
         }
 
         private bool InApproach()

@@ -70,7 +70,7 @@ namespace DeliveryRider
         {
             if (network == null || path < 0) return;
             float dt = Time.fixedDeltaTime;
-            speed = Mathf.MoveTowards(speed, TargetSpeed, acceleration * dt);
+            speed = Mathf.MoveTowards(speed, TargetSpeed * WetMudHazard.SpeedScaleAt(body.position), acceleration * dt);
             distance += speed * dt;
             for (int guard = 0; guard < 8 && distance > network.Path(path).length; guard++)
             {

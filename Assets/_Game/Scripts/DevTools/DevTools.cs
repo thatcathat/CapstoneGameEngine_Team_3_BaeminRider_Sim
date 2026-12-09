@@ -65,6 +65,8 @@ namespace DeliveryRider
         private DevTarget walkerTarget, walkerAngerTarget;
         private DevTarget pigeonAttackTarget, pigeonFlightTarget;
         private DevTarget seedTarget;
+        private HazardSpawnSettings.Kind[] developmentHazards = System.Array.Empty<HazardSpawnSettings.Kind>();
+        private string[] developmentHazardLabels = System.Array.Empty<string>();
         private RunStats stats;
         private readonly Dictionary<DevValue, string> controlNames = new Dictionary<DevValue, string>();
         private readonly Dictionary<DevValue, string> typing = new Dictionary<DevValue, string>();
@@ -158,7 +160,12 @@ namespace DeliveryRider
             Single(tabs[1], "안전 위치 복귀", safeRecovery);
             Single(tabs[1], "걷기 먼지", riderDust);
 
-            if (hazardSettings != null) tabs[2].Add(HazardCounts());
+            if (hazardSettings != null)
+            {
+                tabs[2].Add(HazardCounts());
+                developmentHazards = hazardSettings.Kinds.Where(kind => kind.prefab != null).ToArray();
+                developmentHazardLabels = developmentHazards.Select(kind => DevLabels.HazardType(kind.type)).ToArray();
+            }
             if (hazards != null)
             {
                 seedTarget = new DevTarget("배치 시드", hazards, () => new UnityEngine.Object[] { hazards });
@@ -477,10 +484,15 @@ namespace DeliveryRider
             DrawTabActions();
             scroll[tab] = GUILayout.BeginScrollView(scroll[tab]);
             if (tab == 0) DrawResults();
-            else foreach (var target in tabs[tab])
+            else
             {
-                if (target == seedTarget || target == pigeonFlightTarget && pigeonAttackTarget != null) continue;
-                DrawTarget(target, target == pigeonAttackTarget ? pigeonFlightTarget : null);
+                if (tab == 2 && hazards != null && developmentHazards.Length > 0)
+                    DrawDevelopmentHazards();
+                foreach (var target in tabs[tab])
+                {
+                    if (target == seedTarget || target == pigeonFlightTarget && pigeonAttackTarget != null) continue;
+                    DrawTarget(target, target == pigeonAttackTarget ? pigeonFlightTarget : null);
+                }
             }
             GUILayout.EndScrollView();
             DrawFooter();
@@ -522,6 +534,18 @@ namespace DeliveryRider
                 GUILayout.EndHorizontal();
             }
             else if (tab == 6 && daySky != null) DrawSkyPreview();
+        }
+
+        private void DrawDevelopmentHazards()
+        {
+            GUILayout.Label("테스트용 사건 실행", note);
+            int selected = GUILayout.SelectionGrid(-1, developmentHazardLabels, 3);
+            if (selected >= 0)
+            {
+                hazards.SpawnForDevelopment(developmentHazards[selected].type, out var message);
+                status = $"{developmentHazardLabels[selected]} · {message}";
+            }
+            GUILayout.Space(6f);
         }
 
         // Sky preview: another time for the sky and light only, from departure through closing to the end of the dusk;

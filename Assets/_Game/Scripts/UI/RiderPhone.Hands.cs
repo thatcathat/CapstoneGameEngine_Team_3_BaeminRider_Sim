@@ -51,7 +51,10 @@ namespace DeliveryRider
                 heldMaterials.Add(material);
                 return material;
             }
-            heldPhone = Anchor("HeldPhone", body, rightHand);
+            var model = rider.GetComponentInChildren<RiderModelVisual>(true);
+            var grip = model != null ? model.PhoneGrip : null;
+            heldPhone = Anchor("HeldPhone", grip != null ? grip : body, grip != null ? Vector3.zero : rightHand);
+            if (grip != null) heldPhone.localRotation = Quaternion.identity;
             Piece(PrimitiveType.Cube, heldPhone, new Vector3(0.075f, 0.15f, 0.012f), Vector3.zero, Quaternion.identity, Paint(BodyColor));
             heldScreen = Paint(DarkScreen);
             heldScreen.EnableKeyword("_EMISSION");

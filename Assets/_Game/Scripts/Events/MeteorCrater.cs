@@ -89,6 +89,8 @@ namespace DeliveryRider
         private float coolingStartedAt;
         private bool cooling;
         private bool applied;
+        private bool mudTerrainLocked;
+        private readonly List<MeshRenderer> hiddenMud = new List<MeshRenderer>();
         private bool released;
         private bool baking;
         private JobHandle bakeHandle;
@@ -99,6 +101,8 @@ namespace DeliveryRider
         internal IEnumerator Prepare(Vector3 siteCentre, Vector2[] blocked, MeteorStrikeSettings craterSettings, MeteorGround siteGround, MeteorPreparationBudget preparationBudget)
         {
             settings = craterSettings;
+            WetMudTerrain.Lock(gameObject.scene);
+            mudTerrainLocked = true;
             centre = siteCentre;
             outline = blocked;
             ground = siteGround;
@@ -130,6 +134,7 @@ namespace DeliveryRider
         {
             if (applied || released) return;
             applied = true;
+            WetMudHazard.HideUnderCrater(gameObject.scene, centre, radius + rimWidth, hiddenMud);
             foreach (var entry in dug)
             {
                 if (entry.filter != null) entry.filter.sharedMesh = entry.clone;
@@ -804,6 +809,9 @@ namespace DeliveryRider
                 if (entry.filter != null && entry.filter.sharedMesh == entry.clone) entry.filter.sharedMesh = entry.originalFilter;
                 if (entry.collider != null && entry.collider.sharedMesh == entry.clone) entry.collider.sharedMesh = entry.originalCollider;
             }
+            foreach (var renderer in hiddenMud)
+                if (renderer != null) renderer.enabled = true;
+            hiddenMud.Clear();
             applied = false;
         }
 
@@ -815,6 +823,11 @@ namespace DeliveryRider
             if (baking) { bakeHandle.Complete(); baking = false; }
             meshCopy.Dispose();
             Restore();
+            if (mudTerrainLocked)
+            {
+                WetMudTerrain.Unlock(gameObject.scene);
+                mudTerrainLocked = false;
+            }
             foreach (var entry in dug)
                 if (entry.clone != null) Destroy(entry.clone);
             dug.Clear();

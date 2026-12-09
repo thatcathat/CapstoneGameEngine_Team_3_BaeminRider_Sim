@@ -50,7 +50,6 @@ namespace DeliveryRider
         {
             heldMovement = CanLook ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             if (!IsCarried) { breakFreeOwner = null; breakFreeCount = 0; }
-            else if (CanLook && punch.WasPressedThisFrame() && CanBreakFree) CountBreakFree();
             if (CanLook && jump.WasPressedThisFrame())
             {
                 lastJumpPressAt = Time.time;
@@ -76,7 +75,7 @@ namespace DeliveryRider
 
         private void CountBreakFree()
         {
-            var owner = monkeyOwner != null ? monkeyOwner : dinosaurOwner;
+            var owner = monkeyOwner != null ? monkeyOwner : dinosaurOwner != null ? dinosaurOwner : ufoOwner;
             if (owner != breakFreeOwner) { breakFreeOwner = owner; breakFreeCount = 0; }
             if (++breakFreeCount < BreakFreeNeeded) return;
             var mouth = dinosaurMouth;
@@ -84,6 +83,7 @@ namespace DeliveryRider
             breakFreeCount = 0;
             ClearMonkeyCarry();
             ClearDinosaurCarry();
+            ClearUfoCarry();
             // A small hop out of the hold; the carrier sees the carry has ended and lets go (no throw).
             var away = Vector3.ProjectOnPlane(mouth != null ? -mouth.forward : -transform.forward, Vector3.up);
             body.linearVelocity = (away.sqrMagnitude > 0.0001f ? away.normalized * 3f : Vector3.zero) + Vector3.up * jumpSpeed;

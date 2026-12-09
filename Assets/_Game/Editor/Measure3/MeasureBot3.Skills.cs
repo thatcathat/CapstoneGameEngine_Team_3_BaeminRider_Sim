@@ -9,12 +9,12 @@ namespace DeliveryRider.Editor
     //   ★ 무적 질주 · 불도저   Q (RiderMotor.TryUseStar) as soon as the charge is there; the charge comes with each pickup,
     //                         so this is right after picking up the food. A refused press (in the air, carried) retries.
     //   ★ 제트팩              never pressed.
-    //   ◆ 뿌리치기            F (RiderMotor.CountBreakFree, the F key's path while carried) at a human mash rate.
+    //   연타 탈출 (every build, team rule 12/10): A/D while carried (RiderMotor.MashGrab) and Space while chickens cling
+    //                         (RiderMotor.MashChickens), at a human mash rate. With ◆ 뿌리치기 the A/D presses also break free.
     // The build itself comes from -growthStars / -growthPreset, which the game applies to each run's first day scene.
     public sealed partial class MeasureBot3
     {
         private const double MashInterval = 0.12;
-        private static readonly MethodInfo CountBreakFreeMethod = typeof(RiderMotor).GetMethod("CountBreakFree", Any);
         private double nextMashAt;
         private int startBreakFrees;
 
@@ -30,7 +30,6 @@ namespace DeliveryRider.Editor
             record.growthProblems = GrowthTree.RuleProblems(run, settings);
             record.star = rider.Star?.ToString() ?? "";
             if (record.growthProblems.Length > 0) Debug.LogWarning($"[Measure3] growth build breaks the tree rules: {record.growthProblems}");
-            if (session.Growth.BreakFree && CountBreakFreeMethod == null) Debug.LogWarning("[Measure3] RiderMotor.CountBreakFree not found: no F mashing");
             startBreakFrees = rider.BreakFrees;
             nextMashAt = 0;
             rider.StarUsed += OnStarUsed;
@@ -51,10 +50,12 @@ namespace DeliveryRider.Editor
             var star = rider.Star;
             if ((star == GrowthNode.Unstoppable || star == GrowthNode.Bulldozer) && rider.StarCharged && !rider.IsStarActive)
                 rider.TryUseStar();
-            if (rider.CanBreakFree && CountBreakFreeMethod != null && Time.timeAsDouble >= nextMashAt)
+            bool chickens = rider.IsChickenClinging;
+            if ((rider.IsCarried || chickens) && Time.timeAsDouble >= nextMashAt)
             {
                 nextMashAt = Time.timeAsDouble + MashInterval;
-                CountBreakFreeMethod.Invoke(rider, null);
+                if (rider.IsCarried) rider.MashGrab();
+                if (chickens) rider.MashChickens();
                 record.breakFreePresses++;
             }
         }

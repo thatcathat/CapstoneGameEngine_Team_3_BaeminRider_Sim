@@ -76,7 +76,7 @@ namespace DeliveryRider
         {
             int needed = skillRider.BreakFreeNeeded, count = skillRider.BreakFreeCount;
             if (breakFreePips.Length != needed) BuildBreakFreePips(needed);
-            SetText(breakFreeTitle, $"F 연타로 빠져나오기!  {count}/{needed}");
+            SetText(breakFreeTitle, $"A/D 연타로 빠져나오기!  {count}/{needed}");
             for (int i = 0; i < breakFreePipFaces.Length; i++) breakFreePipFaces[i].color = i < count ? CartoonUiStyle.Mint : CartoonUiStyle.Paper;
         }
 

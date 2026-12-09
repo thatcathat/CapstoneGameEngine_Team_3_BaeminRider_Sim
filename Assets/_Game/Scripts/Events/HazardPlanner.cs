@@ -6,6 +6,7 @@ namespace DeliveryRider
     // Every placed hazard is active without a call; only theft needs food.
     public sealed class HazardPlanner : MonoBehaviour
     {
+        private const float DevelopmentTargetDistance = 5f;
         [SerializeField] private DeliverySession session;
         [SerializeField] private RiderMotor rider;
         [SerializeField] private RoadNetwork ground;
@@ -26,8 +27,13 @@ namespace DeliveryRider
         {
             if (session == null || session.IsPaused || session.IsSettled) return;
             // End-of-frame teardown lets the hazard finish its own recovery/throw callbacks first.
-            foreach (var slot in slots)
-                if (slot != null && slot.Consumed && slot.gameObject.activeSelf) slot.gameObject.SetActive(false);
+            for (int index = slots.Count - 1; index >= 0; index--)
+            {
+                var slot = slots[index];
+                if (slot == null || !slot.Consumed) continue;
+                if (slot.IsDevelopmentSpawn) RemoveDevelopmentSpawn(slot);
+                else if (slot.gameObject.activeSelf) slot.gameObject.SetActive(false);
+            }
             if (Time.time < nextReplacementAt || candidates == null || settings == null) return;
             nextReplacementAt = Time.time + 1f;
             var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
@@ -38,7 +44,7 @@ namespace DeliveryRider
                 if (old == null || !old.Consumed || Flat(session.Player.position - old.SpawnPosition).sqrMagnitude < clearance) continue;
                 HazardSpawnSettings.Kind kind = null;
                 foreach (var option in settings.Kinds)
-                    if (option.type == old.Type && option.prefab != null)
+                    if (option.type == old.Type && option.prefab != null && option.unlockDay <= day)
                     {
                         kind = option;
                         break;
@@ -46,7 +52,8 @@ namespace DeliveryRider
                 if (kind == null) continue;
                 replacementOccupied.Clear();
                 foreach (var other in slots)
-                    if (other != null && other != old && !other.Consumed) replacementOccupied.Add((other.SpawnPosition, other.Type));
+                    if (other != null && other != old && !other.Consumed && !other.IsDevelopmentSpawn)
+                        replacementOccupied.Add((other.SpawnPosition, other.Type));
                 replacementCandidates.Clear();
                 for (int i = 0; i < candidates.Candidates.Count; i++)
                 {
@@ -55,6 +62,7 @@ namespace DeliveryRider
                         || Flat(spot.position - old.SpawnPosition).sqrMagnitude < Mathf.Max(1f, settings.SameTypeSpacing * settings.SameTypeSpacing)
                         || !CandidateOpen(spot, open) || !HasRoom(replacementOccupied, spot.position, spot.type)) continue;
                     if (spot.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
+                    if (spot.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, spot.position)) continue;
                     replacementCandidates.Add(i);
                 }
                 if (replacementCandidates.Count == 0) continue; // Retry later without relaxing placement rules.
@@ -78,6 +86,78 @@ namespace DeliveryRider
             }
         }
         public IReadOnlyList<HazardSlot> Slots => slots;
+        public bool SpawnForDevelopment(string type, out string message)
+        {
+            message = "현재 상태에서는 테스트 사건을 실행할 수 없습니다.";
+            if (!Debug.isDebugBuild || SceneController.IsLoading || session == null || rider == null ||
+                !session.CanMove || session.IsDayClosed || rider.IsCarried) return false;
+            if (settings == null || candidates == null || ground == null)
+            {
+                message = "사건 배치 설정 또는 후보지가 연결되어 있지 않습니다.";
+                return false;
+            }
+
+            HazardSpawnSettings.Kind kind = null;
+            foreach (var option in settings.Kinds)
+                if (option.type == type && option.prefab != null) { kind = option; break; }
+            if (kind == null) { message = "이 사건의 프리팹이 연결되어 있지 않습니다."; return false; }
+
+            var target = rider.transform.position + Flat(rider.transform.forward).normalized * DevelopmentTargetDistance;
+            var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+            float nearest = float.PositiveInfinity;
+            HazardCandidate chosen = default;
+            foreach (var candidate in candidates.Candidates)
+            {
+                if (candidate.type != type) continue;
+                float distance = Flat(candidate.position - target).sqrMagnitude;
+                if (distance >= nearest || !CandidateOpen(candidate, open)) continue;
+                if (type == "duck" && !CrossingFlockHazard.CanPlace(ground, candidate)) continue;
+                if (candidate.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, candidate.position)) continue;
+                nearest = distance;
+                chosen = candidate;
+            }
+            if (float.IsPositiveInfinity(nearest))
+            {
+                message = "열린 구역에 이 사건을 설치할 수 있는 후보지가 없습니다.";
+                return false;
+            }
+
+            HazardSlot previous = null;
+            foreach (var slot in slots)
+            {
+                if (slot == null || slot.Type != type) continue;
+                if (type == UfoHazard.Type && slot.TryGetComponent<UfoHazard>(out var ufo) && ufo.IsActive)
+                { message = "UFO가 이미 활동 중입니다."; return false; }
+                if (slot.IsDevelopmentSpawn) previous = slot;
+            }
+
+            // Use the same initialization as daily placements without checking hazard spacing or the unlock day.
+            var staging = new GameObject("HazardDevelopmentStaging");
+            staging.SetActive(false);
+            try
+            {
+                var slot = SpawnOne(kind, chosen, staging.transform, developmentSpawn: true);
+                if (type == UfoHazard.Type && (!slot.TryGetComponent<UfoHazard>(out var ufo) || !ufo.SummonForDevelopment()))
+                {
+                    RemoveDevelopmentSpawn(slot);
+                    message = "현재 UFO 수색을 시작할 수 없습니다.";
+                    return false;
+                }
+                if (previous != null) RemoveDevelopmentSpawn(previous);
+                message = type == "theft" && session.Stage != DeliveryStage.Carrying
+                    ? "비둘기 도둑을 배치했습니다. 음식 수령 후 탈취가 발동합니다."
+                    : $"테스트 사건을 활성화했습니다. 정면 5m 지점에서 {Mathf.Sqrt(nearest):0.0}m 떨어진 후보지입니다.";
+                return true;
+            }
+            finally { Destroy(staging); }
+        }
+
+        private void RemoveDevelopmentSpawn(HazardSlot slot)
+        {
+            slots.Remove(slot);
+            slot.gameObject.SetActive(false);
+            Destroy(slot.gameObject);
+        }
         // Raised for each new hazard before it is placed and woken, so developer tools can apply tuned values first.
         public event System.Action<GameObject, string> HazardSpawned;
 
@@ -95,7 +175,7 @@ namespace DeliveryRider
             OnSessionChanged();
         }
 
-        // Reserve the flock's scarce main-road candidates first, then place objects and the other triggers.
+        // Reserve the flock's and wet mud's main-road candidates before the other objects and triggers.
         // All passes use the same spacing rules; a later type cannot consume a reserved flock location.
         private void Spawn()
         {
@@ -125,7 +205,7 @@ namespace DeliveryRider
                 for (int priority = 0; priority < 3; priority++)
                     foreach (var kind in settings.Kinds)
                     {
-                        int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
+                        int placementPriority = kind.type is "pigeonflock" or WetMudHazard.Type ? 0 : kind.role == HazardRole.Object ? 1 : 2;
                         // Sky dancers are placed per shop after everything else (PlaceSkyDancers).
                         if (kind.type == SkyDancerHazard.Type) continue;
                         if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
@@ -155,6 +235,7 @@ namespace DeliveryRider
                             var spot = candidates.Candidates[index];
                             if (!HasRoom(placed, spot.position, kind.type)) continue;
                             if (kind.type == "duck" && !CrossingFlockHazard.CanPlace(ground, spot)) continue;
+                            if (spot.type == CreeperHazard.Type && !CreeperHazard.CanPlace(ground, spot.position)) continue;
                             SpawnOne(kind, spot, staging.transform);
                             placed.Add((spot.position, kind.type));
                             count++;
@@ -263,7 +344,8 @@ namespace DeliveryRider
 
         // Nothing goes into a closed zone or against its wall; a pigeon thief also needs room to flee before the wall.
         private static bool CandidateOpen(HazardCandidate candidate, HazardZoneFilter openRoads)
-            => openRoads.PointOpen(candidate.position) && (candidate.type != "theft"
+            => openRoads.PointOpen(candidate.position) && (candidate.type != WetMudHazard.Type || WetMudHazard.FitsOpenZone(candidate, openRoads))
+                && (candidate.type != "theft"
                 || PigeonSnatchHazard.OpenEscapePoints(candidate, openRoads, PigeonSnatchHazard.MinimumEscapePoints) >= PigeonSnatchHazard.MinimumEscapePoints);
 
         // Developer tools: replaces today's hazards with a fresh layout from the current settings. Switching a hazard
@@ -289,18 +371,19 @@ namespace DeliveryRider
             return true;
         }
 
-        private void SpawnOne(HazardSpawnSettings.Kind kind, HazardCandidate spot, Transform staging)
+        private HazardSlot SpawnOne(HazardSpawnSettings.Kind kind, HazardCandidate spot, Transform staging, bool developmentSpawn = false)
         {
             var obj = Instantiate(kind.prefab, spot.position, spot.rotation, staging);
             obj.name = $"{slots.Count:00}_{kind.type}" + (spot.alley ? "_alley" : "");
             HazardSpawned?.Invoke(obj, kind.type);
             foreach (var hazard in obj.GetComponents<IPlacedHazard>()) hazard.Place(session, ground, spot);
             var slot = obj.AddComponent<HazardSlot>();
-            slot.Configure(kind.type, kind.role, kind.unlockDay, candidates.Routes(spot.spot));
+            slot.Configure(kind.type, kind.role, kind.unlockDay, candidates.Routes(spot.spot), developmentSpawn);
             slot.StrikeAllowed = kind.type != "theft" || session.Stage == DeliveryStage.Carrying;
             obj.SetActive(true);
             obj.transform.SetParent(transform, true);
             slots.Add(slot);
+            return slot;
         }
 
         private void OnEnable()

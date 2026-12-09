@@ -2,11 +2,12 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Temporary capsule presenter. Replace this component with a model/ragdoll presenter later.
+    // Shared accident orientation; model-backed riders supply their own get-up pose.
     public sealed class RiderReactionVisual : MonoBehaviour
     {
         [SerializeField] private RiderMotor motor;
         [SerializeField] private Transform visualRoot;
+        [SerializeField] private bool animatedGetUp;
         [SerializeField] private Vector2 flightSpinRange = new Vector2(180f, 540f);
         [SerializeField, Min(0.01f)] private float poseSmoothTime = 0.12f;
         [SerializeField, Min(0f)] private float groundVisualClearance = 0.02f;
@@ -86,11 +87,12 @@ namespace DeliveryRider
                     pose = localFacing * Quaternion.Euler(horizontal.magnitude > 1.5f ? spin % 360f : 90f, 0f, 10f) * restRotation;
                     break;
                 case RiderReactionState.GettingUp:
-                    pose = Quaternion.Slerp(getUpRotation, restRotation, Mathf.Clamp01((Time.time - getUpStarted) / motor.GetUpDuration));
+                    pose = animatedGetUp ? restRotation : Quaternion.Slerp(getUpRotation, restRotation, Mathf.Clamp01((Time.time - getUpStarted) / motor.GetUpDuration));
                     break;
             }
             if (motor.IsMonkeyCarried) pose = Quaternion.Euler(0f, 0f, 65f) * restRotation;
             if (motor.IsDinosaurCarried) pose = Quaternion.Euler(0f, 0f, 110f) * restRotation;
+            if (motor.IsUfoCarried) pose = Quaternion.Euler(12f + Mathf.Sin(Time.time * 9f) * 7f, 0f, Mathf.Sin(Time.time * 6f) * 12f) * restRotation;
             visualRoot.localRotation = state == RiderReactionState.GettingUp ? pose
                 : Quaternion.Slerp(visualRoot.localRotation, pose, 1f - Mathf.Exp(-Time.deltaTime / poseSmoothTime));
             float squash = state != RiderReactionState.Normal && Time.time < hitUntil ? 0.85f : 1f;

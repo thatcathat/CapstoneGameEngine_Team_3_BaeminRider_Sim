@@ -73,6 +73,7 @@ namespace DeliveryRider.Editor
             // Only once the branch scene is closed: its colliders would fail every clearance check.
             FitMainRules(scene, report);
             AddMainHazardTypes(report);
+            report.Append($"wet mud candidates {WetMudInstaller.ApplyToScene(scene)}; ");
             return report.ToString();
         }
 
@@ -217,6 +218,8 @@ namespace DeliveryRider.Editor
                 else if (source.type == "chicken") { copy.type = "boxercat"; places.Add(copy); cats++; }
             }
             DogInstaller.AppendCandidates(places);
+            UfoInstaller.AppendCandidates(places);
+            CreeperInstaller.AppendCandidates(places);
             candidates.Configure(candidates.Spots.ToArray(), places.ToArray());
             EditorUtility.SetDirty(candidates);
             AssetDatabase.SaveAssetIfDirty(candidates);

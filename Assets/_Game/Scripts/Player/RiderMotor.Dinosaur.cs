@@ -9,7 +9,7 @@ namespace DeliveryRider
         private float dinosaurUntil;
         private bool dinosaurAttached;
         public bool IsDinosaurCarried => dinosaurAttached && dinosaurOwner != null;
-        public bool IsCarried => IsMonkeyCarried || IsDinosaurCarried;
+        public bool IsCarried => IsMonkeyCarried || IsAirCarried;
         public bool TryBeginDinosaurCarry(Object source, Transform mouth, float seconds)
         {
             if (source == null || mouth == null || session == null || !session.CanMove || IsCarried || IsRecovering

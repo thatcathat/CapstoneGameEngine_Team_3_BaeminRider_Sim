@@ -142,6 +142,7 @@ namespace DeliveryRider
                     Vector3.ProjectOnPlane(rider.transform.position - model.transform.position, Vector3.up).magnitude);
                 speed = Mathf.Min(speed, Mathf.Max(0f, remaining - mouth - settings.BiteRadius - 3f) / Mathf.Max(0.2f, grace + settings.BiteWarningSeconds));
             }
+            speed *= WetMudHazard.SpeedScaleAt(model.transform.position);
             model.SetTravelSpeed(speed, settings.RunSpeed);
             distance += speed * Time.fixedDeltaTime;
             if (distance >= route.Length)

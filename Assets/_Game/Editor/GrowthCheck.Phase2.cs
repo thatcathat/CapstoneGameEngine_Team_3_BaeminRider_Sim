@@ -52,7 +52,7 @@ namespace DeliveryRider.Editor
             Check(jet && fx.Star == null, "고른 ★가 효과에 그대로 보임 (제트팩 → 없음)");
             Check(Near(s.StarSeconds, 5f) && Near(s.BulldozerSpeedScale, 1.3f) && s.JetFuelCells == 3 && Near(s.JetCellSeconds, 1.5f)
                 && s.JetStartCells == 1 && s.BreakFreePresses == 5 && Near(s.StepHeightScale, 2f) && s.AirDeliveryBonusStars == 1,
-                $"기획 값: ★ {s.StarSeconds}초, 불도저 ×{s.BulldozerSpeedScale}, 연료 {s.JetFuelCells}칸×{s.JetCellSeconds}초·시작 {s.JetStartCells}칸, F {s.BreakFreePresses}번, 발판 {s.StepHeightScale}배, 공중 배달 별 +{s.AirDeliveryBonusStars}");
+                $"기획 값: ★ {s.StarSeconds}초, 불도저 ×{s.BulldozerSpeedScale}, 연료 {s.JetFuelCells}칸×{s.JetCellSeconds}초·시작 {s.JetStartCells}칸, A/D {s.BreakFreePresses}번·닭 ×{s.BreakFreeChickenScale}, 발판 {s.StepHeightScale}배, 공중 배달 별 +{s.AirDeliveryBonusStars}");
 
             var forward = new Vector3(0f, 0f, 12f);
             var backRight = Quaternion.AngleAxis(135f, Vector3.up) * Vector3.forward;
@@ -66,7 +66,7 @@ namespace DeliveryRider.Editor
             string Text(GrowthNode node, int rank) => System.Text.RegularExpressions.Regex.Replace(GrowthTree.Describe(node, s, bases, rank), "<[^>]+>", "");
             string seconds = s.StarSeconds.ToString("0.##", CultureInfo.InvariantCulture);
             Check(Text(GrowthNode.Unstoppable, 0).Contains($"{seconds}초") && Text(GrowthNode.Bulldozer, 0).Contains("×1.3")
-                && Text(GrowthNode.Jetpack, 0).Contains("3칸") && Text(GrowthNode.BreakFree, 0).Contains("F 5번")
+                && Text(GrowthNode.Jetpack, 0).Contains("3칸") && Text(GrowthNode.BreakFree, 0).Contains("A/D 5번") && Text(GrowthNode.BreakFree, 0).Contains("×2")
                 && Text(GrowthNode.MuscleStep, 0).Contains("2배") && Text(GrowthNode.AirDelivery, 1).Contains("8m → 15m")
                 && Text(GrowthNode.Reversal, 2).Contains("45° → 90°") && !Text(GrowthNode.ChainPunch, 1).Contains("다음 단계"),
                 "특성 창 설명(마우스 올림): " + Text(GrowthNode.AirDelivery, 1) + " / " + Text(GrowthNode.Jetpack, 1));

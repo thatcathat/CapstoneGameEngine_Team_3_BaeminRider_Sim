@@ -103,6 +103,24 @@ MonoBehaviour:
     unlockDay: 1
     countPerDay: 03000000
     poolSize: 10
+  - type: ufo
+    prefab: {fileID: 2833681432053094057, guid: 579f3556ad75b9c4b97c2ef46d69fd12, type: 3}
+    role: 1
+    unlockDay: 3
+    countPerDay: 
+    poolSize: 3
+  - type: creeper
+    prefab: {fileID: 3729173081942805574, guid: 4c364801c9ec51047b1f401e2b42e546, type: 3}
+    role: 0
+    unlockDay: 3
+    countPerDay: 04000000
+    poolSize: 10
+  - type: wetmud
+    prefab: {fileID: 7158808284354271583, guid: e434a29b07f9c694dbaa8119ab5993ad, type: 3}
+    role: 0
+    unlockDay: 1
+    countPerDay: 04000000
+    poolSize: 10
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1

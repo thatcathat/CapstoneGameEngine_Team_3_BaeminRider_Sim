@@ -545,22 +545,22 @@ namespace DeliveryRider.Editor
             int frees = rider.BreakFrees, mark = riderStates.Count;
             yield return null;
             Check(dayHud.IsBreakFreeShown && dayHud.BreakFreeText.Contains("0/5"), "잡히면 화면 아래 「" + dayHud.BreakFreeText + "」");
-            for (int i = 0; i < 3; i++) { Tap(Key.F); yield return null; yield return null; }
-            Check(rider.IsMonkeyCarried && rider.BreakFreeCount == 3 && dayHud.BreakFreeText.Contains("3/5"), "F 3번: 아직 잡힘, 「" + dayHud.BreakFreeText + "」");
-            for (int i = 0; i < 2; i++) { Tap(Key.F); yield return null; yield return null; }
+            for (int i = 0; i < 3; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
+            Check(rider.IsMonkeyCarried && rider.BreakFreeCount == 3 && dayHud.BreakFreeText.Contains("3/5"), "A/D 3번: 아직 잡힘, 「" + dayHud.BreakFreeText + "」");
+            for (int i = 0; i < 2; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
             yield return WaitFor(() => !rider.IsCarried, 0.5, "빠져나옴");
             yield return 1.0;
-            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark) && !rider.IsCarried, "F 5번째에 원숭이에게서 빠져나옴, 던져지지 않음 (실제 원숭이)");
+            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark) && !rider.IsCarried, "A/D 5번째에 원숭이에게서 빠져나옴, 던져지지 않음 (실제 원숭이)");
 
             yield return Settle();
             ClearStaged();
             yield return StageCarrier("Dog.prefab", 7f, 6);
             frees = rider.BreakFrees;
             mark = riderStates.Count;
-            for (int i = 0; i < 5 && rider.IsCarried; i++) { Tap(Key.F); yield return null; }
+            for (int i = 0; i < 5 && rider.IsCarried; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; }
             yield return WaitFor(() => !rider.IsCarried, 0.5, "빠져나옴", soft: true);
             yield return 0.6;
-            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark), "F 5번 연타로 개에게서 빠져나옴, 던져지지 않음 (실제 개, 끌려가는 1초 안)");
+            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark), "A/D 5번 연타로 개에게서 빠져나옴, 던져지지 않음 (실제 개, 끌려가는 1초 안)");
 
             yield return Settle();
             ClearStaged();
@@ -570,10 +570,32 @@ namespace DeliveryRider.Editor
             bool grabbed = rider.TryBeginDinosaurCarry(standIn, mouth.transform, 3f);
             yield return 0.2;
             frees = rider.BreakFrees;
-            for (int i = 0; i < 5; i++) { Tap(Key.F); yield return null; yield return null; }
+            for (int i = 0; i < 5; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
             yield return WaitFor(() => !rider.IsDinosaurCarried, 0.5, "빠져나옴", soft: true);
             Check(grabbed && rider.BreakFrees == frees + 1 && !rider.IsDinosaurCarried && !rider.GetComponent<Rigidbody>().isKinematic,
-                "공룡: F 5번에 입에서 빠져나옴 (공룡은 화면 밖 도로 경로를 찾아 달려와야 해서 옆에 놓을 수 없음 → 공룡이 부르는 TryBeginDinosaurCarry에 대역 입으로 확인)");
+                "공룡: A/D 5번에 입에서 빠져나옴 (공룡은 화면 밖 도로 경로를 찾아 달려와야 해서 옆에 놓을 수 없음 → 공룡이 부르는 TryBeginDinosaurCarry에 대역 입으로 확인)");
+
+            // UFO: the same stand-in route (TryBeginUfoCarry is what UfoHazard calls).
+            yield return Settle();
+            var ufo = StandIn("CheckUfo", rider.transform.position + Vector3.up * 6f);
+            bool lifted = rider.TryBeginUfoCarry(ufo, 3f);
+            yield return 0.2;
+            frees = rider.BreakFrees;
+            for (int i = 0; i < 5; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
+            yield return WaitFor(() => !rider.IsUfoCarried, 0.5, "빠져나옴", soft: true);
+            Check(lifted && rider.BreakFrees == frees + 1 && !rider.IsUfoCarried && !rider.GetComponent<Rigidbody>().isKinematic,
+                "UFO: A/D 5번에 빛줄기에서 빠져나옴 (TryBeginUfoCarry에 대역으로 확인)");
+
+            // Chickens: each Space press takes ×2 of the team's 0.25 s off the clinging time.
+            yield return Settle();
+            var hen = StandIn("CheckChicken", rider.transform.position);
+            var untilField = typeof(RiderMotor).GetField("chickenAttachedUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            bool clung = rider.TryAttachChicken(hen, 6f, 1f);
+            float before = (float)untilField.GetValue(rider);
+            for (int i = 0; i < 2; i++) { Tap(Key.Space); yield return null; yield return null; }
+            float cut = before - (float)untilField.GetValue(rider);
+            Check(clung && cut > 0.95f && cut < 1.05f, $"닭: Space 2번에 {cut:0.00}초 줄어듦 (팀 0.25초 × 2배 × 2번 = 1초)");
+            rider.EndChickenAttachment(hen);
             yield return Settle(false);
         }
 

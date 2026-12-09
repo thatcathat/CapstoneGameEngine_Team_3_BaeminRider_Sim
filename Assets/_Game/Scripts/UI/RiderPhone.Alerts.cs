@@ -129,6 +129,7 @@ namespace DeliveryRider
             if (source is NpcAnger angry) return angry.Cause;
             if (source is MeteorStrikeEvent || source is MeteorSite) return "meteor";
             if (source is DinosaurEvent) return "dinosaur";
+            if (source is UfoHazard) return "ufo";
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
             var slot = go.GetComponentInParent<HazardSlot>();
@@ -143,11 +144,13 @@ namespace DeliveryRider
         }
 
         // Every accident notifies, however soon after the same kind (user choice 2026-11-29). Only while the rider is
-        // still down does the same cause again count as the same accident: a pile of melons rolling over them, or a car
+        // still down does the same cause again count as the same accident: several shells hitting them, or a car
         // shoving them along the road.
         private void Accident(string cause)
         {
             if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
+            if (cause == "ufo") { Notify(Tone.Warn, "UFO에 붙잡혔어요!", "다른 도로로 옮겨져요. 불빛을 피하세요."); return; }
+            if (cause == "creeper") { Notify(Tone.Warn, "크리퍼가 폭발했어요!", "접촉하면 잠깐 뒤 폭발해요."); return; }
             if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }
             if (rider != null && rider.IsRecovering && !accidentCauses.Add(cause)) return;
             if (enableSituationHud) { ShowComic(ComicForCause(cause)); return; }
@@ -155,7 +158,7 @@ namespace DeliveryRider
             {
                 "manhole" => ("맨홀 주의!", "쏙 빠졌다 튀어 올랐어요"),
                 "hydrant" => ("물대포 맞았어요!", "소화전이 터졌어요, 시원하죠?"),
-                "melon" => ("수박 조심!", "수박 더미에 걸려 데굴데굴"),
+                "melon" => ("거북이 등껍질 조심!", "미끄러져 온 등껍질에 쾅"),
                 "skydancer" => ("스카이댄서에 얻어맞았어요!", "흐느적거려도 힘은 세요"),
                 "duck" => ("오리 떼 행진 중!", "꽥꽥… 길을 비켜 줬어야 했어요"),
                 "chicken" => ("닭이 달려들어요!", "꼬꼬댁! 매달린 닭 때문에 느려져요"),

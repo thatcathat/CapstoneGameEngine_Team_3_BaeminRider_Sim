@@ -76,11 +76,14 @@ namespace DeliveryRider.Editor
                 layout = DistrictLayout.ReadLayout(),
                 terrain = new HashSet<Collider>(References<Collider>(new SerializedObject(network).FindProperty("ground"))),
                 keepOut = shops.Concat(doors).Select(t => t.position).Append(rider.transform.position).ToList(),
-                melonHalfExtent = RollingMelonHazard.PileHalfExtent(rider.GetComponent<CapsuleCollider>().height * Mathf.Abs(rider.transform.lossyScale.y) * 0.3f),
+                melonHalfExtent = SlidingShellInstaller.PlacementHalfExtent(rider),
             };
             foreach (var road in bake.roads) BakeRoad(bake, road);
             MonkeyInstaller.AppendCandidates(bake.candidates);
             DogInstaller.AppendCandidates(bake.candidates);
+            UfoInstaller.AppendCandidates(bake.candidates);
+            CreeperInstaller.AppendCandidates(bake.candidates);
+            WetMudInstaller.AppendCandidates(bake.candidates, bake.spots, network);
             AssignRoutes(bake, shops, doors);
             MusclemanInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
             CelebrityCrowdInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
@@ -118,12 +121,16 @@ namespace DeliveryRider.Editor
                 Kind("celebrity", prefabs.celebrity, HazardRole.Object, 1, 1),
                 Kind("manhole", prefabs.manhole, HazardRole.Object, 1, 6, 8, 10, 12),
                 Kind("hydrant", prefabs.hydrant, HazardRole.Object, 1, 4, 5, 6, 6),
+                WetMudInstaller.CreateKind(),
                 Kind("melon", prefabs.melon, HazardRole.Object, 1, 4, 5, 6, 8),
                 Kind("muscleman", prefabs.muscleman, HazardRole.Object, 1, 8, 8, 8, 8),
                 Kind("duck", prefabs.ducks, HazardRole.Trigger, 1),
                 Kind("chicken", prefabs.chickens, HazardRole.Trigger, 1),
                 Kind("monkey", prefabs.monkey, HazardRole.Object, 1, 3),
                 Kind("dog", DogInstaller.CreatePrefab(), HazardRole.Object, 1, 3),
+                Kind(CreeperHazard.Type, CreeperInstaller.CreatePrefab(), HazardRole.Object, 3, 4),
+                new HazardSpawnSettings.Kind { type = UfoHazard.Type, prefab = UfoInstaller.CreatePrefab(),
+                    role = HazardRole.Trigger, unlockDay = 3, poolSize = 3 },
                 Kind("tire", prefabs.tire, HazardRole.Trigger, 2),
                 Kind("theft", prefabs.pigeon, HazardRole.Trigger, 2),
             };
@@ -409,7 +416,7 @@ namespace DeliveryRider.Editor
                 throw new InvalidOperationException("Tire prefabs are required in Prefabs/Hazards.");
             prefabs.manhole = ManholePrefab();
             prefabs.hydrant = HydrantPrefab();
-            prefabs.melon = RollingMelonInstaller.CreatePrefab(session, PrefabFolder + "MelonPile.prefab").gameObject;
+            prefabs.melon = SlidingShellInstaller.CreatePrefab(session);
             prefabs.ducks = DuckPrefab();
             prefabs.chickens = ChickenPrefab();
             prefabs.monkey = MonkeyInstaller.CreatePrefab();

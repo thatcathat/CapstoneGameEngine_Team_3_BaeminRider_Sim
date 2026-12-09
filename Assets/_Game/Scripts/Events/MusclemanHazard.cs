@@ -228,8 +228,8 @@ namespace DeliveryRider
             float dt = Time.fixedDeltaTime;
             if (phase == Phase.Turning) turningTime += dt;
             if (phase == Phase.Turning && turningTime >= disappearAfterTurn) { Finish(); return; }
-            float travel = rushSpeed * dt;
             var before = runner.position;
+            float travel = rushSpeed * WetMudHazard.SpeedScaleAt(before) * dt;
             for (int guard = 0; travel > 0f && guard < 12; guard++)
             {
                 var lane = sidewalks.Path(path);

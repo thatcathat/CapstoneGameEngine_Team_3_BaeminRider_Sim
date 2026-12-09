@@ -39,7 +39,8 @@ namespace DeliveryRider
                 case GrowthNode.Unstoppable:
                     return Mark($"Q로 {Seconds(s.StarSeconds)} 동안 함정·사건·차·행인에 닿아도 날아가거나 넘어지지 않음, 속도 그대로", rank > 0)
                         + " · 음식을 받을 때 1번 충전(쌓이지 않음)";
-                case GrowthNode.BreakFree: return Mark($"원숭이·개·공룡에게 잡혔을 때 F {s.BreakFreePresses}번 연타로 빠져나옴", rank > 0);
+                case GrowthNode.BreakFree:
+                    return Mark($"원숭이·개·공룡·UFO에게 잡혔을 때 A/D {s.BreakFreePresses}번 연타로 빠져나옴, 닭 떼어내는 Space 연타 {Times(s.BreakFreeChickenScale)}", rank > 0);
                 case GrowthNode.ChainPunch:
                     return Mark("1: 주먹으로 날린 행인이 부딪힌 차는 날아가고 맨홀·소화전은 터짐", rank == 1) + " / " + Mark("2: 그렇게 이어진 것이 한 번 더 이어짐", rank >= 2);
                 case GrowthNode.Bulldozer:

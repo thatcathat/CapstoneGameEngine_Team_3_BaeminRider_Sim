@@ -8,6 +8,8 @@ namespace DeliveryRider
         private float vehicleSpeed, vehicleAccelerationScale = 1f;
         private float landingBoostUntil, landingBoostScale = 1f;
         public int VehicleTier { get; private set; }
+        // The team's rider model has one vehicle look (inline skates); every tier uses it until the others get models.
+        public bool HasInline => VehicleTier > 0;
         public string VehicleName { get; private set; } = "";
         public float BasePunchRadius => punchRadius;
         public float PunchRadius => session != null ? session.Growth.PunchRadius(punchRadius) : punchRadius;

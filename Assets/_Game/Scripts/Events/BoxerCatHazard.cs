@@ -127,7 +127,7 @@ namespace DeliveryRider
             }
             // Slow near the destination; velocity interpolation also brakes before reversing direction.
             float desiredSpeed = Mathf.Min(speed, Mathf.Sqrt(2f * deceleration * delta.magnitude));
-            var desiredVelocity = direction * desiredSpeed;
+            var desiredVelocity = direction * (desiredSpeed * WetMudHazard.SpeedScaleAt(transform.position));
             bool braking = desiredVelocity.sqrMagnitude < moveVelocity.sqrMagnitude || Vector3.Dot(desiredVelocity, moveVelocity) < 0f;
             moveVelocity = Vector3.MoveTowards(moveVelocity, desiredVelocity, (braking ? deceleration : acceleration) * Time.fixedDeltaTime);
             float step = moveVelocity.magnitude * Time.fixedDeltaTime;
