@@ -25,7 +25,7 @@ namespace DeliveryRider
         public bool Relocates => IsRelocatingType(type);
         public static bool IsRelocatingType(string type) => type == "melon" || type == "duck" || type == "chicken" || type == "muscleman"
             || type == "celebrity" || type == "boxercat" || type == "monkey"
-            || type == "tire" || type == "theft" || type == "pigeonflock" || type == "runningcrew";
+            || type == "tire" || type == "theft" || type == "pigeonflock" || type == "runningcrew" || type == UfoHazard.Type;
 
         // Completion is idempotent. Never consume a slot merely because the planner disables it.
         public void CompleteEncounter()

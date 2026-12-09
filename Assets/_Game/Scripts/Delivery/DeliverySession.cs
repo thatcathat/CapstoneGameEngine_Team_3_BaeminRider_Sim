@@ -144,7 +144,7 @@ namespace DeliveryRider
         public Transform Target => ActiveOrder == null ? null : Stage == DeliveryStage.FoodDropped ? droppedBag.transform : IsChasingFood ? recoveryTarget :
             Stage == DeliveryStage.Pickup || IsRecoveringFood ? ActiveOrder.PickupPoint : ActiveOrder.Recipient.transform;
         public float TargetDistance => Target == null ? 0f : Vector3.Distance(player.position, Target.position);
-        public bool CanPickup => (Stage == DeliveryStage.Pickup || (IsRecoveringFood && !IsChasingFood)) && CanMove && ActiveOrder != null
+        public bool CanPickup => (Stage == DeliveryStage.Pickup || (IsRecoveringFood && !IsChasingFood)) && CanMove && (rider == null || !rider.IsCarried) && ActiveOrder != null
             && Vector3.Distance(player.position, ActiveOrder.PickupPoint.position) <= pickupRange;
 
         private void Awake()

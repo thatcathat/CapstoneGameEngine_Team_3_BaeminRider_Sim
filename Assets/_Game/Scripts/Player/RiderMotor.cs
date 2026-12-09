@@ -85,7 +85,7 @@ namespace DeliveryRider
         public bool TryAttachChicken(UnityEngine.Object source, float initialSeconds, float extraSeconds)
         {
             if (!isActiveAndEnabled || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled
-                || ReactionState != RiderReactionState.Normal) return false;
+                || IsAirCarried || ReactionState != RiderReactionState.Normal) return false;
             if (!HasAttachedChickens) ClearChickenAttachments();
             bool firstAttachment = chickenSources.Count == 0;
             if (!chickenSources.Contains(source)) chickenSources.Add(source);
@@ -120,7 +120,7 @@ namespace DeliveryRider
         public Vector3 Velocity => body == null ? Vector3.zero : body.linearVelocity;
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
-        public float Speed => speed * inlineSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f);
+        public float Speed => speed * inlineSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f) * (IsUfoPulling ? ufoPullSpeedScale : 1f);
         // Running speed before inline skates and chickens (angry people chase at a share of it).
         public float BaseSpeed => speed;
         public bool HasInline { get; private set; }
@@ -157,7 +157,7 @@ namespace DeliveryRider
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
         public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval, UnityEngine.Object source = null)
         {
-            if (IsDinosaurCarried || zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
+            if (IsAirCarried || zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
             hazardChainCount = 0;
@@ -171,7 +171,7 @@ namespace DeliveryRider
         // Contact hazards share a short recovery.
         public bool TryContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
-            if (IsDinosaurCarried || session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
+            if (IsAirCarried || session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
             lastHazard = null;
             hazardChainCount = 0;
             impulse.y *= contactLiftScale;
@@ -185,7 +185,7 @@ namespace DeliveryRider
         // closer than angryPunchInterval are refused, so several angry people can knock the rider down in turn.
         public bool TryAngryPunch(UnityEngine.Object source, Vector3 velocity, float recoverySeconds)
         {
-            if (IsDinosaurCarried) return false;
+            if (IsAirCarried) return false;
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             if (Time.time - lastAngryPunchAt < angryPunchInterval) return false;
             lastAngryPunchAt = Time.time;
@@ -212,6 +212,7 @@ namespace DeliveryRider
         {
             if (repeatContact)
             {
+                if (IsAirCarried) return false;
                 // Each melon is consumed on contact, so a new melon can restart the accident reaction.
                 if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
                 hazardChainCount = lastHazard != null && Time.time - lastHazardHitAt <= 8f ? hazardChainCount + 1 : 1;
@@ -250,7 +251,7 @@ namespace DeliveryRider
 
         private bool AcceptHazard(UnityEngine.Object source, bool allowJumpRecontact = false)
         {
-            if (IsDinosaurCarried) return false;
+            if (IsAirCarried) return false;
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             bool chain = lastHazard != null && lastHazard != source && Time.time - lastHazardHitAt <= 8;
             if (Time.time - lastHazardHitAt < 0.35f) return false;
@@ -325,6 +326,7 @@ namespace DeliveryRider
             if (SceneController.IsLoading) { movement = airMovement = Vector2.zero; jumpQueued = false; return; }
             if (session.IsSettled)
             {
+                ClearUfoCarry();
                 ClearDinosaurCarry();
                 CancelZoneHop();
                 slipOwner = null;
@@ -342,7 +344,8 @@ namespace DeliveryRider
             if (CanLook && recover.WasPressedThisFrame()) RestoreSafePosition();
             if (session.CanPickup) session.TryPickup();
             if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
-            if (session.CanMove && !IsCarried && jump.WasPressedThisFrame()) jumpQueued = true;
+            if (IsUfoPulling) jumpQueued = false;
+            else if (session.CanMove && !IsCarried && jump.WasPressedThisFrame()) jumpQueued = true;
         }
 
         // Punches go where the camera looks, so a standing rider can still aim at the recipient.
@@ -370,7 +373,7 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
-            if (TickDinosaurCarry()) return;
+            if (TickUfoCarry() || TickDinosaurCarry()) return;
             if (monkeyOwner != null && (Time.time >= monkeyUntil || session.IsMapOpen || session.IsSettled)) ClearMonkeyCarry();
             if (chickenSources.Count > 0 && Time.time >= chickenAttachedUntil) ClearChickenAttachments();
             bool wasGrounded = groundedForHazards;
@@ -395,7 +398,7 @@ namespace DeliveryRider
             var direction = session.CanMove ? forward * movement.y + right * movement.x : Vector3.zero;
             if (IsMonkeyCarried && session.CanMove) direction = monkeyDirection;
             var current = body.linearVelocity;
-            bool jumping = jumpQueued && groundedForHazards && session.CanMove && !IsSlipping;
+            bool jumping = jumpQueued && groundedForHazards && session.CanMove && !IsSlipping && !IsUfoPulling;
             jumpQueued = false;
             if (IsSlipping && session.CanMove && !IsMonkeyCarried)
             {
@@ -419,7 +422,7 @@ namespace DeliveryRider
             var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * Speed,
                 acceleration * inlineAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
             if (IsMonkeyCarried && monkeySpeed >= 0f && session.CanMove) horizontal = monkeyDirection * monkeySpeed;
-            bool chickenHop = HasAttachedChickens && Time.time >= nextChickenHopAt && session.CanMove && !IsMonkeyCarried;
+            bool chickenHop = HasAttachedChickens && Time.time >= nextChickenHopAt && session.CanMove && !IsMonkeyCarried && !IsUfoPulling;
             if (chickenHop)
             {
                 nextChickenHopAt = Time.time + Mathf.Max(0.1f, chickenHopInterval);
@@ -440,7 +443,7 @@ namespace DeliveryRider
                     AudioManager.Instance?.PlaySFX("jump");
                 }
             }
-            else if (followSlopes && groundedForHazards && TryGround(out var normal))
+            else if (!IsUfoPulling && followSlopes && groundedForHazards && TryGround(out var normal))
             {
                 var tangent = Vector3.ProjectOnPlane(horizontal, normal).normalized * horizontal.magnitude;
                 body.linearVelocity = tangent;
@@ -449,6 +452,7 @@ namespace DeliveryRider
                 if (session.CanMove && SpawnAllowedHere) spawn = body.position;
             }
             else body.linearVelocity = new Vector3(horizontal.x, current.y, horizontal.z);
+            ApplyUfoPull();
             if (direction.sqrMagnitude > 0.01f)
                 body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.fixedDeltaTime));
         }

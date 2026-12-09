@@ -129,6 +129,7 @@ namespace DeliveryRider
             if (source is NpcAnger angry) return angry.Cause;
             if (source is MeteorStrikeEvent || source is MeteorSite) return "meteor";
             if (source is DinosaurEvent) return "dinosaur";
+            if (source is UfoHazard) return "ufo";
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
             var slot = go.GetComponentInParent<HazardSlot>();
@@ -148,6 +149,7 @@ namespace DeliveryRider
         private void Accident(string cause)
         {
             if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
+            if (cause == "ufo") { Notify(Tone.Warn, "UFO에 붙잡혔어요!", "다른 도로로 옮겨져요. 불빛을 피하세요."); return; }
             if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }
             if (rider != null && rider.IsRecovering && !accidentCauses.Add(cause)) return;
             if (enableSituationHud) { ShowComic(ComicForCause(cause)); return; }

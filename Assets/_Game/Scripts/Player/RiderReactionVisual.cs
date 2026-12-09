@@ -91,6 +91,7 @@ namespace DeliveryRider
             }
             if (motor.IsMonkeyCarried) pose = Quaternion.Euler(0f, 0f, 65f) * restRotation;
             if (motor.IsDinosaurCarried) pose = Quaternion.Euler(0f, 0f, 110f) * restRotation;
+            if (motor.IsUfoCarried) pose = Quaternion.Euler(12f + Mathf.Sin(Time.time * 9f) * 7f, 0f, Mathf.Sin(Time.time * 6f) * 12f) * restRotation;
             visualRoot.localRotation = state == RiderReactionState.GettingUp ? pose
                 : Quaternion.Slerp(visualRoot.localRotation, pose, 1f - Mathf.Exp(-Time.deltaTime / poseSmoothTime));
             float squash = state != RiderReactionState.Normal && Time.time < hitUntil ? 0.85f : 1f;
