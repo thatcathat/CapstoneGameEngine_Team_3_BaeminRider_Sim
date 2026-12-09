@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DeliveryEconomySettings
   runSpeed: 12
   limitRatio: 1.5
-  limitPadding: 35
+  limitPadding: 25
   limitRounding: 5
   minimumDistance: 300
   useDistanceReward: 1
@@ -43,7 +43,7 @@ MonoBehaviour:
     reward: 5500
     label: "\uBA40\uB9AC"
   lateRatio: 0.6
-  startingDebt: 80000
+  startingDebt: 100000
   livingCost: 2500
   upgradeStarPrice: 10
   inlineSaleDay: 3
