@@ -184,7 +184,8 @@ namespace DeliveryRider
                     if (distance > 0.001f && distance < separationDistance)
                         separation += away / distance * (1f - distance / separationDistance);
                 }
-                var step = (headings[i] + separation * 1.5f).normalized * (speed * Time.fixedDeltaTime);
+                float travel = speed * WetMudHazard.SpeedScaleAt(before) * Time.fixedDeltaTime;
+                var step = (headings[i] + separation * 1.5f).normalized * travel;
                 var position = before + step;
                 if (ground != null) position = ground.OnGround(position, 0f);
                 else position.y = feet.y;

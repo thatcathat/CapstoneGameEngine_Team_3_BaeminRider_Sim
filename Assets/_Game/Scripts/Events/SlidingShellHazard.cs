@@ -73,7 +73,7 @@ namespace DeliveryRider
                     {
                         if (!shell.gameObject.activeSelf) continue;
                         if ((shell.position - riderPosition).sqrMagnitude < limitSquared)
-                            Move(shell, slideSpeed * Time.fixedDeltaTime);
+                            Move(shell, slideSpeed * WetMudHazard.SpeedScaleAt(shell.position) * Time.fixedDeltaTime);
                         if ((shell.position - riderPosition).sqrMagnitude >= limitSquared)
                             shell.gameObject.SetActive(false);
                         anyActive |= shell.gameObject.activeSelf;

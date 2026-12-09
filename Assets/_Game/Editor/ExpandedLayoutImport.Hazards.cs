@@ -30,6 +30,7 @@ namespace DeliveryRider.Editor
             var report = new StringBuilder("[ExpandedHazards] ");
             FitMainRules(scene, report);
             AddMainHazardTypes(report);
+            report.Append($"wet mud candidates {WetMudInstaller.ApplyToScene(scene)}; ");
             return report.ToString();
         }
 

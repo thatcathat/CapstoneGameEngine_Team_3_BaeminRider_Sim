@@ -257,6 +257,7 @@ namespace DeliveryRider
         // The crowd's push: steer the velocity toward the goal; walls and people block it through physics.
         private void Run(Vector3 desired, float dt)
         {
+            desired *= WetMudHazard.SpeedScaleAt(body.position);
             var current = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
             body.AddForce(Vector3.ClampMagnitude((desired - current) / dt, chaseAcceleration), ForceMode.Acceleration);
             StepUp(desired * dt);

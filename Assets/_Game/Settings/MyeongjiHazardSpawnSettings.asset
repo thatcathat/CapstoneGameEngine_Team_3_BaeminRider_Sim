@@ -115,6 +115,12 @@ MonoBehaviour:
     unlockDay: 3
     countPerDay: 04000000
     poolSize: 10
+  - type: wetmud
+    prefab: {fileID: 7158808284354271583, guid: e434a29b07f9c694dbaa8119ab5993ad, type: 3}
+    role: 0
+    unlockDay: 1
+    countPerDay: 04000000
+    poolSize: 10
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1

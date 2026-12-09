@@ -6,6 +6,7 @@ namespace DeliveryRider
     public sealed class MonkeyHazard : MonoBehaviour, IPlacedHazard
     {
         private enum Phase { Sitting, Jumping, Returning, Carrying, Spent }
+        private const float ThrowScale = 0.6f;
         [SerializeField] private Transform model, leftArm, rightArm;
         [SerializeField] private MonkeyModelVisual modelVisual;
         [Header("Test values")]
@@ -144,7 +145,7 @@ namespace DeliveryRider
                     break;
                 case Phase.Returning:
                     var delta = Flat(home - transform.position);
-                    var step = delta.normalized * Mathf.Min(delta.magnitude, returnSpeed * dt);
+                    var step = delta.normalized * Mathf.Min(delta.magnitude, returnSpeed * WetMudHazard.SpeedScaleAt(transform.position) * dt);
                     if (!Blocked(transform.position + Vector3.up * 0.65f, step)) transform.position = Ground(transform.position + step);
                     if (delta.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(delta);
                     if (delta.sqrMagnitude <= 0.01f) ResetHome();
@@ -217,7 +218,7 @@ namespace DeliveryRider
             if (!reachedDeadline) return;
             slot?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-            rider.TryHazardCrash(this, direction * throwSpeed + Vector3.up * throwLift, 0.8f);
+            rider.TryHazardCrash(this, (direction * throwSpeed + Vector3.up * throwLift) * ThrowScale, 0.8f);
         }
 
         private void Finish()

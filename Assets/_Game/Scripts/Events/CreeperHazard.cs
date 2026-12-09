@@ -125,7 +125,7 @@ namespace DeliveryRider
                 sightLost += dt;
                 if (sightLost >= lostSightSeconds) { phase = Phase.Patrol; path = -1; }
             }
-            if (phase == Phase.Approach) Walk(rider.transform.position, approachSpeed, dt);
+            if (phase == Phase.Approach) Walk(rider.transform.position, approachSpeed * WetMudHazard.SpeedScaleAt(body.position), dt);
             else Patrol(dt);
             if (Touching()) Arm();
         }
@@ -139,9 +139,10 @@ namespace DeliveryRider
             }
             if (!OpenPath(path)) { path = -1; return; }
             var lane = sidewalks.Path(path);
-            float next = Mathf.Min(lane.length, along + patrolSpeed * dt);
+            float moveSpeed = patrolSpeed * WetMudHazard.SpeedScaleAt(body.position);
+            float next = Mathf.Min(lane.length, along + moveSpeed * dt);
             sidewalks.Sample(path, next, out var point, out _);
-            Walk(point, patrolSpeed, dt);
+            Walk(point, moveSpeed, dt);
             bool blocked = lastSpeed < 0.05f && Flat(point-body.position).sqrMagnitude > 0.0001f;
             blockedSeconds = blocked ? blockedSeconds + dt : 0f;
             if (blockedSeconds >= 1.5f)

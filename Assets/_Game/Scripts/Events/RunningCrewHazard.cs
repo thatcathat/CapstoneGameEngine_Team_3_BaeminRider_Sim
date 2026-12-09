@@ -80,7 +80,7 @@ namespace DeliveryRider
                 return;
             }
             if (Vector3.Distance(center, rider.transform.position) >= disappearDistance) { Finish(); return; }
-            float travel = speed * Time.fixedDeltaTime;
+            float travel = speed * WetMudHazard.SpeedScaleAt(center) * Time.fixedDeltaTime;
             for(int guard=0;travel>0f && guard<12;guard++)
             {
                 var lane=traffic.Path(path);

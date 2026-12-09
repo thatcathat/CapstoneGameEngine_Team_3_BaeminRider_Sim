@@ -125,7 +125,7 @@ namespace DeliveryRider
             Vector3 target = transform.TransformPoint(localPath[segment]);
             Vector3 direction = (target - wheel.position).normalized;
             speed = Mathf.Clamp(speed - direction.y * slopeAcceleration * Time.fixedDeltaTime, 1, maximumSpeed);
-            float remaining = speed * Time.fixedDeltaTime;
+            float remaining = speed * WetMudHazard.SpeedScaleAt(wheel.position) * Time.fixedDeltaTime;
             // Bound segment transitions by path length, including duplicate points.
             for (int guard = 0; guard < localPath.Length && remaining > 0; guard++)
             {

@@ -83,6 +83,7 @@ namespace DeliveryRider.Editor
             DogInstaller.AppendCandidates(bake.candidates);
             UfoInstaller.AppendCandidates(bake.candidates);
             CreeperInstaller.AppendCandidates(bake.candidates);
+            WetMudInstaller.AppendCandidates(bake.candidates, bake.spots, network);
             AssignRoutes(bake, shops, doors);
             MusclemanInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
             CelebrityCrowdInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
@@ -120,6 +121,7 @@ namespace DeliveryRider.Editor
                 Kind("celebrity", prefabs.celebrity, HazardRole.Object, 1, 1),
                 Kind("manhole", prefabs.manhole, HazardRole.Object, 1, 6, 8, 10, 12),
                 Kind("hydrant", prefabs.hydrant, HazardRole.Object, 1, 4, 5, 6, 6),
+                WetMudInstaller.CreateKind(),
                 Kind("melon", prefabs.melon, HazardRole.Object, 1, 4, 5, 6, 8),
                 Kind("muscleman", prefabs.muscleman, HazardRole.Object, 1, 8, 8, 8, 8),
                 Kind("duck", prefabs.ducks, HazardRole.Trigger, 1),

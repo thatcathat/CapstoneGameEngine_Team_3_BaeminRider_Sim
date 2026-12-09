@@ -73,6 +73,7 @@ namespace DeliveryRider.Editor
             // Only once the branch scene is closed: its colliders would fail every clearance check.
             FitMainRules(scene, report);
             AddMainHazardTypes(report);
+            report.Append($"wet mud candidates {WetMudInstaller.ApplyToScene(scene)}; ");
             return report.ToString();
         }
 

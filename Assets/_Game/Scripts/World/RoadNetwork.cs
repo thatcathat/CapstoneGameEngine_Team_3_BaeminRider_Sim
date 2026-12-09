@@ -19,6 +19,7 @@ namespace DeliveryRider
 #endif
 
         public IReadOnlyList<RoadSurface> Roads { get { Collect(); return roads; } }
+        internal IReadOnlyList<Collider> TerrainColliders => ground;
 
         public void Configure(Collider[] groundColliders) => ground = groundColliders;
 

@@ -175,7 +175,7 @@ namespace DeliveryRider
             OnSessionChanged();
         }
 
-        // Reserve the flock's scarce main-road candidates first, then place objects and the other triggers.
+        // Reserve the flock's and wet mud's main-road candidates before the other objects and triggers.
         // All passes use the same spacing rules; a later type cannot consume a reserved flock location.
         private void Spawn()
         {
@@ -205,7 +205,7 @@ namespace DeliveryRider
                 for (int priority = 0; priority < 3; priority++)
                     foreach (var kind in settings.Kinds)
                     {
-                        int placementPriority = kind.type == "pigeonflock" ? 0 : kind.role == HazardRole.Object ? 1 : 2;
+                        int placementPriority = kind.type is "pigeonflock" or WetMudHazard.Type ? 0 : kind.role == HazardRole.Object ? 1 : 2;
                         // Sky dancers are placed per shop after everything else (PlaceSkyDancers).
                         if (kind.type == SkyDancerHazard.Type) continue;
                         if (placementPriority != priority || kind.prefab == null || kind.unlockDay > day) continue;
@@ -344,7 +344,8 @@ namespace DeliveryRider
 
         // Nothing goes into a closed zone or against its wall; a pigeon thief also needs room to flee before the wall.
         private static bool CandidateOpen(HazardCandidate candidate, HazardZoneFilter openRoads)
-            => openRoads.PointOpen(candidate.position) && (candidate.type != "theft"
+            => openRoads.PointOpen(candidate.position) && (candidate.type != WetMudHazard.Type || WetMudHazard.FitsOpenZone(candidate, openRoads))
+                && (candidate.type != "theft"
                 || PigeonSnatchHazard.OpenEscapePoints(candidate, openRoads, PigeonSnatchHazard.MinimumEscapePoints) >= PigeonSnatchHazard.MinimumEscapePoints);
 
         // Developer tools: replaces today's hazards with a fresh layout from the current settings. Switching a hazard

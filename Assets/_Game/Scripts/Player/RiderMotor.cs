@@ -466,9 +466,12 @@ namespace DeliveryRider
                 collisionVelocity = body.linearVelocity;
                 return;
             }
-            var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * Speed,
+            float groundSpeedScale = groundedForHazards || IsMonkeyCarried ? WetMudHazard.SpeedScaleAt(body.position) : 1f;
+            float groundSpeed = Speed * groundSpeedScale;
+            var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * groundSpeed,
                 acceleration * inlineAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
-            if (IsMonkeyCarried && monkeySpeed >= 0f && session.CanMove) horizontal = monkeyDirection * monkeySpeed;
+            if (groundSpeedScale < 1f) horizontal = Vector3.ClampMagnitude(horizontal, groundSpeed);
+            if (IsMonkeyCarried && monkeySpeed >= 0f && session.CanMove) horizontal = monkeyDirection * (monkeySpeed * groundSpeedScale);
             bool chickenHop = HasAttachedChickens && Time.time >= nextChickenHopAt && session.CanMove && !IsMonkeyCarried && !IsUfoPulling;
             if (chickenHop)
             {

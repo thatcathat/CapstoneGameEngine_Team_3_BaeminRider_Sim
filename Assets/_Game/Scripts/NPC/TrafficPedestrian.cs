@@ -215,19 +215,20 @@ namespace DeliveryRider
             var currentRoute = network.Path(path);
             var right = Vector3.Cross(Vector3.up, forward);
             if (!UpdateAvoidance(currentFeet, forward, right, currentRoute)) return;
-            var currentTarget = currentFeet + right * Lane(currentRoute);
+            var currentTarget = WetMudHazard.FollowRoadHeight(currentFeet + right * Lane(currentRoute), gameObject.scene);
+            float walkStep = speed * WetMudHazard.SpeedScaleAt(body.position) * Time.fixedDeltaTime;
             // An outer corner or U-turn is longer than the centre line. Catch up before advancing
             // route distance, otherwise repeated turns leave the actor increasingly behind its path.
             // Sidesteps use the same catch-up, so the walker moves across before going on.
             if ((currentTarget - body.position).sqrMagnitude > 0.0144f)
             {
-                var step = Vector3.MoveTowards(body.position, currentTarget, speed * Time.fixedDeltaTime);
+                var step = Vector3.MoveTowards(body.position, currentTarget, walkStep);
                 if (!ClearMove(body.position, step)) { blocked = true; nextObstacleAt = 0f; return; }
                 body.MovePosition(step);
                 body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * Time.fixedDeltaTime));
                 return;
             }
-            float nextDistance = distance + speed * Time.fixedDeltaTime;
+            float nextDistance = distance + walkStep;
             int nextPath = path;
             var route = network.Path(path);
             bool turningBack = false;
@@ -240,8 +241,8 @@ namespace DeliveryRider
             }
             network.Sample(nextPath, nextDistance, out var feet, out forward);
             float nextOffset = nextPath == path ? Lane(route) : Mathf.Clamp(laneOffset, -Limit(route), Limit(route));
-            var target = feet + Vector3.Cross(Vector3.up, forward) * nextOffset;
-            var nextPosition = Vector3.MoveTowards(body.position, target, speed * Time.fixedDeltaTime);
+            var target = WetMudHazard.FollowRoadHeight(feet + Vector3.Cross(Vector3.up, forward) * nextOffset, gameObject.scene);
+            var nextPosition = Vector3.MoveTowards(body.position, target, walkStep);
             if (!ClearMove(body.position, nextPosition)) { blocked = true; nextObstacleAt = 0f; return; }
             if (nextPath != path) ResetAvoidance();
             path = nextPath;
@@ -630,6 +631,8 @@ namespace DeliveryRider
             }
             var toward = Vector3.ProjectOnPlane(returnFeet - body.position, Vector3.up);
             if (toward.sqrMagnitude <= 0.0144f) { if (walkingHome) StandAtCentre(); else JoinPath(); return; }
+            float groundSpeedScale = WetMudHazard.SpeedScaleAt(body.position);
+            returnGiveUpAt += (1f - groundSpeedScale) * Time.fixedDeltaTime;
             if (Time.time >= returnGiveUpAt)
             {
                 if (walkingHome) { TeleportCrowd(crowdHome); StandAtCentre(); return; }
@@ -645,7 +648,8 @@ namespace DeliveryRider
             }
             // Wait for whatever stands in the way; a lasting block ends in the snap above.
             if (blocked) return;
-            var next = body.position + direction * Mathf.Min(speed * Time.fixedDeltaTime, toward.magnitude);
+            float walkStep = speed * groundSpeedScale * Time.fixedDeltaTime;
+            var next = body.position + direction * Mathf.Min(walkStep, toward.magnitude);
             next.y = GroundHeight(next, body.position.y);
             body.MovePosition(next);
             body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.fixedDeltaTime));

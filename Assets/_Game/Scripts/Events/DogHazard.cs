@@ -198,7 +198,8 @@ namespace DeliveryRider
                 else if (toward.sqrMagnitude > 0.00001f) heading = toward.normalized;
             }
             Face(heading);
-            float step = passed ? Mathf.Min(chargeSpeed * dt, Mathf.Max(0f, maximumDistance - distance)) : chargeSpeed * dt;
+            float travelBudget = chargeSpeed * WetMudHazard.SpeedScaleAt(transform.position) * dt;
+            float step = passed ? Mathf.Min(travelBudget, Mathf.Max(0f, maximumDistance - distance)) : travelBudget;
             float untilPassing = Mathf.Max(0f, Vector3.Dot(toward, heading));
             float radius = height * 0.5f;
             float clear = ClearDistance(transform.position + Vector3.up * radius, heading, step, radius * 0.95f);
@@ -241,7 +242,7 @@ namespace DeliveryRider
             var delta = Flat(destination - transform.position);
             if (delta.sqrMagnitude < 0.00001f) return;
             var direction = delta.normalized;
-            float step = Mathf.Min(delta.magnitude, speed * dt);
+            float step = Mathf.Min(delta.magnitude, speed * WetMudHazard.SpeedScaleAt(transform.position) * dt);
             float clear = ClearDistance(transform.position + Vector3.up * height * 0.5f, direction, step, height * 0.45f);
             if (remember) Remember(transform.position);
             transform.position = Ground(transform.position + direction * clear);
