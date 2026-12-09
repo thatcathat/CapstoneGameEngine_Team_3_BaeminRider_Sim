@@ -48,6 +48,7 @@ namespace DeliveryRider.Editor
             {
                 float dt = Time.fixedDeltaTime;
                 Track(dt);
+                UseSkills();
                 Drive(dt);
             }
             catch (Exception failure) { BotError(failure); }

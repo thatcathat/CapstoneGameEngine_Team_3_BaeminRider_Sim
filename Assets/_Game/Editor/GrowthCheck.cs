@@ -250,8 +250,8 @@ namespace DeliveryRider.Editor
 
         private static void VehicleChecks(GrowthSettings s)
         {
-            Check(s.VehicleTier(0) == 0 && s.VehicleTier(9) == 0 && s.VehicleTier(10) == 1 && s.VehicleTier(27) == 1 && s.VehicleTier(28) == 2
-                && s.VehicleTier(43) == 2 && s.VehicleTier(44) == 3 && s.VehicleTier(999) == 3, "탈것 문턱: 별 10 인라인, 28 자전거, 44 오토바이");
+            Check(s.VehicleTier(0) == 0 && s.VehicleTier(11) == 0 && s.VehicleTier(12) == 1 && s.VehicleTier(34) == 1 && s.VehicleTier(35) == 2
+                && s.VehicleTier(54) == 2 && s.VehicleTier(55) == 3 && s.VehicleTier(999) == 3, "탈것 문턱: 별 12 인라인, 35 자전거, 55 오토바이");
             Check(Near(s.VehicleAt(1).speed, 15f) && Near(s.VehicleAt(2).speed, 18f) && Near(s.VehicleAt(3).speed, 22f) && Near(s.VehicleAt(0).speed, 0f),
                 $"탈것 속도: {s.VehicleAt(0).name} 기본, {s.VehicleAt(1).name} {s.VehicleAt(1).speed}, {s.VehicleAt(2).name} {s.VehicleAt(2).speed}, {s.VehicleAt(3).name} {s.VehicleAt(3).speed} m/s");
         }

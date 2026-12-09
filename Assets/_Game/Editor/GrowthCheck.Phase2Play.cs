@@ -752,6 +752,11 @@ namespace DeliveryRider.Editor
             var detail = GameObject.Find("GrowthTreeWindow").transform.Find("Detail").GetComponent<TMPro.TMP_Text>();
             yield return Capture("growth_tree_window.png");
             Check(shotSaved && StripTags(detail.text).Contains("15m"), $"특성 창 캡처(◆·★ 찍힌 이용하기 13포인트, 공중 배달에 마우스): {shotPath}");
+            var card = GameObject.Find("GrowthTreeWindow").transform.parent.Find("Card");
+            var cover = card != null ? card.GetComponent<CanvasGroup>() : null;
+            Check(cover != null && cover.alpha == 0f && !cover.blocksRaycasts, "특성 창이 열린 동안 뒤의 정산 카드는 숨김(양옆으로 안 비침)");
+            Check(Click("GrowthBackToSettlement") && !dayHud.IsGrowthWindowOpen && cover != null && cover.alpha == 1f && cover.blocksRaycasts,
+                "「정산 보기」 클릭 → 특성 창 닫힘, 정산 카드 다시 보임");
         }
     }
 }

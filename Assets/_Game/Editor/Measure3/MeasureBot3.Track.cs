@@ -31,10 +31,12 @@ namespace DeliveryRider.Editor
             rider.HazardHit += OnHazardHit;
             rider.Mishap += OnMishap;
             rider.ReactionChanged += OnReaction;
+            BeginSkills();
         }
 
         private void EndTracking()
         {
+            EndSkills();
             if (session != null)
             {
                 session.Changed -= OnSessionChanged;

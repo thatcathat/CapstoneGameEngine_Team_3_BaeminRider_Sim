@@ -32,9 +32,9 @@ namespace DeliveryRider
         [SerializeField] private Vehicle[] vehicles =
         {
             new Vehicle { name = "뚜벅이", stars = 0, speed = 0f, accelerationScale = 1f },
-            new Vehicle { name = "인라인", stars = 10, speed = 15f, accelerationScale = 0.64f },
-            new Vehicle { name = "자전거", stars = 28, speed = 18f, accelerationScale = 0.64f },
-            new Vehicle { name = "오토바이", stars = 44, speed = 22f, accelerationScale = 0.64f },
+            new Vehicle { name = "인라인", stars = 12, speed = 15f, accelerationScale = 0.64f },
+            new Vehicle { name = "자전거", stars = 35, speed = 18f, accelerationScale = 0.64f },
+            new Vehicle { name = "오토바이", stars = 55, speed = 22f, accelerationScale = 0.64f },
         };
         [Header("맞기 (values from rank 1)")]
         [SerializeField, Range(0f, 1f)] private float[] phoneDropChance = { 0.13f, 0.08f, 0.03f };

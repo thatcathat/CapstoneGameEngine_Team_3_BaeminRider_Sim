@@ -45,6 +45,10 @@ namespace DeliveryRider.Editor
         public int completed, onTime, late, accepted, callOpens, noCandidateFrames;
         public long money, moneyOnTime, moneyLate, livingCost, debtAdded, stars;
         public int dogJumps;
+        // Growth build of the run (-growthStars / -growthPreset) and the tree actions the bot used.
+        public string growthPreset = "", growthBuild = "", growthProblems = "", star = "";
+        public long growthStars;
+        public int growthPointsSpent, growthPointsTotal, starUses, breakFrees, breakFreePresses;
         public int accidents, slips, carries, zoneHops, foodDrops, thefts, phoneDrops, pigeonFlocks, punches;
         public double accidentSeconds, slipSeconds, carriedSeconds, zoneHopSeconds, foodDroppedSeconds, theftSeconds, phoneMissingSeconds, idleSeconds;
         public double distance, carriedDistance;
@@ -72,6 +76,7 @@ namespace DeliveryRider.Editor
                    $"calls={completed} meanCall={MeanCallSeconds:0.0}s late={late}/{completed} stars={stars} money={money:N0} (onTime {moneyOnTime:N0}, late {moneyLate:N0}) " +
                    $"living={livingCost:N0} net={money - livingCost:N0} accidents={accidents} accidentSec={accidentSeconds:0.0} ({perCall:0.0}/call) slips={slips} carried={carries} dogJumps={dogJumps} " +
                    $"overtime={Overtime:0.0}s food={foodDrops} phone={phoneDrops} theft={thefts} dist={distance:0}m stuck={stuckEvents} R={safeRecoveries} " +
+                   $"star={(star.Length > 0 ? star : "-")} starUses={starUses} breakFrees={breakFrees} build={growthBuild} points={growthPointsSpent}/{growthPointsTotal}{(growthProblems.Length > 0 ? " PROBLEMS=" + growthProblems : "")} " +
                    $"game={gameSeconds:0}s real={realSeconds:0}s";
         }
 
@@ -102,6 +107,9 @@ namespace DeliveryRider.Editor
             ["thefts"] = thefts, ["theftSeconds"] = theftSeconds, ["pigeonFlocks"] = pigeonFlocks,
             ["hits"] = hits, ["mishaps"] = mishaps, ["placed"] = placed,
             ["distanceMeters"] = distance, ["carriedMeters"] = carriedDistance,
+            ["growthPreset"] = growthPreset, ["growthBuild"] = growthBuild, ["growthStars"] = growthStars,
+            ["growthPointsSpent"] = growthPointsSpent, ["growthPointsTotal"] = growthPointsTotal, ["growthProblems"] = growthProblems,
+            ["star"] = star, ["starUses"] = starUses, ["breakFrees"] = breakFrees, ["breakFreePresses"] = breakFreePresses,
             ["dogJumps"] = dogJumps, ["punches"] = punches, ["callScreenOpens"] = callOpens, ["noCandidateFrames"] = noCandidateFrames,
             ["idleSeconds"] = idleSeconds,
             ["stuckEvents"] = stuckEvents, ["stuckSeconds"] = stuckSeconds,

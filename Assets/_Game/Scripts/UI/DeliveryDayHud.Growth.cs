@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -19,6 +20,9 @@ namespace DeliveryRider
         private Button growthReset, growthNextDay;
         private bool growthShownThisSettlement;
         private int hoveredNode = -1;
+        // The settlement parts hidden behind the open tree window, with the CanvasGroup values to give back.
+        private readonly List<(CanvasGroup group, float alpha, bool raycasts, bool interactable)> coveredSettlement
+            = new List<(CanvasGroup, float, bool, bool)>();
 
         public bool IsGrowthWindowOpen => growthWindow != null && growthWindow.gameObject.activeSelf;
 
@@ -27,10 +31,12 @@ namespace DeliveryRider
             if (!session.IsSettled || session.Progress.IsEnded)
             {
                 if (growthWindow != null) growthWindow.gameObject.SetActive(false);
+                CoverSettlement(false);
                 return;
             }
             if (!growthShownThisSettlement) { growthShownThisSettlement = true; OpenGrowthWindow(); }
             else if (IsGrowthWindowOpen) { FitGrowthWindow(); RefreshGrowthWindow(); }
+            CoverSettlement(IsGrowthWindowOpen);
         }
 
         private void OpenGrowthWindow()
@@ -39,8 +45,40 @@ namespace DeliveryRider
             if (growthWindow == null) BuildGrowthWindow();
             growthWindow.gameObject.SetActive(true);
             growthWindow.SetAsLastSibling();
+            CoverSettlement(true);
             FitGrowthWindow();
             RefreshGrowthWindow();
+        }
+
+        private void CloseGrowthWindow()
+        {
+            if (growthWindow != null) growthWindow.gameObject.SetActive(false);
+            CoverSettlement(false);
+        }
+
+        // The tree window is smaller than the settlement card, which would show past its sides: while the window is
+        // open every other part of the settlement panel is made invisible and unclickable (CanvasGroup, so the
+        // settlement's own SetActive calls are untouched), and 「정산 보기」 gives the values back.
+        private void CoverSettlement(bool cover)
+        {
+            if (!cover)
+            {
+                foreach (var (group, alpha, raycasts, interactable) in coveredSettlement)
+                    if (group != null) { group.alpha = alpha; group.blocksRaycasts = raycasts; group.interactable = interactable; }
+                coveredSettlement.Clear();
+                return;
+            }
+            if (coveredSettlement.Count > 0 || growthWindow == null) return;
+            foreach (Transform part in settlementPanel.transform)
+            {
+                if (part == growthWindow) continue;
+                var group = part.GetComponent<CanvasGroup>();
+                if (group == null) group = part.gameObject.AddComponent<CanvasGroup>();
+                coveredSettlement.Add((group, group.alpha, group.blocksRaycasts, group.interactable));
+                group.alpha = 0f;
+                group.blocksRaycasts = false;
+                group.interactable = false;
+            }
         }
 
         private void RefreshGrowthWindow()
@@ -158,7 +196,7 @@ namespace DeliveryRider
             growthReset = BottomButton("GrowthReset", 38f, 300f, "초기화(무료)", CartoonUiStyle.Paper, look);
             growthReset.onClick.AddListener(() => session.TryResetGrowth());
             var back = BottomButton("GrowthBackToSettlement", 360f, 300f, "정산 보기", CartoonUiStyle.Paper, look);
-            back.onClick.AddListener(() => growthWindow.gameObject.SetActive(false));
+            back.onClick.AddListener(CloseGrowthWindow);
             growthNextDay = BottomButton("GrowthNextDay", 682f, 400f, "다음 날 시작", CartoonUiStyle.Mint, look);
             growthNextDay.onClick.AddListener(session.ContinueToNextDay);
         }

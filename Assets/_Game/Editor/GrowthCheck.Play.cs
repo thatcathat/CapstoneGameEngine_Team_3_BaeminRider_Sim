@@ -17,7 +17,7 @@ namespace DeliveryRider.Editor
         private const string PresetA = "fall:phone=3,lid=2,roll=2,bag=2";
         private const string PresetB = "fight:power=3,reach=2,first=2,boxer=2;use:manhole=2,air=3";
         private const string PresetC = "fall:phone=3,lid=2,roll=1,cat=1,calm=2;use:air=3,boost=2";
-        private static readonly long[] StarsAtStart = { 0, 10, 28, 44 };
+        private static readonly long[] StarsAtStart = { 0, 12, 35, 55 };
         private static readonly float[] SpeedAtStart = { 12f, 15f, 18f, 22f };
         private static readonly string[] VehicleAtStart = { "뚜벅이", "인라인", "자전거", "오토바이" };
         private static int phase, expectDay;
@@ -96,7 +96,7 @@ namespace DeliveryRider.Editor
             if (index == 1)
             {
                 var saved = RunProgress.Load();
-                Check(saved != null && saved.Day == 4 && saved.Stars == 10, $"「다음 날 시작」이 저장: {saved?.Day}일차, 별 {saved?.Stars}");
+                Check(saved != null && saved.Day == 4 && saved.Stars == StarsAtStart[1], $"「다음 날 시작」이 저장: {saved?.Day}일차, 별 {saved?.Stars}");
             }
             if (index >= 2)
             {
@@ -130,8 +130,8 @@ namespace DeliveryRider.Editor
                 "특성 창 위쪽: " + status);
             if (index == 0)
             {
-                Check(Click("GrowthNode_PhoneGrip") && run.GrowthRank(GrowthNode.PhoneGrip) == 1 && GrowthTree.RemainingPoints(run, settings) == 2,
-                    "칸 버튼 클릭(UI 레이캐스트) → 폰 꽉 쥐기 1/3, 포인트 2 남음");
+                Check(Click("GrowthNode_PhoneGrip") && run.GrowthRank(GrowthNode.PhoneGrip) == 1 && GrowthTree.RemainingPoints(run, settings) == points - 1,
+                    $"칸 버튼 클릭(UI 레이캐스트) → 폰 꽉 쥐기 1/3, 포인트 {points - 1} 남음");
                 Click("GrowthNode_Breakfall");
                 Check(run.GrowthRank(GrowthNode.Breakfall) == 0, "잠긴 2줄(낙법) 버튼은 눌러도 안 찍힘");
                 var detail = window.transform.Find("Detail").GetComponent<TMP_Text>();
@@ -141,7 +141,7 @@ namespace DeliveryRider.Editor
             }
             else if (index == 1)
             {
-                Check(GrowthTree.DevApply(PresetA) && GrowthTree.RemainingPoints(run, settings) == 0, $"DevApply(\"{PresetA}\") (9포인트)");
+                Check(GrowthTree.DevApply(PresetA) && GrowthTree.SpentPoints(run) == 9, $"DevApply(\"{PresetA}\") (9포인트, {GrowthTree.RemainingPoints(run, settings)} 남음)");
                 ReadFallValues();
             }
             else
