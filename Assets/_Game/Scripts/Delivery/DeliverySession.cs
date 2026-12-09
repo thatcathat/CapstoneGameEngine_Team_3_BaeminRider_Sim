@@ -17,6 +17,7 @@ namespace DeliveryRider
         [SerializeField] private GameObject foodBag;
         [SerializeField] private RiderPhoneRecovery phoneRecovery;
         [SerializeField, Range(0f, 1f)] private float accidentFoodDropChance = 0.18f;
+        private DeliveryBagReadability bagReadability;
         private BoxCollider droppedBag;
         private CapsuleCollider riderCapsule;
         private bool overlappingAtDrop;
@@ -150,6 +151,7 @@ namespace DeliveryRider
         private void Awake()
         {
             rider = player.GetComponent<RiderMotor>();
+            bagReadability = DeliveryBagReadability.Create(foodBag);
             if (phoneRecovery == null) phoneRecovery = player.GetComponent<RiderPhoneRecovery>();
             riderCapsule = player.GetComponent<CapsuleCollider>();
             var controller = SceneController.Instance;
@@ -215,6 +217,7 @@ namespace DeliveryRider
             droppedBag.size = meshBounds.size;
             droppedBag.isTrigger = true;
             bag.layer = LayerMask.NameToLayer("Ignore Raycast");
+            bagReadability?.MarkDropped(bag, ground.point, ground.normal);
             bag.SetActive(true);
             overlappingAtDrop = TouchesDroppedBag();
             recoveryTarget = null;
@@ -636,6 +639,7 @@ namespace DeliveryRider
 
         private void OnDestroy()
         {
+            bagReadability?.Dispose();
             Time.timeScale = SceneController.IsLoading ? 0f : 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

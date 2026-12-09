@@ -88,7 +88,9 @@ namespace DeliveryRider
             AudioManager.Instance?.PlaySFX3D(kind == GroundHazardKind.Manhole ? "manhole_burst" : "hydrant_spray", transform.position);
             if (warningLamp != null) warningLamp.enabled = true;
             if (effect != null) effect.SetActive(true);
-            rider.TryHazardCrash(this, LaunchHorizontal() + transform.up * upwardImpulse, 0.6f);
+            if (rider.TryHazardCrash(this, LaunchHorizontal() + transform.up * upwardImpulse, 0.6f)
+                && kind == GroundHazardKind.Manhole && RiderIncidentVfx.PlayManholeBurst(rider, transform.position, transform.up)
+                && effect != null) effect.SetActive(false);
         }
 
         // A manhole throws the rider onward the way they were heading (html-tuning); a hydrant pushes along its facing.
