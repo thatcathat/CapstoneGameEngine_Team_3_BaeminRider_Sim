@@ -6,7 +6,7 @@ namespace DeliveryRider
     public sealed class DinosaurSettings : ScriptableObject
     {
         [SerializeField, Min(1)] private int unlockDay = 2;
-        [SerializeField, Min(0f)] private float startAfterSeconds = 120f;
+        [SerializeField, Min(0f)] private float startAfterSeconds = 75f;
         [SerializeField] private Vector2 spawnDistance = new Vector2(80f, 210f);
         [SerializeField] private Vector2 buildingSpawnDistance = new Vector2(20f, 180f);
         [SerializeField, Min(1f)] private float laneReach = 30f;

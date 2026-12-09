@@ -25,7 +25,8 @@ namespace DeliveryRider
         private static string recentScene;
         private Coroutine search;
         private Phase phase;
-        private int day;
+        private const int FrontAttemptsBeforeSideSpawn = 2;
+        private int day, failedFrontSearches;
         private float distance, startedAt, firstVisibleAt, biteAt, heldAt, nextAttempt, nextStepSound;
         private float nextVisibilityCheck;
         private Vector3 heading, previousMouth;
@@ -37,7 +38,7 @@ namespace DeliveryRider
         public event System.Action<string> Announced;
         public string Status => search != null ? "지평선·건물 뒤 차도·인도 경로를 찾는 중" : IsActive ? $"진행: {phase} · {distance:0}m"
             : !string.IsNullOrEmpty(lastFailure) ? lastFailure : phase == Phase.Done ? "오늘 사건 종료"
-            : $"{settings?.UnlockDay ?? 2}일차부터 · 하루 시작 {settings?.StartAfterSeconds ?? 120f:0}초 뒤 전방 도로 대기";
+            : $"{settings?.UnlockDay ?? 2}일차부터 · 하루 시작 {settings?.StartAfterSeconds ?? 75f:0}초 뒤 전방 도로 대기";
         private void Awake()
         {
             rider = session != null && session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
@@ -54,7 +55,7 @@ namespace DeliveryRider
         {
             if (session.Progress == null) return;
             if (session.Progress.Day != day)
-            { Finish(true); day = session.Progress.Day; phase = Phase.Waiting; nextAttempt = 0f; lastFailure = ""; }
+            { Finish(true); day = session.Progress.Day; phase = Phase.Waiting; nextAttempt = 0f; failedFrontSearches = 0; lastFailure = ""; }
             if (session.IsSettled || session.IsDayClosed) { if (IsActive || search != null) Finish(true); return; }
             if (IsActive || phase == Phase.Done || Time.time < nextAttempt || !session.HasDayStarted || !session.CanMove
                 || day < settings.UnlockDay || session.DayElapsedSeconds < settings.StartAfterSeconds) return;
@@ -76,10 +77,11 @@ namespace DeliveryRider
             if (lens == null) lens = Camera.main;
             if (lens == null) { lastFailure = "플레이 카메라가 없습니다."; return false; }
             lastFailure = "";
-            search = StartCoroutine(SearchRoute(development));
+            bool allowSideSpawn = !development && failedFrontSearches >= FrontAttemptsBeforeSideSpawn;
+            search = StartCoroutine(SearchRoute(development, allowSideSpawn));
             return true;
         }
-        private System.Collections.IEnumerator SearchRoute(bool development)
+        private System.Collections.IEnumerator SearchRoute(bool development, bool allowSideSpawn)
         {
             // Ensure the handle is stored even if a search finishes within its first work slice.
             yield return null;
@@ -87,20 +89,25 @@ namespace DeliveryRider
             float searchHeight = settings.Height;
             space = new DinosaurSpace(prefab, searchHeight, roads, lens);
             yield return DinosaurRoute.Find(session, graph, roads, lens, settings, space, previousSpawn,
-                (found, reason) => { route = found; lastFailure = reason; }, development);
+                (found, reason) => { route = found; lastFailure = reason; }, development, allowSideSpawn);
             search = null; nextAttempt = Time.time + 1f;
-            if (route == null || session.IsSettled || session.IsPaused || session.IsMapOpen || session.IsDayClosed) yield break;
+            if (session.IsSettled || session.IsPaused || session.IsMapOpen || session.IsDayClosed
+                || !development && (!session.CanMove || meteor != null && meteor.IsWarning)) yield break;
+            if (route == null) { CountFrontFailure(development, allowSideSpawn); yield break; }
             if (Vector3.Distance(playerAt, rider.transform.position) > settings.LaneReach)
-            { lastFailure = "탐색 중 플레이어가 경로에서 멀어졌습니다. 다시 시도합니다."; yield break; }
+            { lastFailure = "탐색 중 플레이어가 경로에서 멀어졌습니다. 다시 시도합니다."; CountFrontFailure(development, allowSideSpawn); yield break; }
             if (!Mathf.Approximately(searchHeight, settings.Height))
             { lastFailure = "탐색 중 공룡 크기가 바뀌었습니다. 다시 시도합니다."; yield break; }
             route.Sample(0f, out var point, out heading);
             var approach = Vector3.ProjectOnPlane(point - rider.transform.position, Vector3.up);
-            if (!development && Vector3.Dot(approach.normalized, Vector3.ProjectOnPlane(rider.transform.forward, Vector3.up).normalized)
-                < Mathf.Cos(settings.FrontAngle * Mathf.Deg2Rad))
-            { lastFailure = "탐색 중 출현 위치가 플레이어 정면을 벗어났습니다. 다시 시도합니다."; yield break; }
-            if (space.Hidden(point, heading, development) == DinosaurSpace.Concealment.None || !space.Clear(point, heading))
-            { lastFailure = "탐색 중 가림 상태나 통과 공간이 바뀌었습니다. 다시 시도합니다."; yield break; }
+            var playerForward = Vector3.ProjectOnPlane(rider.transform.forward, Vector3.up).normalized;
+            if (!development && !DinosaurRoute.InEntranceCone(approach, playerForward, settings.FrontAngle, allowSideSpawn))
+            { lastFailure = "탐색 중 출현 위치가 허용 방향을 벗어났습니다. 다시 시도합니다."; CountFrontFailure(development, allowSideSpawn); yield break; }
+            var concealment = space.Hidden(point, heading, development || allowSideSpawn);
+            if (concealment == DinosaurSpace.Concealment.None || !space.Clear(point, heading))
+            { lastFailure = "탐색 중 가림 상태나 통과 공간이 바뀌었습니다. 다시 시도합니다."; CountFrontFailure(development, allowSideSpawn); yield break; }
+            bool beside = !DinosaurRoute.InEntranceCone(approach, playerForward, settings.FrontAngle, false);
+            failedFrontSearches = 0;
             model = Instantiate(prefab, roads.OnGround(point, 0f), Quaternion.LookRotation(heading));
             model.transform.localScale = Vector3.one * (settings.Height / model.AuthoredHeight);
             distance = 0f; startedAt = Time.time; firstVisibleAt = -1f; mouthReady = false;
@@ -110,8 +117,15 @@ namespace DeliveryRider
             model.Pose(true, 0f, 0f, 0f);
             danger.Set(point, heading, settings.EvacuationAhead, settings.EvacuationRadius);
             AudioManager.Instance?.PlaySFX3D("dinosaur_warning", point);
-            Announced?.Invoke(development ? "근처에서 공룡이 달려옵니다! 진행 경로를 벗어나세요." : "정면에서 공룡이 달려옵니다! 진행 경로를 벗어나세요.");
+            string entrance = development ? "근처" : beside ? "옆길" : "정면";
+            Announced?.Invoke($"{entrance}에서 공룡이 달려옵니다! 진행 경로를 벗어나세요.");
         }
+
+        private void CountFrontFailure(bool development, bool allowSideSpawn)
+        {
+            if (!development && !allowSideSpawn) failedFrontSearches++;
+        }
+
         private void FixedUpdate()
         {
             if (!IsActive || session.IsPaused) return;
