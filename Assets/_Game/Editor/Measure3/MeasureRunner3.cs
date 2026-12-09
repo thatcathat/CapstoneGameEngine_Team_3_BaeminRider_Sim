@@ -101,6 +101,8 @@ namespace DeliveryRider.Editor
     {
         public int[] Days;
         public int Seeds;
+        // First seed (more seeds later without repeating 1..N).
+        public int SeedStart = 1;
         public string OutPath;
         public float TimeScale;
         public string Inline;
@@ -115,6 +117,7 @@ namespace DeliveryRider.Editor
             {
                 Days = Arg("-measureDays", "1,3,5,7").Split(',').Where(s => s.Trim().Length > 0).Select(s => int.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToArray(),
                 Seeds = int.Parse(Arg("-measureSeeds", "1"), CultureInfo.InvariantCulture),
+                SeedStart = Mathf.Max(1, int.Parse(Arg("-measureSeedStart", "1"), CultureInfo.InvariantCulture)),
                 OutPath = Arg("-measureOut", "measure3.jsonl"),
                 TimeScale = Mathf.Clamp(float.Parse(Arg("-measureTimeScale", "1"), CultureInfo.InvariantCulture), 0.25f, 8f),
                 Inline = Arg("-measureInline", "off").ToLowerInvariant(),

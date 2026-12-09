@@ -98,7 +98,7 @@ namespace DeliveryRider.Editor
             int inlineDay = saleDay != null ? (int)saleDay.GetValue(economy) : int.MaxValue;
             int failures = 0, runs = 0;
             foreach (int day in config.Days)
-                for (int seed = 1; seed <= config.Seeds; seed++)
+                for (int seed = config.SeedStart; seed < config.SeedStart + config.Seeds; seed++)
                 {
                     bool inline = config.Inline == "on" || config.Inline == "auto" && day >= inlineDay;
                     yield return Load(day, seed, debt, inline);
