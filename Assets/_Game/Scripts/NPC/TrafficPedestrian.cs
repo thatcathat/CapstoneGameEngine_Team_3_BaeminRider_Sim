@@ -123,7 +123,7 @@ namespace DeliveryRider
             bool reacting = flying || returning && Time.time < getUpStartedAt + getUpSeconds;
             modelVisual.SetReaction(reacting);
             float velocity = reacting ? 0f : Mathf.Min(12f, step.magnitude / Mathf.Max(0.001f, Time.deltaTime));
-            modelVisual.SetLocomotion(velocity, IsCelebrity && !reacting && (anger == null || !anger.IsAngry));
+            modelVisual.SetLocomotion(velocity, IsCelebrity && !evacuating && !reacting && (anger == null || !anger.IsAngry));
         }
 
         private void Awake()
@@ -133,7 +133,8 @@ namespace DeliveryRider
         }
 
         private void OnEnable() { if (anger != null) anger.Calmed += OnCalmed; }
-        private void OnDisable() { if (anger != null) anger.Calmed -= OnCalmed; }
+        private void OnDisable()
+        { if (anger != null) anger.Calmed -= OnCalmed; if (modelVisual != null) modelVisual.EndRagdoll(true); }
 
         // Called right after spawning; the walker stays still until then.
         public void Initialize(PedestrianNetwork owner, int route, float along, int randomSeed, Material coatMaterial)
@@ -166,6 +167,12 @@ namespace DeliveryRider
 
         private void SetWalking()
         {
+            if (modelVisual != null && modelVisual.IsRagdollActive)
+            {
+                modelVisual.SyncRagdollRoot();
+                body.position = new Vector3(body.position.x, GroundHeight(body.position, body.position.y), body.position.z);
+                modelVisual.EndRagdoll();
+            }
             flying = false;
             body.isKinematic = true;
             body.useGravity = false;
@@ -179,24 +186,26 @@ namespace DeliveryRider
             if (network == null || path < 0 || path >= network.PathCount) return;
             if (network.Session != null && (network.Session.IsPaused || network.Session.IsSettled))
             {
-                if (network.Session.IsSettled && flying) { body.linearVelocity = body.angularVelocity = Vector3.zero; }
+                if (network.Session.IsSettled && flying && !body.isKinematic) { body.linearVelocity = body.angularVelocity = Vector3.zero; }
                 return;
             }
             if (flying)
             {
+                if (modelVisual != null) modelVisual.SyncRagdollRoot();
                 // Velocity before this physics step, so a contact sees the speed the flight hit with.
-                flightVelocity = body.linearVelocity;
-                bool landed = Time.time - floorAt <= Time.fixedDeltaTime * 2f && body.linearVelocity.magnitude < 1.5f;
+                flightVelocity = modelVisual != null && modelVisual.IsRagdollActive ? modelVisual.RagdollVelocity : body.linearVelocity;
+                bool landed = Time.time - floorAt <= Time.fixedDeltaTime * 2f && flightVelocity.magnitude < 1.5f;
                 bool lost = Time.time - hitAt >= returnTimeout || body.position.y < -8f;
                 if (Time.time >= nextReturnAt && (Time.time - hitAt >= minimumFlight && landed || lost)) BeginReturn(lost);
                 return;
             }
+            UpdateEvacuation();
             if (returning) { WalkBack(); return; }
             if (chasing) { anger.Tick(); return; }
             if (needsSidewalk) { if (Time.time >= nextReturnAt) WalkToSidewalk(); return; }
-            if (crowdMember && UpdateCrowdGoal()) return;
+            if (crowdMember && !evacuating && UpdateCrowdGoal()) return;
             if (Time.time < waitUntil) return;
-            if (!crowdMember && avoidPhase == AvoidPhase.None && Time.time >= idleAt)
+            if (!evacuating && !crowdMember && avoidPhase == AvoidPhase.None && Time.time >= idleAt)
             {
                 waitUntil = Time.time + 0.5f + (float)random.NextDouble();
                 idleAt = Time.time + 10f + (float)random.NextDouble() * 20f;
@@ -527,6 +536,7 @@ namespace DeliveryRider
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             body.WakeUp();
             body.linearVelocity = flightVelocity = velocity;
+            if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
         }
 
         // A fast flier passes the hit on: walkers it reaches fall over, and a pedestrian sent flying
@@ -536,7 +546,10 @@ namespace DeliveryRider
             if (!flying || collision.rigidbody == null) return;
             var horizontal = Vector3.ProjectOnPlane(flightVelocity, Vector3.up);
             float flightSpeed = horizontal.magnitude;
-            if (collision.rigidbody.TryGetComponent<TrafficPedestrian>(out var other))
+            var other = collision.rigidbody.GetComponent<TrafficPedestrian>();
+            if (other == null && collision.rigidbody.TryGetComponent<RagdollBody>(out var proxy)) other = proxy.Owner as TrafficPedestrian;
+            if (other == this) return;
+            if (other != null)
             {
                 if (chainDepth < chainLimit && flightSpeed >= chainMinimumSpeed && other.CanReact)
                 {
@@ -556,11 +569,14 @@ namespace DeliveryRider
             for (int i = 0; i < collision.contactCount; i++)
                 if (collision.GetContact(i).normal.y > 0.7f) { floorAt = Time.time; break; }
         }
+        internal void RagdollCollisionEnter(Collision collision) => OnCollisionEnter(collision);
+        internal void RagdollCollisionStay(Collision collision) => OnCollisionStay(collision);
 
         // A landed pedestrian gets up on the spot and walks back to the nearest free sidewalk spot.
         // Falling off the map or a flight that never settles still snaps straight back.
         private void BeginReturn(bool snap)
         {
+            if (snap && modelVisual != null) modelVisual.EndRagdoll(true);
             nextReturnAt = Time.time + 0.5f;
             if (anger != null && anger.IsAngry)
             {
@@ -570,7 +586,7 @@ namespace DeliveryRider
             }
             if (crowdMember) { BeginCrowdReturn(snap); return; }
             if (!network.FindReturn(body.position, this, out var route, out var along, out var feet)) return;
-            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             SetWalking();
             returnPath = route; returnDistance = along; returnFeet = feet;
             if (snap)
@@ -591,7 +607,7 @@ namespace DeliveryRider
         // An angry walker gets up where it landed and then chases.
         private void GetUpToChase()
         {
-            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             SetWalking();
             body.position = new Vector3(body.position.x, GroundHeight(body.position, body.position.y), body.position.z);
             returning = true;
@@ -665,6 +681,11 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (visual == null || network == null || network.Session != null && (network.Session.IsPaused || network.Session.IsSettled)) return;
+            if (modelVisual != null && modelVisual.HasRagdoll)
+            {
+                // Physical bones and the get-up blend replace the old whole-model spinning pose.
+                ApplyPose(Quaternion.identity, BodyCenter); return;
+            }
             if (flying)
             {
                 // The first floor contact ends the tumble: settle face down or face up, whichever is nearer.

@@ -835,27 +835,31 @@ namespace DeliveryRider
             for (int i = 0; i < p.next.Length; i++)
                 if (IsPathOpen(p.next[i])) { anyOpen = true; break; }
             bool useClosed = allowClosed && !anyOpen;
+            float safest = float.PositiveInfinity;
+            foreach (int next in p.next)
+                if (Selectable(next, useClosed)) safest = Mathf.Min(safest, DisasterDanger.RouteCost(paths[next].points));
+            bool SafeExit(int next) => Selectable(next, useClosed) && DisasterDanger.RouteCost(paths[next].points) <= safest + 0.05f;
             float total = 0f;
             for (int i = 0; i < p.next.Length; i++)
             {
                 int next = p.next[i];
-                if (Selectable(next, useClosed)) total += i < p.nextWeights.Length ? p.nextWeights[i] : 1f;
+                if (SafeExit(next)) total += i < p.nextWeights.Length ? p.nextWeights[i] : 1f;
             }
             if (total <= 0f)
             {
                 for (int i = 0; i < p.next.Length; i++)
-                    if (Selectable(p.next[i], useClosed)) return p.next[i];
+                    if (SafeExit(p.next[i])) return p.next[i];
                 return -1;
             }
             float pick = (float)random.NextDouble() * total;
             for (int i = 0; i < p.next.Length; i++)
             {
-                if (!Selectable(p.next[i], useClosed)) continue;
+                if (!SafeExit(p.next[i])) continue;
                 pick -= i < p.nextWeights.Length ? p.nextWeights[i] : 1f;
                 if (pick <= 0f) return p.next[i];
             }
             for (int i = p.next.Length - 1; i >= 0; i--)
-                if (Selectable(p.next[i], useClosed)) return p.next[i];
+                if (SafeExit(p.next[i])) return p.next[i];
             return -1;
         }
 

@@ -2911,13 +2911,6 @@ MonoBehaviour:
   candidates: {fileID: 11400000, guid: d44e877b70d1e7e4d969c62d9cf44113, type: 2}
   randomEachRun: 1
   seed: 11
-  triggersPerCall: 05000000080000000a0000000d000000
-  routeShare: 0.7
-  typeGuarantee: 0.5
-  igniteChance: 0.8
-  igniteChanceFromObject: 0.3
-  igniteRadius: 40
-  igniteExtraLimit: 4
 --- !u!4 &32693208
 Transform:
   m_ObjectHideFlags: 0
@@ -33600,6 +33593,7 @@ MonoBehaviour:
   - center: {x: -41.530003, y: 3.915649, z: 306.02}
   - center: {x: 69.84, y: 5.4061666, z: 373.86}
   - center: {x: 176.83, y: 1.628541, z: 73.48001}
+  signalStops: []
   kinds:
   - prefab: {fileID: 8709576167054710447, guid: 24c4ac2284212f54aa5ad41519ec98c1, type: 3}
     share: 0.5
@@ -33628,6 +33622,10 @@ MonoBehaviour:
   playerClearance: 10
   randomEachRun: 1
   seed: 7
+  replacementClearance: 40
+  connectorSpeedScale: 1.3
+  conflictMargin: 0.2
+  platoonFollowers: 2
 --- !u!4 &160504039
 Transform:
   m_ObjectHideFlags: 0
@@ -53450,6 +53448,38 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 356744894}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &357322129
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 357322130}
+  m_Layer: 0
+  m_Name: RecipientModel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &357322130
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 357322129}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -1, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1774308197}
+  m_Father: {fileID: 649078451}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &358448841
 GameObject:
   m_ObjectHideFlags: 0
@@ -60521,6 +60551,8 @@ MonoBehaviour:
   candidateCount: 2
   homeLeaveDistance: 6
   foodBag: {fileID: 120216573}
+  phoneRecovery: {fileID: 0}
+  accidentFoodDropChance: 0.18
   pickupRange: 2.8
   daySettings: {fileID: 11400000, guid: 38c0843b3ef9d53429a2a97f991b17f5, type: 2}
   routeTable: {fileID: 11400000, guid: d8edfa5456a40d648bc24cc64f86418b, type: 2}
@@ -60574,6 +60606,7 @@ MonoBehaviour:
   recipient: {fileID: 649078446}
   recipientHeight: 1.08
   startZone: C
+  zoneMap: {fileID: 0}
 --- !u!4 &421427441
 Transform:
   m_ObjectHideFlags: 0
@@ -61186,6 +61219,8 @@ MonoBehaviour:
   floorReflection: 0.35
   minimumBounceSpeed: 5
   maximumFloorBounces: 2
+  airGravityScale: 2.24
+  contactLiftScale: 2.24
   contactInterval: 0.12
   rollDeceleration: 8
   getUpSpeed: 1.5
@@ -61195,6 +61230,12 @@ MonoBehaviour:
   stuckSeconds: 2
   rollingStaticFriction: 0.6
   rollingDynamicFriction: 0.6
+  zoneHopSpeed: 13
+  zoneHopSeconds: {x: 0.55, y: 1.5}
+  zoneHopHeight: 1.1
+  zoneHopHeightPerMeter: 0.054
+  zoneHopKeptSpeed: 0.3
+  zoneCheckSeconds: 0.25
   view: {fileID: 1684003829}
   session: {fileID: 421427440}
   speed: 10
@@ -61217,8 +61258,12 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   jumpSpeed: 5.5
+  angryPunchInterval: 0.35
   slipSteering: 4
   slipMaximumSpeed: 8
+  chickenSpeedScale: 0.7
+  chickenHopInterval: 1.5
+  chickenHopHeightScale: 0.5
 --- !u!54 &424159420
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -84367,10 +84412,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DeliveryResident
   session: {fileID: 421427440}
   recoveryRadius: 12
+  anger: {fileID: 0}
+  modelVariants:
+  - {fileID: 7144080367499828705, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+  - {fileID: 4473733535432389806, guid: 512cff6303b879742b60fdf8e65a83bc, type: 3}
+  - {fileID: 5587053201430369879, guid: 12fe9f880d71a574fa49a5343e8af196, type: 3}
+  - {fileID: 4272732329828003493, guid: c25f64b3bc3882f478a29f2497d31a24, type: 3}
+  - {fileID: 971651769672872225, guid: f9dc2f6e53fadfa4b8c79100d1cfd569, type: 3}
+  modelAnchor: {fileID: 357322130}
+  modelVisual: {fileID: 1774308196}
   deliveredLaunchSpeed: 14
   deliveredLaunchLift: 9
   flightSeconds: 3
   shoveSpeed: 2.5
+  knockMinimumSpeed: 4
+  angerLeash: 20
+  walkHomeSpeed: 1.6
+  walkHomeSlack: 4
 --- !u!54 &649078447
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -84405,7 +84463,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 649078445}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -84494,6 +84552,7 @@ Transform:
   - {fileID: 1047196824}
   - {fileID: 823755940}
   - {fileID: 1862129019}
+  - {fileID: 357322130}
   m_Father: {fileID: 884921972}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &649727955
@@ -124283,7 +124342,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 823755939}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -145584,7 +145643,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1047196823}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -207550,6 +207609,8 @@ MonoBehaviour:
   distance: 7
   sensitivity: 0.12
   pitch: 26
+  minimumPitch: 12
+  maximumPitch: 65
   targetHeight: 1
   obstructionMask:
     serializedVersion: 2
@@ -214665,6 +214726,79 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1774029231}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1774308195
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 357322130}
+    m_Modifications:
+    - target: {fileID: 7144080367499828705, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_Name
+      value: Npc1Visual
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+--- !u!114 &1774308196 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8264921106807976498, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+  m_PrefabInstance: {fileID: 1774308195}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 288e4f7f3161d6242b8bae5970c676e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.CharacterModelVisual
+--- !u!4 &1774308197 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7869730939023066485, guid: eb27d6374a609d24799faf3d126e562e, type: 3}
+  m_PrefabInstance: {fileID: 1774308195}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1776290927
 GameObject:
   m_ObjectHideFlags: 0
@@ -217738,6 +217872,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7ea024c122347934785bee17bc1d9c05, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.SceneController
+  gameSceneName: FourDistrictPrototype
 --- !u!4 &1810793059
 Transform:
   m_ObjectHideFlags: 0
@@ -224057,6 +224192,11 @@ MonoBehaviour:
   - {fileID: 74136437}
   - {fileID: 2062096794}
   - {fileID: 1503015480}
+  callCards: []
+  detailCard: {fileID: 0}
+  callsOnPhone: 0
+  mapOnPhone: 0
+  pauseOnReceipt: 0
 --- !u!114 &1881883243
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -224167,6 +224307,7 @@ MonoBehaviour:
   beacon: {fileID: 1505993699}
   ring: {fileID: 1505993698}
   beaconLabel: {fileID: 1427522735}
+  ringDistance: 20
 --- !u!114 &1881883248
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -224179,6 +224320,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7adea405905d43548958df74d7667a29, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DeliveryMapView
+  zoneMaskResolution: 128
+  closedZoneShade: {r: 0.14901961, g: 0.18039216, b: 0.20784314, a: 0.6666667}
   session: {fileID: 421427440}
   mapArea: {fileID: 722550575}
   worldMinimum: {x: -224, y: -60}
@@ -224202,6 +224345,7 @@ MonoBehaviour:
   deliveryConnection: {fileID: 1227955479}
   closeButton: {fileID: 1617351487}
   thiefMarker: {fileID: 94293578}
+  useCleanMapStyle: 0
 --- !u!114 &1881883249
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -224231,6 +224375,21 @@ MonoBehaviour:
   ledger: {fileID: 1784597930}
   buyInline: {fileID: 393098634}
   repay: {fileID: 1347812648}
+  cartoonCard: {fileID: 0}
+  cartoonIncome: {fileID: 0}
+  cartoonLedgerPanel: {fileID: 0}
+  cartoonResultsPanel: {fileID: 0}
+  cartoonEndingMark: {fileID: 0}
+  cartoonRows: []
+  cartoonRoutes: []
+  cartoonMetadata: []
+  cartoonRewards: []
+  cartoonNumbers: []
+  phaseColor: {r: 1, g: 1, b: 1, a: 1}
+  closingPhaseColor: {r: 1, g: 0.7647059, b: 0.30980393, a: 1}
+  orderColor: {r: 0.35686275, g: 0.8980392, b: 0.8039216, a: 1}
+  lateColor: {r: 1, g: 0.5372549, b: 0.48235294, a: 1}
+  twoLineCash: 0
 --- !u!1 &1882112814
 GameObject:
   m_ObjectHideFlags: 0
@@ -226755,9 +226914,13 @@ MonoBehaviour:
   rider: {fileID: 424159419}
   riderVisual: {fileID: 424159425}
   safeRecovery: {fileID: 424159424}
+  riderDust: {fileID: 0}
   followCamera: {fileID: 1684003830}
   curvedWorld: {fileID: 1684003833}
   hazards: {fileID: 32693207}
+  truckEvent: {fileID: 0}
+  meteorEvent: {fileID: 0}
+  dinosaurEvent: {fileID: 0}
   hazardSettings: {fileID: 11400000, guid: 2c362fd23635a874cb46406c08121528, type: 2}
   traffic: {fileID: 160504038}
   pedestrians: {fileID: 667766425}

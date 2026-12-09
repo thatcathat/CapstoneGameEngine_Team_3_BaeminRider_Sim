@@ -11,6 +11,7 @@ namespace DeliveryRider
         [SerializeField] private Renderer[] bodyParts, headParts;
         [SerializeField] private Transform rightHand;
         [SerializeField] private Transform poseSpace;
+        [SerializeField] private CharacterRagdoll ragdoll;
         [SerializeField, HideInInspector] private float height = 1.8f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int[] States = {
@@ -24,6 +25,13 @@ namespace DeliveryRider
         private MaterialPropertyBlock block;
         public Transform RightHand => rightHand;
         public GameObject Root => poseSpace != null ? poseSpace.gameObject : gameObject;
+        public bool HasRagdoll => ragdoll != null;
+        public bool IsRagdollActive => ragdoll != null && ragdoll.IsActive;
+        public Vector3 RagdollVelocity => ragdoll != null ? ragdoll.Velocity : Vector3.zero;
+        public void ConfigureRagdoll(CharacterRagdoll physics) => ragdoll = physics;
+        public void BeginRagdoll(Component owner, Rigidbody body) { if (ragdoll != null) ragdoll.Begin(owner, body); }
+        public void SyncRagdollRoot() { if (ragdoll != null) ragdoll.SyncOwner(); }
+        public void EndRagdoll(bool immediate = false) { if (ragdoll != null) ragdoll.End(immediate); started = false; }
 
         public void Configure(Animator controller, Renderer[] body, Renderer[] head, Transform hand, float actorHeight, Transform feetSpace)
         { animator = controller; bodyParts = body; headParts = head; rightHand = hand; height = actorHeight; poseSpace = feetSpace; }
@@ -39,7 +47,7 @@ namespace DeliveryRider
 
         public void SetMotion(Motion motion, float playback = 1f)
         {
-            if (animator == null || animator.runtimeAnimatorController == null) return;
+            if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null) return;
             attackSample = false;
             animator.speed = paused ? 0f : playback;
             if (started && current == motion) return;
@@ -60,7 +68,7 @@ namespace DeliveryRider
         // Sampling the visual attack makes its extension coincide with the owner's existing strike phase.
         public void SetAttackProgress(float progress)
         {
-            if (animator == null || animator.runtimeAnimatorController == null || paused) return;
+            if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null || paused) return;
             current = Motion.Punch; started = true; attackSample = true;
             animator.speed = 0f;
             animator.Play(States[(int)Motion.Punch], 0, Mathf.Clamp01(progress));

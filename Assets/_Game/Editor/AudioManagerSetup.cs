@@ -99,6 +99,9 @@ namespace DeliveryRider.Editor
             AssignHazard(effects, "bed_hit", "trampoline", 1f, 0.15f);
             AssignHazard(effects, "meteor_impact", "explosion", 1f, 1f, 0.9f, 95f);
             AssignHazard(effects, "meteor_warning", "explosion", 0.35f, 0.5f, 0.32f, 80f);
+            AssignHazard(effects, "dinosaur_warning", "explosion", 0.22f, 1f, 0.25f, 150f);
+            AssignHazard(effects, "dinosaur_step", "bounce_hard", 0.7f, 0.35f, 0.45f, 85f);
+            AssignHazard(effects, "dinosaur_grab", "stun", 0.8f, 0.5f, 0.6f, 35f);
             serialized.ApplyModifiedProperties();
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();

@@ -9,6 +9,10 @@ namespace DeliveryRider
         [SerializeField] private float recoveryRadius = 12f;
         [Tooltip("Hit by the rider without a delivery, the recipient chases them and punches back (NpcAnger on the same object).")]
         [SerializeField] private NpcAnger anger;
+        [SerializeField] private GameObject[] modelVariants = System.Array.Empty<GameObject>();
+        [SerializeField] private Transform modelAnchor;
+        [SerializeField] private CharacterModelVisual modelVisual;
+        private int modelIndex;
         [Header("Punch reaction (test values)")]
         [SerializeField, Min(0f)] private float deliveredLaunchSpeed = 14f;
         [SerializeField, Min(0f)] private float deliveredLaunchLift = 9f;
@@ -30,8 +34,45 @@ namespace DeliveryRider
 
         public NpcAnger Anger => anger;
         public void SetAnger(NpcAnger component) => anger = component;
+        public void ConfigureModels(GameObject[] variants, Transform anchor, CharacterModelVisual initial)
+        { modelVariants = variants; modelAnchor = anchor; modelVisual = initial; modelIndex = 0; }
 
-        private void Awake() { body = GetComponent<Rigidbody>(); home = transform.position; facing = transform.rotation; }
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody>(); home = transform.position; facing = transform.rotation;
+            ConnectModel();
+        }
+
+        private void ConnectModel()
+        {
+            if (anger != null) anger.SetModelVisual(modelVisual);
+        }
+
+        private void ChangeModel()
+        {
+            if (modelAnchor == null || modelVariants == null || modelVariants.Length == 0) return;
+            int next = modelVariants.Length > 1 ? (modelIndex + 1 + Random.Range(0, modelVariants.Length - 1)) % modelVariants.Length : 0;
+            var prefab = modelVariants[next];
+            if (prefab == null || next == modelIndex && modelVisual != null) return;
+            if (modelVisual != null)
+            {
+                var previous = modelVisual.Root;
+                previous.SetActive(false); Destroy(previous);
+            }
+            var model = Instantiate(prefab, modelAnchor, false);
+            modelVisual = model.GetComponentInChildren<CharacterModelVisual>();
+            modelIndex = next; ConnectModel();
+        }
+
+        private void Update()
+        {
+            if (modelVisual == null || body == null) return;
+            bool paused = session != null && (session.IsPaused || session.IsSettled);
+            modelVisual.SetPaused(paused);
+            if (paused) return;
+            modelVisual.SetReaction(flying);
+            modelVisual.SetLocomotion(flying ? 0f : Flat(body.linearVelocity).magnitude);
+        }
 
         private void Start()
         {
@@ -40,17 +81,20 @@ namespace DeliveryRider
         }
 
         private void OnEnable() { if (anger != null) anger.Calmed += OnCalmed; }
-        private void OnDisable() { if (anger != null) anger.Calmed -= OnCalmed; }
+        private void OnDisable()
+        { if (anger != null) anger.Calmed -= OnCalmed; if (modelVisual != null) modelVisual.EndRagdoll(true); }
 
         private void FixedUpdate()
         {
             // A delivered (or car-thrown) recipient may leave the recovery radius until the flight ends.
             if (flying)
             {
+                if (modelVisual != null) modelVisual.SyncRagdollRoot();
                 if (Time.time < flyingUntil) return;
                 flying = false;
                 // Thrown by a car while angry: up again and on with the chase, its time limit still running.
-                if (anger != null && anger.IsAngry) anger.BeginChase();
+                if (anger != null && anger.IsAngry)
+                { if (modelVisual != null) modelVisual.EndRagdoll(); anger.BeginChase(); }
                 else ReturnHome();
                 return;
             }
@@ -73,12 +117,14 @@ namespace DeliveryRider
             var horizontal = Flat(direction).normalized;
             if (session != null && session.TryDeliver(this))
             {
+                if (modelVisual != null) modelVisual.EndRagdoll(true);
                 if (anger != null) anger.CalmQuietly();
                 walkingHome = false;
                 flying = true;
                 flyingUntil = Time.time + flightSeconds;
                 body.linearVelocity = horizontal * deliveredLaunchSpeed + Vector3.up * deliveredLaunchLift;
                 body.angularVelocity = Random.onUnitSphere * 8f;
+                if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
                 return true;
             }
             if (flying) return false;
@@ -114,6 +160,7 @@ namespace DeliveryRider
             flying = true;
             flyingUntil = Time.time + flightSeconds;
             body.linearVelocity = velocity;
+            if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
             return true;
         }
 
@@ -141,11 +188,13 @@ namespace DeliveryRider
             home = position;
             facing = rotation;
             if (anger != null) anger.CalmQuietly();
+            ChangeModel();
             ReturnHome();
         }
 
         public void ReturnHome()
         {
+            if (modelVisual != null) modelVisual.EndRagdoll(true);
             flying = false;
             walkingHome = false;
             body.position = home;

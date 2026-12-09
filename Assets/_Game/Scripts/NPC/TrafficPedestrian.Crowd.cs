@@ -122,7 +122,8 @@ namespace DeliveryRider
         // Get up where a fan lands, then resume crowd movement without returning to a sidewalk route.
         private void BeginCrowdReturn(bool snap)
         {
-            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            if (snap && modelVisual != null) modelVisual.EndRagdoll(true);
+            if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             SetWalking();
             if (snap) TeleportCrowd(crowdHome);
             else body.position = new Vector3(body.position.x, GroundHeight(body.position, body.position.y), body.position.z);

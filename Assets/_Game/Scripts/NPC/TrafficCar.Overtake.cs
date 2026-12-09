@@ -53,7 +53,7 @@ namespace DeliveryRider
 
         public bool Overtaking => overtaking;
         // Body moved toward the oncoming lane: not a car in line for the junction queue.
-        public bool OutOfLine => overtaking && shift > 0f;
+        public bool OutOfLine => evacuationTurning || overtaking && shift > 0f;
         public CarCrashEffect CrashEffect => crashEffect;
 
         // The oncoming connector a safe overtaker will cross the junction on, while it may still ask for it.

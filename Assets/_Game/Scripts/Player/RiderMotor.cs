@@ -157,7 +157,7 @@ namespace DeliveryRider
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
         public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval, UnityEngine.Object source = null)
         {
-            if (zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
+            if (IsDinosaurCarried || zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
             hazardChainCount = 0;
@@ -171,7 +171,7 @@ namespace DeliveryRider
         // Contact hazards share a short recovery.
         public bool TryContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
-            if (session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
+            if (IsDinosaurCarried || session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
             lastHazard = null;
             hazardChainCount = 0;
             impulse.y *= contactLiftScale;
@@ -185,6 +185,7 @@ namespace DeliveryRider
         // closer than angryPunchInterval are refused, so several angry people can knock the rider down in turn.
         public bool TryAngryPunch(UnityEngine.Object source, Vector3 velocity, float recoverySeconds)
         {
+            if (IsDinosaurCarried) return false;
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             if (Time.time - lastAngryPunchAt < angryPunchInterval) return false;
             lastAngryPunchAt = Time.time;
@@ -249,6 +250,7 @@ namespace DeliveryRider
 
         private bool AcceptHazard(UnityEngine.Object source, bool allowJumpRecontact = false)
         {
+            if (IsDinosaurCarried) return false;
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             bool chain = lastHazard != null && lastHazard != source && Time.time - lastHazardHitAt <= 8;
             if (Time.time - lastHazardHitAt < 0.35f) return false;
@@ -323,6 +325,7 @@ namespace DeliveryRider
             if (SceneController.IsLoading) { movement = airMovement = Vector2.zero; jumpQueued = false; return; }
             if (session.IsSettled)
             {
+                ClearDinosaurCarry();
                 CancelZoneHop();
                 slipOwner = null;
                 trafficRecoveryActive = false;
@@ -334,12 +337,12 @@ namespace DeliveryRider
             if (pause.WasPressedThisFrame()) session.HandleEscape();
             else if (call.WasPressedThisFrame()) session.ToggleCall();
             else if (map.WasPressedThisFrame()) session.ToggleMap();
-            movement = session.CanMove && !IsMonkeyCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
-            airMovement = CanLook && !IsMonkeyCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
+            movement = session.CanMove && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
+            airMovement = CanLook && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             if (CanLook && recover.WasPressedThisFrame()) RestoreSafePosition();
             if (session.CanPickup) session.TryPickup();
-            if (session.CanMove && !IsMonkeyCarried && punch.WasPressedThisFrame()) TryPunch();
-            if (session.CanMove && !IsMonkeyCarried && jump.WasPressedThisFrame()) jumpQueued = true;
+            if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
+            if (session.CanMove && !IsCarried && jump.WasPressedThisFrame()) jumpQueued = true;
         }
 
         // Punches go where the camera looks, so a standing rider can still aim at the recipient.
@@ -367,6 +370,7 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
+            if (TickDinosaurCarry()) return;
             if (monkeyOwner != null && (Time.time >= monkeyUntil || session.IsMapOpen || session.IsSettled)) ClearMonkeyCarry();
             if (chickenSources.Count > 0 && Time.time >= chickenAttachedUntil) ClearChickenAttachments();
             bool wasGrounded = groundedForHazards;

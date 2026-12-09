@@ -350,3 +350,24 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 80
     minimumInterval: 0.5
+  - id: dinosaur_warning
+    clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
+    volume: 0.22
+    pitch: 0.25
+    minDistance: 2
+    maxDistance: 150
+    minimumInterval: 1
+  - id: dinosaur_step
+    clip: {fileID: 8300000, guid: ed8d8c755b20b8f43840e0144f3cdc2b, type: 3}
+    volume: 0.7
+    pitch: 0.45
+    minDistance: 2
+    maxDistance: 85
+    minimumInterval: 0.35
+  - id: dinosaur_grab
+    clip: {fileID: 8300000, guid: 9c3c36c91f9c7f4459fcc67b7176ce8f, type: 3}
+    volume: 0.8
+    pitch: 0.6
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.5

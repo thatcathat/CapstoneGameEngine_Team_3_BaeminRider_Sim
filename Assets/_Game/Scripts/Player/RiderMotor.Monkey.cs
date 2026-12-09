@@ -11,7 +11,7 @@ namespace DeliveryRider
 
         public bool TryBeginMonkeyCarry(Object source, Vector3 direction, float seconds)
         {
-            if (source == null || !isActiveAndEnabled || session == null || !session.CanMove || IsMonkeyCarried
+            if (source == null || !isActiveAndEnabled || session == null || !session.CanMove || IsCarried
                 || ReactionState != RiderReactionState.Normal) return false;
             monkeyOwner = source;
             monkeyUntil = Time.time + Mathf.Max(0.1f, seconds);

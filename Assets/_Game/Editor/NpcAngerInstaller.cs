@@ -169,6 +169,7 @@ namespace DeliveryRider.Editor
                 data.FindProperty("recipientHeight").floatValue = RecipientPivot + 0.02f;
                 data.ApplyModifiedPropertiesWithoutUndo();
             }
+            ActorModelInstaller.ConfigureRecipient(resident);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save " + scene.path);
             report.Append($"{scene.name}: recipient looks like a walker (coat {(coat != null ? coat.name : "none")}), fists and anger; ");

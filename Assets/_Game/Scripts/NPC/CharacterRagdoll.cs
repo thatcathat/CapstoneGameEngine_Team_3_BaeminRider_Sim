@@ -1,0 +1,321 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace DeliveryRider
+{
+    // Physics proxies stay at unit scale, outside the animated FBX hierarchy (whose import scale can be 100x).
+    // Only a character's first knockdown builds them. The existing owner still decides hit, landing and recovery rules.
+    [DefaultExecutionOrder(500)]
+    public sealed class CharacterRagdoll : MonoBehaviour
+    {
+        [SerializeField] private Animator animator;
+        [SerializeField, Min(0.05f)] private float recoverySeconds = 0.55f;
+        [SerializeField, Min(0f)] private float tumbleSpeed = 3.5f;
+        private const float MaximumSpeed = 40f;
+        private const float MaximumSpin = 12f;
+        private const float MaximumAnchorGap = 0.5f;
+        private static readonly HumanBodyBones[] BoneIds = {
+            HumanBodyBones.Hips, HumanBodyBones.Chest, HumanBodyBones.Head,
+            HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
+            HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg
+        };
+        private static readonly HumanBodyBones[] EndIds = {
+            HumanBodyBones.Spine, HumanBodyBones.Neck, HumanBodyBones.LastBone,
+            HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+            HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot
+        };
+        private static readonly int[] Parents = { -1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9 };
+        private static readonly float[] Radii = { 0.13f, 0.15f, 0.11f, 0.065f, 0.055f, 0.065f, 0.055f, 0.09f, 0.07f, 0.09f, 0.07f };
+        private Transform[] bones, poseBones;
+        private Vector3[] restPositions, recoveryPositions;
+        private Quaternion[] restRotations, recoveryRotations;
+        private Vector3[] startPositions;
+        private Quaternion[] startRotations;
+        private Rigidbody[] bodies;
+        private CharacterJoint[] joints;
+        private readonly List<Collider> shapes = new List<Collider>(13);
+        private Collider[] ownerShapes;
+        private readonly RaycastHit[] groundHits = new RaycastHit[24];
+        private SkinnedMeshRenderer[] skins;
+        private bool[] skinUpdates;
+        private bool[] ownerShapeStates;
+        private GameObject physicsRoot;
+        private Rigidbody ownerBody;
+        private TrafficPedestrian walker;
+        private bool active, wasKinematic, animationWasEnabled;
+        private CollisionDetectionMode ownerCollisionMode;
+        private Vector3 hipsOffset;
+        private Vector3 lastVelocity;
+        private float bodyScale;
+        private float recoveringSince = -1f;
+        public Component Owner { get; private set; }
+        public bool IsActive => active;
+        public Vector3 Velocity => active && bodies != null ? bodies[0].linearVelocity : Vector3.zero;
+        public void Configure(Animator value) => animator = value;
+
+        public bool Begin(Component owner, Rigidbody root)
+        {
+            if (animator == null || !animator.isHuman || owner == null || root == null) return false;
+            if (active) return true;
+            Owner = owner; ownerBody = root; walker = owner as TrafficPedestrian;
+            if (!Prepare()) return false;
+            recoveringSince = -1f;
+            // Capture once before touching any physics state. Rigidbody teleports do not immediately
+            // update Transform, so anchors must not mix a new body pose with an old Transform pose.
+            for (int i = 0; i < bones.Length; i++)
+            {
+                startPositions[i] = bones[i].position; startRotations[i] = bones[i].rotation;
+                if (!Finite(startPositions[i]) || !Finite(startRotations[i])) return false;
+            }
+            var velocity = Finite(root.linearVelocity) ? Vector3.ClampMagnitude(root.linearVelocity, MaximumSpeed) : Vector3.zero;
+            var spin = Finite(root.angularVelocity) ? root.angularVelocity : Vector3.zero;
+            spin = Vector3.ClampMagnitude(spin + Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(velocity, Vector3.up).normalized) * tumbleSpeed, MaximumSpin);
+            hipsOffset = startPositions[0] - root.position;
+            lastVelocity = velocity;
+            wasKinematic = root.isKinematic; ownerCollisionMode = root.collisionDetectionMode;
+            animationWasEnabled = animator.enabled;
+            animator.enabled = false;
+            for (int i = 0; i < skins.Length; i++)
+            { skinUpdates[i] = skins[i].updateWhenOffscreen; skins[i].updateWhenOffscreen = true; }
+            root.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            root.isKinematic = true;
+            for (int i = 0; i < ownerShapes.Length; i++)
+            { ownerShapeStates[i] = ownerShapes[i].enabled; ownerShapes[i].enabled = false; }
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                bodies[i].isKinematic = true; bodies[i].detectCollisions = false;
+                if (joints[i] != null) joints[i].connectedBody = null;
+            }
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                body.transform.SetPositionAndRotation(startPositions[i], startRotations[i]);
+                body.position = startPositions[i]; body.rotation = startRotations[i];
+            }
+            // Reconnect from the current animated pose, so each fall starts with matching joint anchors.
+            for (int i = 1; i < joints.Length; i++)
+            {
+                var joint = joints[i]; int parent = Parents[i];
+                joint.connectedBody = bodies[parent];
+                joint.anchor = Vector3.zero;
+                joint.connectedAnchor = Quaternion.Inverse(startRotations[parent]) * (startPositions[i] - startPositions[parent]);
+            }
+            physicsRoot.SetActive(true);
+            foreach (var shape in shapes) shape.enabled = true;
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i]; body.detectCollisions = true; body.isKinematic = false;
+                body.linearVelocity = Vector3.ClampMagnitude(velocity + Vector3.Cross(spin, body.worldCenterOfMass - root.worldCenterOfMass), MaximumSpeed);
+                body.angularVelocity = spin; body.WakeUp();
+            }
+            // Reapply after activation and collision detection are enabled, including on reused rigs.
+            // The owner colliders stay disabled until every proxy has been disabled again in End.
+            for (int i = 0; i < shapes.Count; i++)
+                for (int j = i + 1; j < shapes.Count; j++) Physics.IgnoreCollision(shapes[i], shapes[j]);
+            active = true; return true;
+        }
+
+        private bool Prepare()
+        {
+            if (poseBones == null)
+            {
+                poseBones = animator.GetComponentsInChildren<Transform>(true);
+                restPositions = new Vector3[poseBones.Length]; restRotations = new Quaternion[poseBones.Length];
+                recoveryPositions = new Vector3[poseBones.Length]; recoveryRotations = new Quaternion[poseBones.Length];
+                skins = animator.GetComponentsInChildren<SkinnedMeshRenderer>(true); skinUpdates = new bool[skins.Length];
+                for (int i = 0; i < poseBones.Length; i++)
+                { restPositions[i] = poseBones[i].localPosition; restRotations[i] = poseBones[i].localRotation; }
+            }
+            if (bodies != null) return true;
+            bones = new Transform[BoneIds.Length];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bones[i] = animator.GetBoneTransform(BoneIds[i]);
+                if (i == 1 && bones[i] == null) bones[i] = animator.GetBoneTransform(HumanBodyBones.Spine);
+                if (bones[i] == null) return false;
+            }
+            var own = new List<Collider>();
+            foreach (var collider in ownerBody.GetComponentsInChildren<Collider>(true))
+                if (collider.attachedRigidbody == ownerBody) own.Add(collider);
+            ownerShapes = own.ToArray(); ownerShapeStates = new bool[ownerShapes.Length];
+            physicsRoot = new GameObject(Owner.name + "_Ragdoll");
+            SceneManager.MoveGameObjectToScene(physicsRoot, Owner.gameObject.scene);
+            physicsRoot.SetActive(false);
+            bodies = new Rigidbody[bones.Length]; joints = new CharacterJoint[bones.Length];
+            startPositions = new Vector3[bones.Length]; startRotations = new Quaternion[bones.Length];
+            float scale = Mathf.Clamp(Vector3.Distance(bones[0].position, bones[2].position) / 0.65f, 0.5f, 2f);
+            bodyScale = scale;
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var go = new GameObject(BoneIds[i].ToString()); go.layer = Owner.gameObject.layer;
+                go.transform.SetParent(physicsRoot.transform, false);
+                go.transform.SetPositionAndRotation(bones[i].position, bones[i].rotation);
+                var body = go.AddComponent<Rigidbody>(); bodies[i] = body;
+                body.isKinematic = true; body.detectCollisions = false;
+                body.mass = i < 2 ? 6f : i == 2 ? 2f : i >= 7 ? 3f : 1.5f;
+                body.linearDamping = 0.08f; body.angularDamping = 0.3f;
+                body.maxLinearVelocity = MaximumSpeed; body.maxAngularVelocity = MaximumSpin; body.maxDepenetrationVelocity = 3f;
+                body.solverIterations = 8; body.solverVelocityIterations = 2;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                var endpoint = EndIds[i] != HumanBodyBones.LastBone ? animator.GetBoneTransform(EndIds[i]) : null;
+                var delta = endpoint != null ? endpoint.position - bones[i].position : transform.up * (0.19f * scale);
+                var local = Quaternion.Inverse(bones[i].rotation) * delta;
+                int axis = Mathf.Abs(local.x) > Mathf.Abs(local.y) ? 0 : 1;
+                if (Mathf.Abs(local.z) > Mathf.Abs(local[axis])) axis = 2;
+                var capsule = go.AddComponent<CapsuleCollider>();
+                capsule.direction = axis; capsule.center = local * 0.5f;
+                capsule.radius = Radii[i] * scale;
+                capsule.height = Mathf.Max(capsule.radius * 2f, delta.magnitude * 0.85f);
+                capsule.contactOffset = 0.005f; capsule.enabled = false; shapes.Add(capsule);
+                if (i == 8 || i == 10)
+                {
+                    var foot = go.AddComponent<SphereCollider>(); foot.radius = 0.08f * scale;
+                    foot.center = local + Quaternion.Inverse(bones[i].rotation) * (Vector3.down * 0.02f * scale);
+                    foot.enabled = false; shapes.Add(foot);
+                }
+                go.AddComponent<RagdollBody>().Configure(this);
+                if (i == 0) continue;
+                var joint = go.AddComponent<CharacterJoint>(); joints[i] = joint;
+                joint.connectedBody = bodies[Parents[i]]; joint.autoConfigureConnectedAnchor = false;
+                joint.anchor = Vector3.zero;
+                joint.connectedAnchor = joint.connectedBody.transform.InverseTransformPoint(go.transform.position);
+                var axisWorld = i == 8 || i == 10 ? transform.right : Vector3.Cross(delta.normalized, transform.forward);
+                if (axisWorld.sqrMagnitude < 0.01f) axisWorld = transform.right;
+                joint.axis = go.transform.InverseTransformDirection(axisWorld.normalized);
+                var swing = Vector3.Cross(axisWorld, delta);
+                if (swing.sqrMagnitude < 0.01f) swing = transform.forward;
+                joint.swingAxis = go.transform.InverseTransformDirection(swing.normalized);
+                joint.lowTwistLimit = new SoftJointLimit { limit = -65f };
+                joint.highTwistLimit = new SoftJointLimit { limit = 80f };
+                joint.swing1Limit = new SoftJointLimit { limit = i == 3 || i == 5 ? 110f : 45f };
+                joint.swing2Limit = new SoftJointLimit { limit = 40f };
+                joint.enableProjection = true; joint.projectionDistance = 0.05f; joint.projectionAngle = 15f;
+                joint.enableCollision = false;
+            }
+            return true;
+        }
+
+        public void SyncOwner()
+        {
+            if (!active || ownerBody == null) return;
+            if (!HasValidPhysicsPose()) { AbortFall(); return; }
+            lastVelocity = bodies[0].linearVelocity;
+            ownerBody.position = bodies[0].position - hipsOffset;
+        }
+        private static bool Finite(Vector3 value)
+            => float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
+        private static bool Finite(Quaternion value)
+            => float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z) && float.IsFinite(value.w);
+        private bool HasValidPhysicsPose()
+        {
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                if (body == null || !Finite(body.position) || !Finite(body.rotation)
+                    || !Finite(body.linearVelocity) || !Finite(body.angularVelocity)) return false;
+                if (i == 0) continue;
+                var joint = joints[i]; var parent = bodies[Parents[i]];
+                if (joint == null || joint.connectedBody != parent) return false;
+                var anchor = parent.position + parent.rotation * joint.connectedAnchor;
+                if ((body.position - anchor).sqrMagnitude > MaximumAnchorGap * MaximumAnchorGap * bodyScale * bodyScale) return false;
+            }
+            return true;
+        }
+        private void AbortFall()
+        {
+            var velocity = lastVelocity;
+            End(true);
+            // Continue the owner's ordinary flight/recovery rather than leaving its collider off.
+            if (ownerBody != null && !ownerBody.isKinematic) ownerBody.linearVelocity = velocity;
+        }
+        private void FixedUpdate()
+        {
+            // Stop an invalid rig before it reaches the next physics step or the rendered skeleton.
+            if (active && !HasValidPhysicsPose()) AbortFall();
+        }
+        private void CopyPhysicsPose()
+        {
+            bones[0].SetPositionAndRotation(bodies[0].transform.position, bodies[0].transform.rotation);
+            // Translating each limb independently stretches the skinned mesh when the solver has
+            // even a temporary anchor error. Only the hips translate; descendants keep bone lengths.
+            for (int i = 1; i < bones.Length; i++) bones[i].rotation = bodies[i].transform.rotation;
+        }
+        private void StandRootOnGround()
+        {
+            if (ownerBody == null) return;
+            var capsule = ownerBody.GetComponent<CapsuleCollider>();
+            if (capsule == null) return;
+            var origin = bodies[0].position + Vector3.up;
+            int count = ownerBody.gameObject.scene.GetPhysicsScene().Raycast(origin, Vector3.down, groundHits,
+                4f, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            float best = float.PositiveInfinity, height = ownerBody.position.y;
+            var feet = ownerBody.transform.TransformVector(capsule.center - Vector3.up * (capsule.height * 0.5f));
+            for (int i = 0; i < count; i++)
+            {
+                var hit = groundHits[i];
+                if (hit.rigidbody != null || hit.normal.y < 0.6f || hit.distance >= best) continue;
+                best = hit.distance; height = hit.point.y - feet.y + 0.01f;
+            }
+            ownerBody.position = new Vector3(ownerBody.position.x, height, ownerBody.position.z);
+        }
+        public void End(bool immediate)
+        {
+            if (!active) { if (immediate) recoveringSince = -1f; return; }
+            bool valid = HasValidPhysicsPose();
+            if (!valid) immediate = true;
+            if (!immediate) StandRootOnGround();
+            // Capture the get-up pose relative to the restored owner, not its previous physics frame.
+            if (ownerBody != null) ownerBody.transform.position = ownerBody.position;
+            if (valid) CopyPhysicsPose();
+            for (int i = 0; i < poseBones.Length; i++)
+            { recoveryPositions[i] = poseBones[i].localPosition; recoveryRotations[i] = poseBones[i].localRotation; }
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var body = bodies[i];
+                if (body == null) continue;
+                if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
+                body.isKinematic = true; body.detectCollisions = false;
+            }
+            foreach (var shape in shapes) if (shape != null) shape.enabled = false;
+            physicsRoot.SetActive(false); active = false;
+            if (ownerBody != null)
+            {
+                ownerBody.isKinematic = wasKinematic;
+                ownerBody.collisionDetectionMode = ownerCollisionMode;
+                if (!ownerBody.isKinematic) ownerBody.linearVelocity = ownerBody.angularVelocity = Vector3.zero;
+                for (int i = 0; i < ownerShapes.Length; i++) if (ownerShapes[i] != null) ownerShapes[i].enabled = ownerShapeStates[i];
+            }
+            for (int i = 0; i < poseBones.Length; i++)
+            { if (poseBones[i] != null) { poseBones[i].localPosition = restPositions[i]; poseBones[i].localRotation = restRotations[i]; } }
+            for (int i = 0; i < skins.Length; i++) if (skins[i] != null) skins[i].updateWhenOffscreen = skinUpdates[i];
+            if (animator != null) animator.enabled = animationWasEnabled;
+            if (gameObject.activeInHierarchy && animator != null && animator.enabled)
+            { animator.Rebind(); animator.Play("Base Layer.Idle", 0, 0f); animator.Update(0f); }
+            recoveringSince = immediate ? -1f : Time.time;
+        }
+        private void LateUpdate()
+        {
+            if (active)
+            {
+                if (!HasValidPhysicsPose()) AbortFall();
+                else CopyPhysicsPose();
+                return;
+            }
+            if (recoveringSince < 0f) return;
+            float t = Mathf.SmoothStep(0f, 1f, (Time.time - recoveringSince) / recoverySeconds);
+            for (int i = 0; i < poseBones.Length; i++)
+            {
+                var node = poseBones[i];
+                node.localPosition = Vector3.Lerp(recoveryPositions[i], node.localPosition, t);
+                node.localRotation = Quaternion.Slerp(recoveryRotations[i], node.localRotation, t);
+            }
+            if (t >= 1f) recoveringSince = -1f;
+        }
+        internal void ContactEnter(Collision collision) { if (active && walker != null) walker.RagdollCollisionEnter(collision); }
+        internal void ContactStay(Collision collision) { if (active && walker != null) walker.RagdollCollisionStay(collision); }
+        private void OnDisable() => End(true);
+        private void OnDestroy() { if (physicsRoot != null) Destroy(physicsRoot); }
+    }
+}

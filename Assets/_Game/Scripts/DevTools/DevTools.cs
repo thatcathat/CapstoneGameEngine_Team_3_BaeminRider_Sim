@@ -41,6 +41,7 @@ namespace DeliveryRider
         [SerializeField] private HazardPlanner hazards;
         [SerializeField] private MovingTruckEvent truckEvent;
         [SerializeField] private MeteorStrikeEvent meteorEvent;
+        [SerializeField] private DinosaurEvent dinosaurEvent;
         [SerializeField] private HazardSpawnSettings hazardSettings;
         [SerializeField] private TrafficNetwork traffic;
         [SerializeField] private PedestrianNetwork pedestrians;
@@ -218,6 +219,8 @@ namespace DeliveryRider
 
             if (meteorEvent == null) meteorEvent = FindFirstObjectByType<MeteorStrikeEvent>();
             Single(tabs[2], "운석 · MeteorStrikeSettings", meteorEvent != null ? meteorEvent.Settings : null, ShowMeteorPercentages);
+            if (dinosaurEvent == null) dinosaurEvent = FindFirstObjectByType<DinosaurEvent>();
+            Single(tabs[2], "공룡 · DinosaurSettings", dinosaurEvent != null ? dinosaurEvent.Settings : null);
 
             int id = 0;
             foreach (var list in tabs)
@@ -496,6 +499,12 @@ namespace DeliveryRider
                 if (GUILayout.Button("운석 경고 시작"))
                     status = meteorEvent.StrikeNow() ? "운석 경고를 시작했습니다. 경고가 끝나면 낙하합니다." : "경고를 시작할 수 없습니다 (후보 없음 또는 이미 경고 중).";
                 GUILayout.Label("운석: " + meteorEvent.Status, note);
+            }
+            if (tab == 2 && dinosaurEvent != null)
+            {
+                if (GUILayout.Button("공룡 지금 출현"))
+                    status = dinosaurEvent.StartNow() ? "공룡 출현 경로를 찾습니다. 아래 상태를 확인하세요." : dinosaurEvent.Status;
+                GUILayout.Label("공룡: " + dinosaurEvent.Status, note);
             }
             if (tab == 2 && hazards != null && hazardSettings != null)
             {

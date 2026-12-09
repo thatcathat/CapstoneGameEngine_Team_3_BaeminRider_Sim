@@ -55,6 +55,9 @@ namespace DeliveryRider
         [Header("Warning and hit (test values)")]
         [Tooltip("Seconds between the phone warning and the impact.")]
         [SerializeField, Min(0f)] private float warningSeconds = 6f;
+        [Tooltip("Walkers run away and vehicles seek escape roads from the start of the warning.")]
+        [SerializeField, Min(1f)] private float evacuationRadius = 45f;
+        public float EvacuationRadius => evacuationRadius;
         [Header("Warning visuals (test values)")]
         [Tooltip("How high above the junction the warning meteor starts.")]
         [SerializeField, Min(1f)] private float warningSkyHeight = 55f;

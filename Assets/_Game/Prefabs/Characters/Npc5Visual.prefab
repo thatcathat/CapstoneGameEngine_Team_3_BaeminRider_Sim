@@ -41,6 +41,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3844912235250814798}
+  - component: {fileID: 8507924138534301505}
   m_Layer: 0
   m_Name: Npc5Visual
   m_TagString: Untagged
@@ -64,6 +65,21 @@ Transform:
   - {fileID: 2366514151617292922}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8507924138534301505
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 971651769672872225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd0ba5ce0e9e0541b40f0c2df0653aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.CharacterRagdoll
+  animator: {fileID: 8116873591654079188}
+  recoverySeconds: 0.55
+  tumbleSpeed: 3.5
 --- !u!1001 &2436016592627885893
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -176,6 +192,7 @@ MonoBehaviour:
   - {fileID: 7148766311060332810}
   rightHand: {fileID: 51738432752397165}
   poseSpace: {fileID: 3844912235250814798}
+  ragdoll: {fileID: 8507924138534301505}
   height: 1.8
 --- !u!137 &3994630524143155735 stripped
 SkinnedMeshRenderer:

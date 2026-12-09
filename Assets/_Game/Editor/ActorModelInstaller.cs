@@ -40,6 +40,7 @@ namespace DeliveryRider.Editor
                 PrepareImport(Objects + name + ".fbx", false); BuildCar(name);
             }
             Edit("Assets/_Game/Prefabs/Traffic/Car.prefab", ConfigureCar);
+            report.AppendLine(RecipientModelInstaller.InstallAll());
             AssetDatabase.SaveAssets();
             return report.Append("Pedestrians, celebrity, boxer, muscleman and 3 car appearances connected. Police reserved for its event.").ToString();
         }
@@ -111,6 +112,7 @@ namespace DeliveryRider.Editor
                     && r.name != "Nose" && r.name != "Mouth" && r.name != "Earrings").ToArray();
                 var hand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
                 model.AddComponent<CharacterModelVisual>().Configure(animator, body, head, hand, height, wrapper.transform);
+                if (name.StartsWith("Npc") || name == "Doll_Anim") CharacterRagdollInstaller.Configure(wrapper);
                 Save(wrapper, Visuals + name + "Visual.prefab");
             }
             finally { Object.DestroyImmediate(wrapper); }
@@ -216,6 +218,27 @@ namespace DeliveryRider.Editor
             if (models.Any(m => m == null)) return;
             root.GetComponent<TrafficPedestrian>().ConfigureModels(models, Visual("Doll_Anim"));
             HidePrimitives(root.transform.Find("Visual"));
+        }
+        public static bool ConfigureRecipient(DeliveryResident resident)
+        {
+            var models = Enumerable.Range(1, 5).Select(i => Visual("Npc" + i)).ToArray();
+            if (models.Any(m => m == null)) return false;
+            var root = resident.transform;
+            var anchor = root.Find("RecipientModel");
+            if (anchor == null) { anchor = new GameObject("RecipientModel").transform; anchor.SetParent(root, false); }
+            var capsule = resident.GetComponent<CapsuleCollider>();
+            anchor.localPosition = capsule != null ? capsule.center - Vector3.up * (capsule.height * 0.5f) : Vector3.down;
+            anchor.localRotation = Quaternion.identity; anchor.localScale = Vector3.one;
+            while (anchor.childCount > 0) Object.DestroyImmediate(anchor.GetChild(0).gameObject);
+            // Old scenes can have both a head on the root and a full primitive Visual hierarchy.
+            // TextMeshPro uses MeshRenderer as well, so keep the recipient's label visible.
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+                if (renderer.GetComponentInParent<TMPro.TMP_Text>() == null) renderer.enabled = false;
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(models[0]);
+            model.transform.SetParent(anchor, false);
+            resident.ConfigureModels(models, anchor, model.GetComponentInChildren<CharacterModelVisual>());
+            EditorUtility.SetDirty(resident);
+            return true;
         }
         public static void ConfigureBoxer(GameObject root)
         {

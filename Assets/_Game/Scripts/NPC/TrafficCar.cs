@@ -119,6 +119,7 @@ namespace DeliveryRider
             if (network == null || PathIndex < 0) return;
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
+            if (UpdateEvacuation(Time.fixedDeltaTime)) return;
             // A meteor closure can leave a car with nowhere to go; never let it stop at the end of the lane.
             if (network.IsPathClosed(PathIndex) && !network.CanEscapeClosure(PathIndex))
             {
@@ -171,13 +172,13 @@ namespace DeliveryRider
             }
 
             network.Sample(PathIndex, Distance, out _, out var forward);
-            float desired = Mathf.Min(Mathf.Min(DriveTarget, network.SpeedLimit(PathIndex)), approachCap);
+            float desired = Mathf.Min(Mathf.Min(DriveTarget * (evacuating ? evacuationSpeedScale : 1f), network.SpeedLimit(PathIndex)), approachCap);
             if (Mathf.Abs(forward.y) > 0.03f) desired = Mathf.Min(desired, slopeSpeed);
             desired = Mathf.Min(desired, Mathf.Sqrt(2f * braking * Mathf.Max(0f, available)));
             speed = Mathf.MoveTowards(speed, desired, (desired < speed ? braking : acceleration) * step);
             float travel = Mathf.Clamp(Mathf.Min(speed * step, available), 0f, speed * step);
             if (travel < speed * step) speed = travel / step;
-            UpdateOvertake(step);
+            if (!evacuating) UpdateOvertake(step);
             HitPeopleAhead(travel);
             if (CheckHeadOn()) return;
             Advance(travel);
@@ -340,6 +341,7 @@ namespace DeliveryRider
         // Gives back the lane and every junction place this car holds or is clearing, and any overtake it is in.
         private void ReleasePlaces()
         {
+            EndEvacuationTurn();
             if (network == null) return;
             EndOvertake();
             network.Leave(this, PathIndex);

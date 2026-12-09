@@ -129,6 +129,17 @@ namespace DeliveryRider
         public int Next(int index, System.Random random)
         {
             var path = paths[index];
+            if (DisasterDanger.Any && path.next.Length > 0)
+            {
+                float best = float.PositiveInfinity; int selected = -1, ties = 0;
+                foreach (int next in path.next)
+                {
+                    float cost = DisasterDanger.RouteCost(paths[next].points);
+                    if (cost < best - 0.01f) { best = cost; selected = next; ties = 1; }
+                    else if (Mathf.Abs(cost - best) < 0.01f && random.Next(++ties) == 0) selected = next;
+                }
+                return selected;
+            }
             return path.next.Length == 0 ? path.reverse : path.next[random.Next(path.next.Length)];
         }
 

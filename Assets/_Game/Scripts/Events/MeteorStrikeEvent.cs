@@ -73,6 +73,7 @@ namespace DeliveryRider
         private ThirdPersonCamera followCamera;
         private Bounds roadBounds;
         private bool roadBoundsBuilt;
+        private DisasterDanger evacuation;
 
         public bool HasStruckToday => strikesToday > 0;
         public MeteorStrikeSettings Settings => settings;
@@ -144,6 +145,7 @@ namespace DeliveryRider
             random = settings.RandomEachRun ? new System.Random() : new System.Random(settings.Seed);
             followCamera = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : FindFirstObjectByType<ThirdPersonCamera>();
             day = session.Progress != null ? session.Progress.Day : 1;
+            evacuation = gameObject.AddComponent<DisasterDanger>();
         }
 
         private void Update()
@@ -169,6 +171,7 @@ namespace DeliveryRider
 
         private void ResetDay(int today)
         {
+            if (evacuation != null) evacuation.Clear();
             day = today;
             rolled = false;
             willStrike = false;
@@ -240,6 +243,7 @@ namespace DeliveryRider
             // Share one scaled-time deadline with the visual, HUD and sound; pauses stop them together.
             impactAt = Time.timeAsDouble + Math.Max(0d, when - session.DayElapsedSeconds);
             warningActive = true;
+            evacuation.Set(siteCentre, Vector3.zero, 0f, settings.EvacuationRadius);
             CreateWarningVisual();
             sitePreparation = StartCoroutine(PrepareSite());
             PlayWarningSound();
@@ -264,6 +268,10 @@ namespace DeliveryRider
             int closedPaths = traffic != null ? traffic.CloseAt(siteCentre) : -1;
             if (closedPaths < 0) Debug.LogWarning("Meteor traffic closure: no traffic junction at the site.", this);
             SpawnSite();
+            float keepClear = 0f;
+            foreach (var vertex in siteMapFootprint)
+                keepClear = Mathf.Max(keepClear, Vector2.Distance(vertex, new Vector2(siteCentre.x, siteCentre.z)));
+            evacuation.Set(siteCentre, Vector3.zero, 0f, keepClear + 3f);
             HitRider();
             Struck?.Invoke(ImpactText());
             Debug.Log($"Meteor strike: {DescribeSite()} · traffic paths closed {Mathf.Max(0, closedPaths)}.", this);
@@ -328,6 +336,7 @@ namespace DeliveryRider
 
         private void CancelWarning(string reason = "하루가 끝나 경고를 취소했습니다.")
         {
+            if (evacuation != null) evacuation.Clear();
             warningActive = false;
             ClearWarningVisual();
             ClearCloudVisual();
@@ -420,6 +429,7 @@ namespace DeliveryRider
                 if (warningActive) CancelWarning("지형 준비에 실패해 경고를 취소했습니다.");
                 else
                 {
+                    if (evacuation != null) evacuation.Clear();
                     ClearCloudVisual();
                     ClearSite();
                     if (traffic != null) traffic.ClearMeteorClosure();
@@ -455,8 +465,10 @@ namespace DeliveryRider
             siteObject = null;
         }
 
+        private void OnDisable() { if (evacuation != null) evacuation.Clear(); }
         private void OnDestroy()
         {
+            if (evacuation != null) evacuation.Clear();
             ClearWarningVisual();
             ClearImpactVisual();
             ClearCloudVisual();

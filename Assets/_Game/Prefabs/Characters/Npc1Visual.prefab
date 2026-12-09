@@ -41,6 +41,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7869730939023066485}
+  - component: {fileID: 1667754171284222410}
   m_Layer: 0
   m_Name: Npc1Visual
   m_TagString: Untagged
@@ -64,6 +65,21 @@ Transform:
   - {fileID: 387393761866694759}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1667754171284222410
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144080367499828705}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd0ba5ce0e9e0541b40f0c2df0653aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.CharacterRagdoll
+  animator: {fileID: 3298078359119153455}
+  recoverySeconds: 0.55
+  tumbleSpeed: 3.5
 --- !u!1001 &8984599217753552062
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -188,6 +204,7 @@ MonoBehaviour:
   - {fileID: 4491294272951087857}
   rightHand: {fileID: 6761594748718823574}
   poseSpace: {fileID: 7869730939023066485}
+  ragdoll: {fileID: 1667754171284222410}
   height: 1.8
 --- !u!4 &8873511970935837525 stripped
 Transform:

@@ -92,7 +92,7 @@ namespace DeliveryRider
 
         private void SetReactionState(RiderReactionState state, UnityEngine.Object accidentSource = null)
         {
-            if (state != RiderReactionState.Normal) ClearMonkeyCarry();
+            if (state != RiderReactionState.Normal) { ClearMonkeyCarry(); ClearDinosaurCarry(); }
             if (state != RiderReactionState.Normal) ClearChickenAttachments();
             trafficRecoveryActive = state == RiderReactionState.Airborne || state == RiderReactionState.Rolling || state == RiderReactionState.GettingUp;
             if (ReactionState == state) return;
@@ -127,6 +127,7 @@ namespace DeliveryRider
 
         private void ResetReaction()
         {
+            ClearDinosaurCarry();
             ClearMonkeyCarry();
             ClearChickenAttachments();
             CancelZoneHop();

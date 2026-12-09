@@ -16,6 +16,7 @@ namespace DeliveryRider
 
         private MovingTruckEvent truckEvent;
         private MeteorStrikeEvent meteorEvent;
+        private DinosaurEvent dinosaurEvent;
         // Causes already announced while the rider is down; cleared when the rider is back on their feet.
         private readonly HashSet<string> accidentCauses = new HashSet<string>();
         private bool dayStarted, warnedDayEnd;
@@ -35,6 +36,8 @@ namespace DeliveryRider
             CelebrityCrowdHazard.Appeared += OnCelebrity;
             if (truckEvent == null) truckEvent = FindFirstObjectByType<MovingTruckEvent>();
             if (truckEvent != null) truckEvent.Announced += OnTruckMessage;
+            if (dinosaurEvent == null) dinosaurEvent = FindFirstObjectByType<DinosaurEvent>();
+            if (dinosaurEvent != null) dinosaurEvent.Announced += OnDinosaurMessage;
             if (meteorEvent == null) meteorEvent = FindFirstObjectByType<MeteorStrikeEvent>();
             if (meteorEvent != null)
             {
@@ -54,6 +57,7 @@ namespace DeliveryRider
             }
             CelebrityCrowdHazard.Appeared -= OnCelebrity;
             if (truckEvent != null) truckEvent.Announced -= OnTruckMessage;
+            if (dinosaurEvent != null) dinosaurEvent.Announced -= OnDinosaurMessage;
             if (meteorEvent != null)
             {
                 meteorEvent.Announced -= OnMeteorMessage;
@@ -124,6 +128,7 @@ namespace DeliveryRider
         {
             if (source is NpcAnger angry) return angry.Cause;
             if (source is MeteorStrikeEvent || source is MeteorSite) return "meteor";
+            if (source is DinosaurEvent) return "dinosaur";
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
             var slot = go.GetComponentInParent<HazardSlot>();
@@ -143,6 +148,7 @@ namespace DeliveryRider
         private void Accident(string cause)
         {
             if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
+            if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }
             if (rider != null && rider.IsRecovering && !accidentCauses.Add(cause)) return;
             if (enableSituationHud) { ShowComic(ComicForCause(cause)); return; }
             var (head, body) = cause switch
@@ -195,6 +201,8 @@ namespace DeliveryRider
             meteorNote = Push(Tone.Warn, "운석 경고", text, false, meteorEvent != null ? meteorEvent.WarningSeconds + 0.1f : 0f);
             meteorShownSeconds = -1;
         }
+
+        private void OnDinosaurMessage(string text) => Notify(Tone.Warn, "공룡 출현!", text);
 
         private void OnMeteorStruck(string text)
         {
