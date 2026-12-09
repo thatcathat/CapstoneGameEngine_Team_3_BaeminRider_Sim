@@ -17,25 +17,25 @@ MonoBehaviour:
     prefab: {fileID: 6048872110664833949, guid: d6fe7b3a05a19d240a0c176359f28488, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0c000000140000001400000014000000
+    countPerDay: 0c000000100000001400000014000000140000001400000014000000
     poolSize: 10
   - type: manhole
     prefab: {fileID: 6472710267201087100, guid: f596076374953f645ae82da9c8aef1d5, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0a0000000d000000260000002d000000
+    countPerDay: 0a0000000c0000000d0000001a000000260000002a0000002d000000
     poolSize: 10
   - type: hydrant
     prefab: {fileID: 5070404547343383542, guid: 7d4ef1a04abf7c843beb66a684257e83, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0a000000080000001700000017000000
+    countPerDay: 0a000000090000000800000010000000170000001700000017000000
     poolSize: 10
   - type: melon
     prefab: {fileID: 6530980163086158173, guid: f76f44a5a22529a44bd073b5059e96e2, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 050000000d000000170000001e000000
+    countPerDay: 05000000090000000d00000012000000170000001b0000001e000000
     poolSize: 10
   - type: duck
     prefab: {fileID: 2613456982075538471, guid: 8c84d1a05a662454f881b318ef2c31fb, type: 3}
@@ -52,25 +52,25 @@ MonoBehaviour:
   - type: tire
     prefab: {fileID: 187407185860632136, guid: 28a9fcec772ac8948bed51bf36545ddc, type: 3}
     role: 1
-    unlockDay: 2
+    unlockDay: 3
     countPerDay: 
     poolSize: 20
   - type: theft
     prefab: {fileID: 5341357968200033377, guid: c25a8024297b4e64fb874d7dbf50beaf, type: 3}
     role: 1
-    unlockDay: 2
+    unlockDay: 3
     countPerDay: 
     poolSize: 23
   - type: muscleman
     prefab: {fileID: 7860594623088957268, guid: 9015fd045a43cb34f92ac4ee68005237, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0a000000140000001e0000001e000000
+    countPerDay: 0a0000000f00000014000000190000001e0000001e0000001e000000
     poolSize: 10
   - type: pigeonflock
     prefab: {fileID: 3615365105597982156, guid: 25b3eca937e83684896c0efb18a72047, type: 3}
     role: 1
-    unlockDay: 2
+    unlockDay: 3
     countPerDay: 
     poolSize: 30
   - type: boxercat
@@ -83,7 +83,7 @@ MonoBehaviour:
     prefab: {fileID: 694185076867745407, guid: b3ad695bd76f05140a62903bb120e187, type: 3}
     role: 0
     unlockDay: 1
-    countPerDay: 0a0000000d0000000d0000000d000000
+    countPerDay: 0a0000000c0000000d0000000d0000000d0000000d0000000d000000
     poolSize: 10
   - type: skydancer
     prefab: {fileID: 316863100650001553, guid: 85d4660cc10d29241865b6393ae3059f, type: 3}

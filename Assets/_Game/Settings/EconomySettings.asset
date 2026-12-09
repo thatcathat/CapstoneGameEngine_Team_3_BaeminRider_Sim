@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d665fa8017453f54e9387c190487e0d7, type: 3}
   m_Name: EconomySettings
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DeliveryEconomySettings
-  runSpeed: 7
+  runSpeed: 12
   limitRatio: 1.5
-  limitPadding: 25
+  limitPadding: 35
   limitRounding: 5
   minimumDistance: 300
   useDistanceReward: 1
@@ -25,7 +25,7 @@ MonoBehaviour:
   - A
   - B
   - D
-  openCountByDay: 01000000020000000300000004000000
+  openCountByDay: 01000000010000000200000002000000030000000300000004000000
   minimumDistanceByOpenCount:
   - 120
   - 220
@@ -43,10 +43,10 @@ MonoBehaviour:
     reward: 5500
     label: "\uBA40\uB9AC"
   lateRatio: 0.6
-  startingDebt: 95000
-  livingCost: 5000
+  startingDebt: 80000
+  livingCost: 2500
   upgradeStarPrice: 10
-  inlineSaleDay: 2
+  inlineSaleDay: 3
   inlineSpeedMultiplier: 1.5
   inlineAccelerationMultiplier: 0.64
   customerNames:

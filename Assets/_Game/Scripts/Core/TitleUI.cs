@@ -7,7 +7,8 @@ namespace DeliveryRider
 {
     public class TitleUI : MonoBehaviour
     {
-        private const int MaxStartDay = 6;
+        // 하루 3분(180초)으로 일차가 약 13일까지 늘어 개발용 시작 일차도 13까지(2026-12-10). 숫자 1~9는 바로, +/-로 한 칸씩.
+        private const int MaxStartDay = 13;
         private static readonly string[] GameScenes =
         {
             "FourDistrictPrototype",
@@ -103,10 +104,17 @@ namespace DeliveryRider
             if (receiptView != null && (receiptView.ModalOpen || !startButton.interactable)) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
-            for (int day = 1; day <= MaxStartDay; day++)
+            for (int day = 1; day <= Mathf.Min(9, MaxStartDay); day++)
             {
                 if (!keyboard[Key.Digit1 + (day - 1)].wasPressedThisFrame) continue;
                 startDay = day;
+                RefreshStartDay();
+            }
+            int step = keyboard.equalsKey.wasPressedThisFrame || keyboard.numpadPlusKey.wasPressedThisFrame ? 1
+                : keyboard.minusKey.wasPressedThisFrame || keyboard.numpadMinusKey.wasPressedThisFrame ? -1 : 0;
+            if (step != 0)
+            {
+                startDay = Mathf.Clamp(startDay + step, 1, MaxStartDay);
                 RefreshStartDay();
             }
         }
@@ -118,7 +126,7 @@ namespace DeliveryRider
                 receiptView.ShowDay(startDay);
                 return;
             }
-            if (startDayLabel != null) startDayLabel.text = $"새 게임 시작 일차: {startDay}일차   (숫자 1~{MaxStartDay}로 변경)";
+            if (startDayLabel != null) startDayLabel.text = $"새 게임 시작 일차: {startDay}일차   (숫자 1~9, +/-로 {MaxStartDay}일차까지)";
         }
 
         public string NeighborhoodName

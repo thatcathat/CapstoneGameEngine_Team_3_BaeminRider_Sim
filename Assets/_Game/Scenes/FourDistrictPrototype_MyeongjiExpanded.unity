@@ -21690,7 +21690,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c02139f647bd4c4d9f13abe76faffc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderPhone
-  dayEndWarningSeconds: 60
+  dayEndWarningSeconds: 25
   bubbleScale: 0.7
   bubbleRadius: 120
   bubbleGap: 10
@@ -78255,7 +78255,7 @@ MonoBehaviour:
   zoneCheckSeconds: 0.25
   view: {fileID: 1684003829}
   session: {fileID: 421427440}
-  speed: 7
+  speed: 12
   acceleration: 28
   turnSpeed: 12
   recoveryHeight: -8
@@ -176915,11 +176915,11 @@ MonoBehaviour:
   font: {fileID: 11400000, guid: 98b65fb7bc19fff4fb9428fa92d42982, type: 2}
   card: {fileID: 21300000, guid: 2450ee609637d9542bec24ecf89fbb0b, type: 3}
   eventDay: 1
-  startAfterSeconds: 150
+  startAfterSeconds: 55
   warningSeconds: 8
-  eventSeconds: 110
-  furnitureFrom: 35
-  bedFrom: 70
+  eventSeconds: 70
+  furnitureFrom: 22
+  bedFrom: 45
   boxInterval: {x: 2.5, y: 3.5}
   furnitureInterval: {x: 6, y: 8}
   startDistance: {x: 40, y: 60}

@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 09cd2fd3a299909469fe4a7bc6398765, type: 3}
   m_Name: MeteorStrikeSettings
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.MeteorStrikeSettings
-  unlockDay: 2
+  unlockDay: 3
   chancePerDay:
+  - 0.15
+  - 0.15
+  - 0.2
+  - 0.2
   - 0.25
-  - 0.35
-  - 0.45
   maxPerDay: 1
   strikeWindow: {x: 0.1, y: 0.85}
   orderPointClearance: 15
