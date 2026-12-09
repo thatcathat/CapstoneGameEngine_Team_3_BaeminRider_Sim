@@ -28,6 +28,8 @@ namespace DeliveryRider
         private int path = -1;
         private float along, speed, retryAt;
         private bool running, spent, pushed;
+        public bool IsRunning => running;
+        public Vector3 Center => center;
         private Vector3 center;
         public void Place(DeliverySession owner, RoadNetwork roadGround, HazardCandidate spot)
         {
@@ -161,6 +163,8 @@ namespace DeliveryRider
             if(body==playerBody && !pushed)
             {
                 pushed=true;
+                // The ★ skill keeps the rider's speed; 근육맨 발판 turns a jump at this moment into a high step.
+                if(rider.IsStarActive || rider.TryMuscleStep(this)) return;
                 float missing=Mathf.Max(0f,speed-Vector3.Dot(body.linearVelocity,forward));
                 body.AddForce(forward*Mathf.Min(missing,pushAcceleration*Time.fixedDeltaTime),ForceMode.VelocityChange);
             }

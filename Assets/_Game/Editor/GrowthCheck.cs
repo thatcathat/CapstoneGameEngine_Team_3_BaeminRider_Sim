@@ -6,15 +6,17 @@ using UnityEngine;
 
 namespace DeliveryRider.Editor
 {
-    // Growth tree phase 1 check. Edit mode: points, row locks, one star, reset, save round trip, preset and command-line
-    // hooks, every node's per-rank value, the vehicle ladder. Then Play (GrowthCheck.Play.cs): day 3 → forced
-    // settlements → tree window → presets → real values read back, and vehicle speeds at 0/10/28/44 stars.
+    // Growth tree check. Edit mode: points, row locks, one star, reset, save round trip, preset and command-line
+    // hooks, every node's per-rank value, the vehicle ladder, and the phase 2 ◆/★ values (GrowthCheck.Phase2.cs). Then
+    // Play (GrowthCheck.Play.cs): day 3 → forced settlements → tree window → presets → real values read back, and
+    // vehicle speeds at 0/10/28/44 stars; on day 6 the phase 2 Play checks (GrowthCheck.Phase2Play.cs).
     // Every line starts with [GrowthCheck]. Run: ucheck3.sh method DeliveryRider.Editor.GrowthCheck.Batch (with graphics).
     // The run saves to its own file, never the player's save.json.
     [InitializeOnLoad]
     public static partial class GrowthCheck
     {
         private const string RunningKey = "GrowthCheck.Running", PassKey = "GrowthCheck.Passed", FailKey = "GrowthCheck.Failed";
+        private const string PhaseTwoOnlyKey = "GrowthCheck.PhaseTwoOnly";
         private const string ScenePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private const string SettingsPath = "Assets/_Game/Settings/GrowthSettings.asset";
         private const string TestSave = "growth_check_save.json", PlayerSave = "save.json";
@@ -34,6 +36,20 @@ namespace DeliveryRider.Editor
             Log($"논리 확인 끝: 통과 {passed}, 실패 {failed}");
             SessionState.SetInt(PassKey, passed);
             SessionState.SetInt(FailKey, failed);
+            SessionState.SetBool(PhaseTwoOnlyKey, false);
+            SessionState.SetBool(RunningKey, true);
+            EditorSceneManager.OpenScene(ScenePath);
+            EditorApplication.isPlaying = true;
+        }
+
+        // Only the phase 2 Play checks, from day 6 with 44 stars (motorbike), for quicker runs while working on them.
+        // The full check is Batch. Run: ucheck3.sh method DeliveryRider.Editor.GrowthCheck.BatchPhaseTwo (with graphics).
+        public static void BatchPhaseTwo()
+        {
+            passed = failed = 0;
+            SessionState.SetInt(PassKey, 0);
+            SessionState.SetInt(FailKey, 0);
+            SessionState.SetBool(PhaseTwoOnlyKey, true);
             SessionState.SetBool(RunningKey, true);
             EditorSceneManager.OpenScene(ScenePath);
             EditorApplication.isPlaying = true;
@@ -61,6 +77,7 @@ namespace DeliveryRider.Editor
             HookChecks(s);
             EffectChecks(s);
             VehicleChecks(s);
+            PhaseTwoLogic(s);
         }
 
         private static void TableChecks(GrowthSettings s)
@@ -83,7 +100,8 @@ namespace DeliveryRider.Editor
                 && Rank(GrowthNode.LandingBoost) == s.LandingBoostScale.Count, "설정 에셋의 단계별 값 개수 = 칸 최대 단계");
             int notReady = 0;
             for (int i = 0; i < GrowthTree.NodeCount; i++) if (!GrowthTree.Info((GrowthNode)i).Ready) notReady++;
-            Check(notReady == 8, $"준비 중(◆5·★3) 칸 {notReady}개, 모든 칸 설명 문장 생성");
+            // Phase 1 expected the 8 ◆/★ nodes locked as 준비 중; phase 2 built them.
+            Check(notReady == 0, $"준비 중 칸 {notReady}개(◆5·★3은 2단계에서 만듦), 모든 칸 설명 문장 생성");
         }
 
         private static int Rank(GrowthNode node) => GrowthTree.Info(node).MaxRank;
@@ -108,14 +126,15 @@ namespace DeliveryRider.Editor
             GrowthTree.TrySpend(run, s, GrowthNode.ThickSkin);
             GrowthTree.TrySpend(run, s, GrowthNode.PunchPower);
             Check(GrowthTree.RemainingPoints(run, s) == 0 && !GrowthTree.TrySpend(run, s, GrowthNode.LongArm), "포인트가 0이면 더 못 찍음");
-            Check(!GrowthTree.CanSpend(run, s, GrowthNode.BreakFree) && !GrowthTree.CanSpend(run, s, GrowthNode.Unstoppable), "◆·★ 칸은 준비 중이라 잠김");
+            Check(!GrowthTree.CanSpend(run, s, GrowthNode.BreakFree) && !GrowthTree.CanSpend(run, s, GrowthNode.Unstoppable),
+                "◆·★ 칸도 줄 잠금을 따름: 싸우기 1포인트라 뿌리치기 잠김, 맞기 9포인트라 무적 질주 잠김");
 
             var stars = new RunProgress(5, 80000);
             stars.SetStarsForDevelopment(78);
             stars.CloseDay(0, 0, 0);
             Force(stars, (GrowthNode.PhoneGrip, 3), (GrowthNode.LidGrip, 2), (GrowthNode.Breakfall, 2), (GrowthNode.SteelBag, 2), (GrowthNode.CatLanding, 1));
             Check(GrowthTree.RowUnlocked(stars, s, GrowthBranch.Fall, 3) && GrowthTree.RulesAllow(stars, s, GrowthNode.Unstoppable)
-                && !GrowthTree.CanSpend(stars, s, GrowthNode.Unstoppable), "맞기 10포인트 → ★ 줄 열림 (무적 질주는 준비 중이라 아직 안 찍힘)");
+                && GrowthTree.CanSpend(stars, s, GrowthNode.Unstoppable), "맞기 10포인트 → ★ 줄 열림, 무적 질주를 찍을 수 있음");
             stars.SetGrowthRank(GrowthNode.Unstoppable, 1);
             Force(stars, (GrowthNode.PunchPower, 3), (GrowthNode.LongArm, 2), (GrowthNode.FirstStrike, 2), (GrowthNode.BoxerHunter, 2), (GrowthNode.BreakFree, 1));
             Check(GrowthTree.ChosenStar(stars) == GrowthNode.Unstoppable && GrowthTree.RowUnlocked(stars, s, GrowthBranch.Fight, 3)
@@ -168,7 +187,8 @@ namespace DeliveryRider.Editor
             run.SetStarsForDevelopment(39);
             bool ok = GrowthTree.DevApply(run, s, example, out string report);
             Check(ok && GrowthTree.Summary(run) == example && GrowthTree.SpentPoints(run) == 13, "DevApply 예시 프리셋: " + report);
-            Check(!GrowthTree.DevApply(run, s, "fight:breakfree=1", out report) && run.GrowthRank(GrowthNode.BreakFree) == 0, "◆ 칸은 프리셋에서도 거부: " + report);
+            Check(!GrowthTree.DevApply(run, s, "fight:breakfree=1", out report) && run.GrowthRank(GrowthNode.BreakFree) == 1 && report.Contains("윗줄"),
+                "◆ 칸도 프리셋에 들어감(줄 규칙을 어기면 넣되 알림): " + report);
             Check(!GrowthTree.DevApply(run, s, "star=1", out report) && GrowthTree.SpentPoints(run) == 0, "갈래 없는 star는 거부: " + report);
             Check(!GrowthTree.DevApply(run, s, "fall:phone=9", out report) && run.GrowthRank(GrowthNode.PhoneGrip) == 3, "최대보다 큰 단계는 최대로 줄이고 알림: " + report);
             Check(!GrowthTree.DevApply(run, s, "fall:cat=1", out report) && run.GrowthRank(GrowthNode.CatLanding) == 1 && report.Contains("윗줄"),

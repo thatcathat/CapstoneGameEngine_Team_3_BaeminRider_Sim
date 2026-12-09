@@ -6,7 +6,7 @@ namespace DeliveryRider
     public enum GroundHazardKind { Manhole, Melon, Hydrant }
 
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class GroundContactHazard : MonoBehaviour, IPlacedHazard
+    public sealed class GroundContactHazard : MonoBehaviour, IPlacedHazard, IChainTriggerable
     {
         private enum Phase { Ready, Active, Spent }
         [SerializeField] private DeliverySession session;
@@ -84,11 +84,34 @@ namespace DeliveryRider
             // Consume even rejected contact: this activation cannot hit repeatedly later.
             if (kind == GroundHazardKind.Melon) { rider.TryHazardSlip(this, transform.forward, slipSeconds); Finish(); return; }
             // No warning: at running speed the rider would be past before a timed burst, so it erupts on touch.
+            Burst();
+            rider.TryHazardCrash(this, AimedHorizontal() + transform.up * upwardImpulse, 0.6f);
+        }
+
+        private void Burst()
+        {
             Enter(Phase.Active);
             AudioManager.Instance?.PlaySFX3D(kind == GroundHazardKind.Manhole ? "manhole_burst" : "hydrant_spray", transform.position);
             if (warningLamp != null) warningLamp.enabled = true;
             if (effect != null) effect.SetActive(true);
-            rider.TryHazardCrash(this, AimedHorizontal() + transform.up * upwardImpulse, 0.6f);
+        }
+
+        public bool IsBursting => phase == Phase.Active;
+        public int ChainBursts { get; private set; }
+
+        // ◆ 연쇄 펀치: a punched walker (or a thrown car) flying into it sets it off, and the burst throws the flier on
+        // with whatever is left of the chain. The melon pile is not set off.
+        public bool TryChainTrigger(Vector3 velocity, int onward, Component origin)
+        {
+            if (kind == GroundHazardKind.Melon || phase != Phase.Ready || !CanStrike || session == null
+                || session.IsPaused || session.IsSettled || session.IsMapOpen) return false;
+            Burst();
+            ChainBursts++;
+            var s = session.GrowthSettings;
+            var along = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            along = along.sqrMagnitude > 0.0001f ? along.normalized : transform.forward;
+            if (origin is IChainCarrier flier) flier.ContinueChain(along * s.ChainRelaunchForward + transform.up * s.ChainRelaunchLift, onward, this);
+            return true;
         }
 
         // A manhole throws the rider onward the way they were heading (html-tuning); a hydrant pushes along its facing.

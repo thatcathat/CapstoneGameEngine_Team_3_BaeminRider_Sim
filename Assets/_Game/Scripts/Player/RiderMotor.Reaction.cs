@@ -117,6 +117,7 @@ namespace DeliveryRider
             noProgressTime = 0f;
             lastProgressPosition = body.position;
             floorBounces = 0;
+            landedThisFlight = false;
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;
             pendingStrength = 0f;
@@ -136,6 +137,9 @@ namespace DeliveryRider
             airMovement = Vector2.zero;
             jumpQueued = false;
             normalJumpActive = false;
+            pendingShoveSource = null;
+            stepQueued = false;
+            stepWindowUntil = float.NegativeInfinity;
             pendingStrength = noProgressTime = 0f;
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;
@@ -189,12 +193,15 @@ namespace DeliveryRider
                 case RiderReactionState.Airborne:
                     if (physicalTumble)
                     {
-                        if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed) SetReactionState(RiderReactionState.Rolling);
+                        if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed) { NoteAccidentLanding(); SetReactionState(RiderReactionState.Rolling); }
                         break;
                     }
-                    if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed && LandsOnFeet) LandOnFeet(body.linearVelocity);
+                    if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed && LandsOnFeet) { NoteAccidentLanding(); LandOnFeet(body.linearVelocity); }
                     else if (groundedForHazards && body.linearVelocity.y > -minimumBounceSpeed && Time.time >= trafficRecoveryUntil && Time.time >= nextContactAt)
+                    {
+                        NoteAccidentLanding();
                         SetReactionState(RiderReactionState.Rolling);
+                    }
                     else
                     {
                         var horizontal = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
@@ -294,6 +301,7 @@ namespace DeliveryRider
             nextContactAt = Time.time + contactInterval;
             bool floor = pendingNormal.y >= Mathf.Cos(maximumSlope * Mathf.Deg2Rad);
             if (ReactionState == RiderReactionState.Sliding && floor) return;
+            if (floor && ReactionState == RiderReactionState.Airborne) NoteAccidentLanding();
             if (floor && ReactionState == RiderReactionState.Airborne && LandsOnFeet) { LandOnFeet(pendingVelocity); return; }
             if (floor && (strength < minimumBounceSpeed || floorBounces >= maximumFloorBounces))
             {

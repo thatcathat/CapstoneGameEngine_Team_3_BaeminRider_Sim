@@ -196,10 +196,12 @@ namespace DeliveryRider
         private void Throw()
         {
             rider.EndDinosaurCarry(this, false);
-            var launch = heading * settings.ThrowSpeed + Vector3.up * settings.ThrowLift;
+            // 역이용 (growth tree) turns the throw toward the held keys before the wall check.
+            var launch = rider.AimThrow(heading * settings.ThrowSpeed + Vector3.up * settings.ThrowLift);
+            var throwDirection = Vector3.ProjectOnPlane(launch, Vector3.up).normalized;
             // Prefer a clear road direction, reducing the horizontal throw if a solid wall is close.
             int count = Physics.SphereCastNonAlloc(rider.transform.position + Vector3.up * 0.8f, 0.45f,
-                heading, hitBuffer, settings.ThrowSpeed, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+                throwDirection, hitBuffer, settings.ThrowSpeed, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             if (count == hitBuffer.Length) launch = Vector3.up * settings.ThrowLift;
             for (int i = 0; i < count; i++)
                 if (hitBuffer[i].rigidbody == null && hitBuffer[i].normal.y < 0.6f) launch = Vector3.up * settings.ThrowLift;

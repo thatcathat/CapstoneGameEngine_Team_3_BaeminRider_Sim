@@ -201,6 +201,14 @@ namespace DeliveryRider
             return true;
         }
 
+        // Thrown again while already falling (growth tree ◆ 연쇄 펀치: a burst throws the flier on): every limb takes it.
+        public void Throw(Vector3 velocity)
+        {
+            if (!active || bodies == null) return;
+            velocity = Vector3.ClampMagnitude(velocity, MaximumSpeed);
+            foreach (var body in bodies) if (body != null && !body.isKinematic) body.linearVelocity = velocity;
+        }
+
         public void SyncOwner()
         {
             if (!active || ownerBody == null) return;

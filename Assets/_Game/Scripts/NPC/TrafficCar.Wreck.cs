@@ -69,6 +69,7 @@ namespace DeliveryRider
                 Destroy(gameObject);
                 return;
             }
+            PassWreckChain();
             if (headOnWreck && crashEffect != null && Time.time >= nextPuffAt)
             {
                 nextPuffAt = Time.time + PuffSeconds;

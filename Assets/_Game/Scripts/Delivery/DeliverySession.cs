@@ -37,6 +37,7 @@ namespace DeliveryRider
         [SerializeField] private ZoneMap zoneMap;
         public event Action Changed;
         public event Action FoodTheftBlocked;
+        public event Action OrderPickedUp;
         public Transform CarriedFood => Stage == DeliveryStage.Carrying && foodBag != null ? foodBag.transform : null;
         public event Action<float> PigeonFlockObscured;
         private float pigeonFlockObscuredUntil;
@@ -356,7 +357,8 @@ namespace DeliveryRider
             if (!CanPickup) return false;
             recoveryTarget = null;
             awaitingThief = false;
-            if (!HasPickedUp)
+            bool firstPickup = !HasPickedUp;
+            if (firstPickup)
             {
                 HasPickedUp = true;
                 pickedUpTime = Time.timeAsDouble;
@@ -365,6 +367,8 @@ namespace DeliveryRider
             Stage = DeliveryStage.Carrying;
             Notify();
             AudioManager.Instance?.PlaySFX("delivery_start");
+            // Once per call (a re-pickup after theft does not count): charges the ★ Q skill.
+            if (firstPickup) OrderPickedUp?.Invoke();
             return true;
         }
 
@@ -372,9 +376,16 @@ namespace DeliveryRider
         {
             RefreshDayPhase();
             if (!CanMove || Stage != DeliveryStage.Carrying || ActiveOrder == null || recipient != ActiveOrder.Recipient) return false;
+            CompleteDelivery(0);
+            return true;
+        }
+
+        // A punch on the recipient, or (growth tree ◆ 공중 배달) a thrown rider landing near the door with bonus stars.
+        private void CompleteDelivery(int bonusStars)
+        {
             bool late = IsOrderLate;
             int reward = late ? activeLateReward : activeOnTimeReward;
-            int stars = late ? 1 : 2;
+            int stars = (late ? 1 : 2) + Mathf.Max(0, bonusStars);
             var result = new DeliveryResult(ActiveOrder, Time.timeAsDouble - pickedUpTime, late, reward, stars);
             LastCompletedOrder = ActiveOrder;
             if (ActiveOrder.DoorIndex >= 0)
@@ -400,7 +411,6 @@ namespace DeliveryRider
                 SelectedOrder = candidates.Count > 0 ? candidates[0] : null;
             }
             Notify();
-            return true;
         }
 
         private void FillCandidates()

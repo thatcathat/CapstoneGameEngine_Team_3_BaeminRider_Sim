@@ -65,7 +65,13 @@ namespace DeliveryRider
         }
         private void OnEnable() { session.Changed += Refresh; Refresh(); }
         private void OnDisable() => session.Changed -= Refresh;
-        private void Update() => RefreshClocks();
+        private void Update()
+        {
+            RefreshClocks();
+            RefreshSkillHud();
+            // The window follows a resized screen while it is open.
+            if (IsGrowthWindowOpen) FitGrowthWindow();
+        }
 
         private void Refresh()
         {

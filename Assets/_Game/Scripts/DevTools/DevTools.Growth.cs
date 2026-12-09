@@ -22,6 +22,12 @@ namespace DeliveryRider
             if (GUILayout.Button("별 +3 (포인트 1)")) AddStars(run, 3);
             if (GUILayout.Button("별 +10")) AddStars(run, 10);
             if (GUILayout.Button("특성 초기화")) { run.ClearGrowth(); status = "특성을 초기화했습니다."; }
+            var rider = session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
+            if (rider != null && rider.Star != null && GUILayout.Button("★ 충전·연료 채우기"))
+            {
+                rider.DevFillStar();
+                status = $"{GrowthTree.Info(rider.Star.Value).Name}: Q를 누르세요.";
+            }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             growthPreset = GUILayout.TextField(growthPreset);
@@ -32,6 +38,7 @@ namespace DeliveryRider
             }
             GUILayout.EndHorizontal();
             GUILayout.Label("예: fall:phone=3,lid=2,roll=2;fight:power=3;use:air=3 (규칙을 어겨도 넣고 문제를 알려 줍니다)", note);
+            GUILayout.Label("◆·★ 키: fall star · fight breakfree, chain, star · use step, airdrop, reverse, star", note);
             GUI.enabled = !session.IsSettled && !run.IsEnded;
             if (GUILayout.Button("지금 하루 끝내기 (정산·특성 창)"))
             {

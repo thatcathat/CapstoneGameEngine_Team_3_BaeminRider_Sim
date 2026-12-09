@@ -13,7 +13,7 @@ namespace DeliveryRider
         public bool TryBeginDinosaurCarry(Object source, Transform mouth, float seconds)
         {
             if (source == null || mouth == null || session == null || !session.CanMove || IsCarried || IsRecovering
-                || ReactionState != RiderReactionState.Normal || zoneHopping) return false;
+                || ReactionState != RiderReactionState.Normal || zoneHopping || StarShield(source)) return false;
             dinosaurOwner = source; dinosaurMouth = mouth;
             dinosaurUntil = Time.time + Mathf.Max(0.1f, seconds) + 0.5f;
             dinosaurAttached = true;

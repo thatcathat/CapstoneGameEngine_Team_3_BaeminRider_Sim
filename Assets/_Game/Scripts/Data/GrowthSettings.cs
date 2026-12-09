@@ -7,6 +7,7 @@ namespace DeliveryRider
     // Growth plan v1 (기획/성장동선_특성트리_v1.md, sections 3–8): stars are experience that is never spent; every few
     // stars give a point for the three trees, and the vehicle ladder follows the stars on its own. Every value is a
     // trial value. Per-rank arrays start at rank 1; rank 0 leaves each system's own value (phone 18%, punch 0.9 m …).
+    // Phase 2 adds the ◆ action nodes and the ★ Q skills (sections 4–7); values the plan does not give are trial values.
     [CreateAssetMenu(menuName = "Delivery Rider/Growth Settings", fileName = "GrowthSettings")]
     public sealed class GrowthSettings : ScriptableObject
     {
@@ -56,6 +57,46 @@ namespace DeliveryRider
         [SerializeField, Min(1f)] private float[] airSteeringScale = { 1.5f, 2f, 2.5f };
         [SerializeField, Min(1f)] private float[] landingBoostScale = { 1.2f, 1.4f };
         [SerializeField, Min(0f)] private float landingBoostSeconds = 2f;
+        [Header("◆ 뿌리치기 · 연쇄 펀치 (phase 2)")]
+        [Tooltip("F presses that break free from a monkey, dog or dinosaur.")]
+        [SerializeField, Min(1)] private int breakFreePresses = 5;
+        [Tooltip("A chain-punched flier this fast or faster sets off what it touches.")]
+        [SerializeField, Min(0f)] private float chainMinimumSpeed = 2f;
+        [Tooltip("Launch of a car set off by a chain: along the flier's flight, and up.")]
+        [SerializeField, Min(0f)] private float chainCarSpeed = 10f;
+        [SerializeField, Min(0f)] private float chainCarLift = 7f;
+        [Tooltip("A manhole or hydrant set off by a chain throws the flier on: along its flight, and up.")]
+        [SerializeField, Min(0f)] private float chainRelaunchForward = 3f;
+        [SerializeField, Min(0f)] private float chainRelaunchLift = 8f;
+        [Header("◆ 근육맨 발판 · 공중 배달 · 역이용 (phase 2)")]
+        [Tooltip("Muscle step: jump height as a multiple of the ordinary jump.")]
+        [SerializeField, Min(1f)] private float stepHeightScale = 2f;
+        [Tooltip("Muscle step: a jump pressed this long before the shove counts.")]
+        [SerializeField, Min(0f)] private float stepWindowBefore = 0.3f;
+        [Tooltip("Muscle step: a jump pressed this long after the shove counts (the muscleman's shove waits for it).")]
+        [SerializeField, Min(0f)] private float stepWindowAfter = 0.25f;
+        [SerializeField, Min(0f)] private float[] airDeliveryRadius = { 8f, 15f };
+        [SerializeField, Min(0)] private int airDeliveryBonusStars = 1;
+        [SerializeField, Range(0f, 180f)] private float[] reversalDegrees = { 45f, 90f };
+        [Header("★ Q (phase 2)")]
+        [Tooltip("무적 질주 and 불도저 last this long.")]
+        [SerializeField, Min(0.1f)] private float starSeconds = 5f;
+        [SerializeField, Min(1f)] private float bulldozerSpeedScale = 1.3f;
+        [Tooltip("Bulldozer: launch of the people, cars and loose hazard objects it touches (away from the rider, and up).")]
+        [SerializeField, Min(0f)] private float bulldozerPersonSpeed = 14f;
+        [SerializeField, Min(0f)] private float bulldozerPersonLift = 6f;
+        [SerializeField, Min(0f)] private float bulldozerCarSpeed = 12f;
+        [SerializeField, Min(0f)] private float bulldozerCarLift = 8f;
+        [Tooltip("Bulldozer: how far past the rider's body it still reaches.")]
+        [SerializeField, Min(0f)] private float bulldozerReach = 0.5f;
+        [SerializeField, Min(1)] private int jetFuelCells = 3;
+        [SerializeField, Min(0.1f)] private float jetCellSeconds = 1.5f;
+        [SerializeField, Min(0)] private int jetStartCells = 1;
+        [Tooltip("Jetpack: climb speed held while thrusting (m/s).")]
+        [SerializeField, Min(0f)] private float jetClimbSpeed = 5f;
+        [Tooltip("Jetpack: forward speed it pushes toward (m/s); a faster flight is not slowed.")]
+        [SerializeField, Min(0f)] private float jetForwardSpeed = 14f;
+        [SerializeField, Min(0.1f)] private float jetAcceleration = 25f;
 
         public int StarsPerPoint => Mathf.Max(1, starsPerPoint);
         public int MaximumPoints => Mathf.Max(0, maximumPoints);
@@ -76,6 +117,31 @@ namespace DeliveryRider
         public IReadOnlyList<float> AirSteeringScale => airSteeringScale;
         public IReadOnlyList<float> LandingBoostScale => landingBoostScale;
         public float LandingBoostSeconds => landingBoostSeconds;
+        public int BreakFreePresses => Mathf.Max(1, breakFreePresses);
+        public float ChainMinimumSpeed => chainMinimumSpeed;
+        public float ChainCarSpeed => chainCarSpeed;
+        public float ChainCarLift => chainCarLift;
+        public float ChainRelaunchForward => chainRelaunchForward;
+        public float ChainRelaunchLift => chainRelaunchLift;
+        public float StepHeightScale => Mathf.Max(1f, stepHeightScale);
+        public float StepWindowBefore => stepWindowBefore;
+        public float StepWindowAfter => stepWindowAfter;
+        public IReadOnlyList<float> AirDeliveryRadius => airDeliveryRadius;
+        public int AirDeliveryBonusStars => airDeliveryBonusStars;
+        public IReadOnlyList<float> ReversalDegrees => reversalDegrees;
+        public float StarSeconds => starSeconds;
+        public float BulldozerSpeedScale => bulldozerSpeedScale;
+        public float BulldozerPersonSpeed => bulldozerPersonSpeed;
+        public float BulldozerPersonLift => bulldozerPersonLift;
+        public float BulldozerCarSpeed => bulldozerCarSpeed;
+        public float BulldozerCarLift => bulldozerCarLift;
+        public float BulldozerReach => bulldozerReach;
+        public int JetFuelCells => Mathf.Max(1, jetFuelCells);
+        public float JetCellSeconds => Mathf.Max(0.1f, jetCellSeconds);
+        public int JetStartCells => Mathf.Clamp(jetStartCells, 0, JetFuelCells);
+        public float JetClimbSpeed => jetClimbSpeed;
+        public float JetForwardSpeed => jetForwardSpeed;
+        public float JetAcceleration => jetAcceleration;
 
         // The vehicle earned by this many accumulated stars (the list is in rising star order).
         public int VehicleTier(long stars)

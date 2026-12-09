@@ -79,6 +79,24 @@ namespace DeliveryRider
             return true;
         }
 
+        // ◆ 공중 배달: a thrown rider whose accident flight first comes down within the node's radius of the delivery door
+        // delivers at once, with bonus stars. The rider calls this at that first floor contact; food dropped by the
+        // accident is not carried, so it does not count.
+        public int AirDeliveries { get; private set; }
+
+        public bool TryAirDelivery(Vector3 landing)
+        {
+            float radius = Growth.AirDeliveryRadius;
+            if (radius <= 0f || IsPaused || IsSettled || Stage != DeliveryStage.Carrying || ActiveOrder == null) return false;
+            var door = ActiveOrder.DestinationPoint.position;
+            if (Vector3.ProjectOnPlane(landing - door, Vector3.up).sqrMagnitude > radius * radius) return false;
+            RefreshDayPhase();
+            if (IsSettled || ActiveOrder == null) return false;
+            AirDeliveries++;
+            CompleteDelivery(Growth.AirDeliveryBonusStars);
+            return true;
+        }
+
         // Developer tools and checks: end today's clock now. With no order open the day settles at once and the tree
         // window opens; a carried order still finishes first, as at a normal closing.
         public bool DevCloseDayNow()

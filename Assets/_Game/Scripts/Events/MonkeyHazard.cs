@@ -186,7 +186,8 @@ namespace DeliveryRider
             if (!throwRider) return;
             GetComponent<HazardSlot>()?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
-            rider.TryHazardCrash(this, direction * throwSpeed + Vector3.up * throwLift, 0.8f);
+            // 역이용 (growth tree) turns the throw toward the held keys.
+            rider.TryHazardCrash(this, rider.AimThrow(direction * throwSpeed + Vector3.up * throwLift), 0.8f);
         }
 
         private void Finish()

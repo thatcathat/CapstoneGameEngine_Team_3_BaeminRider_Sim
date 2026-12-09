@@ -166,6 +166,14 @@ namespace DeliveryRider
             return true;
         }
 
+        // ★ 불도저: thrown like a car hit, with the same anger roll as running into the recipient.
+        public bool TryBulldozerKnock(Vector3 velocity)
+        {
+            if (!TryVehicleHit(velocity)) return false;
+            if (anger != null && anger.CanProvoke) anger.Provoke(true);
+            return true;
+        }
+
         private void OnCalmed()
         {
             if (flying) return;

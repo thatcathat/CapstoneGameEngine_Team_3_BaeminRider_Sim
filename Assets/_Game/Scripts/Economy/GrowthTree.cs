@@ -16,8 +16,8 @@ namespace DeliveryRider
     public enum GrowthNodeKind { Plain, Action, Star }
 
     // The three trees of growth plan v1 (sections 3–6) and their rules. Points come from accumulated stars; a row opens
-    // once the rows above it hold enough of that tree's points; only one star per run; resetting is free. Phase 1
-    // leaves every ◆ and ★ node locked as "준비 중" (Ready false).
+    // once the rows above it hold enough of that tree's points; only one star per run; resetting is free. Phase 2 built
+    // the ◆ and ★ nodes, so every node is Ready; Ready false would show a node as "준비 중" and lock it.
     public static partial class GrowthTree
     {
         public readonly struct NodeInfo
@@ -43,21 +43,21 @@ namespace DeliveryRider
             new NodeInfo(GrowthBranch.Fall, 1, 2, GrowthNodeKind.Plain, true, "bag", "철가방"),
             new NodeInfo(GrowthBranch.Fall, 2, 1, GrowthNodeKind.Plain, true, "cat", "고양이 착지"),
             new NodeInfo(GrowthBranch.Fall, 2, 2, GrowthNodeKind.Plain, true, "calm", "욕먹어도 괜찮아"),
-            new NodeInfo(GrowthBranch.Fall, 3, 1, GrowthNodeKind.Star, false, "star", "무적 질주"),
+            new NodeInfo(GrowthBranch.Fall, 3, 1, GrowthNodeKind.Star, true, "star", "무적 질주"),
             new NodeInfo(GrowthBranch.Fight, 0, 3, GrowthNodeKind.Plain, true, "power", "주먹 세기"),
             new NodeInfo(GrowthBranch.Fight, 0, 2, GrowthNodeKind.Plain, true, "reach", "긴 팔"),
             new NodeInfo(GrowthBranch.Fight, 1, 2, GrowthNodeKind.Plain, true, "first", "먼저 치기"),
             new NodeInfo(GrowthBranch.Fight, 1, 2, GrowthNodeKind.Plain, true, "boxer", "복서 사냥꾼"),
-            new NodeInfo(GrowthBranch.Fight, 2, 1, GrowthNodeKind.Action, false, "breakfree", "뿌리치기"),
-            new NodeInfo(GrowthBranch.Fight, 2, 2, GrowthNodeKind.Action, false, "chain", "연쇄 펀치"),
-            new NodeInfo(GrowthBranch.Fight, 3, 1, GrowthNodeKind.Star, false, "star", "불도저"),
+            new NodeInfo(GrowthBranch.Fight, 2, 1, GrowthNodeKind.Action, true, "breakfree", "뿌리치기"),
+            new NodeInfo(GrowthBranch.Fight, 2, 2, GrowthNodeKind.Action, true, "chain", "연쇄 펀치"),
+            new NodeInfo(GrowthBranch.Fight, 3, 1, GrowthNodeKind.Star, true, "star", "불도저"),
             new NodeInfo(GrowthBranch.Use, 0, 2, GrowthNodeKind.Plain, true, "manhole", "맨홀 조준"),
             new NodeInfo(GrowthBranch.Use, 0, 3, GrowthNodeKind.Plain, true, "air", "공중 조종"),
-            new NodeInfo(GrowthBranch.Use, 1, 1, GrowthNodeKind.Action, false, "step", "근육맨 발판"),
+            new NodeInfo(GrowthBranch.Use, 1, 1, GrowthNodeKind.Action, true, "step", "근육맨 발판"),
             new NodeInfo(GrowthBranch.Use, 1, 2, GrowthNodeKind.Plain, true, "boost", "착지 가속"),
-            new NodeInfo(GrowthBranch.Use, 2, 2, GrowthNodeKind.Action, false, "airdrop", "공중 배달"),
-            new NodeInfo(GrowthBranch.Use, 2, 2, GrowthNodeKind.Action, false, "reverse", "역이용"),
-            new NodeInfo(GrowthBranch.Use, 3, 1, GrowthNodeKind.Star, false, "star", "제트팩"),
+            new NodeInfo(GrowthBranch.Use, 2, 2, GrowthNodeKind.Action, true, "airdrop", "공중 배달"),
+            new NodeInfo(GrowthBranch.Use, 2, 2, GrowthNodeKind.Action, true, "reverse", "역이용"),
+            new NodeInfo(GrowthBranch.Use, 3, 1, GrowthNodeKind.Star, true, "star", "제트팩"),
         };
 
         public static int NodeCount => Nodes.Length;

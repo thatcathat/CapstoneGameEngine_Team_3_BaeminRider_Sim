@@ -31,6 +31,7 @@ namespace DeliveryRider
         public void ConfigureRagdoll(CharacterRagdoll physics) => ragdoll = physics;
         public void BeginRagdoll(Component owner, Rigidbody body) { if (ragdoll != null) ragdoll.Begin(owner, body); }
         public void SyncRagdollRoot() { if (ragdoll != null) ragdoll.SyncOwner(); }
+        public void ThrowRagdoll(Vector3 velocity) { if (ragdoll != null) ragdoll.Throw(velocity); }
         public void EndRagdoll(bool immediate = false) { if (ragdoll != null) ragdoll.End(immediate); started = false; }
 
         public void Configure(Animator controller, Renderer[] body, Renderer[] head, Transform hand, float actorHeight, Transform feetSpace)

@@ -30,7 +30,7 @@ namespace DeliveryRider
                 return;
             }
             if (!growthShownThisSettlement) { growthShownThisSettlement = true; OpenGrowthWindow(); }
-            else if (IsGrowthWindowOpen) RefreshGrowthWindow();
+            else if (IsGrowthWindowOpen) { FitGrowthWindow(); RefreshGrowthWindow(); }
         }
 
         private void OpenGrowthWindow()
@@ -39,6 +39,7 @@ namespace DeliveryRider
             if (growthWindow == null) BuildGrowthWindow();
             growthWindow.gameObject.SetActive(true);
             growthWindow.SetAsLastSibling();
+            FitGrowthWindow();
             RefreshGrowthWindow();
         }
 
@@ -76,6 +77,15 @@ namespace DeliveryRider
             growthReset.interactable = GrowthTree.SpentPoints(run) > 0;
             SetLabel(growthNextDay, $"다음 날 시작  ({run.Day + 1}일차)");
             ShowNodeDetail(hoveredNode);
+        }
+
+        // The settlement canvas is laid out at 1280×720 (by width and height): shrink the card to fit with a margin,
+        // never grow it.
+        private void FitGrowthWindow()
+        {
+            var area = ((RectTransform)growthWindow.parent).rect;
+            float fit = Mathf.Min(1f, (area.height - 24f) / CardHeight, (area.width - 24f) / CardWidth);
+            growthWindow.localScale = Vector3.one * Mathf.Max(0.1f, fit);
         }
 
         private string VehicleLine(RunProgress run, GrowthSettings settings)

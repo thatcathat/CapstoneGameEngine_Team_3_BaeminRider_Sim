@@ -85,7 +85,7 @@ namespace DeliveryRider
         public bool TryAttachChicken(UnityEngine.Object source, float initialSeconds, float extraSeconds)
         {
             if (!isActiveAndEnabled || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled
-                || ReactionState != RiderReactionState.Normal) return false;
+                || ReactionState != RiderReactionState.Normal || StarShield(source)) return false;
             if (!HasAttachedChickens) ClearChickenAttachments();
             bool firstAttachment = chickenSources.Count == 0;
             if (!chickenSources.Contains(source)) chickenSources.Add(source);
@@ -120,8 +120,9 @@ namespace DeliveryRider
         public Vector3 Velocity => body == null ? Vector3.zero : body.linearVelocity;
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
-        // Today's vehicle sets the top speed (walking keeps the tuned speed); chickens and the landing boost scale it.
-        public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * (HasAttachedChickens ? chickenSpeedScale : 1f) * LandingBoost;
+        // Today's vehicle sets the top speed (walking keeps the tuned speed); chickens, the landing boost and the
+        // bulldozer (★) scale it.
+        public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * (HasAttachedChickens ? chickenSpeedScale : 1f) * LandingBoost * StarSpeedScale;
         // Running speed before vehicles, chickens and boosts (angry people chase at a share of it).
         public float BaseSpeed => speed;
         private bool inputBlocked;
@@ -146,6 +147,7 @@ namespace DeliveryRider
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
         public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval, UnityEngine.Object source = null)
         {
+            if (StarShield(source)) return false;
             if (IsDinosaurCarried || zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
@@ -160,6 +162,7 @@ namespace DeliveryRider
         // Contact hazards share a short recovery.
         public bool TryContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
+            if (StarShield(source)) return false;
             if (IsDinosaurCarried || session == null || !session.CanMove || IsRecovering || Time.time < nextTrafficHitAt) return false;
             lastHazard = null;
             hazardChainCount = 0;
@@ -174,7 +177,7 @@ namespace DeliveryRider
         // closer than angryPunchInterval are refused, so several angry people can knock the rider down in turn.
         public bool TryAngryPunch(UnityEngine.Object source, Vector3 velocity, float recoverySeconds)
         {
-            if (IsDinosaurCarried) return false;
+            if (IsDinosaurCarried || StarShield(source)) return false;
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             if (Time.time - lastAngryPunchAt < angryPunchInterval) return false;
             lastAngryPunchAt = Time.time;
@@ -190,7 +193,7 @@ namespace DeliveryRider
         // Distinct authored hazards may replace a contact impulse, never an owned incident.
         public bool TryHazardCrash(UnityEngine.Object source, Vector3 impulse, float recoverySeconds, bool allowJumpRecontact = false)
         {
-            if (!AcceptHazard(source, allowJumpRecontact)) return false;
+            if (StarShield(source) || !AcceptHazard(source, allowJumpRecontact)) return false;
             ApplyContactCrash(impulse, recoverySeconds, source);
             HazardHit?.Invoke(source);
             return true;
@@ -199,6 +202,7 @@ namespace DeliveryRider
         // Melons use the same flight, rolling and get-up recovery as vehicle crashes.
         public bool TryHazardTumble(UnityEngine.Object source, float recoverySeconds, bool repeatContact = false, Vector3 extraVelocity = default)
         {
+            if (StarShield(source)) return false;
             if (repeatContact)
             {
                 // Each melon is consumed on contact, so a new melon can restart the accident reaction.
@@ -216,7 +220,7 @@ namespace DeliveryRider
 
         public bool TryHazardSlip(UnityEngine.Object source, Vector3 direction, float duration)
         {
-            if (!groundedForHazards || !AcceptHazard(source)) return false;
+            if (StarShield(source) || !groundedForHazards || !AcceptHazard(source)) return false;
             physicalTumble = false;
             trafficRecoveryActive = false;
             SetReactionState(RiderReactionState.Sliding);
@@ -253,6 +257,10 @@ namespace DeliveryRider
 
         private void ApplyContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source)
         {
+            // A held muscleman shove (근육맨 발판) is dropped: this accident came first.
+            pendingShoveSource = null;
+            stepWindowUntil = float.NegativeInfinity;
+            RefuelJet();
             physicalTumble = false;
             slipOwner = null;
             groundedForHazards = false;
@@ -286,16 +294,20 @@ namespace DeliveryRider
             punch.AddBinding("<Mouse>/leftButton");
             jump = gameplay.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
             recover = gameplay.AddAction("Recover", InputActionType.Button, "<Keyboard>/r");
+            // Q: the growth tree's ★ skill (growth plan v1, section 7).
+            CreateStarInput();
         }
 
         private void OnEnable()
         {
             if (!inputBlocked) gameplay.Enable();
             UpdateCollisionMaterial();
+            if (session != null) session.OrderPickedUp += ChargeStar;
         }
 
         private void OnDisable()
         {
+            if (session != null) session.OrderPickedUp -= ChargeStar;
             gameplay.Disable();
             movement = Vector2.zero;
             ResetReaction();
@@ -328,6 +340,8 @@ namespace DeliveryRider
             else if (map.WasPressedThisFrame()) session.ToggleMap();
             movement = session.CanMove && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             airMovement = CanLook && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
+            UpdateMoves();
+            UpdateStar();
             if (CanLook && recover.WasPressedThisFrame()) RestoreSafePosition();
             if (session.CanPickup) session.TryPickup();
             if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
@@ -359,7 +373,9 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
+            IsJetting = false;
             if (TickDinosaurCarry()) return;
+            TickMoves();
             if (monkeyOwner != null && (Time.time >= monkeyUntil || session.IsMapOpen || session.IsSettled)) ClearMonkeyCarry();
             if (chickenSources.Count > 0 && Time.time >= chickenAttachedUntil) ClearChickenAttachments();
             bool wasGrounded = groundedForHazards;
@@ -377,8 +393,10 @@ namespace DeliveryRider
                 return;
             }
             KnockPedestriansAhead();
-            if (TickReaction()) return;
+            TickBulldozer();
+            if (TickReaction()) { TickJet(true); return; }
             if (TryReturnFromClosedZone()) return;
+            if (TickJet(false)) return;
             var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;
             var right = Vector3.ProjectOnPlane(view.right, Vector3.up).normalized;
             var direction = session.CanMove ? forward * movement.y + right * movement.x : Vector3.zero;
@@ -460,7 +478,8 @@ namespace DeliveryRider
                 if (other == null || other == body) continue;
                 if (other.TryGetComponent<TrafficPedestrian>(out var person))
                 {
-                    if (person.TryBodyKnock(velocity) && person.BodyResistance > 1f)
+                    // A crowd slows the rider down, except while the ★ skill runs (speed stays as it is).
+                    if (person.TryBodyKnock(velocity) && person.BodyResistance > 1f && !IsStarActive)
                     {
                         var current = body.linearVelocity;
                         body.linearVelocity = new Vector3(current.x / person.BodyResistance, current.y, current.z / person.BodyResistance);

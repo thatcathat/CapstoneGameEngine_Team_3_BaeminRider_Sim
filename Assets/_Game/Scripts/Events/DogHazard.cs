@@ -236,7 +236,8 @@ namespace DeliveryRider
             float vertical = monkeyReference != null ? monkeyReference.ThrowLift * 0.5f : 7.8f;
             var impulse = collision ? Vector3.Reflect(heading, Flat(normal).normalized) * chargeSpeed + Vector3.up * vertical
                 : heading * forward - Vector3.up * vertical;
-            rider.CrashFromMonkeyCarry(this, impulse, 0.8f);
+            // 역이용 (growth tree) turns the throw toward the held keys.
+            rider.CrashFromMonkeyCarry(this, rider.AimThrow(impulse), 0.8f);
         }
         private void BeginDizzy() { phase = Phase.Dizzy; timer = dizzySeconds; }
         private void RestoreHead()

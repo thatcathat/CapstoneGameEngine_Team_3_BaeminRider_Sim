@@ -38,6 +38,10 @@ namespace DeliveryRider
         private Phase phase;
         private int path, firstPath, turnConnector;
         private float distance, rushSpeed, turningTime;
+        // The speed of the current or last rush.
+        public float RushSpeed => rushSpeed;
+        public bool IsRushing => phase == Phase.Running || phase == Phase.Turning;
+        public Vector3 RunnerPosition => runner != null ? runner.position : transform.position;
         private readonly RaycastHit[] sweepHits = new RaycastHit[32];
         private readonly Collider[] overlaps = new Collider[32];
         private readonly HashSet<Rigidbody> struck = new HashSet<Rigidbody>();
@@ -201,8 +205,10 @@ namespace DeliveryRider
             approachIndex = 0;
             path = approach[0];
             distance = spawnDistance;
-            // Lock speed and route now: subsequent player movement does not steer the runner.
-            rushSpeed = rider.Speed * speedMultiplier;
+            // Lock speed and route now: subsequent player movement does not steer the runner. The speed follows the
+            // rider's own walking speed (12 × 2.5), not today's vehicle or a boost, like the running crew (growth plan v1,
+            // section 9: a motorbike would have made it 55 m/s).
+            rushSpeed = rider.BaseSpeed * speedMultiplier;
             turningTime = 0f;
             struck.Clear();
             sidewalks.Sample(path, distance, out var feet, out var forward);
@@ -278,7 +284,8 @@ namespace DeliveryRider
             if (player != null)
             {
                 var carried = Vector3.ProjectOnPlane(player.Velocity, Vector3.up) * shoveRiderShare;
-                if (player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds)) AudioManager.Instance?.PlaySFX("muscleman_hit");
+                // 근육맨 발판 (growth tree): a jump at this moment steps on the runner instead of being shoved.
+                if (player.TryStepOrShove(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds)) AudioManager.Instance?.PlaySFX("muscleman_hit");
             }
             else if (body.TryGetComponent<TrafficPedestrian>(out var pedestrian)) pedestrian.TryHazardKnock(sideways + Vector3.up * pedestrianLift);
         }

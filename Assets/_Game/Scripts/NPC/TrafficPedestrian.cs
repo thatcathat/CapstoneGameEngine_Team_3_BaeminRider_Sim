@@ -194,6 +194,7 @@ namespace DeliveryRider
                 if (modelVisual != null) modelVisual.SyncRagdollRoot();
                 // Velocity before this physics step, so a contact sees the speed the flight hit with.
                 flightVelocity = modelVisual != null && modelVisual.IsRagdollActive ? modelVisual.RagdollVelocity : body.linearVelocity;
+                PassChainNearby();
                 bool landed = Time.time - floorAt <= Time.fixedDeltaTime * 2f && flightVelocity.magnitude < 1.5f;
                 bool lost = Time.time - hitAt >= returnTimeout || body.position.y < -8f;
                 if (Time.time >= nextReturnAt && (Time.time - hitAt >= minimumFlight && landed || lost)) BeginReturn(lost);
@@ -413,6 +414,7 @@ namespace DeliveryRider
             // The punch power node (growth tree) throws harder.
             float power = network.Session != null ? network.Session.Growth.PunchPower : 1f;
             Launch((away * punchSpeed + Vector3.up * punchLift) * power, 0, true);
+            BeginChainFlight();
             Enrage();
             return true;
         }
@@ -526,6 +528,8 @@ namespace DeliveryRider
             if (chasing) { chasing = false; anger.Interrupt(); }
             needsSidewalk = false;
             playerFlight = byPlayer;
+            // Only a punch (BeginChainFlight) or a chain carried on gives a flight links to pass.
+            chainLinks = 0;
             flying = true; hitAt = Time.time; floorAt = float.NegativeInfinity;
             returning = false;
             chainDepth = depth;

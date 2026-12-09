@@ -16,8 +16,9 @@ namespace DeliveryRider
         public static void UnbindForDevelopment(RunProgress run) { if (ReferenceEquals(devRun, run)) { devRun = null; devSettings = null; } }
 
         // e.g. "fall:phone=3,lid=2,roll=2;fight:power=3;use:air=3" replaces the current run's build. Ranks are clamped
-        // to each node's maximum; unknown keys and ◆/★ nodes (not built yet) are refused. A build that breaks the point
-        // or row rules is still applied, so a measurement can force it, but logged and reported as false.
+        // to each node's maximum; unknown keys are refused. ◆/★ keys: fall star · fight breakfree (or escape), chain,
+        // star · use step, airdrop, reverse (or redirect), star. A build that breaks the point or row rules is still
+        // applied, so a measurement can force it, but logged and reported as false.
         public static bool DevApply(string preset)
         {
             if (devRun == null) { Debug.LogWarning("[Growth] DevApply: no day scene is running."); return false; }
@@ -112,9 +113,13 @@ namespace DeliveryRider
             }
         }
 
+        // Other names the phase 2 brief used for two keys.
+        private static readonly (string alias, string key)[] KeyAliases = { ("escape", "breakfree"), ("redirect", "reverse") };
+
         // Without a tree prefix a key must name one node ("star" is in every tree).
         private static int FindNode(int branch, string key)
         {
+            foreach (var (alias, canonical) in KeyAliases) if (key == alias) key = canonical;
             int found = -1;
             for (int i = 0; i < Nodes.Length; i++)
             {

@@ -1,0 +1,59 @@
+using UnityEngine;
+
+namespace DeliveryRider
+{
+    // Growth tree on walkers: ◆ 연쇄 펀치 (a punched walker's flight sets off cars and manholes it touches) and the
+    // ★ bulldozer's knock (thrown like a body knock with the same anger roll, crowd fans included).
+    public sealed partial class TrafficPedestrian : IChainCarrier
+    {
+        private int chainLinks;
+        private Object chainLast;
+        public int ChainLinksLeft => flying ? chainLinks : 0;
+        public bool IsFlying => flying;
+        public Vector3 FlightVelocity => flying ? flightVelocity : Vector3.zero;
+
+        // A punch from a rider with 연쇄 펀치 lets this flight set things off.
+        private void BeginChainFlight()
+        {
+            chainLinks = network.Session != null ? network.Session.Growth.ChainLinks : 0;
+            chainLast = null;
+        }
+
+        // While flying with links left and fast enough: whatever the body touches may go off. One link per flight;
+        // what went off may give the rest back (a burst throwing this walker on).
+        private void PassChainNearby()
+        {
+            if (chainLinks <= 0 || network.Session == null || flightVelocity.magnitude < network.Session.GrowthSettings.ChainMinimumSpeed) return;
+            int onward = chainLinks - 1;
+            chainLinks = 0;
+            var feet = body.position;
+            if (ChainLinks.PassCapsule(feet + Vector3.up * 0.35f, feet + Vector3.up * 1.5f, 0.45f, flightVelocity, onward, this, chainLast) == null)
+                chainLinks = onward + 1;
+        }
+
+        public void ContinueChain(Vector3 velocity, int onward, Object from)
+        {
+            if (network == null || network.Session != null && (network.Session.IsPaused || network.Session.IsSettled)) return;
+            if (flying && modelVisual != null && modelVisual.IsRagdollActive)
+            {
+                // A falling ragdoll carries the flight in its limbs (the owner body only follows them).
+                modelVisual.ThrowRagdoll(velocity);
+                flightVelocity = velocity;
+                hitAt = Time.time;
+                floorAt = float.NegativeInfinity;
+            }
+            else Launch(velocity, chainDepth, playerFlight);
+            chainLinks = onward;
+            chainLast = from;
+        }
+
+        // ★ 불도저: thrown like a car hit (fans fall too), angered like a body knock.
+        public bool TryBulldozerKnock(Vector3 velocity)
+        {
+            if (!CanReact || network.Session != null && network.Session.IsMapOpen) return false;
+            Launch(velocity, 0, true, vehicleHit: true);
+            Enrage();
+            return true;
+        }
+    }
+}

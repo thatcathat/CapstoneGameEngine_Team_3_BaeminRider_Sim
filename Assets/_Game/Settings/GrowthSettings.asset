@@ -71,3 +71,32 @@ MonoBehaviour:
   - 1.2
   - 1.4
   landingBoostSeconds: 2
+  breakFreePresses: 5
+  chainMinimumSpeed: 2
+  chainCarSpeed: 10
+  chainCarLift: 7
+  chainRelaunchForward: 3
+  chainRelaunchLift: 8
+  stepHeightScale: 2
+  stepWindowBefore: 0.3
+  stepWindowAfter: 0.25
+  airDeliveryRadius:
+  - 8
+  - 15
+  airDeliveryBonusStars: 1
+  reversalDegrees:
+  - 45
+  - 90
+  starSeconds: 5
+  bulldozerSpeedScale: 1.3
+  bulldozerPersonSpeed: 14
+  bulldozerPersonLift: 6
+  bulldozerCarSpeed: 12
+  bulldozerCarLift: 8
+  bulldozerReach: 0.5
+  jetFuelCells: 3
+  jetCellSeconds: 1.5
+  jetStartCells: 1
+  jetClimbSpeed: 5
+  jetForwardSpeed: 14
+  jetAcceleration: 25

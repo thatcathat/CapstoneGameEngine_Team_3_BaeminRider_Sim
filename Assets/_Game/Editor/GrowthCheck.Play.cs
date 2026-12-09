@@ -10,7 +10,8 @@ namespace DeliveryRider.Editor
 {
     // Play part: a run from day 3. Each day checks the vehicle chosen from the stars at its start, sets the stars for the
     // next rung, forces the day to close and works the tree window (clicks, presets, real values read back), then
-    // presses 「다음 날 시작」. Day 6 throws the rider to see the cat landing and the landing boost happen.
+    // presses 「다음 날 시작」. Day 6 throws the rider to see the cat landing and the landing boost happen, then runs the
+    // phase 2 checks (GrowthCheck.Phase2Play.cs) on the same day.
     public static partial class GrowthCheck
     {
         private const string PresetA = "fall:phone=3,lid=2,roll=2,bag=2";
@@ -50,6 +51,7 @@ namespace DeliveryRider.Editor
                     case 3: WorkTreeWindow(); break;
                     case 4: ThrowRider(); break;
                     case 5: WatchLanding(); break;
+                    case 6: PhaseTwoTick(); break;
                 }
             }
             catch (Exception error)
@@ -66,10 +68,12 @@ namespace DeliveryRider.Editor
             if (controller == null || SceneController.IsLoading || current == null) { Wait(0.5, 180); return; }
             Application.runInBackground = true;
             RunProgress.SaveFileName = TestSave;
-            controller.Progress = new RunProgress(3, current.Economy != null ? current.Economy.StartingDebt : 0);
+            bool phaseTwoOnly = SessionState.GetBool(PhaseTwoOnlyKey, false);
+            controller.Progress = new RunProgress(phaseTwoOnly ? 6 : 3, current.Economy != null ? current.Economy.StartingDebt : 0);
+            if (phaseTwoOnly) controller.Progress.SetStarsForDevelopment(StarsAtStart[3]);
             controller.NextScene(ESceneType.GameScene);
             Next(1, 1.0, 240);
-            expectDay = 3;
+            expectDay = phaseTwoOnly ? 6 : 3;
         }
 
         private static void WaitForDay()
@@ -83,6 +87,7 @@ namespace DeliveryRider.Editor
 
         private static void CheckDayStart()
         {
+            if (SessionState.GetBool(PhaseTwoOnlyKey, false)) { BeginPhaseTwo(); return; }
             int index = expectDay - 3;
             var run = session.Progress;
             Check(run.Stars == StarsAtStart[index] && rider.VehicleTier == index && rider.VehicleName == VehicleAtStart[index]
@@ -207,7 +212,8 @@ namespace DeliveryRider.Editor
             Check(!sawRoll, "고양이 착지: 구르기·일어나기 없이 " + string.Join(" → ", states));
             Check(Near(rider.LandingBoost, 1.4f) && Near(rider.Speed, 22f * 1.4f, 0.01f),
                 $"착지 가속: 착지 직후 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s");
-            Finish();
+            Log($"1단계 확인 끝: 통과 {passed}, 실패 {failed}");
+            BeginPhaseTwo();
         }
 
         private static void Record(RiderReactionState state)
@@ -257,12 +263,14 @@ namespace DeliveryRider.Editor
 
         private static void Finish()
         {
+            CleanUpPhaseTwo();
             EditorApplication.update -= Tick;
             if (rider != null) rider.ReactionChanged -= Record;
             // Only the check's own file: before StartRun the name is still the player's save.
             if (RunProgress.SaveFileName == TestSave) RunProgress.DeleteSave();
             RunProgress.SaveFileName = PlayerSave;
             SessionState.EraseBool(RunningKey);
+            SessionState.EraseBool(PhaseTwoOnlyKey);
             Log($"결과: 통과 {passed}, 실패 {failed}");
             if (Application.isBatchMode) EditorApplication.Exit(failed == 0 ? 0 : 1);
             else EditorApplication.isPlaying = false;

@@ -33,6 +33,17 @@ namespace DeliveryRider
         public float AirSteeringScale => Pick(settings.AirSteeringScale, GrowthNode.AirControl, 1f);
         public float LandingBoostScale => Pick(settings.LandingBoostScale, GrowthNode.LandingBoost, 1f);
         public float LandingBoostSeconds => settings.LandingBoostSeconds;
+        // ◆ action nodes (phase 2)
+        public bool BreakFree => Rank(GrowthNode.BreakFree) > 0;
+        // Links a punched walker may pass on: 1 sets off what it hits, 2 lets that pass it on once more.
+        public int ChainLinks => Rank(GrowthNode.ChainPunch);
+        public bool MuscleStep => Rank(GrowthNode.MuscleStep) > 0;
+        public float AirDeliveryRadius => Pick(settings.AirDeliveryRadius, GrowthNode.AirDelivery, 0f);
+        public int AirDeliveryBonusStars => settings.AirDeliveryBonusStars;
+        public float ReversalDegrees => Pick(settings.ReversalDegrees, GrowthNode.Reversal, 0f);
+        // ★ The run's one Q skill, or null; the Q timings and amounts live on the settings.
+        public GrowthNode? Star => run != null ? GrowthTree.ChosenStar(run) : null;
+        public GrowthSettings Settings => settings;
 
         private float Pick(IReadOnlyList<float> byRank, GrowthNode node, float rankZero)
         {
