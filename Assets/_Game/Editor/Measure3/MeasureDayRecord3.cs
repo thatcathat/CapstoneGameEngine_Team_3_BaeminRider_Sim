@@ -35,7 +35,7 @@ namespace DeliveryRider.Editor
     internal sealed class MeasureDayRecord3
     {
         public int day, seed, hazardSeed;
-        public bool inlineRequested, inlineApplied, realtime, jumpDogs;
+        public bool inlineRequested, inlineApplied, realtime, jumpDogs, fight;
         public string plan;
         public float riderSpeed, riderSpeedEnd, limitRunSpeed, timeScale;
         public string[] openZones = new string[0];
@@ -44,7 +44,7 @@ namespace DeliveryRider.Editor
         public string aborted;
         public int completed, onTime, late, accepted, callOpens, noCandidateFrames;
         public long money, moneyOnTime, moneyLate, livingCost, debtAdded, stars;
-        public int dogJumps;
+        public int dogJumps, aheadPunches;
         // Growth build of the run (-growthStars / -growthPreset) and the tree actions the bot used.
         public string growthPreset = "", growthBuild = "", growthProblems = "", star = "";
         public long growthStars;
@@ -70,7 +70,7 @@ namespace DeliveryRider.Editor
 
         public string Summary()
         {
-            string variant = $"plan={plan}{(jumpDogs ? " jumpDogs" : "")}{(realtime ? " realtime" : "")} ";
+            string variant = $"plan={plan}{(jumpDogs ? " jumpDogs" : "")}{(fight ? " fight" : "")}{(realtime ? " realtime" : "")} ";
             double perCall = completed > 0 ? accidentSeconds / completed : accidentSeconds;
             return $"[Measure3] day{day} seed{seed} {variant}speed={riderSpeed:0.#}{(inlineRequested ? (inlineApplied ? " inline" : " inline(n/a)") : "")} settled={settled}{(aborted != null ? " aborted=" + aborted : "")} " +
                    $"calls={completed} meanCall={MeanCallSeconds:0.0}s late={late}/{completed} stars={stars} money={money:N0} (onTime {moneyOnTime:N0}, late {moneyLate:N0}) " +
@@ -82,7 +82,7 @@ namespace DeliveryRider.Editor
 
         public Dictionary<string, object> ToJson() => new Dictionary<string, object>
         {
-            ["tool"] = "measure3", ["plan"] = plan, ["jumpDogs"] = jumpDogs,
+            ["tool"] = "measure3", ["plan"] = plan, ["jumpDogs"] = jumpDogs, ["fight"] = fight, ["aheadPunches"] = aheadPunches,
             ["startDay"] = day, ["seed"] = seed, ["hazardSeed"] = hazardSeed,
             ["inlineRequested"] = inlineRequested, ["inlineApplied"] = inlineApplied, ["riderSpeed"] = riderSpeed, ["riderSpeedEnd"] = riderSpeedEnd, ["limitRunSpeed"] = limitRunSpeed, ["timeScale"] = timeScale, ["realtime"] = realtime,
             ["openZones"] = openZones,

@@ -11,11 +11,17 @@ namespace DeliveryRider.Editor
     //   ★ 제트팩              never pressed.
     //   연타 탈출 (every build, team rule 12/10): A/D while carried (RiderMotor.MashGrab) and Space while chickens cling
     //                         (RiderMotor.MashChickens), at a human mash rate. With ◆ 뿌리치기 the A/D presses also break free.
+    //   -measureFight 1      punch whatever stands in the fist's reach ahead (walkers, animals, boxer cats, pigeons, thieves;
+    //                         not recipients), like a player clearing the way. Off by default so the baseline stays comparable;
+    //                         it makes the 싸우기 tree measurable (12/10: without it the bot only punches recipients and thieves).
     // The build itself comes from -growthStars / -growthPreset, which the game applies to each run's first day scene.
     public sealed partial class MeasureBot3
     {
         private const double MashInterval = 0.12;
         private double nextMashAt;
+        private static FieldInfo PunchReachField => Field(typeof(RiderMotor), "punchReach");
+        private static FieldInfo PunchHeightField => Field(typeof(RiderMotor), "punchHeight");
+        private readonly Collider[] aheadHits = new Collider[32];
         private int startBreakFrees;
 
         private void BeginSkills()
@@ -57,6 +63,28 @@ namespace DeliveryRider.Editor
                 if (rider.IsCarried) rider.MashGrab();
                 if (chickens) rider.MashChickens();
                 record.breakFreePresses++;
+            }
+            PunchAhead();
+        }
+
+        // The same sphere RiderMotor.TryPunch uses (fist reach and height along the view), so a punch here lands.
+        private void PunchAhead()
+        {
+            if (!config.Fight || !session.CanMove || rider.IsCarried || rider.IsRecovering || rider.IsSlipping || Time.time < nextPunchAt) return;
+            var forward = Flat(proxy.forward);
+            if (forward.sqrMagnitude < 0.01f) return;
+            forward.Normalize();
+            var center = body.position + forward * (float)PunchReachField.GetValue(rider) + Vector3.up * (float)PunchHeightField.GetValue(rider);
+            int count = Physics.OverlapSphereNonAlloc(center, rider.PunchRadius, aheadHits, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = aheadHits[i];
+                if (hit.attachedRigidbody == body) continue;
+                var target = hit.GetComponentInParent<IPunchable>();
+                if (target == null || target is DeliveryResident) continue;
+                Punch();
+                record.aheadPunches++;
+                return;
             }
         }
 

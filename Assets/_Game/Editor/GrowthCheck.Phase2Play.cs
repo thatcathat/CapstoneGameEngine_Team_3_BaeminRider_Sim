@@ -45,6 +45,7 @@ namespace DeliveryRider.Editor
             ("◆ 역이용", ReversalChecks),
             ("◆ 연쇄 펀치", ChainPunchChecks),
             ("러닝크루 발판", RunningCrewStep),
+            ("탈것 모습 캡처", VehicleShot),
             ("특성 창 캡처", TreeWindowShot),
         };
 
@@ -545,6 +546,8 @@ namespace DeliveryRider.Editor
             int frees = rider.BreakFrees, mark = riderStates.Count;
             yield return null;
             Check(dayHud.IsBreakFreeShown && dayHud.BreakFreeText.Contains("0/5"), "잡히면 화면 아래 「" + dayHud.BreakFreeText + "」");
+            yield return Capture("breakfree_monkey.png");
+            Check(shotSaved, "원숭이에게 잡힌 화면 캡처(팀 연타 안내와 뿌리치기 안내가 겹치는지): " + shotPath);
             for (int i = 0; i < 3; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
             Check(rider.IsMonkeyCarried && rider.BreakFreeCount == 3 && dayHud.BreakFreeText.Contains("3/5"), "A/D 3번: 아직 잡힘, 「" + dayHud.BreakFreeText + "」");
             for (int i = 0; i < 2; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
@@ -754,6 +757,18 @@ namespace DeliveryRider.Editor
             bool punched = person.ReceivePunch(along);
             Log($"행인 주먹: {punched}, 맨홀까지 {Flat(hole.transform.position - person.transform.position).magnitude:0.0}m, 높이 차 {hole.transform.position.y - person.transform.position.y:0.00}m");
             return hole;
+        }
+
+        // The team's rider model shows its inline skates for any vehicle tier (HasInline); this run rides tier 3.
+        private static IEnumerator VehicleShot()
+        {
+            yield return Settle();
+            Hold(Key.W);
+            yield return 0.8;
+            yield return Capture("vehicle_rider.png");
+            ReleaseKeys();
+            Check(shotSaved && rider.HasInline && rider.VehicleTier > 0,
+                $"달리는 라이더 캡처(탈것 {rider.VehicleTier}단계 {rider.VehicleName}, 인라인 모델 {rider.HasInline}): {shotPath}");
         }
 
         private static IEnumerator TreeWindowShot()

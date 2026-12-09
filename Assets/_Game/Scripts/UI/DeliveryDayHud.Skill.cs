@@ -128,7 +128,9 @@ namespace DeliveryRider
             }
 
             breakFreeCard = Panel("GrowthBreakFree", skillRoot, CartoonUiStyle.Paper, look, true);
-            CartoonUiStyle.Box(breakFreeCard, new Vector2(0.5f, 0f), new Vector2(0f, 200f), new Vector2(440f, 92f));
+            // Above the team's escape cues (RiderPhone.SituationHud: bottom 138, up to two stacked 96 apart, 82 high) so a
+            // monkey carry shows both the team's A/D cue and this count without overlap (12/10 capture).
+            CartoonUiStyle.Box(breakFreeCard, new Vector2(0.5f, 0f), new Vector2(0f, 332f), new Vector2(440f, 92f));
             breakFreeCard.GetComponent<Image>().raycastTarget = false;
             breakFreeTitle = PanelText("Title", breakFreeCard, 26f, true);
             breakFreeTitle.alignment = TextAlignmentOptions.Center;

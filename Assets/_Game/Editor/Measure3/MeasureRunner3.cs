@@ -13,7 +13,7 @@ namespace DeliveryRider.Editor
     //   -executeMethod DeliveryRider.Editor.MeasureRunner3.Begin -measureDays 1,3,5,7 -measureSeeds 3 -measureOut <file.jsonl>
     //   optional: -measureTimeScale 1  -measureInline off|on|auto  -measureRender 0|1  -measureAppend 0|1
     //             -measureRealtime 0|1 (1: wall-clock play instead of one physics step per frame, for checking)
-    //             -measurePlan normal|clean  -measureJumpDogs 0|1 (see MeasureBot3.Variants)
+    //             -measurePlan normal|clean  -measureJumpDogs 0|1  -measureFight 0|1 (see MeasureBot3.Variants, .Skills)
     //             -measureOvertimeLimit 240  -measureRunLimit 1500  -measureWatchdog <seconds>
     [InitializeOnLoad]
     public static class MeasureRunner3
@@ -106,7 +106,7 @@ namespace DeliveryRider.Editor
         public string OutPath;
         public float TimeScale;
         public string Inline;
-        public bool Render, Append, Realtime, JumpDogs;
+        public bool Render, Append, Realtime, JumpDogs, Fight;
         public string Plan;
         public float OvertimeLimit;
         public double RunLimitSeconds, WatchdogSeconds;
@@ -125,6 +125,7 @@ namespace DeliveryRider.Editor
                 Append = Arg("-measureAppend", "0") == "1",
                 Realtime = Arg("-measureRealtime", "0") == "1",
                 JumpDogs = Arg("-measureJumpDogs", "0") == "1",
+                Fight = Arg("-measureFight", "0") == "1",
                 Plan = Arg("-measurePlan", "normal").ToLowerInvariant(),
                 OvertimeLimit = float.Parse(Arg("-measureOvertimeLimit", "240"), CultureInfo.InvariantCulture),
                 RunLimitSeconds = double.Parse(Arg("-measureRunLimit", "1500"), CultureInfo.InvariantCulture),

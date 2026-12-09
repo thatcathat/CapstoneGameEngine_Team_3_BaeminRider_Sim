@@ -166,7 +166,7 @@ namespace DeliveryRider.Editor
             {
                 day = day, seed = seed, hazardSeed = hazardSeed, inlineRequested = inline, inlineApplied = inlineApplied, riderSpeed = rider.Speed,
                 limitRunSpeed = economy != null && LimitRunSpeedField != null ? (float)LimitRunSpeedField.GetValue(economy) : 0f,
-                timeScale = config.TimeScale, realtime = config.Realtime, plan = config.Plan, jumpDogs = config.JumpDogs, openZones = session.OpenZones.ToArray(), dayLength = session.DayLengthSeconds,
+                timeScale = config.TimeScale, realtime = config.Realtime, plan = config.Plan, jumpDogs = config.JumpDogs, fight = config.Fight, openZones = session.OpenZones.ToArray(), dayLength = session.DayLengthSeconds,
             };
             ApplyPlan();
             var planner = UnityEngine.Object.FindFirstObjectByType<HazardPlanner>();
