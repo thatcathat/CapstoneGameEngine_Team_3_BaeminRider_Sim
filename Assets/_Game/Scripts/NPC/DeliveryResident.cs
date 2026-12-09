@@ -130,7 +130,7 @@ namespace DeliveryRider
             if (flying) return false;
             body.AddForce(horizontal * shoveSpeed, ForceMode.VelocityChange);
             Enrage();
-            return false;
+            return true; // Contact was accepted; delivery success is tracked separately by the session.
         }
 
         // Running into the recipient angers them like a walker; never a delivery.

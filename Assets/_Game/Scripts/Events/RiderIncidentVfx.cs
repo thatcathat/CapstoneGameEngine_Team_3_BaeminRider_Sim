@@ -16,7 +16,8 @@ namespace DeliveryRider
         private static readonly Color32 RimDust = new Color32(197, 185, 161, 185);
 
         private Material material;
-        private ParticleSystem roadFlecks, steamJets, rimDust;
+        private ParticleSystem roadFlecks, steamJets, rimDust, punchStars, punchRings;
+        private Material punchStarMaterial, punchRingMaterial;
         private bool shaderUnavailable;
 
         internal static void PlayVehicleHit(RiderMotor rider, Collision collision, Vector3 direction)
@@ -80,6 +81,92 @@ namespace DeliveryRider
             }
             return true;
         }
+
+        internal static void PlayPunchContact(RiderMotor rider, Vector3 contact, Vector3 direction)
+        {
+            var fx = For(rider);
+            if (fx == null) return;
+            if (fx.punchStars == null)
+            {
+                fx.punchStars = fx.CreatePunchSystem(false, out fx.punchStarMaterial);
+                if (fx.punchStars == null) return;
+                fx.punchRings = fx.CreatePunchSystem(true, out fx.punchRingMaterial);
+            }
+
+            // Float just off the surface so the impact isn't hidden inside the target.
+            Vector3 centre = contact + Vector3.up * .16f - direction * .09f;
+            if (fx.punchRings != null)
+            {
+                StartIfNeeded(fx.punchRings);
+                Emit(fx.punchRings, centre, Vector3.zero, .30f, 1.55f, new Color32(255, 191, 103, 225));
+            }
+
+            var stars = fx.punchStars;
+            StartIfNeeded(stars);
+            Color32 cream = new Color32(255, 239, 195, 255);
+            Color32 amber = new Color32(255, 176, 78, 255);
+            var side = Vector3.Cross(Vector3.up, direction).normalized;
+            Emit(stars, centre - direction * .025f, Vector3.up * .4f, .28f, 1.02f, cream);
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 ray = Radial(i, 5, side, Vector3.up);
+                Emit(stars, centre + ray * .32f, ray * (i % 2 == 0 ? 2.9f : 2.3f),
+                    i % 2 == 0 ? .23f : .29f, i % 2 == 0 ? .28f : .23f, i % 2 == 0 ? amber : cream);
+            }
+        }
+
+        private ParticleSystem CreatePunchSystem(bool ring, out Material punchMaterial)
+        {
+            punchMaterial = null;
+            var system = CreateSystem(ring ? "Punch contact ring" : "Punch contact stars",
+                ParticleSystemRenderMode.Billboard, 0f, 64);
+            if (system == null) return null;
+
+            punchMaterial = new Material(material)
+            {
+                name = ring ? "Punch contact ring material" : "Punch contact star material",
+                hideFlags = HideFlags.DontSave,
+                mainTexture = BuildPunchTexture(ring)
+            };
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = punchMaterial;
+            renderer.sortingFudge = ring ? .08f : -.08f;
+            var size = system.sizeOverLifetime;
+            size.size = new ParticleSystem.MinMaxCurve(1f, ring
+                ? new AnimationCurve(new Keyframe(0f, .52f), new Keyframe(.36f, .87f), new Keyframe(1f, 1f))
+                : new AnimationCurve(new Keyframe(0f, .89f), new Keyframe(.22f, 1f),
+                    new Keyframe(.60f, .88f), new Keyframe(1f, 0f)));
+            return system;
+        }
+
+        private static Texture2D BuildPunchTexture(bool ring)
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = ring ? "Punch ring" : "Punch star",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = Mathf.Abs(((x + .5f) / size * 2f - 1f) * 1.13f);
+                float v = Mathf.Abs(((y + .5f) / size * 2f - 1f) * 1.13f);
+                float edge = ring ? .74f + Mathf.Abs(Mathf.Sqrt(u * u + v * v) - .83f) * 3.7f
+                    : Mathf.Min(u + 2.80f * v, v + 2.80f * u);
+                float fill = 1f - Mathf.InverseLerp(.79f, .86f, edge);
+                byte alpha = (byte)Mathf.RoundToInt(255f * (1f - Mathf.InverseLerp(.98f, 1.045f, edge)));
+                pixels[y * size + x] = new Color32((byte)Mathf.Lerp(66f, 255f, fill),
+                    (byte)Mathf.Lerp(34f, 255f, fill), (byte)Mathf.Lerp(33f, 255f, fill), alpha);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
 
         private static RiderIncidentVfx For(RiderMotor rider)
         {
@@ -155,8 +242,17 @@ namespace DeliveryRider
             return system;
         }
 
+        private static void DestroyPunchMaterial(Material effectMaterial)
+        {
+            if (effectMaterial == null) return;
+            Destroy(effectMaterial.mainTexture);
+            Destroy(effectMaterial);
+        }
+
         private void OnDestroy()
         {
+            DestroyPunchMaterial(punchStarMaterial);
+            DestroyPunchMaterial(punchRingMaterial);
             if (material != null) Destroy(material);
         }
     }

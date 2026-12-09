@@ -50,7 +50,7 @@ MonoBehaviour:
     maxDistance: 35
     minimumInterval: 0
   - id: delivery_complete
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: faf81615d4904004b8da52723a1dd5de, type: 3}
     volume: 1
     pitch: 1
     minDistance: 2
@@ -413,3 +413,17 @@ MonoBehaviour:
     minDistance: 3
     maxDistance: 45
     minimumInterval: 0
+  - id: punch_swing
+    clip: {fileID: 8300000, guid: 8f81c9bafb400bc4c973f355990daa12, type: 3}
+    volume: 0.62
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.1
+  - id: punch_hit
+    clip: {fileID: 8300000, guid: 48d12c745c2c34c40bfbe095170a6db8, type: 3}
+    volume: 0.93
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.1
