@@ -8,12 +8,27 @@ namespace DeliveryRider
     {
         private static readonly Dictionary<string, string> HazardTypes = new Dictionary<string, string>
         {
-            { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "수박" }, { "duck", "오리" },
+            { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "수박" }, { "duck", "오리" }, { "ufo", "UFO" },
             { "chicken", "닭" }, { "monkey", "원숭이" }, { "dog", "개 패턴" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "skydancer", "스카이댄서" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" }
         };
 
         private static readonly Dictionary<string, string> Fields = new Dictionary<string, string>
         {
+            { "UfoHazard.detectionRadius", "UFO 출현 감지 거리(m)" }, { "UfoHazard.warningSeconds", "불빛 활성화 예고(초)" },
+            { "UfoHazard.searchSeconds", "불빛 수색 시간(초)" }, { "UfoHazard.searchRadius", "UFO 기준 목표 탐색 거리(m)" },
+            { "UfoHazard.beamRadiusRange", "출현별 불빛 반경 범위(m)" }, { "UfoHazard.beamSpeed", "불빛 접근 속도(m/s)" },
+            { "UfoHazard.predictionSeconds", "플레이어 경로 예측 시간(초)" },
+            { "UfoHazard.contactFollowSpeed", "접촉 후 추격 속도(m/s)" }, { "UfoHazard.contactRetargetSeconds", "접촉 후 목표 갱신(초)" },
+            { "UfoHazard.contactFollowSeconds", "접촉 후 추격 유지(초)" }, { "UfoHazard.maximumPursuitDistance", "최대 누적 추격 거리(m)" },
+            { "UfoHazard.pullSeconds", "확정 포획까지 흡입 시간(초)" }, { "UfoHazard.pullHeight", "약한 흡입 최대 높이(m)" },
+            { "UfoHazard.pullSlowPercent", "약한 흡입 최대 감속(%)" },
+            { "UfoHazard.pullReleaseSeconds", "흡입 해제 시간(초)" }, { "UfoHazard.captureBlendSeconds", "확정 포획 연결 시간(초)" },
+            { "ThirdPersonCamera.ufoFramingSeconds", "UFO 포획 카메라 전환(초)" },
+            { "UfoHazard.beamAcceleration", "불빛 이동 가속도" }, { "UfoHazard.retargetSeconds", "불빛 목표 갱신 간격(초)" },
+            { "UfoHazard.shipHeight", "UFO 비행 높이(m)" }, { "UfoHazard.liftSeconds", "끌어올리는 시간(초)" },
+            { "UfoHazard.liftHeight", "플레이어 상승 높이(m)" }, { "UfoHazard.transportDistance", "다른 도로 이동 거리(m)" },
+            { "UfoHazard.transportSeconds", "공중 운반 시간(초)" }, { "UfoHazard.releaseSeconds", "방출 전 깜빡임(초)" },
+            { "UfoHazard.cooldownSeconds", "UFO 재등장 최소 간격(초)" },
             // Rider
             { "RiderMotor.speed", "이동 속도 (인라인 전 기본값)" }, { "RiderMotor.acceleration", "가속도" }, { "RiderMotor.turnSpeed", "회전 속도" },
             { "recoveryHeight", "추락 복귀 높이" }, { "followSlopes", "경사 따라 걷기" }, { "maximumSlope", "오를 수 있는 경사(도)" },

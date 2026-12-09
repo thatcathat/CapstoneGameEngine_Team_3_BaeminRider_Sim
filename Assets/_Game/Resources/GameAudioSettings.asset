@@ -378,3 +378,24 @@ MonoBehaviour:
     minDistance: 4
     maxDistance: 35
     minimumInterval: 0
+  - id: ufo_arrive
+    clip: {fileID: 8300000, guid: 543b7ec78e3912941b12a59c252c972b, type: 3}
+    volume: 0.65
+    pitch: 1
+    minDistance: 5
+    maxDistance: 45
+    minimumInterval: 0.2
+  - id: ufo_capture
+    clip: {fileID: 8300000, guid: ea5667724df4ead4cbd42dba6ed89bc9, type: 3}
+    volume: 0.65
+    pitch: 1
+    minDistance: 5
+    maxDistance: 45
+    minimumInterval: 0.2
+  - id: ufo_release
+    clip: {fileID: 8300000, guid: ab160b3bd04a79b4a9385cad81adeb1d, type: 3}
+    volume: 0.65
+    pitch: 1
+    minDistance: 5
+    maxDistance: 45
+    minimumInterval: 0.2

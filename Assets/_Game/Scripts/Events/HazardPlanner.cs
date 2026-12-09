@@ -38,7 +38,7 @@ namespace DeliveryRider
                 if (old == null || !old.Consumed || Flat(session.Player.position - old.SpawnPosition).sqrMagnitude < clearance) continue;
                 HazardSpawnSettings.Kind kind = null;
                 foreach (var option in settings.Kinds)
-                    if (option.type == old.Type && option.prefab != null)
+                    if (option.type == old.Type && option.prefab != null && option.unlockDay <= day)
                     {
                         kind = option;
                         break;
@@ -78,6 +78,34 @@ namespace DeliveryRider
             }
         }
         public IReadOnlyList<HazardSlot> Slots => slots;
+        public bool SummonUfoForDevelopment(out string message)
+        {
+            message = "일시정지·지도·정산·다른 포획 중에는 소환할 수 없습니다.";
+            if (session == null || !session.CanMove || session.IsDayClosed || rider.IsCarried) return false;
+            foreach (var slot in slots)
+            {
+                if (slot == null || slot.Type != UfoHazard.Type || !slot.gameObject.activeInHierarchy) continue;
+                var ufo = slot.GetComponent<UfoHazard>();
+                if (ufo != null && ufo.IsActive) { message = "UFO가 이미 활동 중입니다."; return false; }
+            }
+            foreach (var slot in slots)
+                if (slot != null && slot.Type == UfoHazard.Type && !slot.Consumed && slot.gameObject.activeInHierarchy
+                    && slot.GetComponent<UfoHazard>().SummonForDevelopment())
+                { message = "UFO 수색을 시작했습니다. 바닥의 불빛을 확인하세요."; return true; }
+            HazardSpawnSettings.Kind kind = null;
+            foreach (var option in settings.Kinds) if (option.type == UfoHazard.Type) { kind = option; break; }
+            if (kind == null || kind.prefab == null) { message = "UFO 프리팹이 설치되지 않았습니다."; return false; }
+            var staging = new GameObject("UfoDevelopmentStaging"); staging.SetActive(false);
+            try
+            {
+                SpawnOne(kind, new HazardCandidate { type = UfoHazard.Type, spot = -1,
+                    position = rider.transform.position, rotation = Quaternion.identity }, staging.transform);
+                bool started = slots[slots.Count - 1].GetComponent<UfoHazard>().SummonForDevelopment();
+                message = started ? "UFO 수색을 시작했습니다. 바닥의 불빛을 확인하세요." : "UFO가 이미 활동 중이거나 현재 소환할 수 없습니다.";
+                return started;
+            }
+            finally { Destroy(staging); }
+        }
         // Raised for each new hazard before it is placed and woken, so developer tools can apply tuned values first.
         public event System.Action<GameObject, string> HazardSpawned;
 

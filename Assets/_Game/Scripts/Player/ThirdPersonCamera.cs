@@ -21,6 +21,7 @@ namespace DeliveryRider
         [SerializeField, Min(0.01f)] private float fovSmoothTime = 0.2f;
         [SerializeField, Min(0f)] private float flightDistanceIncrease = 5f;
         [SerializeField, Min(0.1f)] private float flightHeightRange = 6f;
+        [SerializeField, Min(0.1f)] private float ufoFramingSeconds = 0.5f;
         [SerializeField, Min(0.01f)] private float followSmoothTime = 0.1f;
         [SerializeField, Min(0.01f)] private float distanceSmoothTime = 0.25f;
         [Header("Impact (zero amplitude disables shake)")]
@@ -39,6 +40,7 @@ namespace DeliveryRider
         private float groundHeight, shakeRemaining, shakeLength, shakeStrength;
         private Vector3 focus, focusVelocity, lastTarget;
         private bool initialized;
+        private float ufoFraming;
 
         private void Awake() { lens = GetComponent<Camera>(); baseFov = lens.fieldOfView; }
         private void OnEnable()
@@ -98,6 +100,7 @@ namespace DeliveryRider
                 groundHeight = position.y;
                 shakeRemaining = 0f;
                 initialized = true;
+                ufoFraming = 0f;
             }
             lastTarget = position;
             UpdateGround(position);
@@ -107,13 +110,15 @@ namespace DeliveryRider
             yaw += look.x * turn;
             pitch = Mathf.Clamp(pitch - look.y * turn, minimumPitch, Mathf.Max(minimumPitch, maximumPitch));
             var rotation = Quaternion.Euler(pitch, yaw, 0f);
-            var desiredFocus = position + Vector3.up * targetHeight;
+            ufoFraming = Mathf.MoveTowards(ufoFraming, motor.IsUfoCarried ? 1f : 0f, dt / Mathf.Max(0.1f, ufoFramingSeconds));
+            float ufoBlend = Mathf.SmoothStep(0f, 1f, ufoFraming);
+            var desiredFocus = position + Vector3.up * (targetHeight + ufoBlend * flightDistanceIncrease);
             focus = Vector3.SmoothDamp(focus, desiredFocus, ref focusVelocity, followSmoothTime, Mathf.Infinity, dt);
             // Keep the smoothed focus from lagging through a wall.
             var offset = focus - desiredFocus;
             focus = desiredFocus + offset.normalized * ClearDistance(desiredFocus, offset);
             if (IsBlocked(focus)) { focus = desiredFocus; focusVelocity = Vector3.zero; }
-            float air = motor.IsAccidentAirborne ? Mathf.Clamp01((position.y - groundHeight) / Mathf.Max(0.1f, flightHeightRange)) : 0f;
+            float air = Mathf.Max(ufoBlend, motor.IsAccidentAirborne ? Mathf.Clamp01((position.y - groundHeight) / Mathf.Max(0.1f, flightHeightRange)) : 0f);
             float desiredDistance = distance + air * flightDistanceIncrease;
             var back = rotation * Vector3.back;
             float safeDistance = ClearDistance(focus, back * desiredDistance);
