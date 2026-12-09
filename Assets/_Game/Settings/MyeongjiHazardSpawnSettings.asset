@@ -97,6 +97,12 @@ MonoBehaviour:
     unlockDay: 1
     countPerDay: 
     poolSize: 4
+  - type: dog
+    prefab: {fileID: 2707242584810552553, guid: 4074c25733a5acf49982098b0bd053e2, type: 3}
+    role: 0
+    unlockDay: 1
+    countPerDay: 03000000
+    poolSize: 10
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1

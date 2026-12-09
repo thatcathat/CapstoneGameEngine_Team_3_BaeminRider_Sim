@@ -77,7 +77,7 @@ namespace DeliveryRider.Editor
             EditorUtility.SetDirty(controller); return controller;
         }
 
-        private static void Build(string name, float height, float speed)
+        internal static void Build(string name, float height, float speed)
         {
             string path = Models + name + ".fbx";
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -171,7 +171,7 @@ namespace DeliveryRider.Editor
         internal static Vector3 Facing(GameObject model, string name)
         {
             var renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            var marker = renderers.First(r => r.name == (name == "Cat" ? "Nose" : "Beak"));
+            var marker = renderers.First(r => r.name == (name == "Dog" ? "Tongue" : name == "Cat" ? "Nose" : "Beak"));
             var head = renderers.FirstOrDefault(r => r.name == "Head");
             var centre = head != null ? ActorModelInstaller.BoundsOf(head.gameObject).center : Bone(model, "Head").position;
             var direction = Vector3.ProjectOnPlane(ActorModelInstaller.BoundsOf(marker.gameObject).center - centre, Vector3.up);

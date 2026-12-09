@@ -80,6 +80,7 @@ namespace DeliveryRider.Editor
             };
             foreach (var road in bake.roads) BakeRoad(bake, road);
             MonkeyInstaller.AppendCandidates(bake.candidates);
+            DogInstaller.AppendCandidates(bake.candidates);
             AssignRoutes(bake, shops, doors);
             MusclemanInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
             CelebrityCrowdInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);
@@ -122,6 +123,7 @@ namespace DeliveryRider.Editor
                 Kind("duck", prefabs.ducks, HazardRole.Trigger, 1),
                 Kind("chicken", prefabs.chickens, HazardRole.Trigger, 1),
                 Kind("monkey", prefabs.monkey, HazardRole.Object, 1, 3),
+                Kind("dog", DogInstaller.CreatePrefab(), HazardRole.Object, 1, 3),
                 Kind("tire", prefabs.tire, HazardRole.Trigger, 2),
                 Kind("theft", prefabs.pigeon, HazardRole.Trigger, 2),
             };

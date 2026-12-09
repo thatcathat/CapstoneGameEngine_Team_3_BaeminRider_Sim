@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2707242584810552553
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 589743830941673486}
+  - component: {fileID: 725111947908984550}
+  m_Layer: 0
+  m_Name: Dog
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &589743830941673486
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2707242584810552553}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1433176313451435910}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &725111947908984550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2707242584810552553}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a21d4a76c235763479960034699656e9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DogHazard
+  model: {fileID: 3802308259658211664}
+  head: {fileID: 7608583571029763973}
+  monkeyReference: {fileID: 7692430373149967410, guid: b3ad695bd76f05140a62903bb120e187, type: 3}
+  detectionRadius: 20
+  warningSeconds: 1
+  chargeSpeed: 15
+  maximumDistance: 20
+  dizzySeconds: 2
+  wanderRadius: 3
+  wanderSpeed: 1
+  returnSpeed: 3
+  jumpHeightRatio: 0.75
+--- !u!1001 &1316963832435037078
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 589743830941673486}
+    m_Modifications:
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7066354528639313567, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+      propertyPath: m_Name
+      value: DogVisual
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+--- !u!4 &1433176313451435910 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 118608593880941584, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+  m_PrefabInstance: {fileID: 1316963832435037078}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3802308259658211664 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2774860136762962630, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+  m_PrefabInstance: {fileID: 1316963832435037078}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4035d8cc21f474441859e95299a10d7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.AnimalModelVisual
+--- !u!4 &7608583571029763973 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8922147438564340755, guid: c4d438c33a4ea4840b0436c94db1ef16, type: 3}
+  m_PrefabInstance: {fileID: 1316963832435037078}
+  m_PrefabAsset: {fileID: 0}

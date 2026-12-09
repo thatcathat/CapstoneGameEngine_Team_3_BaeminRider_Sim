@@ -234,6 +234,7 @@ namespace DeliveryRider
         private void OnCollisionStay(Collision collision) => GatherContact(collision);
         private void GatherContact(Collision collision)
         {
+            if (IsMonkeyCarried && monkeyOwner is DogHazard dog) dog.CarriedCollision(collision);
             // Keep actual supporting contacts even when no new impact is accepted.
             // A narrow proximity cast can miss support on a slope or at a collider seam.
             if (collision.rigidbody == null)
