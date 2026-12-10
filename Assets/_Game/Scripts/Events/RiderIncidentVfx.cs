@@ -46,6 +46,14 @@ namespace DeliveryRider
             }
         }
 
+        internal static void PlayAccidentSurface(RiderMotor rider, Vector3 point, Vector3 normal,
+            Vector3 incoming, bool floor, bool heavy, float size)
+        {
+            var burst = IncidentFx.For(rider);
+            if (burst != null) burst.PlayRiderSurfaceImpact(point, normal, incoming, floor, heavy, size);
+            if (heavy) AudioManager.Instance?.PlaySFX3D(floor ? "rider_impact_land" : "rider_impact_wall", point);
+        }
+
         internal static void PlayPunchContact(RiderMotor rider, Vector3 contact, Vector3 direction, Component target)
         {
             var burst = IncidentFx.For(rider);

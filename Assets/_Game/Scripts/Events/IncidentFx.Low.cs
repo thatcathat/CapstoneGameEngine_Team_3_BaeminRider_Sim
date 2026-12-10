@@ -215,6 +215,52 @@ namespace DeliveryRider
                     new Vector3(.2f, .03f, .13f) * R(.5f, 1.1f), LampColors[i % LampColors.Length], 1.3f, ground.y + .03f);
         }
 
+        /* ---- the rider's secondary accident contact ---- */
+
+        internal void PlayRiderSurfaceImpact(Vector3 point, Vector3 normal, Vector3 incoming, bool floor, bool heavy, float size)
+        {
+            // Stay just outside the contact plane; no world-to-screen or camera shake.
+            Vector3 origin = point + normal * .065f;
+            Vector3 tangent = Vector3.ProjectOnPlane(incoming, normal).normalized;
+            Vector3 axis = Vector3.Cross(normal, Vector3.up);
+            if (axis.sqrMagnitude < .01f) axis = Vector3.Cross(normal, Vector3.forward);
+            axis.Normalize();
+            Vector3 secondAxis = Vector3.Cross(normal, axis);
+            if (floor)
+            {
+                // The same Puff and dust palette as DustBurst, kept low and
+                // biased along the slide rather than erupting vertically.
+                int count = heavy ? Mathf.RoundToInt(Mathf.Lerp(7f, 12f, size)) : 4;
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i * (2f * Mathf.PI / count);
+                    Vector3 away = axis * Mathf.Cos(angle) + secondAxis * Mathf.Sin(angle);
+                    var velocity = away * R(.9f, 2.4f) + tangent * (heavy ? 1.15f : .6f)
+                        + normal * R(.15f, .45f);
+                    Puff(origin + away * .11f, velocity, R(.34f, .53f),
+                        R(.22f, .4f) * (heavy ? Mathf.Lerp(.9f, 1.45f, size) : .68f), Dust, 3.6f);
+                }
+                if (heavy && size >= .72f) Shock(point, normal, .69f, .31f, RingCream);
+                return;
+            }
+
+            if (heavy)
+            {
+                int lines = size >= .45f ? 4 : 3;
+                for (int i = 0; i < lines; i++)
+                {
+                    float angle = (i + .35f) * (2f * Mathf.PI / lines) + R(-.16f, .16f);
+                    var away = axis * Mathf.Cos(angle) + secondAxis * Mathf.Sin(angle);
+                    Line(origin + away * .12f, away * Mathf.Lerp(2.8f, 4.5f, size) + normal * .35f,
+                        .16f + .05f * size, .07f + .035f * size, FlashCream);
+                }
+            }
+            int puffs = heavy ? 5 : 3;
+            for (int i = 0; i < puffs; i++)
+                Puff(origin, normal * R(.42f, 1.2f) + axis * R(-.9f, .9f) + secondAxis * R(-.35f, .35f),
+                    R(.32f, .45f), R(.18f, .31f) * (heavy ? 1f : .66f), Dust, 3.6f);
+        }
+
         /* ---- the rider's punch ---- */
 
         internal void PlayPunch(Vector3 contact, Vector3 direction, Component target)

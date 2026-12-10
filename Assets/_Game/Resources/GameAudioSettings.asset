@@ -441,3 +441,17 @@ MonoBehaviour:
     minDistance: 3
     maxDistance: 20
     minimumInterval: 0.15
+  - id: rider_impact_wall
+    clip: {fileID: 8300000, guid: f9613aebf5fe64f45b28ff51c69e0196, type: 3}
+    volume: 0.73
+    pitch: 1
+    minDistance: 2
+    maxDistance: 24
+    minimumInterval: 0.18
+  - id: rider_impact_land
+    clip: {fileID: 8300000, guid: 3d5b153747f2e17458286c42f4c1d26a, type: 3}
+    volume: 0.66
+    pitch: 1
+    minDistance: 2
+    maxDistance: 24
+    minimumInterval: 0.18
