@@ -123,7 +123,9 @@ namespace DeliveryRider
             bool reacting = flying || returning && Time.time < getUpStartedAt + getUpSeconds;
             modelVisual.SetReaction(reacting);
             float velocity = reacting ? 0f : Mathf.Min(12f, step.magnitude / Mathf.Max(0.001f, Time.deltaTime));
-            modelVisual.SetLocomotion(velocity, IsCelebrity && !evacuating && !reacting && (anger == null || !anger.IsAngry));
+            bool dance = IsCelebrity && !evacuating && !reacting && (anger == null || !anger.IsAngry);
+            float entranceSpeed = UpdateCelebrityEntrance(Time.deltaTime, !dance);
+            modelVisual.SetLocomotion(Mathf.Max(velocity, entranceSpeed), dance);
         }
 
         private void Awake()
