@@ -50,6 +50,25 @@ namespace DeliveryRider
             GUI.enabled = true;
         }
 
+        // Star row under the title on every tab, so testers get points without scrolling the results tab.
+        private void DrawStarBar()
+        {
+            var run = session != null ? session.Progress : null;
+            var settings = session != null ? session.GrowthSettings : null;
+            if (run == null || settings == null) return;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"별 {run.Stars}개 · 남은 포인트 {GrowthTree.RemainingPoints(run, settings)}", note, GUILayout.Width(230f));
+            if (GUILayout.Button("별 +1")) AddStars(run, 1);
+            if (GUILayout.Button("별 +10")) AddStars(run, 10);
+            if (GUILayout.Button($"별 전부 ({settings.MaximumPoints})"))
+            {
+                long all = (long)settings.MaximumPoints * settings.StarsPerPoint;
+                run.SetStarsForDevelopment(System.Math.Max(run.Stars, all));
+                status = $"별 {run.Stars}개 · 포인트 {GrowthTree.TotalPoints(run.Stars, settings)} (탈것은 다음 날부터)";
+            }
+            GUILayout.EndHorizontal();
+        }
+
         private void AddStars(RunProgress run, int amount)
         {
             run.SetStarsForDevelopment(run.Stars + amount);

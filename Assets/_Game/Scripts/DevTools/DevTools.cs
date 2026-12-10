@@ -473,6 +473,7 @@ namespace DeliveryRider
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             GUILayout.BeginArea(new Rect(Margin, Margin, PanelWidth, Screen.height / scale - Margin * 2f), panel);
             GUILayout.Label($"개발자 도구 (F1로 닫기)   {frameMilliseconds:0.0}ms · {1000f / Mathf.Max(frameMilliseconds, 0.01f):0}fps", title);
+            DrawStarBar();
             int selected = GUILayout.Toolbar(tab, TabNames);
             if (selected != tab)
             {
