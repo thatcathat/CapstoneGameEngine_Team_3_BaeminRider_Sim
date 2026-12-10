@@ -16,11 +16,13 @@ namespace DeliveryRider
         {
             Puff, Rubble, Cube, Drop, Disc, Paper,
             Soft, Glow, Ring, Burst, Heart, Sparkle, Puddle, Streak, Spark, Beam,
-            Feather, Alarm, Star, Tread, Halo
+            Feather, Alarm, Star, Tread, Halo,
+            EmoteQuestion, EmoteNote, EmoteNotes, EmoteHeart, EmoteSpark, EmoteZed, EmoteMess, EmoteGloom, EmoteDrop, EmoteVein
         }
         // Size and fade over a particle's life. Once is drawn for a single frame by a caller that repeats it.
         internal enum Life { Steady, Puff, Rubble, Drop, Flash, Shock, Ripple, Heart, Twinkle, Spark, Wind, Fade, Once }
-        internal enum Facing { Fixed, Velocity, Camera, Stretch }
+        // Trailing: a drop whose tail points back along its flight.
+        internal enum Facing { Fixed, Velocity, Camera, Stretch, Trailing }
 
         internal struct Particle
         {
@@ -72,6 +74,7 @@ namespace DeliveryRider
         private Light flashLight;
         private DeliverySession session;
         private Vector3 eye;
+        private Quaternion gaze = Quaternion.identity;
         private bool ready, cleared;
 
         // Hazards call this while they load, so the pictures and meshes are never built in the middle of a hit.
@@ -100,7 +103,7 @@ namespace DeliveryRider
                 return;
             }
 
-            batches = new Batch[(int)Look.Halo + 1];
+            batches = new Batch[(int)Look.EmoteVein + 1];
             AddMesh(Look.Puff, BuildPuff(), meshShader, 960, 0f);
             AddMesh(Look.Rubble, BuildSphere(0, true), meshShader, 160, 0f);
             AddMesh(Look.Cube, BuildCube(), meshShader, 192, 0f);
@@ -124,6 +127,7 @@ namespace DeliveryRider
             AddSprite(Look.Star, quad, spriteShader, Draw(128, StarPixel), 48, false, 0f);
             AddSprite(Look.Tread, quad, spriteShader, Draw(64, TreadPixel), 64, false, 1f);
             AddSprite(Look.Halo, quad, spriteShader, Draw(128, RingPixel), 16, true, 0f);
+            AddEmotes(quad, spriteShader);
             AddSprite(Look.Beam, BuildTube(32, 1, 1.25f, .35f, 5.5f, false), spriteShader, streak, 4, true, 0f);
 
             waterMesh = BuildTube(24, 36, 1f, 1f, 1f, false);
@@ -215,7 +219,7 @@ namespace DeliveryRider
             if (lens == null) return;
             eye = lens.transform.position;
             float dt = Time.deltaTime;
-            var view = lens.transform.rotation;
+            var view = gaze = lens.transform.rotation;
             // The bend happens in the shader, so one generous box around the camera replaces exact bounds.
             var bounds = new Bounds(lens.transform.position, Vector3.one * 400f);
             SetLight();
@@ -266,7 +270,8 @@ namespace DeliveryRider
             particle.position.y = particle.floor;
             if (particle.splashes)
             {
-                if (R() < .55f) Ripple(particle.position);
+                if (particle.facing == Facing.Trailing) Splash(particle.position, particle.size.x);
+                else if (R() < .55f) Ripple(particle.position);
                 return false;
             }
             particle.velocity = new Vector3(particle.velocity.x * .6f, particle.velocity.y * -.35f, particle.velocity.z * .6f);
@@ -288,6 +293,10 @@ namespace DeliveryRider
                     break;
                 case Facing.Camera:
                     rotation = view * Quaternion.AngleAxis(particle.angle * Mathf.Rad2Deg, Vector3.forward);
+                    break;
+                case Facing.Trailing:
+                    var fall = Quaternion.Inverse(view) * particle.velocity;
+                    rotation = view * Quaternion.AngleAxis(Mathf.Atan2(fall.x, -fall.y) * Mathf.Rad2Deg, Vector3.forward);
                     break;
                 case Facing.Stretch:
                     var across = Quaternion.Inverse(view) * particle.velocity;
@@ -366,7 +375,9 @@ namespace DeliveryRider
                 {
                     if (batch == null) continue;
                     batch.buffer.Dispose();
-                    if (batch.material.HasProperty(PictureId)) Destroy(batch.material.GetTexture(PictureId));
+                    // Pictures loaded from the project are not ours to destroy.
+                    var picture = batch.material.HasProperty(PictureId) ? batch.material.GetTexture(PictureId) : null;
+                    if (picture != null && (picture.hideFlags & HideFlags.DontSave) != 0) Destroy(picture);
                     Destroy(batch.material);
                     Destroy(batch.mesh);
                 }

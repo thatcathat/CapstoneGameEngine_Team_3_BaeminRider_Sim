@@ -11,6 +11,7 @@ namespace DeliveryRider
         [SerializeField] private GameObject[] modelVariants;
         [SerializeField] private GameObject celebrityModel;
         private CharacterModelVisual modelVisual;
+        private NpcEmotion emotion;
         private GameObject activeModel;
         private Vector3 lastModelPosition;
         public CharacterModelVisual ModelVisual => modelVisual;
@@ -97,6 +98,9 @@ namespace DeliveryRider
             && (network.Session == null || !network.Session.IsPaused && !network.Session.IsSettled);
 
         public NpcAnger Anger => anger;
+        internal NpcEmotion Emotion => emotion;
+        // An undisturbed sidewalk walker: may show an everyday mood or react to what happens nearby.
+        internal bool IsStrolling => emotion != null && !crowdMember && !flying && !returning && !chasing && !needsSidewalk && !evacuating;
 
         // Editor-time wiring for the prefab.
         public void SetAppearance(Transform appearance, Renderer coatRenderer) { visual = appearance; coat = coatRenderer; }
@@ -118,6 +122,7 @@ namespace DeliveryRider
             { visualSimulation = DistanceAnimation.Configure(gameObject, network.Session); return; }
             modelVisual.SetFan(fan);
             if (anger != null) anger.SetModelVisual(modelVisual);
+            emotion = NpcEmotion.Attach(this, modelVisual, anger, network.Session);
             lastModelPosition = transform.position;
             visualSimulation = DistanceAnimation.Configure(gameObject, network.Session);
         }
@@ -574,6 +579,8 @@ namespace DeliveryRider
             body.linearVelocity = flightVelocity = velocity;
             if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
             if (byPlayer) PoliceHit();
+            if (emotion != null) emotion.Hurt(vehicleHit, crowdMember);
+            if (depth == 0) network.StartleAround(this);
         }
 
         // A fast flier passes the hit on: walkers it reaches fall over, and a pedestrian sent flying
