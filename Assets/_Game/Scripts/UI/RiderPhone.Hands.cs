@@ -20,6 +20,8 @@ namespace DeliveryRider
         [SerializeField, Range(0.5f, 4f)] private float heldSize = 2f;
         [Tooltip("Held tipped toward the rider's face, which also turns its screen up toward the camera behind.")]
         [SerializeField] private Vector3 heldTilt = new Vector3(45f, 0f, 0f);
+        [Tooltip("On the rider model: the held phone's centre in metres from the wrist, x toward the fingers and y out of the palm.")]
+        [SerializeField] private Vector2 palmHold = new Vector2(0.085f, 0.058f);
         [Tooltip("Size at the hand, as a share of the full screen phone: it grows from there when brought up.")]
         [SerializeField, Range(0.005f, 0.3f)] private float handScale = 0.03f;
         [Tooltip("Screen tilt at the hand; also the tilt of the notices beside the hand.")]
@@ -54,13 +56,35 @@ namespace DeliveryRider
             var model = rider.GetComponentInChildren<RiderModelVisual>(true);
             var grip = model != null ? model.PhoneGrip : null;
             heldPhone = Anchor("HeldPhone", grip != null ? grip : body, grip != null ? Vector3.zero : rightHand);
-            if (grip != null) heldPhone.localRotation = Quaternion.identity;
+            if (grip != null)
+            {
+                heldPhone.localRotation = Quaternion.identity;
+                LayInPalm(heldPhone, model.GetComponent<Animator>());
+            }
             Piece(PrimitiveType.Cube, heldPhone, new Vector3(0.075f, 0.15f, 0.012f), Vector3.zero, Quaternion.identity, Paint(BodyColor));
             heldScreen = Paint(DarkScreen);
             heldScreen.EnableKeyword("_EMISSION");
             heldScreen.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             // A quad faces -z: the side turned toward the rider's face and, tipped, up toward the camera.
             Piece(PrimitiveType.Quad, heldPhone, new Vector3(0.066f, 0.138f, 1f), new Vector3(0f, 0f, -0.0065f), Quaternion.identity, heldScreen);
+        }
+
+        // The grip point is at the wrist. From the hand's own bones: the phone lies across the palm with its top toward the
+        // thumb and its screen facing out, so the fingers close over its long edge. These bones keep their places on the
+        // hand in every pose, so this is needed only once.
+        private void LayInPalm(Transform phoneInHand, Animator animator)
+        {
+            if (animator == null || !animator.isHuman) return;
+            var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var finger = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal);
+            var thumb = animator.GetBoneTransform(HumanBodyBones.RightThumbProximal);
+            if (hand == null || finger == null || thumb == null) return;
+            var along = (finger.position - hand.position).normalized;
+            var top = Vector3.ProjectOnPlane(thumb.position - hand.position, along).normalized;
+            var palm = Vector3.Cross(along, top);
+            if (palm.sqrMagnitude < 0.5f) return;
+            // The screen is on the phone's -z side.
+            phoneInHand.SetPositionAndRotation(hand.position + along * palmHold.x + palm * palmHold.y, Quaternion.LookRotation(-palm, top));
         }
 
         private Transform Anchor(string name, Transform body, Vector3 at)
