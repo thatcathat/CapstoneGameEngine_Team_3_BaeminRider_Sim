@@ -10,23 +10,39 @@ using UnityEngine.SceneManagement;
 namespace DeliveryRider.Editor
 {
     // 배달 로봇 그랩 (패러디): candidates on the hydrants' sidewalk spots, the prefab, and the robot in the scene's spawn
-    // settings from day 5 (레퍼런스조사_패러디.md 6절, whole-map counts). The prefab keeps its look in one child, "Visual"
-    // (a CC0 rover, Assets/_Game/Art/ThirdParty/QuaterniusUltimateSpaceKit); the arm, claw, line and arm origin are
-    // primitives and empties outside it, so the model can be swapped (Assets/_Game/Art/ThirdParty/README_로봇모델교체.txt).
-    // An existing prefab is kept (it may hold a swapped model); RebuildBatch makes it again from the rover.
+    // settings from day 1 (whole-map counts). The prefab keeps its look in one child, "Visual" (the team's own model,
+    // Assets/_Game/Art/Modeling/Character/GrabRobot); the arm, claw, line and arm origin are primitives and empties
+    // outside it, so the model can be swapped (Assets/_Game/Art/ThirdParty/README_로봇모델교체.txt). An existing prefab
+    // is kept; DressBatch puts the team's model into it in place, RebuildBatch makes it again from scratch.
     public static class DeliveryRobotInstaller
     {
         public const string PrefabPath = "Assets/_Game/Prefabs/Hazards/DeliveryRobot.prefab";
         private const string ScenePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
-        private const string ModelFolder = "Assets/_Game/Art/ThirdParty/QuaterniusUltimateSpaceKit/";
+        private const string ModelFolder = "Assets/_Game/Art/Modeling/Character/GrabRobot/";
+        private const string ModelPath = ModelFolder + "GrabRobot_v3.fbx";
         private const string MaterialFolder = "Assets/_Game/Art/Materials/";
-        private const int UnlockDay = 5;
-        private static readonly int[] RobotsPerDay = { 0, 0, 0, 0, 2, 2, 3, 3, 3, 4, 4, 4, 5 };
-        // Body box (matches DeliveryRobotHazard.bodyHalfExtents): the model is fitted inside it.
+        // Day 1 on (user 12/10 "1일차부터 등장하게해"), whole-map counts as RobotCheck expects.
+        private const int UnlockDay = 1;
+        private static readonly int[] RobotsPerDay = { 10, 6, 4, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5 };
+        // Body box (matches DeliveryRobotHazard.bodyHalfExtents): the model's torso is as wide as it.
         private static readonly Vector3 Body = new Vector3(1.1f, 1.2f, 1.5f);
         private const float ClawHeight = 0.75f;
-        // The rover's front (the dark windscreen) is on its local +Z once imported, the robot's forward.
-        private const float ModelYaw = 0f;
+        // Object names in robot_v3.blend: the torso, an eye (its front), the right fist that flies and its shoulder pivot.
+        private const string TorsoName = "Body", EyeName = "Eye.L", FistName = "Fist_Ctrl.R", ShoulderName = "Arm_Pivot.R";
+        private static readonly string[] TopNames = { "Pipe.L", "Pipe.R" }, BottomNames = { "Leg.L", "Leg.R" };
+        private const string ArmPaint = "Chain_Steel";
+        // The .blend's materials: base colour (linear), smoothness (1 - roughness), metallic, glow.
+        private static readonly (string name, Color color, float smoothness, float metallic, bool glow)[] Paints =
+        {
+            ("Paint_Yellow", new Color(0.84f, 0.44f, 0.025f), 0.28f, 0.1f, false),
+            ("Paint_Orange_Dark", new Color(0.5f, 0.19f, 0.008f), 0.4f, 0.1f, false),
+            ("Head_Paint", new Color(0.55f, 0.22f, 0.01f), 0.4f, 0.1f, false),
+            ("Steel", new Color(0.25f, 0.26f, 0.3f), 0.6f, 0.45f, false),
+            ("Chain_Steel", new Color(0.4f, 0.4f, 0.44f), 0.65f, 0.7f, false),
+            ("Rubber_Black", new Color(0.06f, 0.06f, 0.07f), 0.5f, 0.1f, false),
+            ("Hole_Dark", new Color(0.012f, 0.008f, 0.005f), 0.1f, 0f, false),
+            ("Eye_Glow", new Color(1f, 0.97f, 0.9f), 0.5f, 0f, true),
+        };
 
         [MenuItem("Delivery Rider/Apply Delivery Robot Hazard")]
         public static void Apply() => Debug.Log(ApplyToScene(GameScenes.RequireActive()));
@@ -90,115 +106,198 @@ namespace DeliveryRider.Editor
         {
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             if (existing != null) return existing;
-            var model = ImportModel();
-            var root = new GameObject("DeliveryRobot");
-            root.SetActive(false);
+            var root = BuildMechanism();
             try
             {
-                var visual = new GameObject("Visual").transform;
-                visual.SetParent(root.transform, false);
-                var rover = (GameObject)PrefabUtility.InstantiatePrefab(model);
-                rover.transform.SetParent(visual, false);
-                FitInsideBody(rover.transform);
-                var body = Lit("RobotBody", Color.white, AssetDatabase.LoadAssetAtPath<Texture2D>(ModelFolder + "Atlas.png"));
-                foreach (var renderer in rover.GetComponentsInChildren<Renderer>(true))
-                    renderer.sharedMaterials = Enumerable.Repeat(body, renderer.sharedMaterials.Length).ToArray();
-                var accent = Lit("RobotAccent", new Color(0.1f, 0.72f, 0.66f));
-                var metal = Lit("RobotClawMetal", new Color(0.22f, 0.24f, 0.27f));
-                // A pennant on a pole at the back, like the sidewalk delivery robots: part of the look, so under Visual.
-                float top = visual.InverseTransformPoint(Bounds(rover.transform).max).y;
-                Vector3 pole = new Vector3(-Body.x * 0.32f, top * 0.55f, -Body.z * 0.36f);
-                Part(visual, "FlagPole", pole + Vector3.up * 0.45f, new Vector3(0.03f, 0.45f, 0.03f), metal, PrimitiveType.Cylinder);
-                Part(visual, "Flag", pole + new Vector3(0f, 0.78f, -0.16f), new Vector3(0.02f, 0.2f, 0.3f), accent);
-
-                var origin = new GameObject("ClawOrigin").transform;
-                origin.SetParent(root.transform, false);
-                origin.localPosition = new Vector3(0f, ClawHeight, Body.z * 0.5f);
-                var arm = Part(root.transform, "Arm", origin.localPosition, new Vector3(0.1f, 0.1f, 0.1f), metal);
-                var claw = new GameObject("Claw").transform;
-                claw.SetParent(root.transform, false);
-                claw.localPosition = origin.localPosition;
-                Part(claw, "Palm", new Vector3(0f, 0f, 0.05f), new Vector3(0.36f, 0.26f, 0.12f), accent);
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    var finger = Part(claw, side < 0 ? "FingerLeft" : "FingerRight", new Vector3(side * 0.15f, 0f, 0.24f), new Vector3(0.07f, 0.18f, 0.34f), metal);
-                    finger.localRotation = Quaternion.Euler(0f, -side * 22f, 0f);
-                }
-                var line = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                line.name = "WarningLine";
-                UnityEngine.Object.DestroyImmediate(line.GetComponent<Collider>());
-                line.transform.SetParent(root.transform, false);
-                line.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                line.GetComponent<MeshFilter>().sharedMesh = StripMesh();
-                var lineRenderer = line.GetComponent<MeshRenderer>();
-                lineRenderer.sharedMaterial = WarningMaterial();
-                lineRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                lineRenderer.receiveShadows = false;
-                lineRenderer.enabled = false;
-
-                var hazard = root.AddComponent<DeliveryRobotHazard>();
-                var fields = new SerializedObject(hazard);
-                fields.FindProperty("visual").objectReferenceValue = visual;
-                var wheels = rover.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Wheel")).ToArray();
-                var wheelList = fields.FindProperty("wheels");
-                wheelList.arraySize = wheels.Length;
-                for (int i = 0; i < wheels.Length; i++) wheelList.GetArrayElementAtIndex(i).objectReferenceValue = wheels[i];
-                fields.FindProperty("clawOrigin").objectReferenceValue = origin;
-                fields.FindProperty("arm").objectReferenceValue = arm;
-                fields.FindProperty("claw").objectReferenceValue = claw;
-                fields.FindProperty("warningLine").objectReferenceValue = lineRenderer;
-                fields.FindProperty("bodyHalfExtents").vector3Value = Body * 0.5f;
-                fields.ApplyModifiedPropertiesWithoutUndo();
+                Dress(root);
                 root.SetActive(true);
                 return PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
-        // Model only: no cameras, lights, animation or its own materials; the atlas keeps its exact palette cells.
+        // ucheck3.sh method DeliveryRider.Editor.DeliveryRobotInstaller.DressBatch: the team's robot into the existing prefab
+        // in place (the spawn settings keep pointing at it); spawn settings and scenes are not touched.
+        public static void DressBatch()
+        {
+            int code = 0;
+            try
+            {
+                var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+                try
+                {
+                    Dress(root);
+                    PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+                Debug.Log("[RobotInstall] " + ModelPath + " dressed into " + PrefabPath);
+            }
+            catch (Exception error) { Debug.LogError("[RobotInstall] " + error); code = 1; }
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        // The behaviour's parts, all outside Visual: arm origin, arm, a plain claw (shown only when no fist model is set)
+        // and the warning line. Left inactive; the caller dresses and saves it.
+        private static GameObject BuildMechanism()
+        {
+            var root = new GameObject("DeliveryRobot");
+            root.SetActive(false);
+            new GameObject("Visual").transform.SetParent(root.transform, false);
+            var accent = Lit("RobotAccent", new Color(0.1f, 0.72f, 0.66f));
+            var metal = Lit("RobotClawMetal", new Color(0.22f, 0.24f, 0.27f));
+            var origin = new GameObject("ClawOrigin").transform;
+            origin.SetParent(root.transform, false);
+            origin.localPosition = new Vector3(0f, ClawHeight, Body.z * 0.5f);
+            var arm = Part(root.transform, "Arm", origin.localPosition, new Vector3(0.1f, 0.1f, 0.1f), metal);
+            var claw = new GameObject("Claw").transform;
+            claw.SetParent(root.transform, false);
+            claw.localPosition = origin.localPosition;
+            Part(claw, "Palm", new Vector3(0f, 0f, 0.05f), new Vector3(0.36f, 0.26f, 0.12f), accent);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var finger = Part(claw, side < 0 ? "FingerLeft" : "FingerRight", new Vector3(side * 0.15f, 0f, 0.24f), new Vector3(0.07f, 0.18f, 0.34f), metal);
+                finger.localRotation = Quaternion.Euler(0f, -side * 22f, 0f);
+            }
+            var line = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            line.name = "WarningLine";
+            UnityEngine.Object.DestroyImmediate(line.GetComponent<Collider>());
+            line.transform.SetParent(root.transform, false);
+            line.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            line.GetComponent<MeshFilter>().sharedMesh = StripMesh();
+            var lineRenderer = line.GetComponent<MeshRenderer>();
+            lineRenderer.sharedMaterial = WarningMaterial();
+            lineRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            lineRenderer.receiveShadows = false;
+            lineRenderer.enabled = false;
+
+            var fields = new SerializedObject(root.AddComponent<DeliveryRobotHazard>());
+            fields.FindProperty("clawOrigin").objectReferenceValue = origin;
+            fields.FindProperty("arm").objectReferenceValue = arm;
+            fields.FindProperty("claw").objectReferenceValue = claw;
+            fields.FindProperty("warningLine").objectReferenceValue = lineRenderer;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            return root;
+        }
+
+        // The team's robot under Visual (anything there before is removed), its torso fitted to the body box; the arm
+        // leaves at the right fist, the chain-steel arm is the cable, and DeliveryRobotFistLook flies the fist.
+        private static void Dress(GameObject root)
+        {
+            var hazard = root.GetComponent<DeliveryRobotHazard>();
+            var visual = root.transform.Find("Visual");
+            var origin = root.transform.Find("ClawOrigin");
+            if (hazard == null || visual == null || origin == null) throw new InvalidOperationException("The prefab needs DeliveryRobotHazard, Visual and ClawOrigin.");
+            for (int i = visual.childCount - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(visual.GetChild(i).gameObject);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(ImportModel());
+            model.transform.SetParent(visual, false);
+            FitInsideBody(model.transform);
+            var fist = Child(model.transform, FistName);
+            origin.localPosition = root.transform.InverseTransformPoint(fist.position);
+            origin.localRotation = Quaternion.identity;
+            var arm = root.transform.Find("Arm");
+            if (arm != null)
+            {
+                arm.localPosition = origin.localPosition;
+                arm.GetComponent<Renderer>().sharedMaterial = Paint(Paints.First(p => p.name == ArmPaint));
+            }
+            var claw = root.transform.Find("Claw");
+            if (claw != null) claw.localPosition = origin.localPosition;
+
+            var fields = new SerializedObject(hazard);
+            fields.FindProperty("visual").objectReferenceValue = visual;
+            fields.FindProperty("wheels").arraySize = 0;
+            fields.FindProperty("bodyHalfExtents").vector3Value = Body * 0.5f;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            var look = root.GetComponent<DeliveryRobotFistLook>();
+            if (look == null) look = root.AddComponent<DeliveryRobotFistLook>();
+            var lookFields = new SerializedObject(look);
+            lookFields.FindProperty("hazard").objectReferenceValue = hazard;
+            lookFields.FindProperty("fist").objectReferenceValue = fist;
+            lookFields.FindProperty("aimArm").objectReferenceValue = Child(model.transform, ShoulderName);
+            lookFields.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Model only: no cameras, lights or animation (the grab is staged in code); its materials are remapped by name.
         private static GameObject ImportModel()
         {
-            string path = ModelFolder + "Rover_1.fbx";
-            var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new InvalidOperationException("Missing " + path);
-            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath) ?? throw new InvalidOperationException("Missing " + ModelPath);
             importer.importAnimation = false;
             importer.importCameras = false;
             importer.importLights = false;
+            importer.importBlendShapes = false;
             importer.addCollider = false;
+            // Blender is Z-up: the axis turn is baked into the nodes, so every part keeps its pose under an unrotated root.
+            importer.bakeAxisConversion = true;
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            foreach (var paint in Paints)
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), paint.name), Paint(paint));
             importer.SaveAndReimport();
-            var atlas = (TextureImporter)AssetImporter.GetAtPath(ModelFolder + "Atlas.png");
-            if (atlas != null)
-            {
-                atlas.filterMode = FilterMode.Point;
-                atlas.mipmapEnabled = false;
-                atlas.textureCompression = TextureImporterCompression.Uncompressed;
-                atlas.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<GameObject>(path) ?? throw new InvalidOperationException("Could not load " + path);
+            return AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) ?? throw new InvalidOperationException("Could not load " + ModelPath);
         }
 
-        // Turned to face +Z, scaled to fit the body's length and width, feet at zero, centred.
+        // Stood up (legs to exhaust pipes = +Y) and turned so the eyes face +Z, read from the parts themselves so the
+        // importer's axis handling does not matter; scaled so the torso is as wide as the body box, feet at zero, centred.
         private static void FitInsideBody(Transform model)
         {
-            model.localRotation = Quaternion.Euler(0f, ModelYaw, 0f);
-            model.localScale = Vector3.one;
-            var bounds = Bounds(model);
-            float scale = Mathf.Min(Body.x / Mathf.Max(0.001f, bounds.size.x), Body.z / Mathf.Max(0.001f, bounds.size.z));
-            model.localScale = Vector3.one * scale;
-            bounds = Bounds(model);
             var parent = model.parent;
-            var centre = parent.InverseTransformPoint(bounds.center);
-            var bottom = parent.InverseTransformPoint(bounds.min).y;
-            model.localPosition -= new Vector3(centre.x, bottom, centre.z);
+            model.localRotation = Quaternion.identity;
+            model.localScale = Vector3.one;
+            model.localPosition = Vector3.zero;
+            var torso = Child(model, TorsoName);
+            Vector3 At(string name) => parent.InverseTransformPoint(Child(model, name).position);
+            var up = (At(TopNames[0]) + At(TopNames[1]) - At(BottomNames[0]) - At(BottomNames[1])) * 0.5f;
+            var front = Vector3.ProjectOnPlane(At(EyeName) - LocalBounds(parent, torso).center, up);
+            model.localRotation = Quaternion.Inverse(Quaternion.LookRotation(front, up));
+            model.localScale = Vector3.one * (Body.x / Mathf.Max(0.001f, LocalBounds(parent, torso).size.x));
+            var centre = LocalBounds(parent, torso).center;
+            model.localPosition -= new Vector3(centre.x, LocalBounds(parent, model).min.y, centre.z);
         }
 
-        private static Bounds Bounds(Transform model)
+        // Bounds of the meshes at and under a transform, in the given space (prefab contents have no live renderer bounds).
+        private static Bounds LocalBounds(Transform space, Transform under)
         {
-            var renderers = model.GetComponentsInChildren<Renderer>(true);
-            if (renderers.Length == 0) throw new InvalidOperationException("The robot model has no renderers.");
-            var bounds = renderers[0].bounds;
-            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+            var filters = under.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).ToArray();
+            if (filters.Length == 0) throw new InvalidOperationException(under.name + " has no meshes.");
+            var bounds = new Bounds(space.InverseTransformPoint(filters[0].transform.position), Vector3.zero);
+            foreach (var filter in filters)
+            {
+                var box = filter.sharedMesh.bounds;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    var sign = new Vector3(corner & 1, corner >> 1 & 1, corner >> 2 & 1) * 2f - Vector3.one;
+                    bounds.Encapsulate(space.InverseTransformPoint(filter.transform.TransformPoint(box.center + Vector3.Scale(box.extents, sign))));
+                }
+            }
             return bounds;
+        }
+
+        private static Transform Child(Transform model, string name)
+            => model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name)
+               ?? throw new InvalidOperationException($"{ModelPath} has no {name}.");
+
+        // Curved-world Lit from the .blend's colours (linear there, so .gamma here), in the model's own folder.
+        private static Material Paint((string name, Color color, float smoothness, float metallic, bool glow) paint)
+        {
+            string path = ModelFolder + "Materials/GrabRobot_" + paint.name + ".mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                var shader = Shader.Find(CurvedWorldInstaller.LitShader) ?? throw new InvalidOperationException(CurvedWorldInstaller.LitShader + " is missing.");
+                material = new Material(shader) { name = "GrabRobot_" + paint.name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", paint.color.gamma);
+            material.SetFloat("_Smoothness", paint.smoothness);
+            material.SetFloat("_Metallic", paint.metallic);
+            if (paint.glow)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", paint.color.gamma * 1.5f);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static Transform Part(Transform parent, string name, Vector3 position, Vector3 scale, Material material, PrimitiveType type = PrimitiveType.Cube)

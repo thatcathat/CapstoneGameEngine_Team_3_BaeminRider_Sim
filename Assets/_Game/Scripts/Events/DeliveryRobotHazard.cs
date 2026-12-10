@@ -58,6 +58,10 @@ namespace DeliveryRider
         public float WarningLength { get; private set; }
         public bool WarningShown => warningLine != null && warningLine.enabled;
         public Transform Visual => visual;
+        // For the look (DeliveryRobotFistLook, the flying fist): the arm's start, the claw, and its tip this frame.
+        public Transform ClawOrigin => clawOrigin;
+        public Transform Claw => claw;
+        public Vector3 ClawTip => clawTip;
         public Vector3 FrontPoint => transform.position + Flat(transform.forward).normalized * (bodyHalfExtents.z + frontGap);
         public bool HasMechanism => clawOrigin != null && arm != null && claw != null && warningLine != null
             && (visual == null || !clawOrigin.IsChildOf(visual) && !arm.IsChildOf(visual) && !claw.IsChildOf(visual) && !warningLine.transform.IsChildOf(visual));
@@ -125,16 +129,17 @@ namespace DeliveryRider
                 && WallDistance(from, delta.normalized, delta.magnitude) >= delta.magnitude;
         }
 
-        // Aimed once at the rider's spot (a skill shot: stepping out of the line dodges it), stopped at walls.
+        // Aimed once at the rider's spot (a skill shot: stepping out of the line dodges it), stopped at walls. The line is
+        // laid on the ground under the claw's own path, which starts at the arm origin (beside the body, at the fist).
         private void BeginAim()
         {
             transform.rotation = Quaternion.LookRotation(Flat(riderShape.bounds.center - transform.position));
             aim = Flat(riderShape.bounds.center - clawOrigin.position).normalized;
             WarningLength = Mathf.Min(range, WallDistance(clawOrigin.position, aim, range));
+            var start = clawOrigin.position;
+            start.y = transform.position.y + 0.04f;
             var line = warningLine.transform;
-            float start = transform.InverseTransformPoint(clawOrigin.position).z;
-            line.localPosition = new Vector3(0f, 0.04f, start + WarningLength * 0.5f);
-            line.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            line.SetPositionAndRotation(start + aim * (WarningLength * 0.5f), Quaternion.LookRotation(aim) * Quaternion.Euler(90f, 0f, 0f));
             line.localScale = new Vector3(lineWidth, WarningLength, 1f);
             warningLine.enabled = true;
             timer = warningSeconds;

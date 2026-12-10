@@ -24,7 +24,8 @@ namespace DeliveryRider.Editor
         private const string SettingsPath = "Assets/_Game/Settings/MyeongjiHazardSpawnSettingsExpanded.asset";
         private const string CandidatesPath = "Assets/_Game/Settings/MyeongjiHazardCandidatesExpanded.asset";
         private const string PrefabPath = "Assets/_Game/Prefabs/Hazards/DeliveryRobot.prefab";
-        private const string ShotPath = @"C:\UnityWork\ucheck-logs\shots\robot_grab.png";
+        private const string ShotPath = @"C:\UnityWork\ucheck-logs\shots\robot_grab_v3.png";
+        private const string FireShotPath = @"C:\UnityWork\ucheck-logs\shots\robot_grab_v3_fire.png";
         private const string TestSave = "robot_check_save.json", PlayerSave = "save.json";
         private const string CaughtAlert = "로봇에게 끌려갔어요!";
         // Robots on days 1..13, whole map: the planner scales by the open zones, so day 1 (zone C only) is set high enough
@@ -112,6 +113,12 @@ namespace DeliveryRider.Editor
                 Check(copy.GetComponent<DeliveryRobotHazard>().HasMechanism, "Visual 아래 모델을 지워도 판정 부품이 그대로 (모델만 갈아 끼울 수 있음)");
             }
             finally { UnityEngine.Object.DestroyImmediate(copy); }
+            // The team's model (GrabRobot_v3): its right fist flies, and the arm leaves the body where that fist hangs.
+            var look = prefab.GetComponent<DeliveryRobotFistLook>();
+            var fist = look != null ? look.Fist : null;
+            float apart = fist != null ? Vector3.Distance(fist.position, hazard.ClawOrigin.position) : -1f;
+            Check(fist != null && fist.IsChildOf(visual) && fist.name == "Fist_Ctrl.R" && apart >= 0f && apart < 0.05f,
+                $"GrabRobot_v3: 날아갈 주먹 {(fist != null ? fist.name : "없음")}은 Visual 안, 집게팔 출발점과 {apart:0.00}m");
         }
 
         private static void Tick()
@@ -234,6 +241,9 @@ namespace DeliveryRider.Editor
             if (planner != null) planner.gameObject.SetActive(false);
             SetSerialized(rider.GetComponent<RiderPhoneRecovery>(), "phoneDropChance", 0f);
             SetSerialized(session, "accidentFoodDropChance", 0f);
+            // The day-1 police checkpoint (10~30 s in) would add its own officers and slow-motion to the staged grab.
+            var police = UnityEngine.Object.FindFirstObjectByType<PoliceCrackdownEvent>();
+            if (police != null) police.enabled = false;
             yield return 0.3;
         }
 
@@ -253,12 +263,13 @@ namespace DeliveryRider.Editor
             Check(robot.Current == DeliveryRobotHazard.State.Aim && robot.WarningShown && robot.WarningLength >= 9.5f,
                 $"예고: 로봇이 멈춰 서서 빨간 예고선 {robot.WarningLength:0.0}m (라이더까지 {Vector3.Distance(robotAt, riderAt):0.0}m)");
             yield return 0.3;
-            // From above and beside the rider (the open side), looking down the line at the robot.
-            var beside = Vector3.Cross(Vector3.up, along);
-            var eye = riderAt + along * 1.5f + beside * 2f + Vector3.up * 2.6f;
-            if (!Clear(riderAt, eye - Vector3.up)) eye = riderAt + along * 1.5f - beside * 2f + Vector3.up * 2.6f;
-            Capture(eye, Vector3.Lerp(riderAt, robotAt, 0.8f) + Vector3.up * 0.3f);
-            Check(File.Exists(ShotPath) && new FileInfo(ShotPath).Length > 10000, "예고선과 로봇 캡처: " + ShotPath);
+            // In front of the robot on its fist side (its local -X, the .blend's ".R"), looking back at it over the line.
+            var side = -Vector3.Cross(Vector3.up, along);
+            var eye = Vector3.Lerp(robotAt, riderAt, 0.4f) + side * 2.2f + Vector3.up * 1.8f;
+            if (!Clear(Vector3.Lerp(robotAt, riderAt, 0.4f), eye - Vector3.up)) eye -= side * 4.4f;
+            Capture(eye, robotAt + Vector3.up * 0.6f, ShotPath);
+            Check(File.Exists(ShotPath) && new FileInfo(ShotPath).Length > 10000, "예고선과 로봇(팔 뒤로 당김) 캡처: " + ShotPath);
+            yield return FistFlies(robot, robotAt, riderAt, side);
             yield return Until(() => rider.IsMonkeyCarried, 2, "집게에 잡힘");
             Check(rider.IsMonkeyCarried && robot.LastCaught == rider,
                 $"GrabPullsRider: 예고 {Time.time - aimStarted:0.00}초 뒤 집게팔이 직선으로 날아가 라이더를 잡음");
@@ -275,6 +286,29 @@ namespace DeliveryRider.Editor
             yield return Until(() => rider.ReactionState == RiderReactionState.Airborne, 1.5, "띄워짐");
             Check(rider.ReactionState == RiderReactionState.Airborne && !rider.IsMonkeyCarried,
                 $"기절 {Time.time - stunStarted:0.00}초 뒤 위로 띄워짐 (원본 기절 0.65초)");
+        }
+
+        // The shot in slow time (a quarter) so one frame lands mid-flight: the fist is out along the line, the plain claw hidden.
+        private static IEnumerator FistFlies(DeliveryRobotHazard robot, Vector3 robotAt, Vector3 riderAt, Vector3 side)
+        {
+            var look = robot.GetComponent<DeliveryRobotFistLook>();
+            float scale = Time.timeScale;
+            Time.timeScale = scale * 0.25f;
+            try
+            {
+                yield return Until(() => robot.Current != DeliveryRobotHazard.State.Aim
+                    && (robot.Current != DeliveryRobotHazard.State.Fire || Flat(robot.ClawTip - robot.ClawOrigin.position).magnitude >= 3f), 6, "주먹 발사");
+                float flown = look != null ? Flat(look.Fist.position - robot.ClawOrigin.position).magnitude : 0f;
+                bool clawHidden = robot.Claw.GetComponentsInChildren<Renderer>(true).All(part => !part.enabled);
+                var middle = Vector3.Lerp(robotAt, riderAt, 0.3f);
+                var eye = middle + side * 4.5f + Vector3.up * 1.6f;
+                if (!Clear(middle, eye - Vector3.up)) eye -= side * 9f;
+                Capture(eye, middle + Vector3.up * 0.4f, FireShotPath);
+                Check(look != null && look.FistOut && robot.Current == DeliveryRobotHazard.State.Fire && flown >= 1.5f && clawHidden
+                    && File.Exists(FireShotPath) && new FileInfo(FireShotPath).Length > 10000,
+                    $"GrabRobot_v3 발사: 주먹이 몸에서 {flown:0.0}m 날아가는 중 (상태 {robot.Current}, 집게 숨김 {clawHidden}) 캡처: {FireShotPath}");
+            }
+            finally { Time.timeScale = scale; }
         }
 
         // A walker between robot and rider: the claw goes through and still takes the rider; the walker walks on.
@@ -419,15 +453,15 @@ namespace DeliveryRider.Editor
         }
 
         // The main camera at 1920×1080 from the given eye for this one render (the follow camera keeps its own view), world only.
-        private static void Capture(Vector3 eye, Vector3 lookAt)
+        private static void Capture(Vector3 eye, Vector3 lookAt, string path)
         {
             var camera = Camera.main;
             if (camera == null) return;
             var view = camera.transform;
             var (savedPosition, savedRotation) = (view.position, view.rotation);
             view.SetPositionAndRotation(eye, Quaternion.LookRotation(lookAt - eye));
-            Directory.CreateDirectory(Path.GetDirectoryName(ShotPath));
-            if (File.Exists(ShotPath)) File.Delete(ShotPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            if (File.Exists(path)) File.Delete(path);
             var target = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32);
             var previous = camera.targetTexture;
             var active = RenderTexture.active;
@@ -439,7 +473,7 @@ namespace DeliveryRider.Editor
                 var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
                 image.Apply();
-                File.WriteAllBytes(ShotPath, image.EncodeToPNG());
+                File.WriteAllBytes(path, image.EncodeToPNG());
                 UnityEngine.Object.DestroyImmediate(image);
             }
             finally
