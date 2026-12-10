@@ -508,7 +508,13 @@ namespace DeliveryRider
             }
             KnockPedestriansAhead();
             TickBulldozer();
-            if (TickReaction()) { TickJet(true); TickAirMoves(true, false); return; }
+            if (TickReaction())
+            {
+                TickJet(true);
+                TickAirMoves(true, false);
+                ApplyUfoPull();
+                return;
+            }
             if (TryReturnFromClosedZone()) return;
             if (TickJet(false)) return;
             var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;

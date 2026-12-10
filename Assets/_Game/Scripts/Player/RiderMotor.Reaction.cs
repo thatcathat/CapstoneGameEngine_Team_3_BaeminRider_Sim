@@ -123,9 +123,9 @@ namespace DeliveryRider
             if (capsule.sharedMaterial != material) capsule.sharedMaterial = material;
         }
 
-        private void SetReactionState(RiderReactionState state, UnityEngine.Object accidentSource = null)
+        private void SetReactionState(RiderReactionState state, UnityEngine.Object accidentSource = null, bool continueAccident = false)
         {
-            if (state != RiderReactionState.Normal) { ClearMonkeyCarry(); ClearDinosaurCarry(); ClearUfoCarry(); ClearUfoPull(); }
+            if (state != RiderReactionState.Normal) { ClearMonkeyCarry(); ClearDinosaurCarry(); ClearUfoCarry(); }
             if (state != RiderReactionState.Normal) ClearChickenAttachments();
             trafficRecoveryActive = state == RiderReactionState.Airborne || state == RiderReactionState.Rolling || state == RiderReactionState.GettingUp;
             if (ReactionState == state) return;
@@ -133,9 +133,9 @@ namespace DeliveryRider
                 (ReactionState == RiderReactionState.Normal || ReactionState == RiderReactionState.Sliding);
             ReactionState = state;
             // 분노 가속 · 위험 수당 count the accident (before the food can drop); 맷집 starts when it is over.
-            if (enteringAccident) OnAccidentStarted();
-            else if (state == RiderReactionState.Normal) OnAccidentEnded();
-            if (enteringAccident && !GroundContactHazard.KeepsCarriedItems(accidentSource))
+            if (enteringAccident && !continueAccident) OnAccidentStarted();
+            else if (state == RiderReactionState.Normal && !continueAccident) OnAccidentEnded();
+            if (enteringAccident && !continueAccident && !GroundContactHazard.KeepsCarriedItems(accidentSource))
                 session.TryDropFoodOnAccident(body.position, groundMask);
             UpdateCollisionMaterial();
             if (state == RiderReactionState.Normal) physicalTumble = false;
@@ -144,7 +144,7 @@ namespace DeliveryRider
             ReactionChanged?.Invoke(state);
         }
 
-        private void BeginFlight(Vector3 velocity, UnityEngine.Object accidentSource = null)
+        private void BeginFlight(Vector3 velocity, UnityEngine.Object accidentSource = null, bool continueAccident = false)
         {
             normalJumpActive = false;
             jumpQueued = false;
@@ -164,11 +164,11 @@ namespace DeliveryRider
             pendingStrength = 0f;
             collisionVelocity = velocity;
             nextContactAt = Time.time + Time.fixedDeltaTime;
-            SetReactionState(RiderReactionState.Airborne, accidentSource);
+            SetReactionState(RiderReactionState.Airborne, accidentSource, continueAccident);
             ReactionImpulse?.Invoke(velocity);
         }
 
-        private void ResetReaction()
+        private void ResetReaction(bool continueAccident = false)
         {
             ClearUfoPull();
             ClearUfoCarry();
@@ -185,7 +185,8 @@ namespace DeliveryRider
             accidentFxSource = null;
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;
-            SetReactionState(RiderReactionState.Normal);
+            if (ReactionState == RiderReactionState.Normal && !continueAccident) OnAccidentEnded();
+            SetReactionState(RiderReactionState.Normal, continueAccident: continueAccident);
         }
 
         private void RestoreSafePosition()
@@ -207,7 +208,7 @@ namespace DeliveryRider
             if (zoneHopping) { AdvanceZoneHop(); return true; }
             FlushAccidentSurfaceCues();
             if (ReactionState == RiderReactionState.Sliding && !IsSlipping) SetReactionState(RiderReactionState.Normal);
-            if (ReactionState == RiderReactionState.Airborne && airGravityScale > 1f)
+            if (ReactionState == RiderReactionState.Airborne && airGravityScale > 1f && !IsUfoPulling)
                 body.AddForce(Physics.gravity * (airGravityScale - 1f), ForceMode.Acceleration);
             ApplyPendingContact();
             IsReactionGrounded = ReactionState != RiderReactionState.Normal && TryReactionSupport();

@@ -84,7 +84,7 @@ namespace DeliveryRider
         }
         public bool SummonForDevelopment()
         {
-            if (!isActiveAndEnabled || rider == null || active != null || !session.CanMove || rider.IsCarried || session.IsDayClosed) return false;
+            if (!isActiveAndEnabled || rider == null || active != null || !rider.CanUfoTarget) return false;
             if (IsActive) return false;
             Begin(home); return true;
         }
@@ -105,13 +105,13 @@ namespace DeliveryRider
         }
         private void FixedUpdate()
         {
-            if (rider == null || session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsDayClosed) return;
+            if (rider == null || session.IsStreetPaused || session.IsSettled || session.IsMapOpen || session.IsDayClosed) return;
             if (!IsActive && !simulation.IsNear(session, transform.position)) return;
             float dt = Time.fixedDeltaTime;
             if (phase == Phase.Waiting)
             {
-                if (active == null && Time.time >= nextAppearance && session.HasDayStarted && session.CanMove && !rider.IsCarried
-                    && !rider.IsRecovering && (slot == null || slot.StrikeAllowed)
+                if (active == null && Time.time >= nextAppearance && session.HasDayStarted && rider.CanUfoTarget
+                    && (slot == null || slot.StrikeAllowed)
                     && Vector3.ProjectOnPlane(rider.transform.position - home, Vector3.up).sqrMagnitude < detectionRadius * detectionRadius
                     && Mathf.Abs(rider.transform.position.y - home.y) < 3f) Begin(home);
                 return;
@@ -219,7 +219,7 @@ namespace DeliveryRider
         {
             // A rejected visit must exit the light before trying again, rather than bobbing forever.
             pullRejected = true;
-            if (rider.IsCarried || rider.IsRecovering || !session.CanMove) return;
+            if (!rider.CanUfoTarget) return;
             start = rider.transform.position;
             captureVelocity = rider.Velocity;
             var horizontal = Vector3.ProjectOnPlane(captureVelocity, Vector3.up);

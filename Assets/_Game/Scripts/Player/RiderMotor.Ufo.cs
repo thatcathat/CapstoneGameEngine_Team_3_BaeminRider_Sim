@@ -11,16 +11,17 @@ namespace DeliveryRider
         private Object ufoPullOwner;
         private float ufoPullUntil, ufoPullY, ufoPullPreviousY, ufoPullResponse;
         private float ufoPullSpeedScale = 1f;
-        public bool IsUfoPulling => ufoPullOwner != null && Time.time < ufoPullUntil && !IsCarried
-            && !IsRecovering && !zoneHopping && session != null && session.CanMove && ReactionState == RiderReactionState.Normal;
+        // CanMove deliberately excludes accident recovery; the beam does not require player input.
+        internal bool CanUfoTarget => isActiveAndEnabled && body != null && session != null && !session.IsStreetPaused
+            && !session.IsMapOpen && !session.IsSettled && !session.IsDayClosed && !IsCarried && !zoneHopping;
+        public bool IsUfoPulling => ufoPullOwner != null && Time.time < ufoPullUntil && CanUfoTarget;
         public bool IsUfoCarried => ufoAttached && ufoOwner != null;
         public bool IsAirCarried => IsDinosaurCarried || IsUfoCarried;
 
         // A dynamic body keeps normal horizontal movement, punches and collision response.
         public bool PullFromUfo(Object source, float targetY, float responseSeconds, float movementScale)
         {
-            if (source == null || !isActiveAndEnabled || session == null || !session.CanMove || IsCarried || IsRecovering
-                || zoneHopping || ReactionState != RiderReactionState.Normal || ufoPullOwner != null && ufoPullOwner != source) return false;
+            if (source == null || !CanUfoTarget || ufoPullOwner != null && ufoPullOwner != source) return false;
             if (!IsUfoPulling) ufoPullY = body.position.y;
             ufoPullPreviousY = ufoPullY;
             ufoPullY = targetY; ufoPullOwner = source;
@@ -49,9 +50,11 @@ namespace DeliveryRider
 
         public bool TryBeginUfoCarry(Object source, float seconds)
         {
-            if (source == null || !isActiveAndEnabled || session == null || !session.CanMove || IsCarried
-                || IsRecovering || ReactionState != RiderReactionState.Normal || zoneHopping) return false;
-            ClearUfoPull();
+            if (source == null || !CanUfoTarget) return false;
+            // End active recovery and hand the rig back before the carry becomes
+            // kinematic. The same accident can resume on release.
+            if (ReactionState != RiderReactionState.Normal) ResetReaction(continueAccident: inAccident);
+            else ClearUfoPull();
             ufoOwner = source; ufoAttached = true; ufoTarget = body.position;
             ufoUntil = Time.time + Mathf.Max(0.1f, seconds) + 1f;
             ClearChickenAttachments();
@@ -80,7 +83,7 @@ namespace DeliveryRider
             nextRelaunchAt = Time.time + 1f;
             var release = Vector3.down * 0.5f;
             body.linearVelocity = release;
-            BeginFlight(release, source);
+            BeginFlight(release, source, continueAccident: inAccident);
         }
         private void ClearUfoCarry()
         {
