@@ -172,7 +172,7 @@ namespace DeliveryRider.Editor
             bool receipt = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .Any(t => t.isActiveAndEnabled && t.text == "별 (특성 포인트)" && Drawn(t))
                 && UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .Any(t => t.isActiveAndEnabled && t.text.StartsWith(stars) && Drawn(t));
+                .Any(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith(stars) && Drawn(t));
             yield return Capture("pause_stars.png");
             Check(receipt && shotSaved, $"Esc 영수증: 보유 현금·남은 빚 아래 「별 (특성 포인트) {stars}」: {shotPath}");
             session.TogglePause();
@@ -180,7 +180,7 @@ namespace DeliveryRider.Editor
             if (!session.IsCallOpen) session.ToggleCall();
             yield return 0.4;
             var bar = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .FirstOrDefault(t => t.isActiveAndEnabled && t.text.StartsWith("별 ") && t.text.Contains("빚 "));
+                .FirstOrDefault(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith("별 ") && t.text.Contains("빚 "));
             yield return Capture("phone_stars.png");
             Check(bar != null && Drawn(bar) && shotSaved, $"Tab 폰 위 줄: 「{bar?.text}」 (글자 크기 {bar?.fontSize:0}): {shotPath}");
             if (session.IsCallOpen) session.ToggleCall();
