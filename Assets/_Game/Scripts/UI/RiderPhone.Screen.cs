@@ -9,6 +9,7 @@ namespace DeliveryRider
         // Nullable snapshots distinguish first display from valid zero values.
         private (int day, long cash)? shownWallet;
         private long? shownDebt;
+        private long? shownStars;
         private (long cash, int count)? shownToday;
         private DeliveryOrderOffer screenOrder;
         private (DeliveryOrderOffer order, DeliveryStage stage, bool chasing, Transform target, int meters, string zone, bool table)? shownNavigation;
@@ -17,7 +18,7 @@ namespace DeliveryRider
 
         private void InvalidatePhoneText()
         {
-            shownWallet = null; shownDebt = null; shownToday = null;
+            shownWallet = null; shownDebt = null; shownStars = null; shownToday = null;
             screenOrder = null; shownNavigation = null;
             shownScreenTimer = null; screenTimerColor = -1;
             shownOrderDetails = null; shownOrderDistance = null; shownOrderTimer = null; orderTimerColor = -1;
@@ -37,10 +38,12 @@ namespace DeliveryRider
                     shownWallet = (run.Day, cash);
                     statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
                 }
-                if (shownDebt != run.Debt)
+                // The stars (growth points) share the line with the debt (Tab phone top row, growth-tree 86e4118).
+                if (shownDebt != run.Debt || shownStars != run.Stars)
                 {
                     shownDebt = run.Debt;
-                    statusRight.text = $"빚 {run.Debt:N0}원";
+                    shownStars = run.Stars;
+                    statusRight.text = $"별 {run.Stars:N0}개 · 빚 {run.Debt:N0}원";
                 }
             }
             if (shownToday != (session.Cash, session.CompletedCount))

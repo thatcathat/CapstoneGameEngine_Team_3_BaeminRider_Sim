@@ -21,6 +21,16 @@ namespace DeliveryRider.Editor
     public static partial class GrowthCheck
     {
         private const string IconFolder = "Assets/_Game/Art/UI/GrowthIcons/";
+
+        private static bool Drawn(TMP_Text text)
+        {
+            text.ForceMeshUpdate();
+            var info = text.textInfo;
+            if (text.isTextTruncated || info.characterCount == 0) return false;
+            for (int i = 0; i < info.characterCount; i++) if (!info.characterInfo[i].isVisible && !char.IsWhiteSpace(info.characterInfo[i].character)) return false;
+            return true;
+        }
+
         private const string IconSetResource = "GrowthIconSet";
         private static readonly Color32 IconInk = new Color32(38, 53, 49, 255);
 
@@ -146,13 +156,35 @@ namespace DeliveryRider.Editor
                 ?.Invoke(phone, new object[] { 3200, false, 2 });
             yield return 0.12;
             float fuel = FuelFill(3);
+            // Drawn, not only set: a box too low for its font makes the ellipsis hide the whole line.
             bool starsShown = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .Any(t => t.isActiveAndEnabled && t.text == "별 +2");
+                .Any(t => t.isActiveAndEnabled && t.text == "별 +2" && Drawn(t));
             yield return Capture("skills_hud.png");
             Check(phone != null && starsShown, "배달 완료 알림: 배달비 「+3,200원」 아래 「별 +2」");
             ReleaseKeys();
             Check(shotSaved && SlotsShown() == "123" && fuel > 0.05f && fuel < 0.99f,
                 $"스킬 HUD 캡처(스킬 셋, 제트팩 쓰는 중 연료 {fuel:P0}, 글자 하나): {shotPath}");
+
+            // Stars beside the cash and the debt (12/10 사용자 요청): the Esc receipt and the phone's top bar under Tab.
+            string stars = $"{session.Progress.Stars:N0}개";
+            session.TogglePause();
+            yield return 0.3;
+            bool receipt = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text == "별 (특성 포인트)" && Drawn(t))
+                && UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith(stars) && Drawn(t));
+            yield return Capture("pause_stars.png");
+            Check(receipt && shotSaved, $"Esc 영수증: 보유 현금·남은 빚 아래 「별 (특성 포인트) {stars}」: {shotPath}");
+            session.TogglePause();
+            yield return 0.2;
+            if (!session.IsCallOpen) session.ToggleCall();
+            yield return 0.4;
+            var bar = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .FirstOrDefault(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith("별 ") && t.text.Contains("빚 "));
+            yield return Capture("phone_stars.png");
+            Check(bar != null && Drawn(bar) && shotSaved, $"Tab 폰 위 줄: 「{bar?.text}」 (글자 크기 {bar?.fontSize:0}): {shotPath}");
+            if (session.IsCallOpen) session.ToggleCall();
+            yield return 0.2;
         }
 
         private static IEnumerator CalloutAppearsAndFades()
@@ -193,6 +225,7 @@ namespace DeliveryRider.Editor
             yield return TreeShowsFiveRowsSpineAndLines();
             yield return RightClickRefundsOneRank();
             yield return HoverShowsDescribe();
+            yield return TreeScrollsToRowFive();
             yield return VehicleButtonOpensWindow();
         }
 
@@ -200,6 +233,7 @@ namespace DeliveryRider.Editor
         {
             var window = TreeWindow();
             var whole = window.rect;
+            var view = TreeView(window);
             var rects = new Rect[GrowthTree.NodeCount];
             var lost = new StringBuilder();
             for (int i = 0; i < rects.Length; i++)
@@ -207,12 +241,23 @@ namespace DeliveryRider.Editor
                 var node = NodeObject((GrowthNode)i);
                 if (node == null) { lost.Append((GrowthNode)i).Append("(없음) "); continue; }
                 rects[i] = InWindow(window, (RectTransform)node.transform);
-                if (!whole.Contains(rects[i].min) || !whole.Contains(rects[i].max)) lost.Append((GrowthNode)i).Append("(창 밖) ");
+                if (rects[i].xMin < view.xMin || rects[i].xMax > view.xMax) lost.Append((GrowthNode)i).Append("(가로로 틀 밖) ");
             }
             Check(lost.Length == 0 && whole.width <= 1256f && whole.height <= 696f,
-                $"칸 40개가 모두 창 안에 보임, 창 {whole.width:0}×{whole.height:0} (1920×1080에서 줄지 않는 크기 ≤ 1256×696)"
+                $"칸 40개가 가로로 모두 트리 틀 안(가로 스크롤 없음), 창 {whole.width:0}×{whole.height:0} (1920×1080에서 줄지 않는 크기 ≤ 1256×696)"
                 + (lost.Length > 0 ? ": " + lost : ""));
             if (lost.Length > 0) yield break;
+            // Opened at the top: rows 1–4 whole, row 5 peeking out under them (the wheel brings it up: TreeScrollsToRowFive).
+            bool upper = true, peek = true;
+            for (int i = 0; i < rects.Length; i++)
+            {
+                int row = GrowthTree.Info((GrowthNode)i).Row;
+                if (row < GrowthTree.RowCount - 1) upper &= Inside(view, rects[i]);
+                else peek &= rects[i].yMax >= view.yMin + 10f && rects[i].yMin < view.yMin - 10f;
+            }
+            var scroll = window.Find("Tree")?.GetComponent<ScrollRect>();
+            Check(scroll != null && scroll.vertical && !scroll.horizontal && scroll.verticalNormalizedPosition > 0.99f && upper && peek,
+                $"처음 열면 맨 위: 1~4줄은 다 보이고 5줄은 아래로 조금 보임(스크롤 {scroll?.verticalNormalizedPosition:0.00}, 세로만)");
 
             var rowY = new float?[GrowthTree.RowCount];
             var inRow = new List<Rect>[GrowthTree.RowCount];
@@ -226,13 +271,24 @@ namespace DeliveryRider.Editor
                 else level &= Mathf.Abs(rowY[row].Value - rects[i].center.y) < 0.5f;
             }
             bool stacked = true, apart = true;
-            for (int r = 1; r < GrowthTree.RowCount; r++) stacked &= inRow[r][0].yMax < inRow[r - 1][0].yMin;
+            float rowGap = float.MaxValue, sideGap = float.MaxValue;
+            for (int r = 1; r < GrowthTree.RowCount; r++)
+            {
+                stacked &= inRow[r][0].yMax < inRow[r - 1][0].yMin;
+                rowGap = Mathf.Min(rowGap, inRow[r - 1][0].yMin - inRow[r][0].yMax);
+            }
             foreach (var row in inRow)
             {
                 row.Sort((x, y) => x.xMin.CompareTo(y.xMin));
-                for (int k = 1; k < row.Count; k++) apart &= row[k].xMin > row[k - 1].xMax;
+                for (int k = 1; k < row.Count; k++)
+                {
+                    apart &= row[k].xMin > row[k - 1].xMax;
+                    sideGap = Mathf.Min(sideGap, row[k].xMin - row[k - 1].xMax);
+                }
             }
             Check(level && stacked && apart, "칸이 5줄로 위에서 아래로, 같은 줄은 같은 높이, 서로 겹치지 않음");
+            // The old tree: 6.8 between neighbours, 20 between rows.
+            Check(sideGap >= 14f && rowGap >= 30f, $"칸 사이 틈: 옆 칸과 가장 좁은 곳 {sideGap:0.0}(≥14), 줄 사이 {rowGap:0.0}(≥30)");
 
             var tree = window.Find("Tree") as RectTransform;
             float centre = tree != null ? InWindow(window, tree).center.x : float.NaN;
@@ -254,38 +310,63 @@ namespace DeliveryRider.Editor
                 $"가운데 세로 스킬 줄기: 무적 질주·불도저·제트팩이 트리 가운데({centre:0}), 업그레이드는 그 스킬 바로 양옆");
 
             int expected = 0, found = 0;
+            float thinnest = float.MaxValue;
             var badLinks = new StringBuilder();
+            var crossing = new StringBuilder();
             for (int i = 0; i < rects.Length; i++)
             {
                 foreach (var parent in GrowthTree.Info((GrowthNode)i).Parents)
                 {
                     expected++;
                     var line = GameObject.Find($"GrowthLink_{parent}_{(GrowthNode)i}");
-                    var segments = line != null ? line.GetComponentsInChildren<Image>() : Array.Empty<Image>();
+                    var segments = line != null ? line.GetComponentsInChildren<Image>().Where(s => s.name == "Segment").ToArray() : Array.Empty<Image>();
                     if (segments.Length == 0) { badLinks.Append($"{parent}→{(GrowthNode)i}(없음) "); continue; }
                     found++;
-                    // A row below: one straight line, parent's bottom centre → child's top centre. A skill's upgrade in
-                    // the same row: a bracket under the row, parent's bottom centre → child's bottom centre.
+                    // Pieces joined end to end, each level or upright: parent's bottom centre → child's top centre
+                    // (turning between the rows), or for a skill's upgrade in the same row a bracket under the row to the
+                    // child's bottom centre. A piece is drawn half its thickness longer at each end (closed corners).
                     bool sameRow = GrowthTree.Info(parent).Row == GrowthTree.Info((GrowthNode)i).Row;
                     var from = new Vector2(rects[(int)parent].center.x, rects[(int)parent].yMin);
                     var to = new Vector2(rects[i].center.x, sameRow ? rects[i].yMin : rects[i].yMax);
-                    bool fromHit = false, toHit = false, under = true;
+                    var ends = new List<Vector2>();
+                    bool square = true, under = true;
                     foreach (var segment in segments)
                     {
                         var rect = segment.rectTransform;
                         Vector2 mid = window.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
-                        float turn = rect.localEulerAngles.z * Mathf.Deg2Rad;
-                        var half = new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)) * (rect.rect.width * 0.5f);
+                        float turn = rect.localEulerAngles.z * Mathf.Deg2Rad, thick = rect.rect.height;
+                        var way = new Vector2(Mathf.Cos(turn), Mathf.Sin(turn));
+                        var half = way * ((rect.rect.width - thick) * 0.5f);
                         Vector2 p = mid - half, q = mid + half;
-                        fromHit |= (p - from).magnitude < 1.5f || (q - from).magnitude < 1.5f;
-                        toHit |= (p - to).magnitude < 1.5f || (q - to).magnitude < 1.5f;
+                        ends.Add(p);
+                        ends.Add(q);
+                        thinnest = Mathf.Min(thinnest, thick);
+                        square &= Mathf.Abs(way.x) < 0.001f || Mathf.Abs(way.y) < 0.001f;
                         if (sameRow) under &= Mathf.Max(p.y, q.y) <= from.y + 0.5f;
+                        var body = Rect.MinMaxRect(Mathf.Min(p.x, q.x) - thick * 0.5f, Mathf.Min(p.y, q.y) - thick * 0.5f,
+                            Mathf.Max(p.x, q.x) + thick * 0.5f, Mathf.Max(p.y, q.y) + thick * 0.5f);
+                        for (int k = 0; k < rects.Length; k++)
+                            if (k != i && k != (int)parent && body.Overlaps(rects[k]))
+                                crossing.Append($"{GrowthTree.Info(parent).Name}→{GrowthTree.Info((GrowthNode)i).Name}이 {GrowthTree.Info((GrowthNode)k).Name} 위 ");
                     }
-                    if (!fromHit || !toHit || !under || (!sameRow && segments.Length != 1)) badLinks.Append($"{parent}→{(GrowthNode)i} ");
+                    // A path: the two ends once each, every corner shared by exactly two pieces.
+                    bool path = ends.Count(e => (e - from).magnitude < 1.5f) == 1 && ends.Count(e => (e - to).magnitude < 1.5f) == 1
+                        && ends.All(e => (e - from).magnitude < 1.5f || (e - to).magnitude < 1.5f || ends.Count(f => (f - e).magnitude < 1.5f) == 2);
+                    if (!path || !square || !under) badLinks.Append($"{parent}→{(GrowthNode)i} ");
                 }
             }
             Check(found == expected && badLinks.Length == 0,
-                $"이어진 윗칸과 선(UI 그림) {found}/{expected}개: 윗칸 아래 가운데 → 아랫칸 위 가운데, 같은 줄 업그레이드는 줄 밑 꺾쇠" + (badLinks.Length > 0 ? ": 틀림 " + badLinks : ""));
+                $"이어진 윗칸과 선(UI 그림) {found}/{expected}개: 윗칸 아래 가운데 → 아랫칸 위 가운데(가로·세로 꺾은선), 같은 줄 업그레이드는 줄 밑 꺾쇠"
+                + (badLinks.Length > 0 ? ": 틀림 " + badLinks : ""));
+            var links = window.Find("Tree/Viewport/Content/Links");
+            bool behind = links != null && links.GetSiblingIndex() < NodeObject(GrowthNode.PhoneGuard).transform.GetSiblingIndex();
+            Check(crossing.Length == 0 && thinnest >= 8f && behind,
+                $"선 굵기 {thinnest:0}(≥8, 예전 4), 어떤 선도 다른 칸 위를 지나지 않음(칸에 가려지는 선 없음)" + (crossing.Length > 0 ? ": " + crossing : ""));
+            var frameColor = window.Find("Tree")?.GetComponent<Image>()?.color ?? Color.white;
+            var offLine = GameObject.Find($"GrowthLink_{GrowthNode.KnockPay}_{GrowthNode.SpinPunch}")?.GetComponentInChildren<Image>();
+            float offContrast = offLine != null ? Contrast(offLine.color, frameColor) : 0f;
+            Check(offLine != null && offLine.color.a > 0.99f && offContrast >= 3f && Contrast(offLine.color, CartoonUiStyle.Ink) >= 2.5f,
+                $"안 이어진 선(퇴치 수당→회전 주먹)도 불투명하고 틀 바탕과 대비 {offContrast:0.0}:1(≥3), 이어진 선(먹색)과도 구분");
 
             var face = new StringBuilder();
             var run = session.Progress;
@@ -390,6 +471,8 @@ namespace DeliveryRider.Editor
         private static IEnumerator HoverShowsDescribe()
         {
             GrowthTree.DevApply(JetBuild);
+            var top = TreeWindow().Find("Tree")?.GetComponent<ScrollRect>();
+            if (top != null) top.verticalNormalizedPosition = 1f;
             yield return null;
             var window = TreeWindow();
             var node = NodeObject(GrowthNode.Bulldozer);
@@ -403,17 +486,82 @@ namespace DeliveryRider.Editor
                 && window.rect.Contains(InWindow(window, tip).max) && !InWindow(window, tip).Overlaps(InWindow(window, (RectTransform)node.transform));
             Check(placed && text.Contains("불도저") && text.Contains("1/1") && text.Contains(expected) && detail != null && Fits(detail),
                 "불도저에 마우스 → 설명 창(Describe, 창 안, 칸을 안 가림): " + text);
-            var hidden = new List<string>();
-            if (tip != null)
-                foreach (GrowthNode other in System.Enum.GetValues(typeof(GrowthNode)))
-                    if (other != GrowthNode.Bulldozer && InWindow(window, tip).Overlaps(InWindow(window, (RectTransform)NodeObject(other).transform)))
-                        hidden.Add(GrowthTree.Info(other).Name);
+            var hidden = CardsUnder(window, tip, GrowthNode.Bulldozer);
             Check(hidden.Count == 0, $"가운데 줄기 칸(불도저)의 설명 창이 다른 칸을 가리지 않음 (가린 칸 {hidden.Count}개 {string.Join("·", hidden)})");
             yield return Capture("tree_v2.png");
             Check(shotSaved, $"트리 창 캡처(스킬 셋 빌드 {GrowthTree.SpentPoints(session.Progress)}포인트, 불도저에 마우스): {shotPath}");
             ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
             yield return null;
             Check(tip != null && !tip.gameObject.activeSelf, "마우스가 떠나면 설명 창이 닫힘");
+        }
+
+        // The wheel over a card scrolls the tree (the card passes it up to the frame), row 5 comes up whole with its
+        // caption, the hover text still sits clear of the cards, and dragging the tree brings the top back.
+        private static IEnumerator TreeScrollsToRowFive()
+        {
+            GrowthTree.DevApply(JetBuild);
+            yield return null;
+            var window = TreeWindow();
+            var frame = window.Find("Tree") as RectTransform;
+            var scroll = frame != null ? frame.GetComponent<ScrollRect>() : null;
+            var content = scroll != null ? scroll.content : null;
+            if (scroll == null || content == null) { Check(false, "트리 틀에 ScrollRect 없음"); yield break; }
+            var view = TreeView(window);
+            var card = NodeObject(GrowthNode.Bulldozer);
+            float before = content.anchoredPosition.y, firstTick = 0f;
+            GameObject wheelTarget = null;
+            for (int tick = 0; tick < 3; tick++)
+            {
+                var wheel = new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0f, -6f) };
+                wheelTarget = ExecuteEvents.ExecuteHierarchy(card, wheel, ExecuteEvents.scrollHandler);
+                yield return null;
+                if (tick == 0) firstTick = content.anchoredPosition.y - before;
+            }
+            var lowest = new List<string>();
+            var caption = GameObject.Find("GrowthTreeWindow/Tree/Viewport/Content/RowLabel4")?.GetComponent<TMP_Text>();
+            var jet = InWindow(window, (RectTransform)NodeObject(GrowthNode.Jetpack).transform);
+            for (int i = 0; i < GrowthTree.NodeCount; i++)
+                if (GrowthTree.Info((GrowthNode)i).Row == GrowthTree.RowCount - 1
+                    && !Inside(view, InWindow(window, (RectTransform)NodeObject((GrowthNode)i).transform)))
+                    lowest.Add(GrowthTree.Info((GrowthNode)i).Name);
+            bool captionWith = caption != null && Mathf.Abs(InWindow(window, caption.rectTransform).center.y - jet.center.y) < 1f
+                && Inside(view, InWindow(window, caption.rectTransform));
+            Check(wheelTarget == frame.gameObject && firstTick >= 30f && scroll.verticalNormalizedPosition < 0.01f && lowest.Count == 0 && captionWith,
+                $"칸 위에서 휠 아래로(코드로 넣은 휠 3칸): 한 칸에 {firstTick:0}px, 맨 아래까지 → 5줄 칸이 모두 보이고 「5줄」 글자도 같은 높이로 따라옴"
+                + (lowest.Count > 0 ? ": 안 보이는 칸 " + string.Join("·", lowest) : ""));
+
+            var node = NodeObject(GrowthNode.Jetpack);
+            ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            var tip = window.Find("Tooltip") as RectTransform;
+            var hidden = CardsUnder(window, tip, GrowthNode.Jetpack);
+            bool clear = tip != null && tip.gameObject.activeInHierarchy && !InWindow(window, tip).Overlaps(jet)
+                && window.rect.Contains(InWindow(window, tip).min) && window.rect.Contains(InWindow(window, tip).max);
+            Check(clear && hidden.Count == 0, $"스크롤한 뒤 제트팩에 마우스 → 설명 창이 칸 옆, 보이는 칸을 안 가림 (가린 칸 {hidden.Count}개 {string.Join("·", hidden)})");
+            yield return Capture("tree_v2_bottom.png");
+            Check(shotSaved, $"트리 창 캡처(맨 아래로 스크롤, 제트팩에 마우스): {shotPath}");
+            ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
+            yield return null;
+
+            // Dragging from a card: the drag goes to the frame (cards have no drag of their own). Pointer down 200 px.
+            var dragTarget = ExecuteEvents.GetEventHandler<IDragHandler>(card);
+            var canvas = frame.GetComponentInParent<Canvas>().rootCanvas;
+            var raycaster = canvas.GetComponent<GraphicRaycaster>();
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var at = RectTransformUtility.WorldToScreenPoint(camera, frame.TransformPoint(frame.rect.center));
+            var drag = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left, position = at, pressPosition = at,
+                pointerPressRaycast = new RaycastResult { module = raycaster }, pointerCurrentRaycast = new RaycastResult { module = raycaster },
+            };
+            ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.initializePotentialDrag);
+            ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.beginDragHandler);
+            drag.position = at + Vector2.down * 200f;
+            ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.endDragHandler);
+            yield return null;
+            Check(dragTarget == frame.gameObject && scroll.verticalNormalizedPosition > 0.99f,
+                $"칸을 잡고 아래로 끌면 트리 틀이 받아 다시 맨 위 (스크롤 {scroll.verticalNormalizedPosition:0.00})");
         }
 
         private static IEnumerator VehicleButtonOpensWindow()
@@ -451,6 +599,41 @@ namespace DeliveryRider.Editor
         }
 
         private static GameObject NodeObject(GrowthNode node) => GameObject.Find("GrowthNode_" + node);
+
+        // The tree frame (its scroll view) in window units.
+        private static Rect TreeView(RectTransform window)
+        {
+            var frame = window.Find("Tree") as RectTransform;
+            return frame != null ? InWindow(window, frame) : Rect.zero;
+        }
+
+        private static bool Inside(Rect outer, Rect inner)
+            => inner.xMin >= outer.xMin - 0.5f && inner.xMax <= outer.xMax + 0.5f && inner.yMin >= outer.yMin - 0.5f && inner.yMax <= outer.yMax + 0.5f;
+
+        // The other cards the text box covers, counting only what the frame shows (a card scrolled away is not covered).
+        private static List<string> CardsUnder(RectTransform window, RectTransform tip, GrowthNode hovered)
+        {
+            var hidden = new List<string>();
+            if (tip == null) return hidden;
+            var view = TreeView(window);
+            var box = InWindow(window, tip);
+            foreach (GrowthNode other in System.Enum.GetValues(typeof(GrowthNode)))
+            {
+                if (other == hovered) continue;
+                var card = InWindow(window, (RectTransform)NodeObject(other).transform);
+                var shown = Rect.MinMaxRect(Mathf.Max(card.xMin, view.xMin), Mathf.Max(card.yMin, view.yMin), Mathf.Min(card.xMax, view.xMax), Mathf.Min(card.yMax, view.yMax));
+                if (shown.width > 0.5f && shown.height > 0.5f && box.Overlaps(shown)) hidden.Add(GrowthTree.Info(other).Name);
+            }
+            return hidden;
+        }
+
+        // WCAG contrast ratio of two opaque colours.
+        private static float Contrast(Color a, Color b)
+        {
+            float la = a.linear.r * 0.2126f + a.linear.g * 0.7152f + a.linear.b * 0.0722f;
+            float lb = b.linear.r * 0.2126f + b.linear.g * 0.7152f + b.linear.b * 0.0722f;
+            return (Mathf.Max(la, lb) + 0.05f) / (Mathf.Min(la, lb) + 0.05f);
+        }
 
         // A rect's corners in the window's own units (the window is scaled to fit the screen).
         private static Rect InWindow(RectTransform window, RectTransform rect)
@@ -500,7 +683,7 @@ namespace DeliveryRider.Editor
 
         private static string RowCaption(int row)
         {
-            var caption = GameObject.Find("GrowthTreeWindow/Tree/RowLabel" + row)?.GetComponent<TMP_Text>();
+            var caption = GameObject.Find("GrowthTreeWindow/Tree/Viewport/Content/RowLabel" + row)?.GetComponent<TMP_Text>();
             return caption != null ? StripTags(caption.text).Replace("\n", " ") : "(없음)";
         }
 
@@ -536,6 +719,9 @@ namespace DeliveryRider.Editor
         {
             if (target == null) return false;
             var rect = (RectTransform)target.transform;
+            // A card scrolled out of the tree frame is brought into view first, as a player scrolls to it.
+            var scroll = target.GetComponentInParent<ScrollRect>();
+            if (scroll != null) ScrollIntoView(scroll, rect);
             var canvas = target.GetComponentInParent<Canvas>().rootCanvas;
             var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             var pointer = new PointerEventData(EventSystem.current)
@@ -549,6 +735,18 @@ namespace DeliveryRider.Editor
             if (!reachable) Log($"{target.name}: UI 레이캐스트로 닿지 않음 ({(hits.Count > 0 ? hits[0].gameObject.name : "없음")})");
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
             return reachable;
+        }
+
+        private static void ScrollIntoView(ScrollRect scroll, RectTransform rect)
+        {
+            var view = scroll.viewport;
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            float bottom = view.InverseTransformPoint(corners[0]).y, top = view.InverseTransformPoint(corners[1]).y;
+            float shift = bottom < view.rect.yMin ? view.rect.yMin - bottom : top > view.rect.yMax ? view.rect.yMax - top : 0f;
+            if (Mathf.Abs(shift) < 0.01f) return;
+            scroll.content.anchoredPosition += Vector2.up * shift;
+            Canvas.ForceUpdateCanvases();
         }
 
         private static RectTransform OverlayRect()

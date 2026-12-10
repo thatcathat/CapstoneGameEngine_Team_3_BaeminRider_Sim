@@ -56,6 +56,7 @@ namespace DeliveryRider.Editor
             ("차 쳐내기", CarKnockChecks),
             ("동물 쳐내기: 개·원숭이·닭", AnimalKnockChecks),
             ("성장 v2 화면: 스킬 HUD·글자", V2UiDuringDay),
+            ("무적 질주 효과: 무지개·반짝이", StarEffectChecks),
             ("새 모델: 탈것 단계·사고 숨김·제트팩·우산", V2ModelChecks),
             ("탈것 켜기/끄기(E)", VehicleToggleChecks),
             ("탈것 모습 캡처", VehicleShot),

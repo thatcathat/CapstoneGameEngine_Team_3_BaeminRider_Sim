@@ -11,6 +11,7 @@ namespace DeliveryRider
     public sealed partial class PoliceCrackdownEvent
     {
         public const string InspectHead = "검문 중", InspectBody = "면허증 좀 보여 주세요", UnfairText = "억울한 수배!";
+        private const string CurvedLitShader = "DeliveryRider/Curved Lit";
         private readonly List<GameObject> barriers = new List<GameObject>();
         private PoliceOfficer inspecting;
         private float inspectEnd, inspectAgainAt;
@@ -105,7 +106,11 @@ namespace DeliveryRider
             piece.transform.localScale = new Vector3(0.25f, height, to - from);
             if (barrierLook == null)
             {
-                barrierLook = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                // The street is drawn bent (CurvedWorld): on plain URP Lit the barriers kept their flat height and floated
+                // over the dropping road further off (팀 메모 12/10). Curved Lit takes URP Lit's properties.
+                var shader = Shader.Find(CurvedLitShader);
+                if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+                barrierLook = new Material(shader) { name = "PoliceBarrier" };
                 barrierLook.SetColor("_BaseColor", new Color(0.95f, 0.38f, 0.12f));
             }
             piece.GetComponent<Renderer>().sharedMaterial = barrierLook;
