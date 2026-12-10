@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [DefaultExecutionOrder(-10)]
-    public sealed class DogHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class DogHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Wander;
@@ -46,6 +46,7 @@ namespace DeliveryRider
             riderShape = rider.GetComponent<CapsuleCollider>();
             home = transform.position;
             Resize();
+            fx = IncidentFx.For(this);
         }
         private void OnEnable() { if (rider != null) rider.SafePositionRestored += OnSafeReturn; }
         private void OnDisable()
@@ -267,6 +268,7 @@ namespace DeliveryRider
             float vertical = monkeyReference != null ? monkeyReference.ThrowLift * 0.5f : 7.8f;
             var impulse = collision ? Vector3.Reflect(heading, Flat(normal).normalized) * chargeSpeed + Vector3.up * vertical
                 : heading * forward - Vector3.up * vertical;
+            ShowRelease();
             rider.CrashFromMonkeyCarry(this, impulse, 0.8f);
         }
         private void BeginDizzy() { phase = Phase.Dizzy; timer = dizzySeconds; }
@@ -301,7 +303,8 @@ namespace DeliveryRider
                 }
             }
             model.transform.localRotation = phase == Phase.Dizzy
-                ? Quaternion.Euler(0f, 0f, Mathf.Sin((dizzySeconds - timer) * 12f) * 12f) : Quaternion.identity;
+                ? Quaternion.Euler(0f, 0f, Mathf.Sin((dizzySeconds - timer) * 12f) * 12f * Mathf.Clamp01(timer * 3f)) : Quaternion.identity;
+            ShowPhase();
         }
         private void OnSafeReturn()
         {

@@ -74,16 +74,18 @@ namespace DeliveryRider
             return Build(points, faces, faceted, "Incident ball");
         }
 
+        // Corner i has x, y and z high when its bits 0, 1 and 2 are set.
+        private static readonly int[] CubeFaces =
+        {
+            0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4,
+            2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5
+        };
+
         private static Mesh BuildCube()
         {
             var points = new List<Vector3>();
             for (int i = 0; i < 8; i++) points.Add(new Vector3((i & 1) - .5f, (i >> 1 & 1) - .5f, (i >> 2 & 1) - .5f));
-            var faces = new List<int>
-            {
-                0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4,
-                2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5
-            };
-            return Build(points, faces, true, "Incident cube");
+            return Build(points, new List<int>(CubeFaces), true, "Incident cube");
         }
 
         private static Mesh Build(List<Vector3> points, List<int> faces, bool faceted, string label)
@@ -223,6 +225,119 @@ namespace DeliveryRider
             float edge = p.magnitude / reach, rim = Smooth(.86f, .95f, edge);
             return new Color(Mathf.Lerp(.36f, .62f, rim), Mathf.Lerp(.55f, .78f, rim), Mathf.Lerp(.68f, .88f, rim), 1f - Smooth(.97f, 1f, edge));
         }
+        // Comic exclamation mark: a bar that widens upward and a dot, yellow with a dark rim.
+        private static Color AlarmPixel(Vector2 p)
+        {
+            float k = Mathf.Clamp01((p.y + .12f) / .82f);
+            float bar = new Vector2(p.x, p.y - Mathf.Lerp(-.12f, .7f, k)).magnitude - Mathf.Lerp(.09f, .19f, k);
+            float edge = Mathf.Min(bar, new Vector2(p.x, p.y + .6f).magnitude - .16f), fill = 1f - Smooth(-.015f, .015f, edge);
+            return Rimmed(new Color(.275f, .11f, .094f), new Color(1f, .808f, .188f), fill, 1f - Smooth(.085f, .11f, edge));
+        }
+
+        // Five-pointed star with a brown rim, for the ones circling a dizzy head.
+        private static Color StarPixel(Vector2 p)
+        {
+            const float half = Mathf.PI / 5f;
+            float angle = Mathf.Repeat(Mathf.Atan2(p.x, p.y) + half, 2f * half) - half;
+            float edge = p.magnitude / Mathf.Lerp(.46f, .92f, Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(angle) / half), 1.25f));
+            return Rimmed(new Color(.47f, .243f, .078f), new Color(1f, .87f, .29f), 1f - Smooth(.7f, .76f, edge), 1f - Smooth(.95f, 1f, edge));
+        }
+
+        private static Color Rimmed(Color rim, Color inside, float fill, float alpha)
+        {
+            var color = Color.Lerp(rim, inside, fill);
+            color.a = alpha;
+            return color;
+        }
+
+        // Two chevrons of a tyre print.
+        private static Color TreadPixel(Vector2 p)
+        {
+            float bars = Mathf.Abs(Mathf.Repeat(p.y + Mathf.Abs(p.x) * .7f, 1f) - .5f) * 2f;
+            return White(Smooth(.35f, .6f, bars) * (1f - Smooth(.82f, 1f, Mathf.Abs(p.x))));
+        }
+
+        private static Mesh BuildFeather()
+        {
+            var mesh = BuildSphere(1, false);
+            var points = mesh.vertices;
+            for (int i = 0; i < points.Length; i++) points[i] = Vector3.Scale(points[i], new Vector3(.34f, .07f, 1f));
+            mesh.vertices = points;
+            return Finish(mesh, "Incident feather");
+        }
+
+        /* ---- the delivery bag a thief carries ---- */
+
+        private static readonly Color[] BagColors =
+            { new Color(.82f, .62f, .39f), new Color(.68f, .49f, .29f), new Color(.97f, .96f, .92f), new Color(.16f, .76f, .74f) };
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private Mesh foodBag;
+
+        // A kraft paper bag hanging below its own origin. The old stolen food lends its material, so it bends and is lit alike.
+        internal Transform CreateFoodBag(Transform parent, Material material)
+        {
+            if (foodBag == null) foodBag = BuildFoodBag();
+            var bag = new GameObject("DeliveryBag").transform;
+            bag.SetParent(parent, false);
+            bag.gameObject.layer = parent.gameObject.layer;
+            bag.gameObject.AddComponent<MeshFilter>().sharedMesh = foodBag;
+            var picture = bag.gameObject.AddComponent<MeshRenderer>();
+            var materials = new Material[BagColors.Length];
+            for (int i = 0; i < materials.Length; i++) materials[i] = material;
+            picture.sharedMaterials = materials;
+            var block = new MaterialPropertyBlock();
+            for (int i = 0; i < BagColors.Length; i++)
+            {
+                block.SetColor(BaseColorId, BagColors[i]);
+                picture.SetPropertyBlock(block, i);
+            }
+            return bag;
+        }
+
+        private static Mesh BuildFoodBag()
+        {
+            var points = new List<Vector3>();
+            var parts = new[] { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+            // A box that may narrow toward its foot.
+            void Box(int part, Vector3 centre, Vector3 size, Quaternion turn, float foot = 1f)
+            {
+                var corners = new Vector3[8];
+                for (int i = 0; i < 8; i++)
+                {
+                    float narrow = (i & 2) == 0 ? foot : 1f;
+                    corners[i] = centre + turn * new Vector3(((i & 1) - .5f) * size.x * narrow, ((i >> 1 & 1) - .5f) * size.y, ((i >> 2 & 1) - .5f) * size.z * narrow);
+                }
+                foreach (int corner in CubeFaces)
+                {
+                    parts[part].Add(points.Count);
+                    points.Add(corners[corner]);
+                }
+            }
+            Box(0, new Vector3(0f, -.3f, 0f), new Vector3(.346f, .38f, .27f), Quaternion.identity, .82f);
+            Box(1, new Vector3(0f, -.11f, 0f), new Vector3(.36f, .035f, .28f), Quaternion.identity);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // The receipt leans with the bag's side.
+                var lean = Quaternion.Euler(3.6f * side, 0f, 0f);
+                Box(2, new Vector3(0f, -.3f, .124f * side), new Vector3(.17f, .2f, .016f), lean);
+                Box(3, new Vector3(0f, -.25f, .129f * side), new Vector3(.172f, .05f, .016f), lean);
+                for (int line = 0; line < 2; line++)
+                    Box(1, new Vector3(0f, -.33f - .035f * line, .124f * side), new Vector3(.11f, .014f, .02f), lean);
+                const int bends = 6;
+                for (int i = 0; i < bends; i++)
+                {
+                    float angle = (i + .5f) / bends * Mathf.PI;
+                    Box(1, new Vector3(Mathf.Cos(angle) * .085f, -.1f + Mathf.Sin(angle) * .085f, .08f * side),
+                        new Vector3(.026f, .05f, .026f), Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg));
+                }
+            }
+            var mesh = new Mesh();
+            mesh.SetVertices(points);
+            mesh.subMeshCount = parts.Length;
+            for (int i = 0; i < parts.Length; i++) mesh.SetTriangles(parts[i], i);
+            return Finish(mesh, "Incident food bag");
+        }
+
         // Share of the picture's half width the pool covers, leaving room for its bulges.
         private const float PuddleFill = .78f;
     }

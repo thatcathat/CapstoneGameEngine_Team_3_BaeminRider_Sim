@@ -326,7 +326,9 @@ namespace DeliveryRider
             var theirColour = other.paint;
             Throw(this, other, closing);
             Throw(other, this, closing);
-            if (crashEffect != null)
+            var fx = IncidentFx.For(this);
+            if (fx != null) fx.PlayCarCrash(point, myColour, theirColour);
+            else if (crashEffect != null)
             {
                 Collider riderCollider = null;
                 if (network.Session != null && network.Session.Player != null) riderCollider = network.Session.Player.GetComponent<Collider>();

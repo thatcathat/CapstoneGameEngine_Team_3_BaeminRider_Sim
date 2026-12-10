@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 
 namespace DeliveryRider
 {
-    // Shared particles for the event visuals approved in Tools/IncidentViewer (events-after.js). Presentation only: it
+    // Shared particles for the event visuals approved in Tools/IncidentViewer (events-after.js, events-medium-*.js). Presentation only: it
     // reads positions and never touches physics, timing or Unity's gameplay random numbers. It belongs to the scene
     // rather than to a hazard, so smoke and water can finish after the event itself has switched off.
     [DefaultExecutionOrder(1200)]
@@ -15,10 +15,11 @@ namespace DeliveryRider
         internal enum Look
         {
             Puff, Rubble, Cube, Drop, Disc, Paper,
-            Soft, Glow, Ring, Burst, Heart, Sparkle, Puddle, Streak, Spark, Beam
+            Soft, Glow, Ring, Burst, Heart, Sparkle, Puddle, Streak, Spark, Beam,
+            Feather, Alarm, Star, Tread
         }
         // Size and fade over a particle's life. Once is drawn for a single frame by a caller that repeats it.
-        internal enum Life { Steady, Puff, Rubble, Drop, Flash, Shock, Ripple, Heart, Twinkle, Spark, Once }
+        internal enum Life { Steady, Puff, Rubble, Drop, Flash, Shock, Ripple, Heart, Twinkle, Spark, Wind, Fade, Once }
         internal enum Facing { Fixed, Velocity, Camera, Stretch }
 
         internal struct Particle
@@ -69,8 +70,9 @@ namespace DeliveryRider
         private Material waterMaterial;
         private Mesh waterMesh;
         private Light flashLight;
-        private bool ready;
         private DeliverySession session;
+        private Vector3 eye;
+        private bool ready, cleared;
 
         // Hazards call this while they load, so the pictures and meshes are never built in the middle of a hit.
         internal static IncidentFx For(Component owner)
@@ -98,10 +100,10 @@ namespace DeliveryRider
                 return;
             }
 
-            batches = new Batch[(int)Look.Beam + 1];
-            AddMesh(Look.Puff, BuildPuff(), meshShader, 640, 0f);
-            AddMesh(Look.Rubble, BuildSphere(0, true), meshShader, 64, 0f);
-            AddMesh(Look.Cube, BuildCube(), meshShader, 96, 0f);
+            batches = new Batch[(int)Look.Tread + 1];
+            AddMesh(Look.Puff, BuildPuff(), meshShader, 960, 0f);
+            AddMesh(Look.Rubble, BuildSphere(0, true), meshShader, 160, 0f);
+            AddMesh(Look.Cube, BuildCube(), meshShader, 192, 0f);
             AddMesh(Look.Drop, BuildSphere(2, false), meshShader, 640, .8f);
             AddMesh(Look.Disc, BuildTube(20, 1, .5f, .5f, 2f, true), meshShader, 8, .3f);
             AddMesh(Look.Paper, BuildCube(), meshShader, 128, 0f);
@@ -116,7 +118,11 @@ namespace DeliveryRider
             AddSprite(Look.Sparkle, quad, spriteShader, Draw(64, SparklePixel), 96, true, 0f);
             AddSprite(Look.Puddle, quad, spriteShader, Draw(128, PuddlePixel), 8, false, 1f);
             AddSprite(Look.Streak, quad, spriteShader, streak, 32, false, .8f);
-            AddSprite(Look.Spark, quad, spriteShader, Draw(4, _ => Color.white), 200, false, 0f);
+            AddSprite(Look.Spark, quad, spriteShader, Draw(4, _ => Color.white), 480, false, 0f);
+            AddMesh(Look.Feather, BuildFeather(), meshShader, 96, 0f);
+            AddSprite(Look.Alarm, quad, spriteShader, Draw(128, AlarmPixel), 16, false, 0f);
+            AddSprite(Look.Star, quad, spriteShader, Draw(128, StarPixel), 48, false, 0f);
+            AddSprite(Look.Tread, quad, spriteShader, Draw(64, TreadPixel), 64, false, 1f);
             AddSprite(Look.Beam, BuildTube(32, 1, 1.25f, .35f, 5.5f, false), spriteShader, streak, 4, true, 0f);
 
             waterMesh = BuildTube(24, 36, 1f, 1f, 1f, false);
@@ -146,7 +152,7 @@ namespace DeliveryRider
             material.SetFloat("_SceneLight", sceneLight);
             material.SetFloat("_DestinationBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
             // Marks on the ground go under the glows and stars.
-            int order = look == Look.Puddle || look == Look.Soft ? -2 : look == Look.Ring || look == Look.Streak ? -1 : 0;
+            int order = look == Look.Puddle || look == Look.Soft || look == Look.Tread ? -2 : look == Look.Ring || look == Look.Streak ? -1 : 0;
             material.renderQueue = (int)RenderQueue.Transparent + order;
             Add(look, mesh, material, capacity);
         }
@@ -189,6 +195,9 @@ namespace DeliveryRider
         {
             if (current == null || !current.ready) return;
             current.StopAllCoroutines();
+            // Copies that were bouncing away would otherwise hang in the air.
+            foreach (Transform child in current.transform)
+                if (child != current.flashLight.transform) Destroy(child.gameObject);
             foreach (var batch in current.batches) batch.count = 0;
             current.flashLight.enabled = false;
         }
@@ -196,8 +205,14 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (!ready) return;
+            // Time stands still behind the settlement screen, so nothing would ever fade there.
+            if (session == null) session = FindFirstObjectByType<DeliverySession>();
+            bool settled = session != null && session.IsSettled;
+            if (settled && !cleared) Clear();
+            cleared = settled;
             var lens = Camera.main;
             if (lens == null) return;
+            eye = lens.transform.position;
             float dt = Time.deltaTime;
             var view = lens.transform.rotation;
             // The bend happens in the shader, so one generous box around the camera replaces exact bounds.
@@ -299,6 +314,7 @@ namespace DeliveryRider
                 case Life.Ripple: return Ease(.2f, 1f, 0f, 1f, t);
                 case Life.Heart: return t < .18f ? Ease(0f, 1f, 0f, .18f, t) : Ease(1f, .6f, .18f, 1f, t);
                 case Life.Twinkle: return t < .35f ? Ease(0f, 1f, 0f, .35f, t) : Ease(1f, 0f, .35f, 1f, t);
+                case Life.Wind: return t < .3f ? Ease(.3f, 1f, 0f, .3f, t) : Ease(1f, .2f, .3f, 1f, t);
                 case Life.Spark: return t < .17f ? Ease(.8f, 1f, 0f, .17f, t) : Ease(1f, 0f, .17f, 1f, t);
                 default: return 1f;
             }
@@ -310,6 +326,8 @@ namespace DeliveryRider
             {
                 case Life.Shock: return 1f - t * t;
                 case Life.Heart: return 1f - Smooth(.7f, 1f, t);
+                case Life.Fade: return 1f - t;
+                case Life.Wind:
                 case Life.Ripple:
                 case Life.Spark: return t < .35f ? Ease(1f, .8f, 0f, .35f, t) : Ease(.8f, 0f, .35f, 1f, t);
                 default: return 1f;
@@ -351,6 +369,7 @@ namespace DeliveryRider
                     Destroy(batch.material);
                     Destroy(batch.mesh);
                 }
+            if (foodBag != null) Destroy(foodBag);
             if (waterMesh != null) Destroy(waterMesh);
             if (waterMaterial != null) Destroy(waterMaterial);
         }

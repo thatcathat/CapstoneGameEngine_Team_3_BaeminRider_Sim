@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace DeliveryRider
 {
-    public sealed class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, ISimulationPriority
+    public sealed partial class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         private float simulationStep;
@@ -55,6 +55,7 @@ namespace DeliveryRider
             }
             Pose(0f);
             if (modelVisual != null) boxerScale = modelVisual.Root.transform.localScale;
+            PrepareVisual();
             RefreshModel();
         }
         private void OnEnable() { if (rider != null) rider.SafePositionRestored += ResetCat; }
@@ -82,11 +83,12 @@ namespace DeliveryRider
             var boxer = modelVisual.Root;
             if (restModel.gameObject.activeSelf != ordinary) restModel.gameObject.SetActive(ordinary);
             if (boxer.activeSelf == ordinary) boxer.SetActive(!ordinary);
-            boxer.transform.localScale = boxerScale * (phase == Phase.Rise ? Mathf.Lerp(0.65f, 1f, Mathf.Clamp01((rise - 0.5f) * 2f)) : 1f);
+            boxer.transform.localScale = boxerScale * (phase == Phase.Rise ? BoxerScale(rise) : 1f);
         }
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
         private void ResetCat()
         {
+            ShowReturn();
             if (phase != Phase.Wander && phase != Phase.Rest) GetComponent<HazardSlot>()?.CompleteEncounter();
             phase = Phase.Rest; timer = 10f; wait = -1f; hits = 0;
             hopTime = 0f;
@@ -212,7 +214,7 @@ namespace DeliveryRider
                 var fist = hand == 0 ? leftHand : rightHand;
                 if (modelVisual == null) fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
-                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch"); }
+                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) { ShowHit(strikeDirection); AudioManager.Instance?.PlaySFX("cat_punch"); } }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
             }
             else if (phase == Phase.Recover)

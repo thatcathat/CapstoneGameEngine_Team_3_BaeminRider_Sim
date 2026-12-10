@@ -154,6 +154,7 @@ export function wreckNow(c) {
       if (hit >= 0) { a.v.y -= 9.81 * dt; if (a.p.y > 0) a.body.rotation.x += 2.6 * (i ? 1 : -1) * dt; } a.p.addScaledVector(a.v, dt);
       if (a.p.y < 0) { a.p.y = 0; a.v.set(a.v.x * .4, -a.v.y * .25, a.v.z * .4); a.body.rotation.x = Math.round(a.body.rotation.x / Math.PI) * Math.PI; a.body.position.y = Math.cos(a.body.rotation.x) < -.9 ? a.size.y : 0; }
     });
+    if (hit >= 0) cars.forEach(q => { const k = (t - hit - 5) / 1.5; if (k > 0) { q.v.set(0, 0, 0); q.p.y = -2.5 * k; q.show(k < 1); } }); // 게임: 멈춘 뒤 5초 쉬고 1.5초 동안 가라앉는다
     if (hit >= 0 && t < hit + 1.6 && t > np) { np = t + .12; cars.forEach(a => ball(a.p.clone().add(V(0, .9, 0)), true, t)); }
     pieces.forEach(q => {
       const a = t - q.born; let s; if (q.puff) { const k = clamp(a / 1.2); q.m.position.y += .9 * dt; s = lerp(.4, 1, k) * (1 - k * k); } else { q.m.position.y += 1.5 * dt; s = a < .8 ? lerp(.6, 2.2, a / .8) : 2.2 * (1 - clamp((a - .8) / 2.5)); }

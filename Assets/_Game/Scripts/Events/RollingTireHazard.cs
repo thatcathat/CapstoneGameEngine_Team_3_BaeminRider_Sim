@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Authored ground-following path: a controlled hazard, not a free rigidbody vehicle.
-    public sealed class RollingTireHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class RollingTireHazard : MonoBehaviour, IPlacedHazard
     {
         private SimulationUpdateGate simulation;
         private enum Phase { Ready, Warning, Rolling, Spent }
@@ -68,6 +68,7 @@ namespace DeliveryRider
             if (rider == null) { enabled = false; return; }
             initialRotation = wheel.localRotation;
             slot = GetComponent<HazardSlot>();
+            PrepareVisual();
             initialized = true;
             ResetWheel();
         }
@@ -75,6 +76,7 @@ namespace DeliveryRider
         private void OnDisable()
         {
             SetLamp(false);
+            shown = Phase.Spent;
             if (initialized) { wheel.gameObject.SetActive(false); phase = Phase.Spent; elapsed = 0; }
         }
 
@@ -176,7 +178,11 @@ namespace DeliveryRider
             {
                 hitThisCycle = true;
                 Vector3 push = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-                if (rider.TryHazardCrash(this, push * impulse + Vector3.up * upwardImpulse, recoverySeconds)) AudioManager.Instance?.PlaySFX("tire_hit");
+                if (rider.TryHazardCrash(this, push * impulse + Vector3.up * upwardImpulse, recoverySeconds))
+                {
+                    ShowHit(from, push);
+                    AudioManager.Instance?.PlaySFX("tire_hit");
+                }
             }
             return obstruction <= distance;
         }
@@ -188,7 +194,7 @@ namespace DeliveryRider
             return Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
         }
         private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Rolling) AudioManager.Instance?.PlaySFX3D("tire_roll", transform.position); }
-        private void SetLamp(bool on) { if (warningLamp != null) warningLamp.enabled = on; }
+        private void SetLamp(bool on) { if (warningLamp != null) warningLamp.enabled = on && fx == null; }
         private void ResetWheel() { spin = 0; wheel.localPosition = localPath[0]; wheel.localRotation = initialRotation; wheel.gameObject.SetActive(true); }
         private void Finish() {
             GetComponent<HazardSlot>()?.CompleteEncounter(); if (phase != Phase.Spent) Enter(Phase.Spent); SetLamp(false); wheel.gameObject.SetActive(false); }

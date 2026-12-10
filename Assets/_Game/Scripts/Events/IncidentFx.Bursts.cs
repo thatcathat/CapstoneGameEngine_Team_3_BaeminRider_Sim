@@ -83,7 +83,7 @@ namespace DeliveryRider
         }
 
         // How many emission steps are due. Time lost to a long hitch is skipped, not made up.
-        private static int Due(ref float next, float now, float every)
+        internal static int Due(ref float next, float now, float every)
         {
             if (now < next) return 0;
             int count = Mathf.Min(MaximumCatchUp, 1 + Mathf.FloorToInt((now - next) / every));
@@ -229,7 +229,7 @@ namespace DeliveryRider
             model.localScale = restScale;
         }
 
-        private static Vector3 UpAxisScale(Quaternion rotation, float along, float across)
+        internal static Vector3 UpAxisScale(Quaternion rotation, float along, float across)
         {
             var up = Quaternion.Inverse(rotation) * Vector3.up;
             return new Vector3(Mathf.Lerp(across, along, up.x * up.x), Mathf.Lerp(across, along, up.y * up.y), Mathf.Lerp(across, along, up.z * up.z));
@@ -282,12 +282,12 @@ namespace DeliveryRider
             Bang(ground + Vector3.up * .9f, 3.2f, .18f, FlashCream);
         }
 
-        internal void DustBurst(Vector3 ground, int count, float scale)
+        internal void DustBurst(Vector3 ground, int count, float scale, Color? colour = null)
         {
             for (int i = 0; i < count; i++)
             {
                 var outward = Around((i + R(0f, .6f)) / count);
-                Puff(ground + outward * .3f + Vector3.up * .35f, outward * (R(2f, 4.2f) * scale) + Vector3.up * R(.5f, 2f), R(.45f, .8f), R(.5f, .95f) * scale, Dust, 4f);
+                Puff(ground + outward * .3f + Vector3.up * .35f, outward * (R(2f, 4.2f) * scale) + Vector3.up * R(.5f, 2f), R(.45f, .8f), R(.5f, .95f) * scale, colour ?? Dust, 4f);
             }
         }
 

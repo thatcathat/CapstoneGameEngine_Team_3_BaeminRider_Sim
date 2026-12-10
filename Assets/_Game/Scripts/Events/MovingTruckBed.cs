@@ -36,6 +36,9 @@ namespace DeliveryRider
         private Quaternion lying;
         private float current, wokeAt;
         private float sinkFrom = -1f, sinkSeconds = 1f, sinkStartY;
+        private IncidentFx fx;
+        private Vector3 restPlace, restSize;
+        private bool gone;
         private readonly RaycastHit[] hits = new RaycastHit[16];
 
         private void Awake()
@@ -46,6 +49,7 @@ namespace DeliveryRider
             body.interpolation = RigidbodyInterpolation.Interpolate;
             own = GetComponentsInChildren<Collider>();
             if (landlord != null) lying = landlord.localRotation;
+            fx = IncidentFx.For(this);
         }
 
         public void Begin(DeliverySession owner, RiderMotor target, Vector3 direction, float startSpeed)
@@ -79,6 +83,8 @@ namespace DeliveryRider
             sinkSeconds = Mathf.Max(0.1f, seconds);
             sinkStartY = transform.position.y;
             foreach (var c in own) c.enabled = false;
+            restPlace = transform.position;
+            restSize = transform.localScale;
         }
 
         private void FixedUpdate()
@@ -117,10 +123,23 @@ namespace DeliveryRider
                 landlord.localRotation = Quaternion.Slerp(lying, lying * Quaternion.Euler(-sitUpAngle, 0f, 0f), Mathf.Clamp01((Time.time - wokeAt) / sitUpSeconds));
             if (sinkFrom < 0f) return;
             float t = (Time.time - sinkFrom) / sinkSeconds;
-            var position = transform.position;
-            position.y = sinkStartY - Mathf.Clamp01(t) * 2.5f;
-            transform.position = position;
+            if (fx != null) ShowVanish();
+            else
+            {
+                var position = transform.position;
+                position.y = sinkStartY - Mathf.Clamp01(t) * 2.5f;
+                transform.position = position;
+            }
             if (t >= 1f) Destroy(gameObject);
+        }
+
+        // Goes the way of the rest of the load: tremble, swell, gone in a cloud. The object is still removed on time.
+        private void ShowVanish()
+        {
+            if (gone || IncidentFx.ShrinkAway(transform, restPlace, restSize, Time.time - sinkFrom)) return;
+            gone = true;
+            fx.Poof(restPlace, 1f, 1.6f);
+            foreach (var part in GetComponentsInChildren<Renderer>()) part.enabled = false;
         }
 
         // Walls and other fixed things at bed height; curbs, the rider, cargo and walkers do not count.
@@ -159,7 +178,11 @@ namespace DeliveryRider
             var target = collision.collider.GetComponentInParent<RiderMotor>();
             if (target == null) return;
             var away = Vector3.ProjectOnPlane(target.transform.position - body.position, Vector3.up).normalized;
-            if (target.TryHazardCrash(this, (heading + away).normalized * knock + Vector3.up * lift, recovery)) AudioManager.Instance?.PlaySFX("bed_hit");
+            if (target.TryHazardCrash(this, (heading + away).normalized * knock + Vector3.up * lift, recovery))
+            {
+                if (fx != null) fx.Impact(Vector3.Lerp(body.position + Vector3.up, target.transform.position, .6f), 2.8f, body.position);
+                AudioManager.Instance?.PlaySFX("bed_hit");
+            }
         }
     }
 }

@@ -5,7 +5,7 @@ namespace DeliveryRider
 {
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class RunningCrewHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class RunningCrewHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => running;
@@ -64,6 +64,7 @@ namespace DeliveryRider
             zones = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
             models = GetComponentsInChildren<CharacterModelVisual>(true);
             foreach(var runner in runners) runner.gameObject.SetActive(false);
+            PrepareVisual();
         }
         private bool Touching() => Physics.ComputePenetration(trigger, transform.position, transform.rotation, playerShape, playerShape.transform.position, playerShape.transform.rotation, out _, out _);
         private void Update()
@@ -82,17 +83,17 @@ namespace DeliveryRider
                 if (Time.time >= retryAt && Touching()) { retryAt=Time.time+0.5f; Begin(); }
                 return;
             }
-            if (Vector3.Distance(center, rider.transform.position) >= disappearDistance) { Finish(); return; }
+            if (Vector3.Distance(center, rider.transform.position) >= disappearDistance) { Vanish(); return; }
             float travel = speed * WetMudHazard.SpeedScaleAt(center) * Time.fixedDeltaTime;
             for(int guard=0;travel>0f && guard<12;guard++)
             {
                 var lane=traffic.Path(path);
                 float step=Mathf.Min(travel,Mathf.Max(0f,lane.length-along)); along+=step; travel-=step;
                 if(along<lane.length-0.001f) break;
-                int next=NextPath(path); if(next<0) { Finish(); return; } path=next; along=0f;
+                int next=NextPath(path); if(next<0) { Vanish(); return; } path=next; along=0f;
             }
             traffic.Sample(path,along,out var point,out var forward);
-            if(!traffic.IsPathOpen(path) || !zones.PointOpen(point)) { Finish(); return; }
+            if(!traffic.IsPathOpen(path) || !zones.PointOpen(point)) { Vanish(); return; }
             Layout(point,forward,true);
         }
         private void Begin()
@@ -123,6 +124,7 @@ namespace DeliveryRider
             running=true;
             foreach(var runner in runners) runner.gameObject.SetActive(true);
             foreach(var model in models) model.SetMotion(CharacterModelVisual.Motion.Run);
+            ShowStart();
         }
         private int NextPath(int current)
         {
@@ -224,7 +226,10 @@ namespace DeliveryRider
                 if ((resolved - beforePass).sqrMagnitude < 0.000001f) break;
             }
             if ((resolved - horizontal).sqrMagnitude > 0.000001f)
+            {
                 playerBody.linearVelocity = resolved + Vector3.up * velocity.y;
+                pushedAt = Time.time;
+            }
         }
 
         private static float ContactRadiusSquared(float combinedRadius, float riderBottom, float riderTop, float startY, float endY)

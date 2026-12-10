@@ -50,6 +50,7 @@ namespace DeliveryRider
             previousSpawn = recentScene == gameObject.scene.path ? recentSpawn : null;
             danger = gameObject.AddComponent<DisasterDanger>();
             day = session.Progress != null ? session.Progress.Day : 1;
+            fx = IncidentFx.For(this);
         }
         private void Update()
         {
@@ -129,6 +130,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (!IsActive || session.IsPaused) return;
+            model.EndRoar();
             if (session.IsSettled || session.IsDayClosed || Time.time - startedAt > settings.MaximumSeconds)
             { Finish(true); return; }
             if (firstVisibleAt < 0f && Time.time >= nextVisibilityCheck)
@@ -210,6 +212,7 @@ namespace DeliveryRider
         }
         private void Throw()
         {
+            if (fx != null) fx.SpitOut(riderShape.bounds.center, heading);
             rider.EndDinosaurCarry(this, false);
             var launch = heading * settings.ThrowSpeed + Vector3.up * settings.ThrowLift;
             // Prefer a clear road direction, reducing the horizontal throw if a solid wall is close.

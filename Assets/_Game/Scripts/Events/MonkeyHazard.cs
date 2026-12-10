@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // The player remains a dynamic physics body throughout the carry, so traffic keeps its normal hit response.
-    public sealed class MonkeyHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class MonkeyHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Sitting && phase != Phase.Spent;
@@ -57,6 +57,8 @@ namespace DeliveryRider
             home = transform.position;
             homeRotation = transform.rotation;
             Pose(false);
+            fx = modelVisual != null ? IncidentFx.For(this) : null;
+            if (fx != null) footfalls = new Footfalls(modelVisual.transform, "LeftFoot", "RightFoot");
         }
         private void OnEnable()
         {
@@ -73,7 +75,9 @@ namespace DeliveryRider
         }
         private void OnReaction(RiderReactionState state)
         {
-            if (phase == Phase.Carrying && state != RiderReactionState.Normal) Finish();
+            if (phase != Phase.Carrying || state == RiderReactionState.Normal) return;
+            ShowVanish(transform.position);
+            Finish();
         }
         private void OnSafeReturn() { if (phase == Phase.Carrying) Finish(); }
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
@@ -199,7 +203,7 @@ namespace DeliveryRider
             if (count == hits.Length) reach = 0f;
             return Ground(home + delta / distance * reach);
         }
-        private void LateUpdate()
+        private void FollowRider()
         {
             if (phase != Phase.Carrying || rider == null) return;
             if (Time.time >= carryEndsAt || !rider.IsMonkeyCarried) { CompleteCarry(); return; }
@@ -218,8 +222,10 @@ namespace DeliveryRider
         {
             bool reachedDeadline = Time.time >= carryEndsAt && !session.IsMapOpen && !session.IsSettled
                 && rider.ReactionState == RiderReactionState.Normal;
+            var droppedAt = transform.position;
             Finish();
             if (!reachedDeadline) return;
+            ShowVanish(droppedAt);
             slot?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
             rider.TryHazardCrash(this, (direction * throwSpeed + Vector3.up * throwLift) * ThrowScale, 0.8f);
