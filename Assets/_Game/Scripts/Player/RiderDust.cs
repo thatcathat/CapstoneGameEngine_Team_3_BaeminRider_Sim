@@ -7,7 +7,8 @@ namespace DeliveryRider
     // Little dust clouds behind the rider's feet: small cloud meshes (CloudShapes) on the cloud material, so each one
     // swells up opaque, rises a little and sinks away again. Faster means bigger and closer together. They are spaced
     // by distance on the ground because the rider has no walk cycle or foot events yet. Each puff replaces the sky
-    // clouds' shared colours with the ground's light: those go dark at dusk, while the street stays readable.
+    // clouds' shared colours with the ground's light: those go dark at dusk, while the street stays readable. Getting
+    // off or on the vehicle (E, RiderMotor.Vehicle.cs) pops a small ring of puffs at the feet.
     public sealed class RiderDust : MonoBehaviour
     {
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
@@ -67,6 +68,27 @@ namespace DeliveryRider
             if (rider == null || material == null || shapes.Length == 0) { enabled = false; return; }
             capsule = rider.GetComponent<CapsuleCollider>();
             block = new MaterialPropertyBlock();
+            rider.VehicleToggled += PopRing;
+        }
+
+        private void OnDestroy()
+        {
+            if (rider != null) rider.VehicleToggled -= PopRing;
+        }
+
+        // A ring of puffs pushed outward from the feet.
+        private void PopRing(bool on)
+        {
+            if (!isActiveAndEnabled || capsule == null) return;
+            var middle = rider.transform.position;
+            var feet = new Vector3(middle.x, capsule.bounds.min.y, middle.z);
+            const int count = 8;
+            float turn = Random.Range(0f, 360f);
+            for (int i = 0; i < count; i++)
+            {
+                var outward = Quaternion.Euler(0f, turn + i * 360f / count, 0f) * Vector3.forward;
+                Emit(feet + outward * 0.3f, 0.55f, outward * 1.8f);
+            }
         }
 
         private void Update()
@@ -101,7 +123,7 @@ namespace DeliveryRider
             }
         }
 
-        private void Emit(Vector3 feet, float strength)
+        private void Emit(Vector3 feet, float strength, Vector3 push = default)
         {
             Puff puff = null;
             foreach (var candidate in puffs) if (!candidate.renderer.enabled) { puff = candidate; break; }
@@ -111,7 +133,7 @@ namespace DeliveryRider
                 puff = Add();
             }
             var drift = Random.insideUnitCircle * spread;
-            puff.velocity = new Vector3(drift.x, rise, drift.y);
+            puff.velocity = new Vector3(drift.x, rise, drift.y) + push;
             puff.age = 0f;
             puff.width = Mathf.Lerp(size.x, size.y, strength) * Random.Range(0.85f, 1.15f);
             puff.seed = Random.Range(0f, 100f);

@@ -308,8 +308,9 @@ namespace DeliveryRider
             monkeyEscape.AddBinding("<Keyboard>/d");
             monkeyEscape.performed += OnMonkeyEscapePress;
             recover = gameplay.AddAction("Recover", InputActionType.Button, "<Keyboard>/r");
-            // 1·2·3: the growth tree's skills (무적 질주 · 불도저 · 제트팩).
+            // 1·2·3: the growth tree's skills (무적 질주 · 불도저 · 제트팩). E: off and on the vehicle (RiderMotor.Vehicle.cs).
             CreateSkillInput();
+            CreateVehicleInput();
         }
 
         private void OnEnable()
@@ -420,7 +421,8 @@ namespace DeliveryRider
         // Punches go where the camera looks, so a standing rider can still aim at the recipient.
         private void TryPunch()
         {
-            if (Time.time < nextPunchAt || IsSlipping) return;
+            // Gliding holds the umbrella in the punching hand (user decision 12/10): no swing, sound or hit until down.
+            if (Time.time < nextPunchAt || IsSlipping || IsGliding) return;
             nextPunchAt = Time.time + punchCooldown;
             var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
             forward = forward.sqrMagnitude > 0.001f ? forward.normalized : transform.forward;

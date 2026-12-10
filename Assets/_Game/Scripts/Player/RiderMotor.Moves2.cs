@@ -104,7 +104,8 @@ namespace DeliveryRider
         // 회전 주먹: walkers, animals, cars and whatever else takes a punch, all around the rider at once.
         private void TrySpinPunch()
         {
-            if (IsSlipping || session == null) return;
+            // Not while gliding, like the plain punch (the umbrella is in that hand).
+            if (IsSlipping || IsGliding || session == null) return;
             var s = Tuning;
             float radius = s.SpinPunchRadius;
             var center = body.position;

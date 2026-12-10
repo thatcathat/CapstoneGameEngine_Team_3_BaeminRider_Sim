@@ -82,6 +82,7 @@ namespace DeliveryRider.Editor
             PhaseTwoLogic(s);
             V2Rules(s);
             V2UiLogic();
+            VehicleEquipLogic();
         }
 
         private static void TableChecks(GrowthSettings s)

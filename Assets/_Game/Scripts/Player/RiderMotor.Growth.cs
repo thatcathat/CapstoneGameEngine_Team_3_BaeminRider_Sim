@@ -3,20 +3,15 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // What the vehicle ladder and the growth tree change on the rider. Tree values are read when they are used.
+    // What the growth tree changes on the rider (the vehicle is RiderMotor.Vehicle.cs). Tree values are read when used.
     public sealed partial class RiderMotor
     {
-        private float vehicleSpeed, vehicleAccelerationScale = 1f;
         private float landingBoostFrom, landingBoostUntil, landingBoostScale = 1f, staggerUntil;
         private float carCounterUntil = float.NegativeInfinity;
         private static readonly List<Renderer> fistParts = new List<Renderer>(32);
         // Counts for checks and measurements: cars thrown by 차 쳐내기, animals knocked back by 동물 쳐내기.
         public int CarsCountered { get; private set; }
         public int AnimalsKnocked { get; private set; }
-        public int VehicleTier { get; private set; }
-        // Tier 1 rides the rider model's inline skates; tier 2 and 3 sit on the bicycle and scooter models (RiderVehicleVisual).
-        public bool HasInline => VehicleTier == 1;
-        public string VehicleName { get; private set; } = "";
         public float BasePunchRadius => punchRadius;
         public float PunchRadius => session != null ? session.Growth.PunchRadius(punchRadius) : punchRadius;
         public float AirSteering => airSteering * (session != null ? session.Growth.AirSteeringScale : 1f);
@@ -51,16 +46,6 @@ namespace DeliveryRider
         // The animals stand lower than the fist sphere's bottom (a dog is about 0.7 m tall, the sphere starts about 1 m up),
         // so against them the sphere reaches down to the feet: a column of the same radius from the fist to this floor.
         public float FistFloor => capsule.bounds.min.y;
-
-        // Today's vehicle (growth plan v1, section 8) only changes speed and inertia; time limits keep the economy's run
-        // speed. Walking (tier 0) keeps the tuned speed and acceleration.
-        public void EquipVehicle(int tier, string vehicleName, float topSpeed, float accelerationScale)
-        {
-            VehicleTier = Mathf.Max(0, tier);
-            VehicleName = vehicleName ?? "";
-            vehicleSpeed = VehicleTier > 0 ? Mathf.Max(0f, topSpeed) : 0f;
-            vehicleAccelerationScale = VehicleTier > 0 ? Mathf.Clamp(accelerationScale, 0.1f, 1f) : 1f;
-        }
 
         // Back on the feet after being thrown: the landing boost node speeds up the next seconds (after any stagger).
         private void BeginLandingBoost(float delay = 0f)

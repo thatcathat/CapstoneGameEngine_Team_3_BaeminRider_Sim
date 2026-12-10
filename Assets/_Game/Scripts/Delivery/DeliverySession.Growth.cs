@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Growth in the day scene: the tree effects other systems read, today's vehicle, spending on the tree window, and
-    // the developer hooks (command line, forcing the day to close).
+    // Growth in the day scene: the tree effects other systems read, the vehicle (equipped in the vehicle window, put on
+    // each morning), spending on the tree window, and the developer hooks (command line, forcing the day to close).
     public sealed partial class DeliverySession
     {
         [Header("Growth")]
@@ -26,9 +26,25 @@ namespace DeliveryRider
             }
         }
         public GrowthEffects Growth => growth ??= new GrowthEffects(GrowthSettings);
-        // Chosen from the stars at the start of the day: stars earned today change the vehicle from tomorrow.
+        // Ridden today: the equipped vehicle put on in the morning, or the one the vehicle window's 「장착」 put on.
         public int TodayVehicleTier { get; private set; }
-        public int TomorrowVehicleTier => GrowthSettings.VehicleTier(Progress.Stars);
+        // The best vehicle the stars have unlocked; any unlocked one can be equipped (tier 0, 뚜벅이, is the E-off walk).
+        public int UnlockedVehicleTier => Progress != null ? GrowthSettings.VehicleTier(Progress.Stars) : 0;
+        // Put on next morning: the player's choice, never above what is unlocked. Reading it first puts on by itself a
+        // vehicle the stars have newly unlocked (once per vehicle, RunProgress.CatchUpVehicle).
+        public int EquippedVehicleTier
+        {
+            get
+            {
+                CatchUpVehicle();
+                return Progress != null ? Mathf.Clamp(Progress.VehicleEquipped, 0, UnlockedVehicleTier) : 0;
+            }
+        }
+        public int TomorrowVehicleTier => EquippedVehicleTier;
+        // Unlocked and put on by itself since the last morning, not announced yet (-1: none): the vehicle window marks it.
+        public int NewVehicleTier { get { CatchUpVehicle(); return Progress != null ? Progress.VehicleToAnnounce : -1; } }
+        // Put on by itself and announced this morning (-1: none): the HUD's E cue says so.
+        public int AnnouncedVehicleTier { get; private set; } = -1;
         public string VehicleName(int tier) => GrowthSettings.VehicleAt(tier).name;
         // Walking keeps the rider's own run speed (vehicle speed 0).
         public float VehicleSpeed(int tier)
@@ -56,9 +72,39 @@ namespace DeliveryRider
             GrowthTree.BindForDevelopment(Progress, GrowthSettings);
             Progress.GrowthChanged += OnGrowthChanged;
             OrderPickedUp += ResetCallPay;
-            TodayVehicleTier = GrowthSettings.VehicleTier(Progress.Stars);
-            var vehicle = GrowthSettings.VehicleAt(TodayVehicleTier);
-            if (rider != null) rider.EquipVehicle(TodayVehicleTier, vehicle.name, vehicle.speed, vehicle.accelerationScale);
+            int tier = EquippedVehicleTier;
+            AnnouncedVehicleTier = Progress.TakeVehicleAnnouncement();
+            PutOnVehicle(tier);
+        }
+
+        // The vehicle window's 「장착」: an unlocked vehicle (not 뚜벅이, that is E) for the next mornings, and on the rider at
+        // once (the window opens at the settlement, so the rider rides it from the next morning's first step).
+        public bool CanEquipVehicle(int tier) => Progress != null && !Progress.IsEnded && tier >= 1 && tier <= UnlockedVehicleTier;
+
+        public bool TryEquipVehicle(int tier)
+        {
+            if (!CanEquipVehicle(tier)) return false;
+            CatchUpVehicle();
+            PutOnVehicle(tier);
+            Progress.EquipVehicle(tier);
+            Notify();
+            return true;
+        }
+
+        private void CatchUpVehicle()
+        {
+            if (Progress != null) Progress.CatchUpVehicle(GrowthSettings.VehicleTier(Progress.Stars));
+        }
+
+        // On the rider: the vehicle, ridden, and the 뚜벅이 values for walking with it off.
+        private void PutOnVehicle(int tier)
+        {
+            TodayVehicleTier = tier;
+            if (rider == null) return;
+            var foot = GrowthSettings.VehicleAt(0);
+            var vehicle = GrowthSettings.VehicleAt(tier);
+            rider.SetFootValues(foot.name, foot.speed, foot.accelerationScale);
+            rider.EquipVehicle(tier, vehicle.name, vehicle.speed, vehicle.accelerationScale);
         }
 
         private void TearDownGrowth()

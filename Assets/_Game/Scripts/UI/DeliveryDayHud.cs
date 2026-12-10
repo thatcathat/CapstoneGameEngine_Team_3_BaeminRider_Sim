@@ -69,6 +69,7 @@ namespace DeliveryRider
         {
             RefreshClocks();
             RefreshSkillHud();
+            RefreshVehicleKey();
             // The window follows a resized screen while it is open.
             if (IsGrowthWindowOpen) FitGrowthWindow();
         }

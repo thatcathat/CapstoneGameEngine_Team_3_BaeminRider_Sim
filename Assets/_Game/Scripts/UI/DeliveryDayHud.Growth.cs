@@ -103,14 +103,15 @@ namespace DeliveryRider
             growthWindow.localScale = Vector3.one * Mathf.Max(0.1f, fit);
         }
 
+        // Tomorrow's vehicle is the equipped one (탈것 창); a vehicle just unlocked is put on by itself and shows as new.
         private string VehicleLine(RunProgress run, GrowthSettings settings)
         {
-            int today = session.TodayVehicleTier, tomorrow = session.TomorrowVehicleTier;
-            string text = tomorrow > today
+            int today = session.TodayVehicleTier, tomorrow = session.TomorrowVehicleTier, unlocked = session.UnlockedVehicleTier;
+            string text = tomorrow != today
                 ? $"새 탈것: {session.VehicleName(tomorrow)} (내일부터 {session.VehicleSpeed(tomorrow):0.#}m/s)"
                 : $"탈것: {session.VehicleName(today)} ({session.VehicleSpeed(today):0.#}m/s)";
-            if (tomorrow + 1 >= settings.Vehicles.Count) return text + "   ·   마지막 탈것";
-            var next = settings.VehicleAt(tomorrow + 1);
+            if (unlocked + 1 >= settings.Vehicles.Count) return text + "   ·   마지막 탈것";
+            var next = settings.VehicleAt(unlocked + 1);
             return text + $"   ·   {next.name}까지 별 {next.stars - run.Stars:N0}개";
         }
 

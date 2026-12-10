@@ -57,9 +57,11 @@ namespace DeliveryRider.Editor
             ("동물 쳐내기: 개·원숭이·닭", AnimalKnockChecks),
             ("성장 v2 화면: 스킬 HUD·글자", V2UiDuringDay),
             ("새 모델: 탈것 단계·사고 숨김·제트팩·우산", V2ModelChecks),
+            ("탈것 켜기/끄기(E)", VehicleToggleChecks),
             ("탈것 모습 캡처", VehicleShot),
             ("특성 창 캡처", TreeWindowShot),
             ("성장 v2 화면: 트리 창·탈것 창", V2UiWindows),
+            ("탈것 창 장착", VehicleEquipWindowChecks),
         };
 
         private static double Now => EditorApplication.timeSinceStartup;

@@ -75,6 +75,8 @@ namespace DeliveryRider
             // stars stay, so the points come back to spend again. No initializer, so a missing field reads as 0.
             public int growthVersion;
             public int[] growth;
+            // The equipped vehicle and the highest one put on by itself (RunProgress.Vehicle.cs); missing reads 0.
+            public int vehicleEquipped, vehicleSeen;
         }
 
         private const int SaveVersion = 1;
@@ -89,7 +91,7 @@ namespace DeliveryRider
         public void Save()
         {
             var data = new SaveData { day = Day, cash = Cash, stars = Stars, debt = Debt, totalDeliveries = TotalDeliveries,
-                growthVersion = GrowthVersion, growth = (int[])growthRanks.Clone() };
+                growthVersion = GrowthVersion, growth = (int[])growthRanks.Clone(), vehicleEquipped = VehicleEquipped, vehicleSeen = VehicleSeen };
             try { File.WriteAllText(SavePath, JsonUtility.ToJson(data)); }
             catch (Exception exception) { Debug.LogWarning("Save failed: " + exception.Message); }
         }
@@ -103,6 +105,7 @@ namespace DeliveryRider
                 if (data == null || data.version != SaveVersion || data.day < 1) return null;
                 var run = new RunProgress(data.day, data.debt) { Cash = Math.Max(0, data.cash), Stars = Math.Max(0, data.stars), TotalDeliveries = data.totalDeliveries };
                 if (data.growthVersion == GrowthVersion) run.LoadGrowth(data.growth);
+                run.LoadVehicle(data.vehicleEquipped, data.vehicleSeen);
                 return run;
             }
             catch (Exception exception)

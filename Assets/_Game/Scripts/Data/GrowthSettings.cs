@@ -16,7 +16,7 @@ namespace DeliveryRider
             public string name;
             [Tooltip("Accumulated stars needed; it is ridden from the next day.")]
             [Min(0)] public int stars;
-            [Tooltip("Top speed in m/s. 0 keeps the rider's own run speed (walking).")]
+            [Tooltip("Top speed in m/s. 0 keeps the rider's own run speed (walking). The first entry (뚜벅이) is also the walk with the vehicle off (E).")]
             [Min(0f)] public float speed;
             [Tooltip("Acceleration share; lower than 1 gives some inertia (the old inline skates used 0.64).")]
             [Range(0.1f, 1f)] public float accelerationScale;
@@ -27,7 +27,7 @@ namespace DeliveryRider
         [SerializeField, Min(0)] private int maximumPoints = 87;
         [Tooltip("Points the whole tree needs in the rows above before each row opens (rows 1–5).")]
         [SerializeField] private int[] rowUnlockPoints = { 0, 5, 14, 26, 40 };
-        [Header("Vehicles (outside the tree, from the next day)")]
+        [Header("Vehicles (outside the tree; equipped in the vehicle window; [0] 뚜벅이 = on foot, also E off)")]
         [SerializeField] private Vehicle[] vehicles =
         {
             new Vehicle { name = "뚜벅이", stars = 0, speed = 0f, accelerationScale = 1f },
