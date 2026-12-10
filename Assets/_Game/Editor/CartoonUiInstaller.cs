@@ -60,34 +60,108 @@ namespace DeliveryRider.Editor
 
         private static T Find<T>(Scene scene) where T : Component => scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).Single();
 
+        [MenuItem("Delivery Rider/Refresh Cartoon Display Font")]
+        public static void RefreshDisplayFont()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
+                throw new InvalidOperationException("Refresh the display font in Edit mode after compilation.");
+            var font = CreateDisplayFont();
+            Debug.Log($"Cartoon display font: {font.characterTable.Count} baked characters, {font.atlasTextures.Length} atlas texture(s).");
+        }
+
         private static TMP_FontAsset CreateDisplayFont()
         {
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(DisplayPath);
-            if (existing != null) return existing;
-            string fontPath = FontFolder + "BlackHanSans-Regular.ttf";
-            AssetDatabase.ImportAsset(fontPath, ImportAssetOptions.ForceSynchronousImport);
-            var source = AssetDatabase.LoadAssetAtPath<Font>(fontPath) ?? throw new InvalidOperationException("Missing licensed cartoon font.");
-            var font = TMP_FontAsset.CreateFontAsset(source, 64, 8, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
-            font.name = "DeliveryCartoonDisplay";
-            var chars = new HashSet<char>(Enumerable.Range(32, 95).Select(i => (char)i));
-            foreach (char c in File.ReadAllText(FontFolder + "FontCharacters.txt")) chars.Add(c);
-            foreach (string file in Directory.GetFiles("Assets/_Game/Scripts/UI", "*.cs"))
-                foreach (char c in File.ReadAllText(file)) if (c >= '\uac00' && c <= '\ud7a3') chars.Add(c);
-            font.TryAddCharacters(new string(chars.OrderBy(c => c).ToArray()), out string missing);
-            font.fallbackFontAssetTable = new List<TMP_FontAsset> { body };
-            font.atlasPopulationMode = AtlasPopulationMode.Static;
-            if (!AssetDatabase.IsValidFolder(FontFolder + "Resources")) AssetDatabase.CreateFolder(FontFolder.TrimEnd('/'), "Resources");
-            AssetDatabase.CreateAsset(font, DisplayPath);
-            font.material.name = "DeliveryCartoonDisplay Material";
-            AssetDatabase.AddObjectToAsset(font.material, font);
+            var source = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "BlackHanSans-Regular.ttf")
+                ?? throw new InvalidOperationException("Missing licensed cartoon font.");
+            var fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset")
+                ?? throw new InvalidOperationException("Missing Korean body font.");
+
+            var characters = DisplayCharacters(existing);
+            var pending = new string(characters
+                .Where(c => (existing == null || !existing.HasCharacter((int)c)) && source.HasCharacter(c))
+                .OrderBy(c => c).ToArray());
+            if (existing != null && pending.Length == 0 && existing.fallbackFontAssetTable?.Contains(fallback) == true)
+                return existing;
+
+            var font = existing ?? TMP_FontAsset.CreateFontAsset(source, 64, 8, GlyphRenderMode.SDFAA,
+                2048, 2048, AtlasPopulationMode.Dynamic, true);
+            if (font == null) throw new InvalidOperationException("Could not create the cartoon display font.");
+            var sourceReference = font.sourceFontFile;
+            try
+            {
+                if (pending.Length > 0)
+                {
+                    SetSourceFont(font, source);
+                    font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+                    if (!font.TryAddCharacters(pending, out string missing))
+                        Debug.LogWarning($"Could not bake {missing.Length} supported cartoon characters: {missing}");
+                }
+            }
+            finally
+            {
+                font.atlasPopulationMode = AtlasPopulationMode.Static;
+                SetSourceFont(font, existing != null ? sourceReference : null);
+            }
+
+            font.fallbackFontAssetTable ??= new List<TMP_FontAsset>();
+            if (!font.fallbackFontAssetTable.Contains(fallback)) font.fallbackFontAssetTable.Add(fallback);
+            if (existing == null)
+            {
+                font.name = "DeliveryCartoonDisplay";
+                if (!AssetDatabase.IsValidFolder(FontFolder + "Resources"))
+                    AssetDatabase.CreateFolder(FontFolder.TrimEnd('/'), "Resources");
+                AssetDatabase.CreateAsset(font, DisplayPath);
+                font.material.name = "DeliveryCartoonDisplay Material";
+                AssetDatabase.AddObjectToAsset(font.material, font);
+            }
             for (int i = 0; i < font.atlasTextures.Length; i++)
             {
                 var texture = font.atlasTextures[i];
-                texture.name = "DeliveryCartoonDisplay Atlas " + i;
-                AssetDatabase.AddObjectToAsset(texture, font);
+                if (!AssetDatabase.Contains(texture))
+                {
+                    texture.name = $"DeliveryCartoonDisplay Atlas {i}";
+                    AssetDatabase.AddObjectToAsset(texture, font);
+                }
+                if (pending.Length > 0) EditorUtility.SetDirty(texture);
             }
             EditorUtility.SetDirty(font);
+            AssetDatabase.SaveAssetIfDirty(font);
             return font;
+        }
+
+        private static void SetSourceFont(TMP_FontAsset font, Font source)
+        {
+            var data = new SerializedObject(font);
+            data.FindProperty("m_SourceFontFile").objectReferenceValue = source;
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static HashSet<char> DisplayCharacters(TMP_FontAsset existing)
+        {
+            var chars = new HashSet<char>(Enumerable.Range(32, 95).Select(i => (char)i));
+            void Collect(string value)
+            {
+                foreach (char c in value)
+                    if (!char.IsControl(c) && !char.IsSurrogate(c)) chars.Add(c);
+            }
+            Collect(File.ReadAllText(FontFolder + "FontCharacters.txt"));
+            foreach (string file in Directory.GetFiles("Assets/_Game/Scripts/UI", "*.cs"))
+                foreach (char c in File.ReadAllText(file))
+                    if (c >= '\uac00' && c <= '\ud7a3') chars.Add(c);
+            foreach (string path in new[] { TitlePath, GamePath })
+            {
+                // Read saved labels even when another scene is open. Never save a scene here.
+                var scene = EditorSceneManager.OpenPreviewScene(path);
+                try
+                {
+                    foreach (var root in scene.GetRootGameObjects())
+                        foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
+                            if (existing == null || label.font == existing) Collect(label.text);
+                }
+                finally { EditorSceneManager.ClosePreviewScene(scene); }
+            }
+            return chars;
         }
 
         private static void StyleMap(Scene scene, RiderPhone phone)
