@@ -63,8 +63,8 @@ namespace DeliveryRider
             if (buyInline != null) buyInline.onClick.AddListener(OpenGrowthWindow);
             if (repay != null) repay.onClick.AddListener(() => session.TryRepayDebt());
         }
-        private void OnEnable() { session.Changed += Refresh; Refresh(); }
-        private void OnDisable() => session.Changed -= Refresh;
+        private void OnEnable() { session.Changed += Refresh; GrowthCallouts.Shown += ShowCallout; Refresh(); }
+        private void OnDisable() { session.Changed -= Refresh; GrowthCallouts.Shown -= ShowCallout; ClearCallouts(); }
         private void Update()
         {
             RefreshClocks();

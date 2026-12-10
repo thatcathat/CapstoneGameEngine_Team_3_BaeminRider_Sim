@@ -143,9 +143,9 @@ namespace DeliveryRider.Editor
                 Click("GrowthNode_QuickGetUp");
                 Click("GrowthNode_SafeLanding");
                 Check(run.GrowthRank(GrowthNode.SafeLanding) == 0, "잠긴 2줄(안전 착지) 버튼은 눌러도 안 찍힘 (1줄 2포인트)");
-                var detail = window.transform.Find("Detail").GetComponent<TMP_Text>();
+                var detail = window.transform.Find("Tooltip/Detail")?.GetComponent<TMP_Text>();
                 ExecuteEvents.Execute(GameObject.Find("GrowthNode_PhoneGuard"), new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
-                Check(detail.text.Contains("10%") && detail.text.Contains("2%"), "마우스를 올리면 단계별 효과: " + StripTags(detail.text));
+                Check(detail != null && detail.text.Contains("10%") && detail.text.Contains("2%"), "마우스를 올리면 단계별 효과: " + (detail != null ? StripTags(detail.text) : "설명 창 없음"));
                 Check(Click("GrowthReset") && GrowthTree.SpentPoints(run) == 0, "「초기화(무료)」 클릭 → 쓴 포인트 0");
             }
             else if (index == 1)

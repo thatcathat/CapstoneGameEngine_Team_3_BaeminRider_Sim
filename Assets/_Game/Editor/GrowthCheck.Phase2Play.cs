@@ -47,8 +47,10 @@ namespace DeliveryRider.Editor
             ("인간 볼링", HumanBowlingChecks),
             ("차 쳐내기", CarKnockChecks),
             ("동물 쳐내기: 개·원숭이·닭", AnimalKnockChecks),
+            ("성장 v2 화면: 스킬 HUD·글자", V2UiDuringDay),
             ("탈것 모습 캡처", VehicleShot),
             ("특성 창 캡처", TreeWindowShot),
+            ("성장 v2 화면: 트리 창·탈것 창", V2UiWindows),
         };
 
         private static double Now => EditorApplication.timeSinceStartup;
@@ -277,14 +279,14 @@ namespace DeliveryRider.Editor
             GrowthTree.DevApply(UnstoppableBuild);
             yield return Settle();
             yield return 0.1;
-            Check(rider.Star == GrowthNode.Unstoppable && !rider.StarCharged && dayHud.IsSkillCardShown && dayHud.SkillCardText.Contains("음식을 받으면 충전"),
-                "무적 질주: 충전 전 오른쪽 아래 Q 카드 「" + dayHud.SkillCardText + "」");
+            Check(rider.Star == GrowthNode.Unstoppable && !rider.StarCharged && dayHud.IsSkillCardShown && dayHud.SkillCardText.Contains("1키 무적 질주 충전 0/1"),
+                "무적 질주: 충전 전 오른쪽 아래 스킬 칸 「" + dayHud.SkillCardText + "」");
             Tap(Key.Q);
             yield return 0.3;
             Check(!rider.IsStarActive, "충전 전에는 Q를 눌러도 안 켜짐");
             yield return TakeOrder();
             yield return null;
-            Check(rider.StarCharged && dayHud.SkillCardText.Contains("준비됨"), "콜의 음식을 처음 받으면 1번 충전 → Q 카드 「" + dayHud.SkillCardText + "」");
+            Check(rider.StarCharged && dayHud.SkillCardText.Contains("1키 무적 질주 충전 1/1"), "콜의 음식을 처음 받으면 1번 충전 → 스킬 칸 「" + dayHud.SkillCardText + "」");
             yield return Settle();
             Tap(Key.Q);
             yield return WaitFor(() => rider.IsStarActive, 1, "Q로 무적 질주 켜기");
@@ -432,8 +434,8 @@ namespace DeliveryRider.Editor
             GrowthTree.DevApply(JetBuild);
             yield return null;
             yield return null;
-            Check(rider.Star == GrowthNode.Jetpack && Near(rider.JetFuelCells, 1f, 0.001f) && dayHud.SkillCardText.Contains("1.0/3칸"),
-                "제트팩: Q 스킬이 된 때 연료 1칸, Q 카드 「" + dayHud.SkillCardText + "」");
+            Check(rider.Star == GrowthNode.Jetpack && Near(rider.JetFuelCells, 1f, 0.001f) && dayHud.SkillCardText.Contains("3키 제트팩 충전 1/1"),
+                "제트팩: Q 스킬이 된 때 연료 1칸, 스킬 칸 「" + dayHud.SkillCardText + "」");
             float y0 = rider.transform.position.y, fuel0 = rider.JetFuelCells, t0 = Time.time;
             Hold(Key.Q);
             bool jetted = false;
@@ -748,9 +750,9 @@ namespace DeliveryRider.Editor
             ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
             yield return null;
             yield return null;
-            var detail = GameObject.Find("GrowthTreeWindow").transform.Find("Detail").GetComponent<TMPro.TMP_Text>();
+            var detail = GameObject.Find("GrowthTreeWindow").transform.Find("Tooltip/Detail")?.GetComponent<TMPro.TMP_Text>();
             yield return Capture("growth_tree_window.png");
-            Check(shotSaved && StripTags(detail.text).Contains("15m"), $"특성 창 캡처(스킬 셋 빌드 {GrowthTree.SpentPoints(session.Progress)}포인트, 공중 배달에 마우스): {shotPath}");
+            Check(shotSaved && detail != null && StripTags(detail.text).Contains("15m"), $"특성 창 캡처(스킬 셋 빌드 {GrowthTree.SpentPoints(session.Progress)}포인트, 공중 배달에 마우스): {shotPath}");
             var card = GameObject.Find("GrowthTreeWindow").transform.parent.Find("Card");
             var cover = card != null ? card.GetComponent<CanvasGroup>() : null;
             Check(cover != null && cover.alpha == 0f && !cover.blocksRaycasts, "특성 창이 열린 동안 뒤의 정산 카드는 숨김(양옆으로 안 비침)");
