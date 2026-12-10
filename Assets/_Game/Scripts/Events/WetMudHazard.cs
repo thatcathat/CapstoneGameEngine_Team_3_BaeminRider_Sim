@@ -9,7 +9,8 @@ namespace DeliveryRider
         public const string Type = "wetmud";
         public const float HalfLength = 8f;
         private const float SurfaceClearance = 0.012f;
-        private const int Across = 24, Along = 32;
+        private const int Across = 24;
+        internal const int Along = 48;
         private static readonly List<WetMudHazard> active = new List<WetMudHazard>();
         [SerializeField, Range(0.1f, 1f)] private float speedScale = 0.6f;
         [SerializeField] private Rigidbody barricadePrefab;
@@ -18,6 +19,7 @@ namespace DeliveryRider
         private float halfWidth;
         private float visualRoadLift;
         private readonly float[] grade = new float[Along + 1];
+        private readonly Vector2[] edges = new Vector2[Along + 1];
         private Mesh mesh;
         private bool excavated;
         internal float HalfWidth => halfWidth;
@@ -37,10 +39,18 @@ namespace DeliveryRider
         internal void PrepareSurface()
         {
             if (mesh != null) return;
+            float capLength = Mathf.Min(halfWidth * 0.65f, HalfLength * 0.55f);
+            float phase = transform.position.x * 0.37f + transform.position.z * 0.61f;
             for (int i = 0; i <= Along; i++)
             {
-                var centre = transform.TransformPoint(new Vector3(0f, 0f, Mathf.Lerp(-HalfLength, HalfLength, i / (float)Along)));
+                float z = RowZ(i);
+                var centre = transform.TransformPoint(new Vector3(0f, 0f, z));
                 grade[i] = transform.InverseTransformPoint(ground.OnGround(centre, 0f)).y;
+                float cap = Mathf.Clamp01((Mathf.Abs(z) - (HalfLength - capLength)) / capLength);
+                float rounded = i == 0 || i == Along ? 0f : Mathf.Sqrt(1f - cap * cap);
+                // Independent waves on either bank keep the outline uneven and within the placement bounds.
+                edges[i] = new Vector2(-halfWidth * rounded * EdgeScale(z, phase),
+                    halfWidth * rounded * EdgeScale(z, phase + 2.7f));
             }
             // The legacy map draws its asphalt above its flat terrain collider. Imported roads already carry their grade.
             foreach (var collider in ground.TerrainColliders)
@@ -126,9 +136,31 @@ namespace DeliveryRider
         {
             var local = transform.InverseTransformPoint(position);
             if (Mathf.Abs(local.x) > halfWidth || Mathf.Abs(local.z) > HalfLength) return false;
+            float row = Mathf.InverseLerp(-HalfLength, HalfLength, local.z) * Along;
+            int before = Mathf.Min(Mathf.FloorToInt(row), Along - 1);
+            var edge = Vector2.Lerp(edges[before], edges[before + 1], row - before);
+            if (local.x < edge.x || local.x > edge.y) return false;
             float height = position.y - AtRoadHeight(position).y;
             return height >= -0.25f && height <= 1.5f;
         }
+
+        internal static float RowZ(int row) => Mathf.Lerp(-HalfLength, HalfLength, row / (float)Along);
+
+        internal float EdgeClearance(Vector3 point, int strip, int side)
+        {
+            float start = RowZ(strip), end = RowZ(strip + 1);
+            float t = (point.z - start) / (end - start);
+            return side switch
+            {
+                0 => point.z - start,
+                1 => end - point.z,
+                2 => point.x - Mathf.LerpUnclamped(edges[strip].x, edges[strip + 1].x, t),
+                _ => Mathf.LerpUnclamped(edges[strip].y, edges[strip + 1].y, t) - point.x,
+            };
+        }
+
+        private static float EdgeScale(float z, float phase) =>
+            0.86f + 0.1f * Mathf.Sin(z * 1.6f + phase) + 0.04f * Mathf.Sin(z * 3.9f + phase * 0.7f);
 
         private void PlaceBarricades()
         {
@@ -148,47 +180,59 @@ namespace DeliveryRider
         private void BuildSurface()
         {
             int stride = Across + 1;
-            int topCount = stride * (Along + 1);
-            int borderCount = 2 * (Across + Along);
+            int topCount = stride * (Along - 1) + 2;
+            int borderCount = 2 * Along;
             var vertices = new Vector3[topCount + 2 * borderCount];
             var uv = new Vector2[vertices.Length];
-            var triangles = new int[(Across * Along + borderCount) * 6];
+            var triangles = new int[(Across * (Along - 1) + borderCount) * 6];
             int triangle = 0;
             for (int z = 0; z <= Along; z++)
             {
                 float v = z / (float)Along;
                 for (int x = 0; x <= Across; x++)
                 {
+                    if ((z == 0 || z == Along) && x != 0) continue;
                     float u = x / (float)Across;
-                    int i = z * stride + x;
-                    vertices[i] = new Vector3(Mathf.Lerp(-halfWidth, halfWidth, u), grade[z] + visualRoadLift + SurfaceClearance,
-                        Mathf.Lerp(-HalfLength, HalfLength, v));
-                    uv[i] = new Vector2(u, v);
-                    if (z == Along || x == Across) continue;
-                    triangles[triangle++] = i;
-                    triangles[triangle++] = i + stride;
-                    triangles[triangle++] = i + 1;
-                    triangles[triangle++] = i + 1;
-                    triangles[triangle++] = i + stride;
-                    triangles[triangle++] = i + stride + 1;
+                    int i = RowVertex(z, x);
+                    float across = Mathf.Lerp(edges[z].x, edges[z].y, u);
+                    vertices[i] = new Vector3(across, grade[z] + visualRoadLift + SurfaceClearance, RowZ(z));
+                    uv[i] = new Vector2(Mathf.InverseLerp(-halfWidth, halfWidth, across), v);
                 }
             }
+            for (int z = 0; z < Along; z++)
+                for (int x = 0; x < Across; x++)
+                {
+                    int a = RowVertex(z, x), b = RowVertex(z + 1, x);
+                    int c = RowVertex(z, x + 1), d = RowVertex(z + 1, x + 1);
+                    if (z > 0)
+                    {
+                        triangles[triangle++] = a;
+                        triangles[triangle++] = b;
+                        triangles[triangle++] = c;
+                    }
+                    if (z < Along - 1)
+                    {
+                        triangles[triangle++] = c;
+                        triangles[triangle++] = b;
+                        triangles[triangle++] = d;
+                    }
+                }
 
             // Close the cut edges up toward the original sidewalk surface.
             var border = new int[borderCount];
             int edge = 0;
-            for (int x = 0; x < Across; x++) border[edge++] = x;
-            for (int z = 0; z < Along; z++) border[edge++] = z * stride + Across;
-            for (int x = Across; x > 0; x--) border[edge++] = Along * stride + x;
-            for (int z = Along; z > 0; z--) border[edge++] = z * stride;
+            border[edge++] = RowVertex(0, 0);
+            for (int z = 1; z < Along; z++) border[edge++] = RowVertex(z, Across);
+            border[edge++] = RowVertex(Along, 0);
+            for (int z = Along - 1; z > 0; z--) border[edge++] = RowVertex(z, 0);
             for (int i = 0; i < border.Length; i++)
             {
                 int source = border[i];
                 int top = topCount + i * 2;
                 int bottom = top + 1;
                 var floor = vertices[source];
-                var outside = floor + new Vector3(Mathf.Abs(floor.x) >= halfWidth - 0.001f ? Mathf.Sign(floor.x) * 0.03f : 0f,
-                    0f, Mathf.Abs(floor.z) >= HalfLength - 0.001f ? Mathf.Sign(floor.z) * 0.03f : 0f);
+                var tangent = vertices[border[(i + 1) % border.Length]] - vertices[border[(i + border.Length - 1) % border.Length]];
+                var outside = floor + new Vector3(tangent.z, 0f, -tangent.x).normalized * 0.03f;
                 var pavement = transform.InverseTransformPoint(ground.OnGround(transform.TransformPoint(outside), 0f));
                 vertices[top] = new Vector3(floor.x, Mathf.Max(pavement.y, floor.y), floor.z);
                 vertices[bottom] = floor;
@@ -207,6 +251,8 @@ namespace DeliveryRider
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             GetComponent<MeshFilter>().sharedMesh = mesh;
+
+            int RowVertex(int row, int column) => row == 0 ? 0 : row == Along ? topCount - 1 : 1 + (row - 1) * stride + column;
         }
     }
 }

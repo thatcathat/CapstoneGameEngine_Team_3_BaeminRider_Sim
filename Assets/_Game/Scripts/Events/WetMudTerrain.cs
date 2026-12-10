@@ -149,56 +149,73 @@ namespace DeliveryRider
                 {
                     var previous = indices[submesh];
                     var output = new List<int>(previous.Count);
+                    var pending = new List<int>();
                     for (int i = 0; i < previous.Count; i += 3)
                     {
                         int a = previous[i], b = previous[i + 1], c = previous[i + 2];
-                        if (!Touches(local[a], local[b], local[c], patch.HalfWidth))
-                        {
-                            output.Add(a); output.Add(b); output.Add(c);
-                            continue;
-                        }
-
-                        inside.Clear();
-                        inside.Add(a); inside.Add(b); inside.Add(c);
-                        for (int side = 0; side < 4 && inside.Count >= 3; side++)
-                        {
-                            inner.Clear();
-                            outer.Clear();
-                            int last = inside[inside.Count - 1];
-                            float d1 = Clearance(local[last], side, patch.HalfWidth);
-                            foreach (int next in inside)
-                            {
-                                float d2 = Clearance(local[next], side, patch.HalfWidth);
-                                if ((d1 < 0f && d2 > 0f) || (d1 > 0f && d2 < 0f))
-                                {
-                                    float t = d1 / (d1 - d2);
-                                    int intersection = AddVertex(last, next, t, Vector3.Lerp(positions[last], positions[next], t));
-                                    local.Add(Vector3.Lerp(local[last], local[next], t));
-                                    outer.Add(intersection);
-                                    inner.Add(intersection);
-                                }
-                                if (d2 <= 0f) outer.Add(next);
-                                if (d2 >= 0f) inner.Add(next);
-                                last = next;
-                                d1 = d2;
-                            }
-                            AddTriangles(outer, output);
-                            (inside, inner) = (inner, inside);
-                        }
-                        if (inside.Count < 3) continue;
-                        changed = true;
-                        if (!level) continue;
-                        for (int j = 0; j < inside.Count; j++)
-                        {
-                            int vertex = inside[j];
-                            var flat = toMesh.MultiplyPoint3x4(patch.AtRoadHeight(toWorld.MultiplyPoint3x4(positions[vertex])));
-                            int index = AddVertex(vertex, vertex, 0f, flat);
-                            local.Add(toPatch.MultiplyPoint3x4(flat));
-                            if (normals.Count != 0) normals[index] = toMesh.MultiplyVector(Vector3.up).normalized;
-                            inside[j] = index;
-                        }
-                        AddTriangles(inside, output);
+                        var target = Touches(local[a], local[b], local[c], patch.HalfWidth) ? pending : output;
+                        target.Add(a); target.Add(b); target.Add(c);
                     }
+
+                    // Each pair of outline rows is convex, including the rounded tips. Cut their union
+                    // so inward dents in the bank remain intact instead of taking a convex hull.
+                    for (int strip = 0; strip < WetMudHazard.Along && pending.Count > 0; strip++)
+                    {
+                        var remaining = new List<int>(pending.Count);
+                        float start = WetMudHazard.RowZ(strip), end = WetMudHazard.RowZ(strip + 1);
+                        for (int i = 0; i < pending.Count; i += 3)
+                        {
+                            int a = pending[i], b = pending[i + 1], c = pending[i + 2];
+                            if (!Touches(local[a], local[b], local[c], patch.HalfWidth, start, end))
+                            {
+                                remaining.Add(a); remaining.Add(b); remaining.Add(c);
+                                continue;
+                            }
+
+                            inside.Clear();
+                            inside.Add(a); inside.Add(b); inside.Add(c);
+                            for (int side = 0; side < 4 && inside.Count >= 3; side++)
+                            {
+                                inner.Clear();
+                                outer.Clear();
+                                int last = inside[inside.Count - 1];
+                                float d1 = patch.EdgeClearance(local[last], strip, side);
+                                foreach (int next in inside)
+                                {
+                                    float d2 = patch.EdgeClearance(local[next], strip, side);
+                                    if ((d1 < 0f && d2 > 0f) || (d1 > 0f && d2 < 0f))
+                                    {
+                                        float t = d1 / (d1 - d2);
+                                        int intersection = AddVertex(last, next, t, Vector3.Lerp(positions[last], positions[next], t));
+                                        local.Add(Vector3.Lerp(local[last], local[next], t));
+                                        outer.Add(intersection);
+                                        inner.Add(intersection);
+                                    }
+                                    if (d2 <= 0f) outer.Add(next);
+                                    if (d2 >= 0f) inner.Add(next);
+                                    last = next;
+                                    d1 = d2;
+                                }
+                                AddTriangles(outer, remaining);
+                                (inside, inner) = (inner, inside);
+                            }
+                            if (inside.Count < 3) continue;
+                            changed = true;
+                            if (!level) continue;
+                            for (int j = 0; j < inside.Count; j++)
+                            {
+                                int vertex = inside[j];
+                                var flat = toMesh.MultiplyPoint3x4(patch.AtRoadHeight(toWorld.MultiplyPoint3x4(positions[vertex])));
+                                int index = AddVertex(vertex, vertex, 0f, flat);
+                                local.Add(toPatch.MultiplyPoint3x4(flat));
+                                if (normals.Count != 0) normals[index] = toMesh.MultiplyVector(Vector3.up).normalized;
+                                inside[j] = index;
+                            }
+                            AddTriangles(inside, output);
+                        }
+                        pending = remaining;
+                    }
+                    output.AddRange(pending);
                     indices[submesh] = output;
                 }
             }
@@ -236,11 +253,11 @@ namespace DeliveryRider
             }
         }
 
-        private static bool Touches(Vector3 a, Vector3 b, Vector3 c, float half)
+        private static bool Touches(Vector3 a, Vector3 b, Vector3 c, float half,
+            float start = -WetMudHazard.HalfLength, float end = WetMudHazard.HalfLength)
         {
-            float length = WetMudHazard.HalfLength;
             return Mathf.Min(a.x, Mathf.Min(b.x, c.x)) < half && Mathf.Max(a.x, Mathf.Max(b.x, c.x)) > -half
-                && Mathf.Min(a.z, Mathf.Min(b.z, c.z)) < length && Mathf.Max(a.z, Mathf.Max(b.z, c.z)) > -length;
+                && Mathf.Min(a.z, Mathf.Min(b.z, c.z)) < end && Mathf.Max(a.z, Mathf.Max(b.z, c.z)) > start;
         }
 
         private static bool Touches(Bounds bounds, Matrix4x4 transform, float half)
@@ -251,13 +268,5 @@ namespace DeliveryRider
             float z = Mathf.Abs(transform.m20) * size.x + Mathf.Abs(transform.m21) * size.y + Mathf.Abs(transform.m22) * size.z;
             return Mathf.Abs(centre.x) < x + half && Mathf.Abs(centre.z) < z + WetMudHazard.HalfLength;
         }
-
-        private static float Clearance(Vector3 point, int side, float half) => side switch
-        {
-            0 => point.x + half,
-            1 => half - point.x,
-            2 => point.z + WetMudHazard.HalfLength,
-            _ => WetMudHazard.HalfLength - point.z,
-        };
     }
 }
