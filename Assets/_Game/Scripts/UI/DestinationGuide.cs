@@ -1,55 +1,376 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DeliveryRider
 {
+    // Presentation only: pickup still happens automatically and delivery still requires a real punch hit.
     public sealed class DestinationGuide : MonoBehaviour
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private Camera view;
-        [SerializeField] private RectTransform indicator;
-        [SerializeField] private RectTransform arrow;
-        [SerializeField] private TMP_Text distanceLabel;
+        // Preserve the old scene links so existing scenes and installers remain compatible.
+        [SerializeField, HideInInspector] private RectTransform indicator;
+        [SerializeField, HideInInspector] private RectTransform arrow;
+        [SerializeField, HideInInspector] private TMP_Text distanceLabel;
         [SerializeField] private Transform beacon;
         [SerializeField] private LineRenderer ring;
-        [SerializeField] private TMP_Text beaconLabel;
-        [Tooltip("The ground ring and its words show only this close to the target, in metres. Farther off, the compass bar at the top of the screen points the way (CompassBar.cs).")]
-        [SerializeField, Min(0f)] private float ringDistance = 20f;
-        private int previousMeters = -1;
-        private DeliveryStage previousStage;
-        private bool previousChasing;
+        [SerializeField, HideInInspector] private TMP_Text beaconLabel;
+        [SerializeField, HideInInspector] private TMP_Text legacyRecipientLabel;
+        [Header("Cartoon target card")]
+        [SerializeField] private TMP_FontAsset font;
+        [SerializeField] private Sprite rounded;
+        [SerializeField] private Sprite storeIcon, foodIcon, recoveryIcon, checkIcon;
+        [Tooltip("Beyond this distance, show only the small icon, target type and distance.")]
+        [SerializeField, Min(1f)] private float compactDistance = 9f;
+        [SerializeField, Min(0f)] private float ringDistance = 9f;
+        [SerializeField, Min(0.1f)] private float deliveryPromptDistance = 2.2f;
+        [SerializeField, Min(0.1f)] private float recoveryPromptDistance = 1.6f;
+        [SerializeField, Min(0f)] private float pickupCardHeight = 1.6f;
+        [SerializeField, Min(0f)] private float edgePadding = 24f;
+        [SerializeField, Min(0f)] private float topClearance = 108f;
+        [SerializeField, Min(0f)] private float feedbackSeconds = 1.1f;
+
+        private enum CardRange { Compact, Named, Action, Feedback }
+        private RectTransform canvasRect, marker, tail, iconRect;
+        private Canvas canvas;
+        private CanvasGroup visibility;
+        private Image card, badge, icon, footer;
+        private TMP_Text title, detail, metres, action, keys;
+        private RectTransform keyBadge;
+        private Sprite personGlyph, tailGlyph;
+        private Transform previousTarget;
+        private Collider targetCollider;
+        private DeliveryStage previousStage, contentStage;
+        private int previousCompleted, contentOrder = -1, previousMetres = -1;
+        private bool contentChasing;
+        private CardRange layout = (CardRange)(-1);
+        private Vector3 lastAnchor, feedbackAnchor;
+        private float feedbackUntil;
+        private string feedbackTitle, feedbackDetail;
+        private Color feedbackColor;
+        private bool hasAnchor;
         private readonly RaycastHit[] groundHits = new RaycastHit[8];
+        private static readonly Color RecoveryColor = new Color32(202, 171, 241, 255);
 
-        private void LateUpdate() => UpdateDelivery();
-
-        private void UpdateDelivery()
+        private void Awake()
         {
-            var target = session.Target;
-            // The screen marker over the target is off (user decision 2026-12-01): the compass bar shows the way
-            // (2026-12-04), and the ring only shows close by, to find the spot. The marker stays in the scene, hidden.
-            indicator.gameObject.SetActive(false);
-            bool visible = session.HasPhone && target != null && session.TargetDistance <= ringDistance;
-            beacon.gameObject.SetActive(visible);
-            if (!visible) return;
-            // The ring and label are not drawn with the curved shader, so the whole beacon follows the bent ground.
-            var ground = GroundBelow(target.position) + Vector3.up * 0.08f;
-            beacon.SetPositionAndRotation(CurvedWorld.Bend(ground), CurvedWorld.Tilt(ground));
-            int meters = Mathf.CeilToInt(session.TargetDistance);
-            if (meters != previousMeters || previousStage != session.Stage || previousChasing != session.IsChasingFood)
-            {
-                bool pickup = session.Stage == DeliveryStage.Pickup || (session.IsRecoveringFood && !session.IsChasingFood);
-                var color = session.IsChasingFood ? new Color32(211, 132, 255, 255) : pickup ? new Color32(255, 191, 64, 255) : new Color32(40, 197, 177, 255);
-                bool dropped = session.Stage == DeliveryStage.FoodDropped;
-                ring.startColor = ring.endColor = color;
-                beaconLabel.color = color;
-                beaconLabel.text = dropped ? "닿아서 음식 회수" : session.IsChasingFood ? "주먹으로 쳐서 음식 회수" : session.IsRecoveringFood ? "여기서 음식 다시 받기" : pickup ? "여기서 음식 수령" : "주먹으로 쳐서 전달";
-                previousMeters = meters; previousStage = session.Stage;
-                previousChasing = session.IsChasingFood;
-            }
+            if (view == null) view = Camera.main;
+            if (font == null) font = distanceLabel != null ? distanceLabel.font : beaconLabel != null ? beaconLabel.font : null;
+            HideLegacy();
+            Build();
         }
 
-        // The map is hilly, so the beacon sits on the static ground under the target (the recipient, a thief or a
-        // shop point), skipping moving bodies such as the recipient and the thief themselves.
+        private void OnEnable()
+        {
+            if (session == null) return;
+            previousStage = session.Stage;
+            previousCompleted = session.CompletedCount;
+            session.Changed += OnSessionChanged;
+        }
+
+        private void OnDisable()
+        {
+            if (session != null) session.Changed -= OnSessionChanged;
+            if (visibility != null) visibility.alpha = 0f;
+            if (beacon != null) beacon.gameObject.SetActive(false);
+        }
+
+        private void HideLegacy()
+        {
+            if (indicator != null) indicator.gameObject.SetActive(false);
+            if (beaconLabel != null) beaconLabel.gameObject.SetActive(false);
+            if (legacyRecipientLabel != null) legacyRecipientLabel.gameObject.SetActive(false);
+        }
+
+        private void OnSessionChanged()
+        {
+            if (hasAnchor && session.CompletedCount > previousCompleted)
+                Feedback("배달 완료!", "잘 받았어요, 고마워요!", CartoonUiStyle.Mint);
+            else if (hasAnchor && session.Stage == DeliveryStage.Carrying && previousStage != DeliveryStage.Carrying)
+                Feedback(previousStage == DeliveryStage.Pickup ? "수령 완료!" : "음식 회수!", "이제 손님에게 출발해요", CartoonUiStyle.Yellow);
+            else if (session.Stage == DeliveryStage.Pickup || session.IsSettled)
+            {
+                feedbackUntil = 0f;
+                hasAnchor = false;
+                previousTarget = null;
+            }
+            previousStage = session.Stage;
+            previousCompleted = session.CompletedCount;
+            contentOrder = -1;
+        }
+
+        private void Feedback(string heading, string subtitle, Color color)
+        {
+            feedbackTitle = heading;
+            feedbackDetail = subtitle;
+            feedbackColor = color;
+            feedbackAnchor = lastAnchor;
+            feedbackUntil = Time.time + feedbackSeconds;
+            layout = (CardRange)(-1);
+        }
+
+        private void LateUpdate()
+        {
+            if (visibility == null) return;
+            HideLegacy();
+            visibility.alpha = 0f;
+            bool allowed = session != null && view != null && session.HasPhone && !session.IsPaused
+                && !session.IsMapOpen && !session.IsSettled;
+            bool feedback = feedbackUntil > Time.time;
+            var target = session != null ? session.Target : null;
+            bool visible = allowed && (feedback || target != null);
+            if (beacon != null) beacon.gameObject.SetActive(allowed && !feedback && target != null && session.TargetDistance <= ringDistance);
+            if (!visible) return;
+
+            if (feedback)
+            {
+                if (layout != CardRange.Feedback)
+                {
+                    Arrange(CardRange.Feedback);
+                    badge.color = feedbackColor;
+                    icon.sprite = checkIcon;
+                    title.text = feedbackTitle;
+                    detail.text = feedbackDetail;
+                }
+                Project(feedbackAnchor);
+                return;
+            }
+
+            bool pickup = session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
+            bool dropped = session.Stage == DeliveryStage.FoodDropped;
+            float distance = session.TargetDistance;
+            float actionDistance = pickup ? session.PickupRange : dropped ? recoveryPromptDistance : deliveryPromptDistance;
+            var range = distance > compactDistance ? CardRange.Compact : distance <= actionDistance && session.CanMove ? CardRange.Action : CardRange.Named;
+            bool changed = target != previousTarget;
+            if (changed)
+            {
+                previousTarget = target;
+                targetCollider = target.GetComponent<Collider>();
+                hasAnchor = false;
+            }
+            var ground = GroundBelow(target.position);
+            if (beacon != null && beacon.gameObject.activeSelf)
+            {
+                var raised = ground + Vector3.up * 0.055f;
+                beacon.SetPositionAndRotation(CurvedWorld.Bend(raised), CurvedWorld.Tilt(raised));
+                if (ring != null)
+                {
+                    var color = Accent(pickup, dropped);
+                    color.a = range == CardRange.Action ? 0.95f : 0.6f;
+                    ring.startColor = ring.endColor = color;
+                }
+            }
+            var anchor = target.position;
+            if (pickup) anchor = ground + Vector3.up * pickupCardHeight;
+            else if (dropped) anchor.y = ground.y + 0.65f;
+            else anchor.y = targetCollider != null && targetCollider.enabled ? targetCollider.bounds.max.y + 0.16f : anchor.y + 1.2f;
+            lastAnchor = anchor;
+            hasAnchor = true;
+            int order = session.ActiveOrder.Number;
+            if (layout != range || contentOrder != order || contentStage != session.Stage || contentChasing != session.IsChasingFood || changed)
+            {
+                Arrange(range);
+                Content(pickup, dropped, range);
+                contentOrder = order;
+                contentStage = session.Stage;
+                contentChasing = session.IsChasingFood;
+                previousMetres = -1;
+            }
+            int distanceMetres = Mathf.CeilToInt(distance);
+            if (distanceMetres != previousMetres)
+            {
+                metres.SetText("{0}m", distanceMetres);
+                previousMetres = distanceMetres;
+            }
+            Project(anchor);
+        }
+
+        private Color Accent(bool pickup, bool dropped)
+            => session.IsChasingFood ? RecoveryColor : dropped ? CartoonUiStyle.Coral : pickup ? CartoonUiStyle.Yellow : CartoonUiStyle.Mint;
+
+        private void Content(bool pickup, bool dropped, CardRange range)
+        {
+            badge.color = footer.color = Accent(pickup, dropped);
+            icon.sprite = session.IsChasingFood ? recoveryIcon : dropped ? foodIcon : pickup ? storeIcon : personGlyph;
+            bool compact = range == CardRange.Compact;
+            title.text = dropped ? "떨어진 음식" : session.IsChasingFood ? "음식 되찾기" : pickup
+                ? compact ? "수령지" : session.ActiveOrder.RestaurantName
+                : compact ? "전달할 손님" : session.ActiveOrder.CustomerName;
+            detail.text = dropped ? "분실한 음식 회수" : session.IsChasingFood ? "음식을 가져간 대상" : session.IsRecoveringFood ? "음식 다시 받기" : pickup ? "음식 수령" : "전달할 손님";
+            bool automatic = pickup || dropped;
+            keyBadge.gameObject.SetActive(range == CardRange.Action && !automatic);
+            action.text = dropped ? "닿으면 자동으로 회수해요" : pickup ? "가까이 가면 자동 수령" : session.IsChasingFood ? "음식 되찾기" : "건네주기";
+            At(action.rectTransform, automatic ? 12f : 153f, 5f, automatic ? 306f : 155f, 38f);
+        }
+
+        private void Arrange(CardRange range)
+        {
+            layout = range;
+            bool compact = range == CardRange.Compact, near = range == CardRange.Action, done = range == CardRange.Feedback;
+            marker.sizeDelta = new Vector2(compact ? 238f : 330f, compact ? 58f : near ? 132f : 84f);
+            badge.pixelsPerUnitMultiplier = 48f / (compact ? 17f : 13f);
+            At(iconRect, compact ? 9f : 16f, compact ? 10f : 17f, compact ? 38f : 50f, compact ? 38f : 50f);
+            At(title.rectTransform, compact ? 57f : 80f, compact ? 8f : 8f, compact ? 116f : 235f, compact ? 41f : 42f);
+            title.fontSize = title.fontSizeMax = compact ? 19f : 26f;
+            title.fontSizeMin = compact ? 15f : 19f;
+            At(detail.rectTransform, 80f, 45f, 230f, 30f);
+            detail.gameObject.SetActive(!compact);
+            At(metres.rectTransform, compact ? 171f : 247f, compact ? 10f : 45f, compact ? 58f : 67f, compact ? 38f : 30f);
+            metres.fontSize = compact ? 18f : 17f;
+            metres.gameObject.SetActive(!done);
+            // Keep the role and the distance in separate boxes; long customer names use an ellipsis.
+            if (!compact && !done) detail.rectTransform.sizeDelta = new Vector2(164f, 30f);
+            footer.gameObject.SetActive(near);
+            if (near) At(footer.rectTransform, 2f, 83f, 326f, 47f);
+        }
+
+        private void Project(Vector3 world)
+        {
+            var screen = view.WorldToScreenPoint(CurvedWorld.Bend(world));
+            if (screen.z <= view.nearClipPlane || screen.z >= view.farClipPlane) return;
+            var safe = Screen.safeArea;
+            var pixelRect = view.pixelRect;
+            safe = UnityEngine.Rect.MinMaxRect(Mathf.Max(safe.xMin, pixelRect.xMin), Mathf.Max(safe.yMin, pixelRect.yMin),
+                Mathf.Min(safe.xMax, pixelRect.xMax), Mathf.Min(safe.yMax, pixelRect.yMax));
+            if (safe.width < 1f || safe.height < 1f) return;
+            float k = canvas.scaleFactor;
+            float scale = Mathf.Min(1f, Mathf.Max(0.1f, (safe.width / k - edgePadding * 2f) / marker.sizeDelta.x));
+            marker.localScale = Vector3.one * scale;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, safe.min, null, out var low);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, safe.max, null, out var high);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out var projected);
+            var size = marker.sizeDelta * scale;
+            float minX = low.x + size.x * 0.5f + edgePadding, maxX = high.x - size.x * 0.5f - edgePadding;
+            float minY = low.y + edgePadding + 18f, maxY = Mathf.Max(minY, high.y - size.y - topClearance);
+            marker.anchoredPosition = new Vector2(Mathf.Clamp(projected.x, minX, Mathf.Max(minX, maxX)), Mathf.Clamp(projected.y + 12f, minY, maxY));
+            float tip = (projected.x - marker.anchoredPosition.x) / scale;
+            tail.anchoredPosition = new Vector2(Mathf.Clamp(tip, -marker.sizeDelta.x * 0.5f + 24f, marker.sizeDelta.x * 0.5f - 24f), 1f);
+            visibility.alpha = 1f;
+        }
+
+        private void Build()
+        {
+            canvasRect = Rect("DeliveryTargetCanvas", transform);
+            // A root canvas keeps this marker's scale and draw order independent of the legacy UI canvas.
+            canvasRect.SetParent(null, false);
+            canvas = canvasRect.gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 4;
+            var scaler = canvasRect.gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f;
+            visibility = canvasRect.gameObject.AddComponent<CanvasGroup>();
+            visibility.alpha = 0f;
+            visibility.interactable = visibility.blocksRaycasts = false;
+            marker = Rect("TargetCard", canvasRect);
+            marker.pivot = new Vector2(0.5f, 0f);
+            tailGlyph = MakeGlyph(false);
+            personGlyph = MakeGlyph(true);
+            tail = Rect("Tail", marker);
+            tail.anchorMin = tail.anchorMax = new Vector2(0.5f, 0f);
+            tail.pivot = new Vector2(0.5f, 1f);
+            tail.sizeDelta = new Vector2(24f, 17f);
+            var pointer = tail.gameObject.AddComponent<Image>();
+            pointer.sprite = tailGlyph; pointer.color = CartoonUiStyle.Paper; pointer.raycastTarget = false;
+            CartoonUiStyle.Frame(pointer, false, 2f);
+            card = Panel("Paper", marker, CartoonUiStyle.Paper, 14f);
+            card.rectTransform.anchorMin = Vector2.zero; card.rectTransform.anchorMax = Vector2.one;
+            card.rectTransform.offsetMin = card.rectTransform.offsetMax = Vector2.zero;
+            CartoonUiStyle.Frame(card);
+            badge = Panel("IconBadge", marker, CartoonUiStyle.Mint, 13f);
+            iconRect = badge.rectTransform;
+            CartoonUiStyle.Frame(badge, false, 2f);
+            var iconAt = Rect("Icon", iconRect);
+            iconAt.anchorMin = Vector2.zero; iconAt.anchorMax = Vector2.one;
+            iconAt.offsetMin = new Vector2(10f, 10f); iconAt.offsetMax = new Vector2(-10f, -10f);
+            icon = iconAt.gameObject.AddComponent<Image>();
+            icon.color = CartoonUiStyle.Ink; icon.preserveAspect = true; icon.raycastTarget = false;
+            title = Label("Target", marker, 26f, CartoonUiStyle.Ink, true);
+            title.enableAutoSizing = true;
+            detail = Label("Role", marker, 17f, CartoonUiStyle.Muted, false);
+            metres = Label("Distance", marker, 17f, CartoonUiStyle.Ink, false);
+            metres.alignment = TextAlignmentOptions.MidlineRight;
+            footer = Panel("Action", marker, CartoonUiStyle.Mint, 12f);
+            var rule = Panel("Divider", footer.transform, CartoonUiStyle.Ink, 1f);
+            At(rule.rectTransform, 0f, 0f, 326f, 2f);
+            var keyPanel = Panel("InputKey", footer.transform, CartoonUiStyle.Paper, 5f);
+            keyBadge = keyPanel.rectTransform;
+            At(keyBadge, 31f, 10f, 111f, 28f);
+            CartoonUiStyle.Frame(keyPanel, false, 1.2f);
+            keys = Label("Keys", keyBadge, 16f, CartoonUiStyle.Ink, false);
+            keys.text = "좌클릭 / F";
+            keys.alignment = TextAlignmentOptions.Midline;
+            At(keys.rectTransform, 3f, 0f, 105f, 28f);
+            action = Label("ActionLabel", footer.transform, 21f, CartoonUiStyle.Ink, true);
+            action.alignment = TextAlignmentOptions.Midline;
+            Arrange(CardRange.Named);
+        }
+
+        private Image Panel(string name, Transform parent, Color color, float radius)
+        {
+            var image = Rect(name, parent).gameObject.AddComponent<Image>();
+            image.sprite = rounded; image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 48f / radius;
+            image.color = color; image.raycastTarget = false;
+            return image;
+        }
+
+        private TMP_Text Label(string name, Transform parent, float size, Color color, bool display)
+        {
+            var text = Rect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = font; text.fontSize = size; text.color = color;
+            if (display) CartoonUiStyle.Display(text);
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.richText = false; text.raycastTarget = false;
+            return text;
+        }
+
+        private static RectTransform Rect(string name, Transform parent)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.gameObject.layer = parent.gameObject.layer;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * 0.5f;
+            return rect;
+        }
+
+        private static void At(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        // Tiny antialiased white glyphs, tinted with the shared UI ink. Generated once and released with this guide.
+        private static Sprite MakeGlyph(bool person)
+        {
+            const int pixels = 96;
+            var texture = new Texture2D(pixels, pixels, TextureFormat.RGBA32, false) { name = person ? "TargetPerson" : "TargetTail", hideFlags = HideFlags.DontSave };
+            var colors = new Color32[pixels * pixels];
+            float Segment(Vector2 p, Vector2 a, Vector2 b) => Vector2.Distance(p, a + (b - a) * Mathf.Clamp01(Vector2.Dot(p - a, b - a) / (b - a).sqrMagnitude));
+            for (int y = 0; y < pixels; y++) for (int x = 0; x < pixels; x++)
+            {
+                var p = new Vector2((x + 0.5f) / 4f, 24f - (y + 0.5f) / 4f);
+                float alpha;
+                if (person)
+                {
+                    float head = Mathf.Abs(Vector2.Distance(p, new Vector2(12f, 6.5f)) - 3.4f);
+                    float torso = p.y <= 18f ? Mathf.Abs(Vector2.Distance(p, new Vector2(12f, 18f)) - 7f) : Mathf.Min(Segment(p, new Vector2(5f, 18f), new Vector2(5f, 22f)), Segment(p, new Vector2(19f, 18f), new Vector2(19f, 22f)));
+                    if (p.y < 11f) torso = 99f;
+                    float arms = Mathf.Min(Segment(p, new Vector2(8.5f, 18f), new Vector2(8.5f, 22f)), Segment(p, new Vector2(15.5f, 18f), new Vector2(15.5f, 22f)));
+                    alpha = Mathf.Clamp01((1f - Mathf.Min(head, Mathf.Min(torso, arms))) * 4f + 0.5f);
+                }
+                else alpha = Mathf.Clamp01((11f * (1f - p.y / 24f) - Mathf.Abs(p.x - 12f)) * 4f + 0.5f);
+                colors[y * pixels + x] = new Color(1f, 1f, 1f, alpha);
+            }
+            texture.SetPixels32(colors); texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, pixels, pixels), Vector2.one * 0.5f, pixels);
+        }
+
         private Vector3 GroundBelow(Vector3 point)
         {
             int count = Physics.RaycastNonAlloc(point + Vector3.up * 2f, Vector3.down, groundHits, 30f, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
@@ -58,11 +379,18 @@ namespace DeliveryRider
             for (int i = 0; i < count; i++)
             {
                 var hit = groundHits[i];
-                if (hit.rigidbody != null || hit.distance >= nearest || hit.transform.IsChildOf(beacon)) continue;
+                if (hit.rigidbody != null || hit.distance >= nearest || beacon != null && hit.transform.IsChildOf(beacon)) continue;
                 nearest = hit.distance;
                 ground = hit.point;
             }
             return ground;
+        }
+
+        private void OnDestroy()
+        {
+            if (canvasRect != null) Destroy(canvasRect.gameObject);
+            if (personGlyph != null) { Destroy(personGlyph.texture); Destroy(personGlyph); }
+            if (tailGlyph != null) { Destroy(tailGlyph.texture); Destroy(tailGlyph); }
         }
     }
 }
