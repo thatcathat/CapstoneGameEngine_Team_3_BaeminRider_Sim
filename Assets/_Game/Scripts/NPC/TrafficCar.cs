@@ -82,6 +82,7 @@ namespace DeliveryRider
         public float Cruise => cruiseSpeed * cruiseScale;
         public Color PaintColor => paint;
         private float length = -1f;
+        private WetMudHazard.GroundMotion mudMotion;
         public float Length => length > 0f ? length : length = GetComponent<BoxCollider>().size.z;
 
         public void Paint(Color color)
@@ -198,7 +199,10 @@ namespace DeliveryRider
             network.Sample(PathIndex, Distance, out _, out var forward);
             float desired = Mathf.Min(Mathf.Min(DriveTarget * (evacuating ? evacuationSpeedScale : 1f), network.SpeedLimit(PathIndex)), approachCap);
             if (Mathf.Abs(forward.y) > 0.03f) desired = Mathf.Min(desired, slopeSpeed);
-            desired *= WetMudHazard.SpeedScaleAt(body.position);
+            float axle = Length * 0.38f;
+            network.Sample(PathIndex, Distance + axle, out var frontFeet, out _);
+            network.Sample(PathIndex, Distance - axle, out var rearFeet, out _);
+            desired *= mudMotion.AtAxles(frontFeet, rearFeet, step);
             desired = Mathf.Min(desired, Mathf.Sqrt(2f * braking * Mathf.Max(0f, available)));
             speed = Mathf.MoveTowards(speed, desired, (desired < speed ? braking : acceleration) * step);
             float travel = Mathf.Clamp(Mathf.Min(speed * step, available), 0f, speed * step);
@@ -316,9 +320,11 @@ namespace DeliveryRider
         // car checks the strip its front is about to sweep (this step's travel plus a margin, so a fast car cannot pass
         // over anyone between two steps) and throws whoever is there. No braking, no stop.
         // Non-allocating query; components are looked up only on bodies found in the strip.
+        private readonly ImpactAttack roadImpact = new ImpactAttack();
         private void HitPeopleAhead(float travel)
         {
             if (speed < 1f) return;
+            roadImpact.Begin();
             var forward = body.rotation * Vector3.forward;
             float depth = travel + 0.4f;
             var center = body.position + body.rotation * shape.center + forward * (Length * 0.5f + depth * 0.5f - 0.2f);
@@ -327,9 +333,10 @@ namespace DeliveryRider
             for (int i = 0; i < count; i++)
             {
                 var other = peopleHits[i].attachedRigidbody;
-                if (other == null || other == body || !other.TryGetComponent<IVehicleHittable>(out var person)) continue;
+                if (other == null || other == body || !ImpactAttack.CanReceive(other)) continue;
                 if (!Bounce(other.position, other.isKinematic ? Vector3.zero : other.linearVelocity, other.position - body.position, speed, out var launch)) continue;
-                if (person.TryVehicleHit(launch)) AudioManager.Instance?.PlaySFX3D("vehicle_hit", other.position);
+                if (roadImpact.TryHit(this, ImpactAttack.Owner(other), ImpactKind.Traffic, peopleHits[i].bounds.ClosestPoint(center), launch))
+                    AudioManager.Instance?.PlaySFX3D("vehicle_hit", other.position);
             }
         }
 

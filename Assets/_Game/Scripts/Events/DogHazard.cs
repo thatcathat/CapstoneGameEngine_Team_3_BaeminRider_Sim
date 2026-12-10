@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [DefaultExecutionOrder(-10)]
-    public sealed partial class DogHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class DogHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority, IWorldImpactReceiver
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Wander;
@@ -107,10 +107,37 @@ namespace DeliveryRider
             }
             if (route.Count == 0 || (route[route.Count - 1] - position).sqrMagnitude > 0.04f) route.Add(position);
         }
+        private WetMudHazard.GroundMotion mudMotion;
+        private readonly GroundEvacuation evacuation = new GroundEvacuation();
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+        {
+            if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Dizzy
+                || phase == Phase.Retreat || phase == Phase.FadeOut || phase == Phase.Spent) return false;
+            if (phase == Phase.Carry)
+            {
+                rider.EndMonkeyCarry(this);
+                RestoreHead();
+            }
+            BeginDizzy();
+            timer = 0.45f;
+            model.SetMoving(false);
+            return true;
+        }
+
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
             if (!simulation.FixedStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out float dt)) return;
+            if (phase == Phase.Carry && DisasterDanger.IsUrgent(transform.position))
+            { Release(false, Vector3.zero); return; }
+            if ((phase == Phase.Wander || phase == Phase.Bark || phase == Phase.Charge || phase == Phase.Return)
+                && evacuation.TryMove(this, session, transform.position, home, 12f, out var refuge, out bool fleeing))
+            {
+                if (fleeing) { phase = Phase.Return; RestoreHead(); }
+                Walk(refuge, returnSpeed, dt, true);
+                model.SetMoving((refuge - transform.position).sqrMagnitude > 0.04f);
+                return;
+            }
             if (phase == Phase.Retreat)
             {
                 float stepTime = Mathf.Min(timer, dt);
@@ -201,7 +228,7 @@ namespace DeliveryRider
                 else if (toward.sqrMagnitude > 0.00001f) heading = toward.normalized;
             }
             Face(heading);
-            float travelBudget = chargeSpeed * WetMudHazard.SpeedScaleAt(transform.position) * dt;
+            float travelBudget = chargeSpeed * mudMotion.AtFeet(transform.position, dt) * dt;
             float step = passed ? Mathf.Min(travelBudget, Mathf.Max(0f, maximumDistance - distance)) : travelBudget;
             float untilPassing = Mathf.Max(0f, Vector3.Dot(toward, heading));
             float radius = height * 0.5f;
@@ -245,7 +272,7 @@ namespace DeliveryRider
             var delta = Flat(destination - transform.position);
             if (delta.sqrMagnitude < 0.00001f) return;
             var direction = delta.normalized;
-            float step = Mathf.Min(delta.magnitude, speed * WetMudHazard.SpeedScaleAt(transform.position) * dt);
+            float step = Mathf.Min(delta.magnitude, speed * mudMotion.AtFeet(transform.position, dt) * dt);
             float clear = ClearDistance(transform.position + Vector3.up * height * 0.5f, direction, step, height * 0.45f);
             if (remember) Remember(transform.position);
             transform.position = Ground(transform.position + direction * clear);

@@ -53,6 +53,8 @@ namespace DeliveryRider
         private bool willStrike;
         private double strikeAt;
         private double impactAt;
+        private float evacuationLingerUntil, warningEvacuationRadius;
+        private bool urgentWarning;
         private double nextWarningSoundAt;
         private bool warningActive;
         private bool attemptedToday;
@@ -150,12 +152,19 @@ namespace DeliveryRider
 
         private void Update()
         {
+            if (evacuationLingerUntil > 0f && Time.time >= evacuationLingerUntil)
+            { evacuationLingerUntil = 0f; evacuation?.Clear(); }
             if (session.Progress == null) return;
             if (session.Progress.Day != day) ResetDay(session.Progress.Day);
             if (warningActive)
             {
                 if (session.IsDayClosed || session.IsSettled) { CancelWarning(); return; }
                 if (Time.timeAsDouble >= impactAt) { Impact(); return; }
+                if (!urgentWarning && WarningRemainingSeconds <= 3f)
+                {
+                    urgentWarning = true;
+                    evacuation.Set(siteCentre, Vector3.zero, 0f, warningEvacuationRadius);
+                }
                 if (Time.timeAsDouble >= nextWarningSoundAt) PlayWarningSound();
                 return;
             }
@@ -171,6 +180,7 @@ namespace DeliveryRider
 
         private void ResetDay(int today)
         {
+            evacuationLingerUntil = 0f;
             if (evacuation != null) evacuation.Clear();
             day = today;
             rolled = false;
@@ -224,6 +234,7 @@ namespace DeliveryRider
                 Debug.Log("Meteor strike skipped: " + reason, this);
                 return;
             }
+            evacuationLingerUntil = 0f;
             attemptedToday = true;
             willStrike = false;
             lastFailure = "";
@@ -243,7 +254,9 @@ namespace DeliveryRider
             // Share one scaled-time deadline with the visual, HUD and sound; pauses stop them together.
             impactAt = Time.timeAsDouble + Math.Max(0d, when - session.DayElapsedSeconds);
             warningActive = true;
-            evacuation.Set(siteCentre, Vector3.zero, 0f, settings.EvacuationRadius);
+            warningEvacuationRadius = Mathf.Max(settings.EvacuationRadius, FootprintRadius() + 3f);
+            urgentWarning = false;
+            evacuation.Set(siteCentre, Vector3.zero, 0f, warningEvacuationRadius, urgent: false);
             CreateWarningVisual();
             sitePreparation = StartCoroutine(PrepareSite());
             PlayWarningSound();
@@ -268,10 +281,8 @@ namespace DeliveryRider
             int closedPaths = traffic != null ? traffic.CloseAt(siteCentre) : -1;
             if (closedPaths < 0) Debug.LogWarning("Meteor traffic closure: no traffic junction at the site.", this);
             SpawnSite();
-            float keepClear = 0f;
-            foreach (var vertex in siteMapFootprint)
-                keepClear = Mathf.Max(keepClear, Vector2.Distance(vertex, new Vector2(siteCentre.x, siteCentre.z)));
-            evacuation.Set(siteCentre, Vector3.zero, 0f, keepClear + 3f);
+            evacuation.Set(siteCentre, Vector3.zero, 0f, FootprintRadius() + 3f);
+            evacuationLingerUntil = Time.time + DisasterDanger.SafeSeconds;
             HitRider();
             Struck?.Invoke(ImpactText());
             Debug.Log($"Meteor strike: {DescribeSite()} · traffic paths closed {Mathf.Max(0, closedPaths)}.", this);
@@ -279,6 +290,14 @@ namespace DeliveryRider
 
         // B: flash, shockwave, dust, explosion sound and the distance-scaled shake. The dust covers the site walls
         // switching on after RevealSeconds. The shake is added before the crash so the camera keeps the larger one.
+        private float FootprintRadius()
+        {
+            float radius = 0f;
+            var centre = new Vector2(siteCentre.x, siteCentre.z);
+            foreach (var point in siteMapFootprint) radius = Mathf.Max(radius, Vector2.Distance(point, centre));
+            return radius;
+        }
+
         private void SpawnImpactEffects()
         {
             ClearImpactVisual();

@@ -19,8 +19,14 @@ namespace DeliveryRider
                 nextDangerScan = Time.time + 0.25f;
                 if (DisasterDanger.TryGet(body.position, out var away))
                 {
-                    escapeUntil = Time.time + 2f; escapeDirection = away;
-                    if (!evacuating) { EndOvertake(); NextIndex = network.ChooseNext(PathIndex, random, network.IsPathClosed(PathIndex)); }
+                    escapeUntil = Time.time + DisasterDanger.SafeSeconds;
+                    if (!evacuating || Time.time >= nextTurnAttempt) escapeDirection = away;
+                    if (!evacuating)
+                    {
+                        EndOvertake();
+                        if (heldJunction < 0 && !network.Path(PathIndex).IsConnector)
+                            NextIndex = network.ChooseNext(PathIndex, random, network.IsPathClosed(PathIndex));
+                    }
                 }
                 evacuating = Time.time < escapeUntil;
             }
@@ -46,6 +52,7 @@ namespace DeliveryRider
                 || network.OvertakingNear(PathIndex) || !network.OncomingClear(PathIndex, Distance - Length * 2f, Distance + Length * 2f, 2f, this)) return;
             float along = network.PairDistance(PathIndex, Distance);
             network.Sample(pair, along, out var target, out _);
+            if (DisasterDanger.SegmentCost(body.position, target) > DisasterDanger.SegmentCost(body.position, body.position + escapeDirection * 4f) + 0.15f) return;
             evacuationFrom = body.position; evacuationTo = target; evacuationForward = forward;
             for (int i = 1; i <= 8; i++)
             {
@@ -66,7 +73,10 @@ namespace DeliveryRider
             + evacuationForward * (Mathf.Sin(t * Mathf.PI) * Mathf.Max(2f, Length * 0.5f));
         private void StepEvacuationTurn(float step)
         {
-            evacuationTurnTime = Mathf.Min(1f, evacuationTurnTime + step / 2f);
+            float previousTime = evacuationTurnTime;
+            var axle = body.rotation * Vector3.forward * (Length * 0.38f);
+            float scale = mudMotion.AtAxles(body.position + axle, body.position - axle, step);
+            evacuationTurnTime = Mathf.Min(1f, evacuationTurnTime + step * scale / 2f);
             float t = evacuationTurnTime;
             var point = TurnPoint(t);
             var direction = TurnPoint(Mathf.Min(1f, t + 0.01f)) - TurnPoint(Mathf.Max(0f, t - 0.01f));
@@ -76,7 +86,7 @@ namespace DeliveryRider
                 Quaternion.LookRotation(direction), HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
             bool blocked = count == evacuationHits.Length;
             for (int i = 0; i < count; i++) if (evacuationHits[i].attachedRigidbody != body) blocked = true;
-            if (blocked) { evacuationTurnTime = Mathf.Max(0f, t - step / 2f); return; }
+            if (blocked) { evacuationTurnTime = previousTime; return; }
             body.MovePosition(point); body.MoveRotation(Quaternion.LookRotation(direction));
             if (t < 1f) return;
             network.Leave(this, PathIndex);

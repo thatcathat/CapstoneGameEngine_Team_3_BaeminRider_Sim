@@ -7,7 +7,7 @@ namespace DeliveryRider
     public enum GroundHazardKind { Manhole, Melon, Hydrant }
 
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class GroundContactHazard : MonoBehaviour, IPlacedHazard
+    public sealed class GroundContactHazard : MonoBehaviour, IPlacedHazard, IWorldImpactReceiver
     {
         private SimulationUpdateGate simulation;
         private enum Phase { Ready, Active, Spent }
@@ -89,9 +89,35 @@ namespace DeliveryRider
             // Time stands still behind the settlement screen, so nothing would ever fade there.
             if (session.IsSettled) IncidentFx.Clear();
         }
+        private float shakeFrom = -100f;
+        private bool wasShaking;
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+        {
+            if (phase == Phase.Active || session == null || session.IsPaused || session.IsSettled || session.IsMapOpen
+                || lid == null && hydrantModel == null || (impact.Point - transform.position).sqrMagnitude > 2.25f) return false;
+            shakeFrom = Time.time;
+            return true;
+        }
+
         private void LateUpdate()
         {
-            if (lid == null || session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            if (session == null || session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            float shakeAge = Time.time - shakeFrom;
+            if (phase != Phase.Active && shakeAge < 0.38f)
+            {
+                float angle = Mathf.Sin(shakeAge * 42f) * (1f - shakeAge / 0.38f) * 13f;
+                if (lid != null) lid.localRotation = lidRotation * Quaternion.Euler(angle, 0f, -angle * 0.6f);
+                if (hydrantModel != null) hydrantModel.localRotation = hydrantRotation * Quaternion.Euler(angle, 0f, -angle * 0.6f);
+                wasShaking = true;
+                return;
+            }
+            if (wasShaking)
+            {
+                if (lid != null) lid.localRotation = lidRotation;
+                if (hydrantModel != null && phase != Phase.Active) hydrantModel.localRotation = hydrantRotation;
+                wasShaking = false;
+            }
+            if (lid == null) return;
             if (burstAt >= 0f && MoveLid(Time.time - burstAt)) return;
             if (phase != Phase.Ready || !CanStrike || (rider.transform.position - transform.position).sqrMagnitude > 12f * 12f) return;
             float wobble = Mathf.Max(0f, Mathf.Sin(Time.time * 3.4f)) * Mathf.Sin(Time.time * 25f);

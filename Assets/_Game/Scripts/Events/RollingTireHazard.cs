@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Authored ground-following path: a controlled hazard, not a free rigidbody vehicle.
-    public sealed partial class RollingTireHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class RollingTireHazard : MonoBehaviour, IPlacedHazard, IWorldImpactReceiver
     {
         private SimulationUpdateGate simulation;
         private enum Phase { Ready, Warning, Rolling, Spent }
@@ -75,6 +75,7 @@ namespace DeliveryRider
 
         private void OnDisable()
         {
+            rolling.Remove(this);
             SetLamp(false);
             shown = Phase.Spent;
             if (initialized) { wheel.gameObject.SetActive(false); phase = Phase.Spent; elapsed = 0; }
@@ -88,6 +89,7 @@ namespace DeliveryRider
             if (!initialized || !isActiveAndEnabled || phase != Phase.Ready || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             if (slot != null && !slot.StrikeAllowed) return false;
             ResetWheel();
+            mudMotion = default;
             hitThisCycle = false;
             speed = Mathf.Min(initialSpeed, maximumSpeed);
             segment = 1;
@@ -124,12 +126,37 @@ namespace DeliveryRider
             }
         }
 
+        private WetMudHazard.GroundMotion mudMotion;
+        private static readonly System.Collections.Generic.List<RollingTireHazard> rolling = new System.Collections.Generic.List<RollingTireHazard>();
+        internal static void ReactToBlast(Component source, ImpactAttack attack, Vector3 origin, float reach, float push,
+            System.Func<Vector3, Vector3, bool> visible)
+        {
+            foreach (var tire in rolling)
+            {
+                if (tire == null || tire.gameObject.scene != source.gameObject.scene || tire.wheel == null) continue;
+                var delta = tire.wheel.position - origin;
+                if (delta.sqrMagnitude > (reach + tire.radius) * (reach + tire.radius)
+                    || !visible(origin, tire.wheel.position)) continue;
+                attack.TryHit(source, tire, ImpactKind.Trap, tire.wheel.position, delta.normalized * push);
+            }
+        }
+
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+        {
+            if (phase != Phase.Rolling || wheel == null || segment < 1 || segment >= localPath.Length
+                || (impact.Point - wheel.position).sqrMagnitude > radius * radius || session.IsPaused || session.IsSettled)
+                return false;
+            var heading = (transform.TransformPoint(localPath[segment]) - wheel.position).normalized;
+            speed = Mathf.Clamp(speed + Vector3.Dot(impact.Velocity, heading) * 0.45f, 1f, maximumSpeed);
+            return true;
+        }
+
         private void Advance()
         {
             Vector3 target = transform.TransformPoint(localPath[segment]);
             Vector3 direction = (target - wheel.position).normalized;
             speed = Mathf.Clamp(speed - direction.y * slopeAcceleration * Time.fixedDeltaTime, 1, maximumSpeed);
-            float remaining = speed * WetMudHazard.SpeedScaleAt(wheel.position) * Time.fixedDeltaTime;
+            float remaining = speed * mudMotion.AtFeet(wheel.position - Vector3.up * 0.65f, Time.fixedDeltaTime) * Time.fixedDeltaTime;
             // Bound segment transitions by path length, including duplicate points.
             for (int guard = 0; guard < localPath.Length && remaining > 0; guard++)
             {
@@ -193,7 +220,14 @@ namespace DeliveryRider
             Vector3 half = approachSize * 0.5f;
             return Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
         }
-        private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Rolling) AudioManager.Instance?.PlaySFX3D("tire_roll", transform.position); }
+        private void Enter(Phase value)
+        {
+            if (phase == Phase.Rolling) rolling.Remove(this);
+            phase = value; elapsed = 0;
+            if (value != Phase.Rolling) return;
+            rolling.Add(this);
+            AudioManager.Instance?.PlaySFX3D("tire_roll", transform.position);
+        }
         private void SetLamp(bool on) { if (warningLamp != null) warningLamp.enabled = on && fx == null; }
         private void ResetWheel() { spin = 0; wheel.localPosition = localPath[0]; wheel.localRotation = initialRotation; wheel.gameObject.SetActive(true); }
         private void Finish() {

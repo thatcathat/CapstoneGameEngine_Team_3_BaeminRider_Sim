@@ -6,12 +6,40 @@ namespace DeliveryRider
 {
     public sealed partial class DinosaurEvent
     {
+        private static DinosaurEvent activeContactTarget;
+        private float staggerVisualFrom = -100f;
+
+        internal static void TryBlastContact(Component source, GameObject inScene, Vector3 centre, float radius,
+            System.Func<Vector3, Vector3, bool> visible)
+        {
+            var target = activeContactTarget;
+            if (target == null || !target.isActiveAndEnabled || target.gameObject.scene != inScene.scene
+                || !target.IsActive || target == source || target.session.IsPaused || target.session.IsSettled) return;
+            for (int i = 0; i < target.model.VolumeCount; i++)
+            {
+                target.model.LiveCapsule(i, out var a, out var b, out float halfWidth);
+                var edge = b - a;
+                var closest = a + edge * Mathf.Clamp01(Vector3.Dot(centre - a, edge) / Mathf.Max(0.0001f, edge.sqrMagnitude));
+                var toward = closest - centre;
+                if (toward.magnitude > radius + halfWidth) continue;
+                var surface = closest - toward.normalized * Mathf.Min(toward.magnitude, halfWidth);
+                if (toward.sqrMagnitude > 0.001f && !visible(centre, surface)) continue;
+                // Weight class: a brief visual flinch only. Keep all movement, bite and carry timings.
+                target.staggerVisualFrom = Time.time;
+                return;
+            }
+        }
+
+        private readonly ImpactAttack stompImpact = new ImpactAttack();
         private readonly HashSet<Component> struckActors = new HashSet<Component>();
         private readonly Collider[] actorHits = new Collider[128];
         private Vector3[] previousContactA, previousContactB;
         private void ResetContacts()
         {
             struckActors.Clear();
+            stompImpact.Begin();
+            activeContactTarget = this;
+            staggerVisualFrom = -100f;
             previousContactA = new Vector3[model.VolumeCount]; previousContactB = new Vector3[model.VolumeCount];
             for (int i = 0; i < model.VolumeCount; i++) model.LiveCapsule(i, out previousContactA[i], out previousContactB[i], out _);
         }
@@ -36,7 +64,13 @@ namespace DeliveryRider
         private void Stomp(Collider collider)
         {
             var body = collider.attachedRigidbody;
-            if (body == null) return;
+            if (body == null)
+            {
+                var stationary = ImpactAttack.Owner(collider);
+                if (stationary != null)
+                    stompImpact.TryHit(this, stationary, ImpactKind.Disaster, collider.bounds.ClosestPoint(model.transform.position), heading * settings.PersonStompSpeed);
+                return;
+            }
             var away = Vector3.ProjectOnPlane(body.position - model.transform.position, Vector3.up);
             var push = (heading * 0.75f + away.normalized * 0.5f).normalized;
             bool hit = false;
@@ -56,9 +90,8 @@ namespace DeliveryRider
             {
                 Component owner = body;
                 if (body.TryGetComponent<RagdollBody>(out var proxy)) owner = proxy.Owner;
-                var target = owner != null ? owner.GetComponent<IVehicleHittable>() : null;
-                if (target == null || !struckActors.Add(target as Component)) return;
-                hit = target.TryVehicleHit(push * settings.PersonStompSpeed + Vector3.up * settings.PersonStompLift);
+                hit = stompImpact.TryHit(this, owner, ImpactKind.Disaster, collider.bounds.ClosestPoint(model.transform.position),
+                    push * settings.PersonStompSpeed + Vector3.up * settings.PersonStompLift);
             }
             if (hit) AudioManager.Instance?.PlaySFX3D("vehicle_hit", body.position);
         }

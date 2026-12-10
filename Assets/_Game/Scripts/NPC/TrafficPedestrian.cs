@@ -4,7 +4,7 @@ namespace DeliveryRider
 {
     // Sidewalk walker spawned from the pedestrian prefab by PedestrianNetwork at start (like TrafficCar).
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-    public sealed partial class TrafficPedestrian : MonoBehaviour, IPunchable, IVehicleHittable, ISimulationPriority
+    public sealed partial class TrafficPedestrian : MonoBehaviour, IPunchable, IVehicleHittable, IWorldImpactReceiver, ISimulationPriority
     {
         [SerializeField] private Transform visual;
         [SerializeField] private Renderer coat;
@@ -201,6 +201,7 @@ namespace DeliveryRider
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         }
 
+        private WetMudHazard.GroundMotion mudMotion;
         private void FixedUpdate()
         {
             if (network == null || path < 0 || path >= network.PathCount) return;
@@ -249,7 +250,7 @@ namespace DeliveryRider
             var right = Vector3.Cross(Vector3.up, forward);
             if (!UpdateAvoidance(currentFeet, forward, right, currentRoute)) return;
             var currentTarget = WetMudHazard.FollowRoadHeight(currentFeet + right * Lane(currentRoute), gameObject.scene);
-            float walkStep = speed * WetMudHazard.SpeedScaleAt(body.position) * simulationStep;
+            float walkStep = speed * mudMotion.AtFeet(body.position, simulationStep) * simulationStep;
             // An outer corner or U-turn is longer than the centre line. Catch up before advancing
             // route distance, otherwise repeated turns leave the actor increasingly behind its path.
             // Sidesteps use the same catch-up, so the walker moves across before going on.
@@ -461,12 +462,26 @@ namespace DeliveryRider
 
         // Hazards can trip a walker even when the hazard has slowed below the running-hit threshold. Not the rider's
         // doing, so no anger; an angry walker stays angry and chases on once up.
-        public bool TryHazardKnock(Vector3 velocity)
+        public bool TryHazardKnock(Vector3 velocity, bool allowFanFall = false)
         {
             if (!CanReact || network.Session != null && (network.Session.IsMapOpen || network.Session.IsPaused || network.Session.IsSettled)) return false;
-            Launch(velocity, 0, false);
+            Launch(velocity, 0, false, allowFanFall: allowFanFall);
             return true;
         }
+
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+        {
+            if (impact.Kind == ImpactKind.Traffic) return TryVehicleHit(impact.Velocity);
+            if (impact.Kind == ImpactKind.PlayerBody) return TryBodyKnock(impact.Velocity);
+            if (impact.Kind != ImpactKind.Chain)
+                return TryHazardKnock(impact.Velocity, allowFanFall: impact.Kind == ImpactKind.Shell);
+            if (!CanReact) return false;
+            Launch(impact.Velocity, impact.ChainDepth, impact.PlayerResponsible);
+            if (impact.PlayerResponsible) Enrage();
+            return true;
+        }
+
+        private readonly ImpactAttack chainImpact = new ImpactAttack();
 
         // Cars keep driving with the map open and throw fans as well as other NPCs.
         // Entering flight also rejects further hits (and their sounds) while the car is still touching this person.
@@ -545,11 +560,12 @@ namespace DeliveryRider
             blocked = false; nextObstacleAt = 0f;
         }
 
-        private void Launch(Vector3 velocity, int depth, bool byPlayer, bool vehicleHit = false)
+        private void Launch(Vector3 velocity, int depth, bool byPlayer, bool vehicleHit = false, bool allowFanFall = false)
         {
-            if (crowdMember && crowdFan && !vehicleHit)
+            if (crowdMember && crowdFan && !vehicleHit && !allowFanFall)
             {
-                // Only vehicles knock fans down. Other hits keep them upright without interrupting a chase.
+                // Vehicles and direct turtle-shell hits can knock fans down. Other hits keep them upright.
+                if (body.isKinematic) SetCrowdWalking();
                 body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up)
                     + Vector3.up * body.linearVelocity.y;
                 body.WakeUp();
@@ -558,6 +574,7 @@ namespace DeliveryRider
             if (chasing) { chasing = false; anger.Interrupt(); }
             needsSidewalk = false;
             playerFlight = byPlayer;
+            chainImpact.Begin();
             flying = true; hitAt = Time.time; floorAt = float.NegativeInfinity;
             returning = false;
             chainDepth = depth;
@@ -587,12 +604,9 @@ namespace DeliveryRider
             if (other == this) return;
             if (other != null)
             {
-                if (chainDepth < chainLimit && flightSpeed >= chainMinimumSpeed && other.CanReact)
-                {
-                    other.Launch((horizontal + Vector3.up * punchLift) * chainSpeedShare, chainDepth + 1, playerFlight);
-                    // Only a chain the rider started makes its victims angry.
-                    if (playerFlight) other.Enrage();
-                }
+                if (chainDepth < chainLimit && flightSpeed >= chainMinimumSpeed)
+                    chainImpact.TryHit(this, other, ImpactKind.Chain, other.transform.position,
+                        (horizontal + Vector3.up * punchLift) * chainSpeedShare, playerFlight, chainDepth + 1);
             }
             else if (chainDepth > 0 && flightSpeed >= riderHitMinimumSpeed && collision.rigidbody.TryGetComponent<RiderMotor>(out var rider)
                 && Vector3.Dot(horizontal, rider.transform.position - body.position) > 0f)
@@ -665,12 +679,21 @@ namespace DeliveryRider
                 return;
             }
             var toward = Vector3.ProjectOnPlane(returnFeet - body.position, Vector3.up);
-            if (toward.sqrMagnitude <= 0.0144f) { if (walkingHome) StandAtCentre(); else JoinPath(); return; }
-            float groundSpeedScale = WetMudHazard.SpeedScaleAt(body.position);
-            returnGiveUpAt += (1f - groundSpeedScale) * Time.fixedDeltaTime;
+            if (toward.sqrMagnitude <= 0.0144f)
+            {
+                if (walkingHome) { rejoiningAfterDisaster = false; StandAtCentre(); SetCrowdWalking(); }
+                else JoinPath();
+                return;
+            }
+            float groundSpeedScale = mudMotion.AtFeet(body.position, Time.fixedDeltaTime);
             if (Time.time >= returnGiveUpAt)
             {
-                if (walkingHome) { TeleportCrowd(crowdHome); StandAtCentre(); return; }
+                if (walkingHome)
+                {
+                    if (!rejoiningAfterDisaster) TeleportCrowd(crowdHome);
+                    rejoiningAfterDisaster = false;
+                    StandAtCentre(); SetCrowdWalking(); return;
+                }
                 body.position = returnFeet;
                 JoinPath();
                 return;

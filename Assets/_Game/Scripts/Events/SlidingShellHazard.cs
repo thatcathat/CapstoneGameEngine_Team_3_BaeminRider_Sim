@@ -26,6 +26,8 @@ namespace DeliveryRider
         private RaycastHit[] sweepHits = new RaycastHit[32];
         private Collider[] overlaps = new Collider[16];
         private readonly int[] bounces = new int[ShellCount];
+        private readonly ImpactAttack shellImpact = new ImpactAttack();
+        private readonly WetMudHazard.GroundMotion[] mudMotions = new WetMudHazard.GroundMotion[ShellCount];
         private DeliverySession session;
         private RiderMotor rider;
         private HazardSlot slot;
@@ -89,7 +91,7 @@ namespace DeliveryRider
                 var heading = shell.forward;
                 if (Vector3.Dot(look.heading, heading) < .99f) { look.heading = heading; look.headingAt = Time.time; }
                 // The body moves in physics steps; carry the look on between them.
-                var ahead = Vector3.forward * (slideSpeed * WetMudHazard.SpeedScaleAt(shell.position)
+                var ahead = Vector3.forward * (slideSpeed * mudMotions[i].Scale
                     * Mathf.Min(Time.time - Time.fixedTime, Time.fixedDeltaTime));
                 look.model.localPosition = look.position + ahead + Vector3.up * (Mathf.Abs(Mathf.Sin(Time.time * 9f + look.phase)) * .05f);
                 look.model.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 13f + look.phase) * 4f, 0f, Mathf.Cos(Time.time * 11f + look.phase) * 4f)
@@ -125,7 +127,7 @@ namespace DeliveryRider
                         var shell = shells[i];
                         if (!shell.gameObject.activeSelf) continue;
                         if ((shell.position - riderPosition).sqrMagnitude < limitSquared)
-                            Move(shell, slideSpeed * WetMudHazard.SpeedScaleAt(shell.position) * Time.fixedDeltaTime, ref bounces[i]);
+                            Move(shell, slideSpeed * mudMotions[i].AtFeet(shell.position - Vector3.up * radius, Time.fixedDeltaTime) * Time.fixedDeltaTime, ref bounces[i]);
                         if ((shell.position - riderPosition).sqrMagnitude >= limitSquared)
                             shell.gameObject.SetActive(false);
                         anyActive |= shell.gameObject.activeSelf;
@@ -143,6 +145,7 @@ namespace DeliveryRider
         private void BeginWave(Vector3 origin)
         {
             phase = Phase.Sliding;
+            System.Array.Clear(mudMotions, 0, mudMotions.Length);
             elapsed = 0f;
             AudioManager.Instance?.PlaySFX3D("melon_roll", transform.position);
             fx?.PlayShellSpawn(origin);
@@ -225,23 +228,28 @@ namespace DeliveryRider
 
         private static bool IsContactTarget(Rigidbody body) => body != null &&
             (body.TryGetComponent<RiderMotor>(out _) || body.TryGetComponent<TrafficCar>(out _) ||
-             body.TryGetComponent<TrafficPedestrian>(out _));
+             ImpactAttack.CanReceive(body));
 
         private bool Contact(Transform shell, Rigidbody body, Vector3 direction)
         {
             if (body == null) return false;
+            bool accepted;
             if (body.TryGetComponent<RiderMotor>(out var target) && target == rider)
             {
                 var away = Vector3.ProjectOnPlane(rider.transform.position - shell.position, Vector3.up);
                 if (away.sqrMagnitude < 0.0001f) away = -rider.transform.forward;
-                if (rider.TryHazardCrash(shell, away.normalized * hitSpeed + Vector3.up * hitLift, tumbleSeconds))
-                    AudioManager.Instance?.PlaySFX("melon_hit");
+                accepted = rider.TryHazardCrash(shell, away.normalized * hitSpeed + Vector3.up * hitLift, tumbleSeconds);
+                if (accepted) AudioManager.Instance?.PlaySFX("melon_hit");
             }
-            else if (body.TryGetComponent<TrafficPedestrian>(out var person))
-                person.TryHazardKnock(direction * 3f + Vector3.up * 1.2f);
-            else if (!body.TryGetComponent<TrafficCar>(out _)) return false;
+            else if (body.TryGetComponent<TrafficCar>(out _)) accepted = true;
+            else if (ImpactAttack.CanReceive(body))
+            {
+                shellImpact.Begin();
+                accepted = shellImpact.TryHit(shell, ImpactAttack.Owner(body), ImpactKind.Shell, shell.position, direction * 3f + Vector3.up * 1.2f);
+            }
+            else return false;
 
-            if (fx != null)
+            if (accepted && fx != null)
             {
                 var between = Vector3.Lerp(shell.position, body.worldCenterOfMass, .5f);
                 fx.PlayShellHit(looks[System.Array.IndexOf(shells, shell)]?.model, shell.position + Vector3.down * (radius + .03f), between, direction);

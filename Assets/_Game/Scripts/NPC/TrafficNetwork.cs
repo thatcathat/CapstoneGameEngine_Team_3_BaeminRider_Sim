@@ -843,10 +843,27 @@ namespace DeliveryRider
             for (int i = 0; i < p.next.Length; i++)
                 if (IsPathOpen(p.next[i])) { anyOpen = true; break; }
             bool useClosed = allowClosed && !anyOpen;
-            float safest = float.PositiveInfinity;
+            float safest = float.PositiveInfinity, highestRisk = 0f;
             foreach (int next in p.next)
-                if (Selectable(next, useClosed)) safest = Mathf.Min(safest, DisasterDanger.RouteCost(paths[next].points));
+            {
+                if (!Selectable(next, useClosed)) continue;
+                float risk = DisasterDanger.RouteCost(paths[next].points);
+                safest = Mathf.Min(safest, risk);
+                highestRisk = Mathf.Max(highestRisk, risk);
+            }
             bool SafeExit(int next) => Selectable(next, useClosed) && DisasterDanger.RouteCost(paths[next].points) <= safest + 0.05f;
+            if (highestRisk > 0f || DisasterDanger.RouteCost(p.points) > 0f)
+            {
+                int escape = -1;
+                float quickest = float.PositiveInfinity;
+                foreach (int next in p.next)
+                {
+                    if (!SafeExit(next)) continue;
+                    float time = DisasterDanger.GroundTravelTime(paths[next].points) / Mathf.Max(1f, SpeedLimit(next));
+                    if (time < quickest) { quickest = time; escape = next; }
+                }
+                return escape;
+            }
             float total = 0f;
             for (int i = 0; i < p.next.Length; i++)
             {

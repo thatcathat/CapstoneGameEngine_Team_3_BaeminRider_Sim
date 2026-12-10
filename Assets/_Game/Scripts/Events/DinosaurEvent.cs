@@ -16,6 +16,7 @@ namespace DeliveryRider
         private CapsuleCollider riderShape;
         private Camera lens;
         private DisasterDanger danger;
+        private WetMudHazard.GroundMotion mudMotion;
         private DinosaurModelVisual model;
         private DinosaurRoute route;
         private DinosaurRouteGraph graph;
@@ -111,12 +112,13 @@ namespace DeliveryRider
             failedFrontSearches = 0;
             model = Instantiate(prefab, roads.OnGround(point, 0f), Quaternion.LookRotation(heading));
             model.transform.localScale = Vector3.one * (settings.Height / model.AuthoredHeight);
+            mudMotion = default;
             distance = 0f; startedAt = Time.time; firstVisibleAt = -1f; mouthReady = false;
             nextVisibilityCheck = 0f; previousSpawn = point; ResetContacts();
             recentSpawn = point; recentScene = gameObject.scene.path;
             phase = Phase.Running;
             model.Pose(true, 0f, 0f, 0f);
-            danger.Set(point, heading, settings.EvacuationAhead, settings.EvacuationRadius);
+            danger.SetCourse(point, route, distance, Mathf.Min(settings.EvacuationAhead, settings.RunSpeed * 1.5f), settings.EvacuationRadius);
             AudioManager.Instance?.PlaySFX3D("dinosaur_warning", point);
             string entrance = development ? "근처" : beside ? "옆길" : "정면";
             Announced?.Invoke($"{entrance}에서 공룡이 달려옵니다! 진행 경로를 벗어나세요.");
@@ -144,6 +146,7 @@ namespace DeliveryRider
                 float held = Time.time - heldAt;
                 float toss = Mathf.Clamp01((held - settings.CarrySeconds + 0.35f) / 0.35f);
                 model.Pose(false, Mathf.Lerp(65f, -12f, toss), Mathf.Sin(held * 9f) * 12f * (1f - toss), 3f);
+                danger.SetCourse(model.transform.position, route, distance, 0f, settings.EvacuationRadius);
                 HitActors();
                 if (held >= settings.CarrySeconds) Throw();
                 return;
@@ -158,14 +161,17 @@ namespace DeliveryRider
                     Vector3.ProjectOnPlane(rider.transform.position - model.transform.position, Vector3.up).magnitude);
                 speed = Mathf.Min(speed, Mathf.Max(0f, remaining - mouth - settings.BiteRadius - 3f) / Mathf.Max(0.2f, grace + settings.BiteWarningSeconds));
             }
-            speed *= WetMudHazard.SpeedScaleAt(model.transform.position);
+            float axle = Mathf.Max(0.75f, settings.Height * 0.34f);
+            route.Sample(Mathf.Min(route.Length, distance + axle), out var frontFeet, out _);
+            route.Sample(Mathf.Max(0f, distance - axle), out var rearFeet, out _);
+            speed *= mudMotion.AtAxles(roads.OnGround(frontFeet, 0f), roads.OnGround(rearFeet, 0f), Time.fixedDeltaTime);
             model.SetTravelSpeed(speed, settings.RunSpeed);
             distance += speed * Time.fixedDeltaTime;
             if (distance >= route.Length)
             { Finish(false); return; }
             route.Sample(distance, out var point, out heading);
             model.transform.SetPositionAndRotation(roads.OnGround(point, 0f), Quaternion.LookRotation(heading));
-            danger.Set(point, heading, settings.EvacuationAhead, settings.EvacuationRadius);
+            danger.SetCourse(point, route, distance, Mathf.Min(settings.EvacuationAhead, settings.RunSpeed * 1.5f), settings.EvacuationRadius);
             if (speed > 0.5f && Time.time >= nextStepSound)
             { nextStepSound = Time.time + 0.42f; AudioManager.Instance?.PlaySFX3D("dinosaur_step", point); }
             var delta = Vector3.ProjectOnPlane(rider.transform.position - point, Vector3.up);
@@ -226,6 +232,7 @@ namespace DeliveryRider
         }
         private void Finish(bool safeReturn)
         {
+            if (activeContactTarget == this) activeContactTarget = null;
             if (search != null) StopCoroutine(search);
             search = null;
             if (rider != null) rider.EndDinosaurCarry(this, safeReturn);

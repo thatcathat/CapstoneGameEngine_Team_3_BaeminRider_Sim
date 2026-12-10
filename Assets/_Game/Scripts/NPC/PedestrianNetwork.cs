@@ -178,18 +178,29 @@ namespace DeliveryRider
         public int Next(int index, System.Random random)
         {
             var path = paths[index];
-            if (DisasterDanger.Any && path.next.Length > 0)
+            if (DisasterDanger.Any && path.next.Length > 0 && ExitTouchesDanger(path.points, path.next))
             {
-                float best = float.PositiveInfinity; int selected = -1, ties = 0;
+                float best = float.PositiveInfinity, bestTime = float.PositiveInfinity; int selected = -1, ties = 0;
                 foreach (int next in path.next)
                 {
                     float cost = DisasterDanger.RouteCost(paths[next].points);
-                    if (cost < best - 0.01f) { best = cost; selected = next; ties = 1; }
-                    else if (Mathf.Abs(cost - best) < 0.01f && random.Next(++ties) == 0) selected = next;
+                    if (cost > best + 0.01f) continue;
+                    float time = DisasterDanger.GroundTravelTime(paths[next].points);
+                    if (cost < best - 0.01f || time < bestTime - 0.1f)
+                    { best = cost; bestTime = time; selected = next; ties = 1; }
+                    else if (Mathf.Abs(time - bestTime) <= 0.1f && random.Next(++ties) == 0) selected = next;
                 }
                 return selected;
             }
             return path.next.Length == 0 ? path.reverse : path.next[random.Next(path.next.Length)];
+        }
+
+        private bool ExitTouchesDanger(Vector3[] current, int[] options)
+        {
+            if (DisasterDanger.RouteCost(current) > 0f) return true;
+            foreach (int next in options)
+                if (DisasterDanger.RouteCost(paths[next].points) > 0f) return true;
+            return false;
         }
 
         public bool FindReturn(Vector3 from, TrafficPedestrian self, out int pathIndex, out float distance, out Vector3 feet)

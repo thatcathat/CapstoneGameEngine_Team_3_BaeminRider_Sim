@@ -46,6 +46,7 @@ namespace DeliveryRider
         {
             rider = session != null && session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
             sidewalks = FindFirstObjectByType<PedestrianNetwork>();
+            evacuationHome = transform.position;
             if (rider == null || sidewalks == null || model == null || ground == null) { enabled = false; return; }
             capsule = GetComponent<CapsuleCollider>(); body = GetComponent<Rigidbody>();
             playerShape = rider.GetComponent<CapsuleCollider>(); slot = GetComponent<HazardSlot>();
@@ -104,6 +105,9 @@ namespace DeliveryRider
             }
             path = nearest; along = distance; return nearest >= 0;
         }
+        private WetMudHazard.GroundMotion mudMotion;
+        private readonly GroundEvacuation evacuation = new GroundEvacuation();
+        private Vector3 evacuationHome;
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled || phase == Phase.Spent) return;
@@ -123,6 +127,12 @@ namespace DeliveryRider
                 if (timer >= fuseSeconds) Explode();
                 return;
             }
+            if (evacuation.TryMove(this, session, body.position, evacuationHome, 18f, out var refuge, out bool fleeing))
+            {
+                if (fleeing) { phase = Phase.Patrol; path = -1; }
+                Walk(refuge, patrolSpeed * 1.4f * mudMotion.AtFeet(body.position, dt), dt);
+                return;
+            }
             if (Touching()) { Arm(); return; }
             bool seen = SeesRider();
             if (seen) { phase = Phase.Approach; sightLost = 0f; }
@@ -131,7 +141,7 @@ namespace DeliveryRider
                 sightLost += dt;
                 if (sightLost >= lostSightSeconds) { phase = Phase.Patrol; path = -1; }
             }
-            if (phase == Phase.Approach) Walk(rider.transform.position, approachSpeed * WetMudHazard.SpeedScaleAt(body.position), dt);
+            if (phase == Phase.Approach) Walk(rider.transform.position, approachSpeed * mudMotion.AtFeet(body.position, dt), dt);
             else Patrol(dt);
             if (Touching()) Arm();
         }
@@ -145,7 +155,7 @@ namespace DeliveryRider
             }
             if (!OpenPath(path)) { path = -1; return; }
             var lane = sidewalks.Path(path);
-            float moveSpeed = patrolSpeed * WetMudHazard.SpeedScaleAt(body.position);
+            float moveSpeed = patrolSpeed * mudMotion.AtFeet(body.position, dt);
             float next = Mathf.Min(lane.length, along + moveSpeed * dt);
             sidewalks.Sample(path, next, out var point, out _);
             Walk(point, moveSpeed, dt);
@@ -220,39 +230,44 @@ namespace DeliveryRider
             phase = Phase.Fuse; timer = 0f; lastSpeed = 0f;
             AudioManager.Instance?.PlaySFX3D("creeper_fuse", body.position);
         }
+        private readonly ImpactAttack worldImpact = new ImpactAttack();
         private void Explode()
         {
             phase = Phase.Exploding; timer = 0f; capsule.enabled = false;
             var centre = body.position + Vector3.up * 0.85f;
             struck.Clear();
+            worldImpact.Begin();
+            DinosaurEvent.TryBlastContact(this, gameObject, centre, blastRadius, Sight);
+            RollingTireHazard.ReactToBlast(this, worldImpact, centre, blastRadius, blastSpeed, Sight);
             // Always check the rider even when the nearby actor buffer is full.
             if (Vector3.Distance(playerShape.ClosestPoint(centre), centre) <= blastRadius && Sight(centre, playerShape.bounds.center))
-                BlastActor(rider, playerShape.bounds.center - centre);
-            int count = Physics.OverlapSphereNonAlloc(centre, blastRadius, overlaps, ~0, QueryTriggerInteraction.Ignore);
+                BlastActor(rider, playerShape.bounds.center - centre, playerShape.ClosestPoint(centre));
+            int count = Physics.OverlapSphereNonAlloc(centre, blastRadius, overlaps, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
-                var hit = overlaps[i]; var target = hit.attachedRigidbody;
-                if (target == null || target == body || !Sight(centre, hit.bounds.center)) continue;
-                Component owner = target;
-                if (target.TryGetComponent<RagdollBody>(out var proxy)) owner = proxy.Owner;
-                if (owner != null) BlastActor(owner, target.position - centre);
+                var hit = overlaps[i];
+                var owner = ImpactAttack.Owner(hit);
+                if (owner == null || owner == body || owner == this) continue;
+                if (hit.isTrigger && owner is not GroundContactHazard) continue;
+                var point = hit.bounds.ClosestPoint(centre);
+                if (!Sight(centre, point)) continue;
+                BlastActor(owner, owner.transform.position - centre, point);
             }
             model.Explosion(0f, blastRadius);
             AudioManager.Instance?.PlaySFX3D("creeper_explode", body.position);
         }
-        private void BlastActor(Component owner, Vector3 offset)
+        private void BlastActor(Component owner, Vector3 offset, Vector3 point)
         {
             var car = owner.GetComponent<TrafficCar>();
             var player = owner.GetComponent<RiderMotor>();
-            var person = owner.GetComponent<IVehicleHittable>() as Component;
-            var key = car != null ? (Component)car : player != null ? player : person;
-            if (key == null || !struck.Add(key)) return;
+            var key = car != null ? (Component)car : player;
+            if (key != null && !struck.Add(key)) return;
             var push = Flat(offset).normalized;
             if (push.sqrMagnitude < 0.01f) push = transform.forward;
             var impulse = push * blastSpeed + Vector3.up * blastLift;
             if (car != null) car.TryThrow(impulse, Random.onUnitSphere * 5f);
             else if (player != null) player.TryHazardCrash(this, impulse, 0.8f);
-            else ((IVehicleHittable)person).TryVehicleHit(impulse);
+            else worldImpact.TryHit(this, owner, ImpactKind.Trap, point, impulse);
         }
     }
 }

@@ -27,7 +27,6 @@ namespace DeliveryRider
         [SerializeField] private LayerMask punchMask = ~0;
         [SerializeField, Min(0.1f)] private float jumpSpeed = 5.5f;
         private readonly Collider[] punchHits = new Collider[16];
-        private readonly System.Collections.Generic.List<IPunchable> punched = new System.Collections.Generic.List<IPunchable>(8);
         private float nextPunchAt;
         private bool jumpQueued;
         private const float ChickenEscapeSecondsPerPress = 0.25f, MonkeyEscapeSecondsPerPress = 0.1f;
@@ -63,6 +62,7 @@ namespace DeliveryRider
         private float slipUntil;
         private bool groundedForHazards;
         private Vector3 lastGroundPoint;
+        private WetMudHazard.GroundMotion mudMotion;
         public bool IsGroundedForHazards => groundedForHazards;
         public bool IsSlipping => slipOwner != null && Time.time < slipUntil;
         public int HazardChainCount => Time.time - lastHazardHitAt <= 8 ? hazardChainCount : 0;
@@ -396,6 +396,7 @@ namespace DeliveryRider
         }
 
         // Punches go where the camera looks, so a standing rider can still aim at the recipient.
+        private readonly ImpactAttack punchImpact = new ImpactAttack();
         private void TryPunch()
         {
             if (Time.time < nextPunchAt || IsSlipping) return;
@@ -405,7 +406,7 @@ namespace DeliveryRider
             body.MoveRotation(Quaternion.LookRotation(forward));
             var center = body.position + forward * punchReach + Vector3.up * punchHeight;
             int count = Physics.OverlapSphereNonAlloc(center, punchRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
-            punched.Clear();
+            punchImpact.Begin();
             int deliveredBefore = session.CompletedCount;
             bool connected = false;
             float nearestAudible = float.PositiveInfinity;
@@ -415,18 +416,19 @@ namespace DeliveryRider
             {
                 var hit = punchHits[i];
                 if (hit == null || hit.attachedRigidbody == body) continue;
-                var target = hit.GetComponentInParent<IPunchable>();
-                if (target == null || punched.Contains(target)) continue;
-                punched.Add(target);
+                var target = hit.GetComponentInParent<IPunchable>() as Component
+                    ?? hit.GetComponentInParent<IWorldImpactReceiver>() as Component;
+                if (target is RagdollBody limb) target = limb.Owner;
+                if (target == null) continue;
                 // Keep the point before the hit can launch, reset or despawn the target.
                 Vector3 contact = hit is BoxCollider || hit is CapsuleCollider || hit is SphereCollider
                     || (hit is MeshCollider mesh && mesh.convex)
                     ? hit.ClosestPoint(fistOrigin) : hit.bounds.ClosestPoint(fistOrigin);
-                if (!target.ReceivePunch(forward)) continue;
+                if (!punchImpact.TryHit(this, target, ImpactKind.PlayerPunch, contact, forward, true)) continue;
 
                 connected = true;
-                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward, target as Component);
-                if (target is BoxerCatHazard || target is RagdollBody proxy && proxy.Owner is BoxerCatHazard)
+                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward, target);
+                if (target is BoxerCatHazard)
                     continue; // Keep the cat's existing hit/KO audio instead of layering a second hit.
                 float distance = (contact - fistOrigin).sqrMagnitude;
                 if (distance >= nearestAudible) continue;
@@ -488,11 +490,20 @@ namespace DeliveryRider
                 collisionVelocity = body.linearVelocity;
                 return;
             }
-            float groundSpeedScale = groundedForHazards || IsMonkeyCarried ? WetMudHazard.SpeedScaleAt(body.position) : 1f;
+            float groundSpeedScale = groundedForHazards
+                ? mudMotion.AtFeet(lastGroundPoint, Time.fixedDeltaTime) : mudMotion.Scale;
             float groundSpeed = Speed * groundSpeedScale;
             var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * groundSpeed,
                 acceleration * inlineAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
-            if (groundSpeedScale < 1f) horizontal = Vector3.ClampMagnitude(horizontal, groundSpeed);
+            if (normalJumpActive && !groundedForHazards && !IsCarried)
+            {
+                var airVelocity = new Vector3(current.x, 0f, current.z);
+                // Retain launch speed; input can steer it, not restore dry-road running speed in the air.
+                horizontal = session.CanMove && direction.sqrMagnitude > 0.01f
+                    ? Vector3.ClampMagnitude(Vector3.MoveTowards(airVelocity, direction.normalized * airVelocity.magnitude,
+                        acceleration * inlineAccelerationScale * Time.fixedDeltaTime), airVelocity.magnitude)
+                    : session.CanMove ? airVelocity : Vector3.zero;
+            }
             if (IsMonkeyCarried && monkeySpeed >= 0f && session.CanMove) horizontal = monkeyDirection * (monkeySpeed * groundSpeedScale);
             bool chickenHop = HasAttachedChickens && Time.time >= nextChickenHopAt && session.CanMove && !IsMonkeyCarried && !IsUfoPulling;
             if (chickenHop)
@@ -500,7 +511,7 @@ namespace DeliveryRider
                 nextChickenHopAt = Time.time + Mathf.Max(0.1f, chickenHopInterval);
                 AudioManager.Instance?.PlaySFX("chicken_bounce");
                 float angle = Random.Range(0f, Mathf.PI * 2f);
-                horizontal = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Speed;
+                horizontal = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * groundSpeed;
             }
             if (jumping || chickenHop)
             {
@@ -535,11 +546,13 @@ namespace DeliveryRider
 
         // Running or tumbling into walkers bowls them over before their solid contact can stop the rider.
         // The pedestrian decides whether the speed is enough.
+        private readonly ImpactAttack bodyImpact = new ImpactAttack();
         private void KnockPedestriansAhead()
         {
             var velocity = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
             float travel = velocity.magnitude * Time.fixedDeltaTime;
             if (travel < 0.01f) return;
+            bodyImpact.Begin();
             var bounds = capsule.bounds;
             float radius = Mathf.Min(bounds.extents.x, bounds.extents.z) * 0.9f;
             var offset = Vector3.up * Mathf.Max(0f, bounds.extents.y - radius);
@@ -551,14 +564,15 @@ namespace DeliveryRider
                 if (other == null || other == body) continue;
                 if (other.TryGetComponent<TrafficPedestrian>(out var person))
                 {
-                    if (person.TryBodyKnock(velocity) && person.BodyResistance > 1f)
+                    if (bodyImpact.TryHit(this, person, ImpactKind.PlayerBody, bodyHits[i].point, velocity, true) && person.BodyResistance > 1f)
                     {
                         var current = body.linearVelocity;
                         body.linearVelocity = new Vector3(current.x / person.BodyResistance, current.y, current.z / person.BodyResistance);
                     }
                 }
                 // The delivery recipient is only angered by it (and pushed), never delivered to.
-                else if (other.TryGetComponent<DeliveryResident>(out var recipient)) recipient.TryBodyKnock(velocity);
+                else if (other.TryGetComponent<DeliveryResident>(out var recipient))
+                    bodyImpact.TryHit(this, recipient, ImpactKind.PlayerBody, bodyHits[i].point, velocity, true);
             }
         }
 
