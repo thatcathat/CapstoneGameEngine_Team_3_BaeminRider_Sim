@@ -13,7 +13,7 @@ namespace DeliveryRider
             {
                 long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
                 statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
-                statusRight.text = $"빚 {run.Debt:N0}원";
+                statusRight.text = $"별 {run.Stars:N0}개 · 빚 {run.Debt:N0}원";
             }
             headerRight.text = $"오늘 {session.Cash:N0}원 · {session.CompletedCount}건";
 

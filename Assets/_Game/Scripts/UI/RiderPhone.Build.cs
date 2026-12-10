@@ -97,10 +97,17 @@ namespace DeliveryRider
         {
             var bar = Rect("StatusBar", screenRoot);
             Band(bar, 0f, 54f);
+            // Stars (growth points) share the right side with the debt (12/10 사용자 요청); long amounts shrink, never cut.
             statusLeft = Label("Day", bar, 17f, Ink, true, TextAlignmentOptions.MidlineLeft);
-            Place(statusLeft.rectTransform, new Vector2(0f, 0f), new Vector2(0.64f, 1f), new Vector2(30f, 0f), Vector2.zero);
+            Place(statusLeft.rectTransform, new Vector2(0f, 0f), new Vector2(0.53f, 1f), new Vector2(24f, 0f), new Vector2(-4f, 0f));
             statusRight = Label("Money", bar, 17f, Ink, true, TextAlignmentOptions.MidlineRight);
-            Place(statusRight.rectTransform, new Vector2(0.64f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-30f, 0f));
+            Place(statusRight.rectTransform, new Vector2(0.53f, 0f), new Vector2(1f, 1f), new Vector2(4f, 0f), new Vector2(-24f, 0f));
+            foreach (var label in new[] { statusLeft, statusRight })
+            {
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 12f;
+                label.fontSizeMax = 17f;
+            }
         }
 
         // The arrow to the target, from and to, the distance, and the time limit: the objective card's job.

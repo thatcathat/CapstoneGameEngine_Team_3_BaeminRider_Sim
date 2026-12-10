@@ -164,6 +164,27 @@ namespace DeliveryRider.Editor
             ReleaseKeys();
             Check(shotSaved && SlotsShown() == "123" && fuel > 0.05f && fuel < 0.99f,
                 $"스킬 HUD 캡처(스킬 셋, 제트팩 쓰는 중 연료 {fuel:P0}, 글자 하나): {shotPath}");
+
+            // Stars beside the cash and the debt (12/10 사용자 요청): the Esc receipt and the phone's top bar under Tab.
+            string stars = $"{session.Progress.Stars:N0}개";
+            session.TogglePause();
+            yield return 0.3;
+            bool receipt = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text == "별 (특성 포인트)" && Drawn(t))
+                && UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text.StartsWith(stars) && Drawn(t));
+            yield return Capture("pause_stars.png");
+            Check(receipt && shotSaved, $"Esc 영수증: 보유 현금·남은 빚 아래 「별 (특성 포인트) {stars}」: {shotPath}");
+            session.TogglePause();
+            yield return 0.2;
+            if (!session.IsCallOpen) session.ToggleCall();
+            yield return 0.4;
+            var bar = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .FirstOrDefault(t => t.isActiveAndEnabled && t.text.StartsWith("별 ") && t.text.Contains("빚 "));
+            yield return Capture("phone_stars.png");
+            Check(bar != null && Drawn(bar) && shotSaved, $"Tab 폰 위 줄: 「{bar?.text}」 (글자 크기 {bar?.fontSize:0}): {shotPath}");
+            if (session.IsCallOpen) session.ToggleCall();
+            yield return 0.2;
         }
 
         private static IEnumerator CalloutAppearsAndFades()
