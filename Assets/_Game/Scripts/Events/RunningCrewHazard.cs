@@ -5,8 +5,10 @@ namespace DeliveryRider
 {
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class RunningCrewHazard : MonoBehaviour, IPlacedHazard
+    public sealed class RunningCrewHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => running;
         public const int Columns = 7;
         public const int Rows = 3;
         public const int RunnerCount = Columns * Rows;
@@ -73,6 +75,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
+            if (!running && !simulation.IsNear(session, transform.position)) return;
             if (!running)
             {
                 if (spent) { if (!Touching()) spent = false; return; }

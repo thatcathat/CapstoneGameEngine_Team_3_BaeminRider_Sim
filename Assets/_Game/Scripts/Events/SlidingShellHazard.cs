@@ -4,6 +4,7 @@ namespace DeliveryRider
 {
     public sealed class SlidingShellHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         private enum Phase { Ready, Sliding, Spent }
 
         public const int ShellCount = 8;
@@ -101,6 +102,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            if (phase != Phase.Sliding && !simulation.IsNear(session, transform.position)) return;
             elapsed += Time.fixedDeltaTime;
             Vector3 riderPosition = rider.transform.position;
             Vector3 origin = transform.TransformPoint(pileOffset);

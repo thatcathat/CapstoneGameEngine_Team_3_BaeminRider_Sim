@@ -28,6 +28,7 @@ namespace DeliveryRider
             public Image plate, inspect;
             public TMP_Text order, reward, meta, route, total, legs, late;
             public DeliveryOrderOffer shownOffer;
+            public (bool found, int pickup, int delivery)? shownDistance;
         }
 
         private readonly CallCard[] calls = new CallCard[2];
@@ -37,6 +38,7 @@ namespace DeliveryRider
         private DeliveryMapSurface callsMapSurface;
         private bool callsWide;
         private Vector3 lastCallOrigin;
+        private int shownCallCount = -1;
 
         // Under the app header: a hint while closed, the calls while open.
         private void BuildCalls()
@@ -182,7 +184,11 @@ namespace DeliveryRider
             if (hintPanel.activeSelf != hint) hintPanel.SetActive(hint);
             if (!open) return;
             var list = session.Candidates;
-            callsTitle.text = $"새 콜 {list.Count}건";
+            if (!wasOpen || shownCallCount != list.Count)
+            {
+                shownCallCount = list.Count;
+                callsTitle.text = $"새 콜 {list.Count}건";
+            }
             var origin = session.Player != null ? session.Player.position : Vector3.zero;
             bool moved = !wasOpen || origin != lastCallOrigin;
             lastCallOrigin = origin;
@@ -193,25 +199,27 @@ namespace DeliveryRider
                 call.plate.gameObject.SetActive(has);
                 if (!has) { call.shownOffer = null; continue; }
                 var offer = list[i];
-                if (moved || offer != call.shownOffer)
+                bool changed = !wasOpen || offer != call.shownOffer;
+                if (changed)
                 {
                     call.shownOffer = offer;
                     call.order.text = $"#{offer.Number:000} · {offer.FoodName}";
                     call.meta.text = $"제한 {offer.TimeLimitSeconds:0}초";
                     call.reward.text = $"{offer.OnTimeReward:N0}원";
                     call.route.text = $"{offer.RestaurantName} → {offer.CustomerName}님";
-                    int delivery = Mathf.RoundToInt(offer.Distance);
-                    if (callsMapSurface.TryPickupDistance(offer, out int pickup))
-                    {
-                        call.legs.text = $"수령까지 {pickup}m · 배달 {delivery}m";
-                        call.total.text = $"총 {pickup + delivery}m";
-                    }
-                    else
-                    {
-                        call.legs.text = $"수령까지 — · 배달 {delivery}m";
-                        call.total.text = "총 —";
-                    }
                     call.late.text = $"지각 {offer.LateReward:N0}원";
+                }
+                if (moved || changed)
+                {
+                    int delivery = Mathf.RoundToInt(offer.Distance);
+                    bool found = callsMapSurface.TryPickupDistance(offer, out int pickup);
+                    var distance = (found, pickup, delivery);
+                    if (changed || call.shownDistance != distance)
+                    {
+                        call.shownDistance = distance;
+                        call.legs.text = found ? $"수령까지 {pickup}m · 배달 {delivery}m" : $"수령까지 — · 배달 {delivery}m";
+                        call.total.text = found ? $"총 {pickup + delivery}m" : "총 —";
+                    }
                 }
                 bool selected = session.SelectedOrder == offer;
                 call.plate.color = selected ? new Color32(230, 242, 219, 255) : ScreenColor;

@@ -4,8 +4,10 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [DefaultExecutionOrder(-10)]
-    public sealed class DogHazard : MonoBehaviour, IPlacedHazard
+    public sealed class DogHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Wander;
         private enum Phase { Wander, Bark, Charge, Carry, Dizzy, Return, Retreat, FadeOut, Spent }
         private const int MaximumCharges = 3;
         private const float RetreatSeconds = 5f;
@@ -107,7 +109,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
-            float dt = Time.fixedDeltaTime;
+            if (!simulation.FixedStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out float dt)) return;
             if (phase == Phase.Retreat)
             {
                 float stepTime = Mathf.Min(timer, dt);

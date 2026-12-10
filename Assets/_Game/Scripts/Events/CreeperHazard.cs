@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Baked sidewalk patrol, direct visible approach, then an irreversible one-second fuse on contact.
-    public sealed class CreeperHazard : MonoBehaviour, IPlacedHazard
+    public sealed class CreeperHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         public const string Type = "creeper";
         private enum Phase { Patrol, Approach, Fuse, Exploding, Spent }
@@ -27,6 +27,8 @@ namespace DeliveryRider
         private HazardZoneFilter zones;
         private Rigidbody body;
         private Phase phase;
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Patrol && phase != Phase.Spent;
         private int path = -1;
         private float along, timer, sightLost, nextPathTry, lastSpeed, blockedSeconds;
         private readonly RaycastHit[] hits = new RaycastHit[48];
@@ -53,6 +55,7 @@ namespace DeliveryRider
         {
             if (model == null || session == null) return;
             if (session.IsSettled) { gameObject.SetActive(false); return; }
+            if (!simulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             model.Motion(phase == Phase.Fuse || phase == Phase.Exploding ? 0f : lastSpeed, session.IsPaused);
         }
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
@@ -104,7 +107,10 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled || phase == Phase.Spent) return;
-            float dt = Time.fixedDeltaTime; lastSpeed = 0f;
+            bool critical = ((ISimulationPriority)this).RequiresFullSimulation;
+            simulation.PhysicsDetail(body, simulation.IsNear(session, body.position) || critical);
+            if (!simulation.FixedStep(session, body.position, critical, out float dt)) return;
+            lastSpeed = 0f;
             if (phase == Phase.Exploding)
             {
                 timer += dt; model.Explosion(timer, blastRadius);

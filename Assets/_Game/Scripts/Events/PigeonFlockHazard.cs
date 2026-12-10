@@ -5,6 +5,7 @@ namespace DeliveryRider
     [RequireComponent(typeof(SphereCollider), typeof(Rigidbody))]
     public sealed class PigeonFlockHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         [SerializeField] private Transform[] birds = System.Array.Empty<Transform>();
         [SerializeField] private Transform[] leftWings = System.Array.Empty<Transform>();
         [SerializeField] private Transform[] rightWings = System.Array.Empty<Transform>();
@@ -41,7 +42,9 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled) return;
-            elapsed += Time.fixedDeltaTime;
+            simulation.PhysicsDetail(body, simulation.IsNear(session, body.position));
+            if (!simulation.FixedStep(session, body.position, false, out float dt)) return;
+            elapsed += dt;
             body.MovePosition(home + transform.right * (Mathf.Sin(elapsed * driftSpeed) * driftDistance));
             AnimateBirds();
         }

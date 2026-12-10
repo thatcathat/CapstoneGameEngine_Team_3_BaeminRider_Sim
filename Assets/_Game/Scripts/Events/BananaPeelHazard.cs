@@ -14,6 +14,7 @@ namespace DeliveryRider
         private BoxCollider volume;
         private HazardSlot slot;
         private bool contactConsumed;
+        private SimulationUpdateGate simulation;
 
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot)
         {
@@ -42,6 +43,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (contactConsumed || session.IsPaused || session.IsSettled) return;
+            if (!simulation.IsNear(session, transform.position)) return;
             bool touching = Physics.ComputePenetration(volume, transform.position, transform.rotation,
                 playerShape, playerShape.transform.position, playerShape.transform.rotation, out _, out _);
             if (!touching || session.IsMapOpen || !rider.IsGroundedForHazards || slot != null && !slot.StrikeAllowed) return;

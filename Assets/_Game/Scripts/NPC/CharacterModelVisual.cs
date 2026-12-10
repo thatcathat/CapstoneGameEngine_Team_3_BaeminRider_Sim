@@ -23,6 +23,8 @@ namespace DeliveryRider
         private bool started, paused, attackSample, fan, guard, reacting;
         private float punchOffset;
         private MaterialPropertyBlock block;
+        private DistanceAnimation simulation;
+        internal void SetSimulation(DistanceAnimation value) => simulation = value;
         public Transform RightHand => rightHand;
         public GameObject Root => poseSpace != null ? poseSpace.gameObject : gameObject;
         public bool HasRagdoll => ragdoll != null;
@@ -48,6 +50,7 @@ namespace DeliveryRider
 
         public void SetMotion(Motion motion, float playback = 1f)
         {
+            if (simulation != null && !simulation.AnimateThisFrame) return;
             if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null) return;
             attackSample = false;
             animator.speed = paused ? 0f : playback;
@@ -78,6 +81,7 @@ namespace DeliveryRider
         public void SetFightPose(bool raised, float extension) { guard = raised; punchOffset = extension; }
         private void OnAnimatorIK(int layer)
         {
+            if (simulation != null && !simulation.FullRate) return;
             if (animator == null || !animator.isHuman) return;
             float scale = height / 1.8f;
             var space = poseSpace;

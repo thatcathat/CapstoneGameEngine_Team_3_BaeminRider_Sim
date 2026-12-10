@@ -5,6 +5,7 @@ namespace DeliveryRider
     // Authored ground-following path: a controlled hazard, not a free rigidbody vehicle.
     public sealed class RollingTireHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         private enum Phase { Ready, Warning, Rolling, Spent }
         [SerializeField] private DeliverySession session;
         [SerializeField] private Transform wheel;
@@ -95,6 +96,7 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
+            if (session != null && (phase == Phase.Ready || phase == Phase.Spent) && !simulation.IsNear(session, transform.position)) return;
             if (session.IsPaused) return;
             if (session.IsSettled) { Finish(); return; }
             if (session.IsMapOpen && (phase == Phase.Warning || phase == Phase.Rolling)) { Finish(); return; }

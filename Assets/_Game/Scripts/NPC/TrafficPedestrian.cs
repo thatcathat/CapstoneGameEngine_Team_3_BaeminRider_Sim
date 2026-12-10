@@ -4,7 +4,7 @@ namespace DeliveryRider
 {
     // Sidewalk walker spawned from the pedestrian prefab by PedestrianNetwork at start (like TrafficCar).
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
-    public sealed partial class TrafficPedestrian : MonoBehaviour, IPunchable, IVehicleHittable
+    public sealed partial class TrafficPedestrian : MonoBehaviour, IPunchable, IVehicleHittable, ISimulationPriority
     {
         [SerializeField] private Transform visual;
         [SerializeField] private Renderer coat;
@@ -85,6 +85,11 @@ namespace DeliveryRider
         private int returnPath;
         private float returnDistance, returnGiveUpAt, getUpStartedAt;
         private Quaternion getUpFrom;
+        private SimulationUpdateGate simulation;
+        private float simulationStep;
+        bool ISimulationPriority.RequiresFullSimulation => flying || returning || chasing || needsSidewalk || evacuating
+            || anger != null && anger.IsAngry || crowdMember && (arriving || walkingHome)
+            || crowdFan && body != null && !body.isKinematic && body.linearVelocity.sqrMagnitude > 0.01f;
 
         private bool CanReact => network != null && !flying
             && (network.Session == null || !network.Session.IsPaused && !network.Session.IsSettled);
@@ -110,6 +115,7 @@ namespace DeliveryRider
             modelVisual.SetFan(fan);
             if (anger != null) anger.SetModelVisual(modelVisual);
             lastModelPosition = transform.position;
+            DistanceAnimation.Configure(gameObject, network.Session);
         }
 
         private void Update()
@@ -117,14 +123,16 @@ namespace DeliveryRider
             if (modelVisual == null || network == null) return;
             bool paused = network.Session != null && (network.Session.IsPaused || network.Session.IsSettled);
             modelVisual.SetPaused(paused);
+            if (!simulation.VisualStep(network.Session, transform.position,
+                ((ISimulationPriority)this).RequiresFullSimulation, out float visualDt)) return;
             var step = Vector3.ProjectOnPlane(transform.position - lastModelPosition, Vector3.up);
             lastModelPosition = transform.position;
             if (paused) return;
             bool reacting = flying || returning && Time.time < getUpStartedAt + getUpSeconds;
             modelVisual.SetReaction(reacting);
-            float velocity = reacting ? 0f : Mathf.Min(12f, step.magnitude / Mathf.Max(0.001f, Time.deltaTime));
+            float velocity = reacting ? 0f : Mathf.Min(12f, step.magnitude / Mathf.Max(0.001f, visualDt));
             bool dance = IsCelebrity && !evacuating && !reacting && (anger == null || !anger.IsAngry);
-            float entranceSpeed = UpdateCelebrityEntrance(Time.deltaTime, !dance);
+            float entranceSpeed = UpdateCelebrityEntrance(visualDt, !dance);
             modelVisual.SetLocomotion(Mathf.Max(velocity, entranceSpeed), dance);
         }
 
@@ -205,7 +213,20 @@ namespace DeliveryRider
             if (returning) { WalkBack(); return; }
             if (chasing) { anger.Tick(); return; }
             if (needsSidewalk) { if (Time.time >= nextReturnAt) WalkToSidewalk(); return; }
-            if (crowdMember && !evacuating && UpdateCrowdGoal()) return;
+            bool critical = ((ISimulationPriority)this).RequiresFullSimulation;
+            bool near = simulation.IsNear(network.Session, body.position);
+            if (crowdMember && !evacuating)
+            {
+                if (!critical && !near)
+                {
+                    // Stationary distant fans may sleep naturally; never freeze a moving or reacting body.
+                    if (crowdFan && !body.isKinematic && !body.IsSleeping()) body.Sleep();
+                    return;
+                }
+                if (UpdateCrowdGoal()) return;
+            }
+            simulation.PhysicsDetail(body, near || critical);
+            if (!simulation.FixedStep(network.Session, body.position, critical, out simulationStep)) return;
             if (Time.time < waitUntil) return;
             if (!evacuating && !crowdMember && avoidPhase == AvoidPhase.None && Time.time >= idleAt)
             {
@@ -218,7 +239,7 @@ namespace DeliveryRider
             var right = Vector3.Cross(Vector3.up, forward);
             if (!UpdateAvoidance(currentFeet, forward, right, currentRoute)) return;
             var currentTarget = WetMudHazard.FollowRoadHeight(currentFeet + right * Lane(currentRoute), gameObject.scene);
-            float walkStep = speed * WetMudHazard.SpeedScaleAt(body.position) * Time.fixedDeltaTime;
+            float walkStep = speed * WetMudHazard.SpeedScaleAt(body.position) * simulationStep;
             // An outer corner or U-turn is longer than the centre line. Catch up before advancing
             // route distance, otherwise repeated turns leave the actor increasingly behind its path.
             // Sidesteps use the same catch-up, so the walker moves across before going on.
@@ -227,7 +248,7 @@ namespace DeliveryRider
                 var step = Vector3.MoveTowards(body.position, currentTarget, walkStep);
                 if (!ClearMove(body.position, step)) { blocked = true; nextObstacleAt = 0f; return; }
                 body.MovePosition(step);
-                body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * Time.fixedDeltaTime));
+                body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * simulationStep));
                 return;
             }
             float nextDistance = distance + walkStep;
@@ -252,7 +273,7 @@ namespace DeliveryRider
             if (turningBack) waitUntil = Time.time + 0.3f;
             // Turn/side changes ease toward the new walking lane instead of teleporting sideways.
             body.MovePosition(nextPosition);
-            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * Time.fixedDeltaTime));
+            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * simulationStep));
         }
 
         private static float Limit(PedestrianPath route) => Mathf.Max(0f, route.halfWidth - 0.35f);
@@ -687,6 +708,7 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (visual == null || network == null || network.Session != null && (network.Session.IsPaused || network.Session.IsSettled)) return;
+            if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(network.Session, transform.position)) return;
             if (modelVisual != null && modelVisual.HasRagdoll)
             {
                 // Physical bones and the get-up blend replace the old whole-model spinning pose.

@@ -5,8 +5,10 @@ namespace DeliveryRider
 {
     // An invisible sidewalk trigger releases a runner behind the rider on a fixed sidewalk route.
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class MusclemanHazard : MonoBehaviour, IPlacedHazard
+    public sealed class MusclemanHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase == Phase.Running || phase == Phase.Turning;
         private enum Phase { Ready, Running, Turning, Spent }
         [SerializeField] private Transform runner;
         [SerializeField] private CharacterModelVisual modelVisual;
@@ -73,6 +75,7 @@ namespace DeliveryRider
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
             if (session.IsMapOpen) { if (phase == Phase.Running || phase == Phase.Turning) Finish(); return; }
+            if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             switch (phase)
             {
                 case Phase.Ready:

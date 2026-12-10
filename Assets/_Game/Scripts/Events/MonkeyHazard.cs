@@ -3,8 +3,10 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // The player remains a dynamic physics body throughout the carry, so traffic keeps its normal hit response.
-    public sealed class MonkeyHazard : MonoBehaviour, IPlacedHazard
+    public sealed class MonkeyHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Sitting && phase != Phase.Spent;
         private enum Phase { Sitting, Jumping, Returning, Carrying, Spent }
         private const float ThrowScale = 0.6f;
         [SerializeField] private Transform model, leftArm, rightArm;
@@ -81,6 +83,7 @@ namespace DeliveryRider
         {
             if (modelVisual == null || session == null || phase == Phase.Spent) return;
             modelVisual.SetPaused(session.IsPaused || session.IsMapOpen || session.IsSettled);
+            if (!simulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             switch (phase)
             {
                 case Phase.Sitting: modelVisual.SetMotion(MonkeyModelVisual.Motion.Idle); break;
@@ -98,6 +101,7 @@ namespace DeliveryRider
                 return;
             }
             if (session.IsPaused) return;
+            if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             float dt = Time.fixedDeltaTime;
             switch (phase)
             {

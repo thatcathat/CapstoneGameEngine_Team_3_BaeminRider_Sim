@@ -6,17 +6,49 @@ namespace DeliveryRider
     // customer, dropped food or a thief) relative to where the camera looks, so it turns as the camera turns.
     public sealed partial class RiderPhone
     {
+        // Nullable snapshots distinguish first display from valid zero values.
+        private (int day, long cash)? shownWallet;
+        private long? shownDebt;
+        private (long cash, int count)? shownToday;
+        private DeliveryOrderOffer screenOrder;
+        private (DeliveryOrderOffer order, DeliveryStage stage, bool chasing, Transform target, int meters, string zone, bool table)? shownNavigation;
+        private (int mode, int seconds, float limit)? shownScreenTimer;
+        private int screenTimerColor = -1;
+
+        private void InvalidatePhoneText()
+        {
+            shownWallet = null; shownDebt = null; shownToday = null;
+            screenOrder = null; shownNavigation = null;
+            shownScreenTimer = null; screenTimerColor = -1;
+            shownOrderDetails = null; shownOrderDistance = null; shownOrderTimer = null; orderTimerColor = -1;
+            shownMapDetails = null; shownMapDistance = null; shownMapTimer = null; zonesDay = -1;
+            shownCallCount = -1;
+            foreach (var call in calls) if (call != null) call.shownOffer = null;
+        }
+
         private void RefreshScreen()
         {
             var run = session.Progress;
             if (run != null)
             {
                 long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
-                statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
-                statusRight.text = $"빚 {run.Debt:N0}원";
+                if (shownWallet != (run.Day, cash))
+                {
+                    shownWallet = (run.Day, cash);
+                    statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
+                }
+                if (shownDebt != run.Debt)
+                {
+                    shownDebt = run.Debt;
+                    statusRight.text = $"빚 {run.Debt:N0}원";
+                }
             }
-            headerRight.text = $"오늘 {session.Cash:N0}원 · {session.CompletedCount}건";
+            if (shownToday != (session.Cash, session.CompletedCount))
+            {
+                shownToday = (session.Cash, session.CompletedCount);
+                headerRight.text = $"오늘 {session.Cash:N0}원 · {session.CompletedCount}건";
 
+            }
             var order = session.ActiveOrder;
             var target = session.Target;
             bool pointing = order != null && target != null;
@@ -31,28 +63,59 @@ namespace DeliveryRider
                     : session.CanOpenCall ? "새 콜 대기 중" : "콜 없음";
                 subtitle.text = session.CanOpenCall ? "Tab 을 눌러 콜 확인" : "";
                 // No order, no chip: the time left in the day is the sundial's, and only abstractly.
-                timerChip.gameObject.SetActive(false);
+                screenOrder = null; shownNavigation = null; shownScreenTimer = null; screenTimerColor = -1;
+                if (timerChip.gameObject.activeSelf) timerChip.gameObject.SetActive(false);
                 return;
             }
 
             int meters = Mathf.RoundToInt(session.TargetDistance);
-            title.text = $"{order.RestaurantName} → {order.CustomerName}님";
-            string place = order.DestinationZone != null && session.RouteTable != null
-                ? $"{order.DestinationZone} {session.RouteTable.ZoneName(order.DestinationZone)}" : order.CustomerName + "님";
-            subtitle.text = session.Stage switch
+            if (screenOrder != order)
             {
-                DeliveryStage.Pickup => $"가게까지 {meters}m · 음식 받기",
-                DeliveryStage.FoodDropped => $"떨어진 음식 {meters}m · 닿으면 회수",
-                DeliveryStage.FoodLost => session.IsChasingFood ? $"도둑 {meters}m · 쳐서 되찾기" : $"가게까지 {meters}m · 다시 받기",
-                _ => $"{place} · {meters}m",
-            };
-            if (!session.HasPickedUp) Timer($"제한 {order.TimeLimitSeconds:0}초", SoftGray, Ink);
-            else if (session.IsOrderLate) Timer("지각 +" + Clock(session.OrderOverdueSeconds), Red, Ink);
-            else
-            {
-                double left = session.OrderRemainingSeconds;
-                Timer(Clock(left), left <= 20d ? Orange : Mint, Ink);
+                screenOrder = order;
+                title.text = $"{order.RestaurantName} → {order.CustomerName}님";
             }
+            // Offers are immutable, but route-table zone names can be edited.
+            string zoneName = session.RouteTable != null ? session.RouteTable.ZoneName(order.DestinationZone) : null;
+            var navigation = (order, session.Stage, session.IsChasingFood, target, meters, zoneName, session.RouteTable != null);
+            if (shownNavigation != navigation)
+            {
+                shownNavigation = navigation;
+                string place = order.DestinationZone != null && session.RouteTable != null
+                    ? $"{order.DestinationZone} {zoneName}" : order.CustomerName + "님";
+                subtitle.text = session.Stage switch
+                {
+                    DeliveryStage.Pickup => $"가게까지 {meters}m · 음식 받기",
+                    DeliveryStage.FoodDropped => $"떨어진 음식 {meters}m · 닿으면 회수",
+                    DeliveryStage.FoodLost => session.IsChasingFood ? $"도둑 {meters}m · 쳐서 되찾기" : $"가게까지 {meters}m · 다시 받기",
+                    _ => $"{place} · {meters}m",
+                };
+            }
+            RefreshTimer(timerText, timerChip, SoftGray, ref shownScreenTimer, ref screenTimerColor);
+        }
+
+        // Compare displayed seconds before formatting; colour uses the original unrounded threshold.
+        private void RefreshTimer(TMPro.TMP_Text label, UnityEngine.UI.Image chip, Color beforePickup,
+            ref (int mode, int seconds, float limit)? shown, ref int shownColor)
+        {
+            var order = session.ActiveOrder;
+            int mode = !session.HasPickedUp ? 0 : session.IsOrderLate ? 2 : 1;
+            double seconds = mode == 2 ? session.OrderOverdueSeconds : session.OrderRemainingSeconds;
+            int whole = mode == 0 ? 0 : Mathf.CeilToInt((float)System.Math.Max(0d, seconds));
+            var value = (mode, whole, mode == 0 ? order.TimeLimitSeconds : 0f);
+            if (shown != value)
+            {
+                shown = value;
+                label.text = mode == 0 ? $"제한 {order.TimeLimitSeconds:0}초"
+                    : mode == 2 ? "지각 +" + Clock(whole) : Clock(whole);
+            }
+            int color = mode == 0 ? 0 : mode == 2 ? 3 : seconds <= 20d ? 2 : 1;
+            if (shownColor != color)
+            {
+                shownColor = color;
+                label.color = Ink;
+                chip.color = color == 0 ? beforePickup : color == 3 ? Red : color == 2 ? Orange : Mint;
+            }
+            if (!chip.gameObject.activeSelf) chip.gameObject.SetActive(true);
         }
 
         // The pause receipt's name for the time of day, from the share of the working day gone.
@@ -68,14 +131,6 @@ namespace DeliveryRider
             var toTarget = Vector3.ProjectOnPlane(target - session.Player.position, Vector3.up);
             if (forward.sqrMagnitude < 1e-6f || toTarget.sqrMagnitude < 1e-6f) return 0f;
             return Vector3.SignedAngle(forward, toTarget, Vector3.up);
-        }
-
-        private void Timer(string text, Color fill, Color ink)
-        {
-            timerChip.gameObject.SetActive(true);
-            timerText.text = text;
-            timerText.color = ink;
-            timerChip.color = fill;
         }
 
         private static string Clock(double seconds)

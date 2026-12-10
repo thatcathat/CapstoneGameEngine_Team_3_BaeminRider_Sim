@@ -57,6 +57,7 @@ namespace DeliveryRider
         private float speed, cruiseScale = 1f;
         private Color paint = Color.white;
         private int heldJunction = -1;
+        private SimulationUpdateGate simulation;
 
         public int PathIndex { get; private set; } = -1;
         public int NextIndex { get; private set; } = -1;
@@ -120,6 +121,15 @@ namespace DeliveryRider
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
             if (UpdateEvacuation(Time.fixedDeltaTime)) return;
+            var currentPath = network.Path(PathIndex);
+            // Keep junction reservations, lane changes and evacuation at their original rate.
+            float junctionReach = speed * speed / (2f * braking) + speed * (session != null ? session.DistanceSimulation.Interval : 0f)
+                + Length + ReserveMargin;
+            bool critical = evacuating || overtaking || shift > 0f || heldJunction >= 0 || clearingJunctions.Count > 0
+                || currentPath.IsConnector || currentPath.length - Distance <= junctionReach;
+            bool near = simulation.IsNear(session, body.position);
+            simulation.PhysicsDetail(body, near || critical);
+            if (!simulation.FixedStep(session, body.position, critical, out float step)) return;
             // A meteor closure can leave a car with nowhere to go; never let it stop at the end of the lane.
             if (network.IsPathClosed(PathIndex) && !network.CanEscapeClosure(PathIndex))
             {
@@ -129,7 +139,6 @@ namespace DeliveryRider
             // A path chosen before the closure may now be a closed dead end. Drop that plan and choose a usable exit.
             if (NextIndex >= 0 && network.IsPathClosed(NextIndex) && !network.CanEscapeClosure(NextIndex)) NextIndex = -1;
             if (NextIndex < 0 && !TryChooseOpenExit()) return;
-            float step = Time.fixedDeltaTime;
             var path = network.Path(PathIndex);
             float half = Length * 0.5f;
             float stopping = speed * speed / (2f * braking);

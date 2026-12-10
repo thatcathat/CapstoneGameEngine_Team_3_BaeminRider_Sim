@@ -9,6 +9,7 @@ namespace DeliveryRider
     [RequireComponent(typeof(BoxCollider))]
     public sealed class GroundContactHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         private enum Phase { Ready, Active, Spent }
         [SerializeField] private DeliverySession session;
         [SerializeField] private GroundHazardKind kind;
@@ -144,6 +145,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled) return;
+            if (phase != Phase.Active && !simulation.IsNear(session, transform.position)) return;
             elapsed += Time.fixedDeltaTime;
             switch (phase)
             {

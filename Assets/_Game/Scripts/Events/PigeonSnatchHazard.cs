@@ -4,8 +4,11 @@ namespace DeliveryRider
 {
     // Pigeon snatch: a perched pigeon swoops on a rider carrying food, grabs it and flies off along the road.
     // Recovery reuses FoodThief: punch the pigeon, or pick up the food it drops when the chase ends.
-    public sealed class PigeonSnatchHazard : MonoBehaviour, IPlacedHazard
+    public sealed class PigeonSnatchHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        private SimulationUpdateGate wingSimulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Ready && phase != Phase.Spent;
         private enum Phase { Ready, Warning, Swoop, Flying, Returning, Spent }
         // Shorter than this (16 m) the rider has no real chase, so the place is not used.
         public const int MinimumEscapePoints = 5;
@@ -100,6 +103,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled) return;
+            if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             elapsed += Time.fixedDeltaTime;
             switch (phase)
             {
@@ -238,6 +242,7 @@ namespace DeliveryRider
 
         private void LateUpdate()
         {
+            if (!wingSimulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             float angle = phase == Phase.Warning ? 12f + Mathf.Sin(Time.time * 22f) * 8f
                 : phase == Phase.Swoop || phase == Phase.Flying || phase == Phase.Returning ? Mathf.Sin(Time.time * 24f) * 30f : 65f;
             if (leftWing != null) leftWing.localRotation = Quaternion.Euler(0f, 0f, angle);

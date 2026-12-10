@@ -18,12 +18,15 @@ namespace DeliveryRider
         };
         private int current = -1;
         private bool paused;
+        private DistanceAnimation simulation;
+        internal void SetSimulation(DistanceAnimation value) => simulation = value;
         public void Configure(Animator controller, Transform adjustment, Transform anchor, Vector3[] offsets, Vector3[] targets, Transform[] supports, float[] levels)
         { animator = controller; alignment = adjustment; hips = anchor; positions = offsets; hipAnchors = targets; feet = supports; footLevels = levels; }
         private void OnEnable() => current = -1;
         public void SetPaused(bool value) { paused = value; if (paused && animator != null) animator.speed = 0f; }
         public void SetMotion(Motion motion, float progress = 0f, float rate = 1f)
         {
+            if (simulation != null && !simulation.AnimateThisFrame) return;
             if (animator == null || paused) return;
             int next = (int)motion;
             if (motion == Motion.Jump)
@@ -41,6 +44,7 @@ namespace DeliveryRider
         }
         private void LateUpdate()
         {
+            if (simulation != null && !simulation.AnimateThisFrame) return;
             if (current < 0 || alignment == null || hips == null || positions == null || hipAnchors == null) return;
             alignment.localPosition = positions[current];
             // Remove exported travel from the visual so it cannot drift away from the hazard root.

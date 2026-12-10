@@ -6,8 +6,9 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Each gathering lasts ten gameplay seconds and rearms after the rider leaves.
-    public sealed class CelebrityCrowdHazard : MonoBehaviour, IPlacedHazard
+    public sealed class CelebrityCrowdHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        bool ISimulationPriority.RequiresFullSimulation => appeared;
         public const float FanDistance = 2f;
         [SerializeField] private Material celebrityCoat;
         [SerializeField] private Material glowMaterial;
