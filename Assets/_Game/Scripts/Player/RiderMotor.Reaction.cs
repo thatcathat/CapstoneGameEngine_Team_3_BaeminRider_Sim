@@ -58,6 +58,38 @@ namespace DeliveryRider
         private Vector3 supportContactNormal, supportContactPoint;
         private Collider supportCollider;
 
+        private struct AccidentSurfaceContact
+        {
+            public Vector3 point, normal, incoming;
+            public float strength;
+        }
+
+        private struct AccidentSurfaceCue
+        {
+            private int count;
+            private float lastAt;
+            private Vector3 lastPoint;
+
+            public bool TryAccept(float now, Vector3 point, float strength, bool floor, out bool heavy, out float size)
+            {
+                heavy = count == 0;
+                size = 0f;
+                float strongThreshold = floor ? 4.2f : 3.4f;
+                if (strength < (heavy ? strongThreshold : 2.2f) || count >= 3) return false;
+                if (!heavy && (now - lastAt < .24f || (point - lastPoint).sqrMagnitude < .55f * .55f)) return false;
+                size = heavy ? Mathf.InverseLerp(strongThreshold, 11f, strength) : .25f;
+                count++;
+                lastAt = now;
+                lastPoint = point;
+                return true;
+            }
+        }
+
+        private AccidentSurfaceContact wallCueContact, floorCueContact;
+        private AccidentSurfaceCue wallCue, floorCue;
+        private UnityEngine.Object accidentFxSource;
+        private float accidentFxStartedAt;
+
         private void InitializeCollisionMaterials()
         {
             originalCollisionMaterial = capsule.sharedMaterial;
@@ -117,6 +149,10 @@ namespace DeliveryRider
             normalJumpActive = false;
             jumpQueued = false;
             reactionStartedAt = Time.time;
+            accidentFxStartedAt = Time.time;
+            accidentFxSource = accidentSource;
+            wallCueContact = floorCueContact = default;
+            wallCue = floorCue = default;
             noProgressTime = 0f;
             lastProgressPosition = body.position;
             floorBounces = 0;
@@ -145,6 +181,8 @@ namespace DeliveryRider
             jumpQueued = false;
             normalJumpActive = false;
             pendingStrength = noProgressTime = 0f;
+            wallCueContact = floorCueContact = default;
+            accidentFxSource = null;
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;
             SetReactionState(RiderReactionState.Normal);
@@ -167,6 +205,7 @@ namespace DeliveryRider
         {
             float dt = Time.fixedDeltaTime;
             if (zoneHopping) { AdvanceZoneHop(); return true; }
+            FlushAccidentSurfaceCues();
             if (ReactionState == RiderReactionState.Sliding && !IsSlipping) SetReactionState(RiderReactionState.Normal);
             if (ReactionState == RiderReactionState.Airborne && airGravityScale > 1f)
                 body.AddForce(Physics.gravity * (airGravityScale - 1f), ForceMode.Acceleration);
@@ -244,7 +283,11 @@ namespace DeliveryRider
             return true;
         }
 
-        private void OnCollisionEnter(Collision collision) => GatherContact(collision);
+        private void OnCollisionEnter(Collision collision)
+        {
+            GatherContact(collision);
+            GatherAccidentSurfaceCue(collision);
+        }
         private void OnCollisionStay(Collision collision) => GatherContact(collision);
         private void GatherContact(Collision collision)
         {
@@ -276,6 +319,59 @@ namespace DeliveryRider
                 pendingNormal = normal;
                 pendingVelocity = incoming;
             }
+        }
+
+        private bool CanShowAccidentSurfaceCue()
+            => !zoneHopping && session != null && !session.IsPaused && !session.IsSettled
+                && (ReactionState == RiderReactionState.Airborne || ReactionState == RiderReactionState.Rolling);
+
+        private void GatherAccidentSurfaceCue(Collision collision)
+        {
+            // This is independent of the bounce branch; a physical tumble has
+            // capsule contacts too. Vehicle hits already have their own cue.
+            if (!CanShowAccidentSurfaceCue() || collision.rigidbody != null) return;
+            var obstacle = collision.collider;
+            if (obstacle == null) return;
+            var source = accidentFxSource as Component;
+            var sourceObject = accidentFxSource as GameObject;
+            var sourceRoot = source != null ? source.transform : sourceObject != null ? sourceObject.transform : null;
+            if (sourceRoot != null && obstacle.transform.IsChildOf(sourceRoot)) return;
+
+            var incoming = collisionVelocity;
+            if (ReactionState == RiderReactionState.Airborne)
+                incoming += Physics.gravity * (airGravityScale * Time.fixedDeltaTime);
+            float floorNormal = Mathf.Cos(maximumSlope * Mathf.Deg2Rad);
+            for (int i = 0; i < collision.contactCount; i++)
+            {
+                var contact = collision.GetContact(i);
+                float strength = -Vector3.Dot(incoming, contact.normal);
+                if (strength < 2.2f) continue;
+                bool floor = contact.normal.y >= floorNormal;
+                // Do not read ground still touching at takeoff as a landing,
+                // but let a nearby wall register immediately after launch.
+                if (floor && Time.time - accidentFxStartedAt < .06f) continue;
+                ref var candidate = ref (floor ? ref floorCueContact : ref wallCueContact);
+                if (strength > candidate.strength)
+                    candidate = new AccidentSurfaceContact
+                    { point = contact.point, normal = contact.normal, incoming = incoming, strength = strength };
+            }
+        }
+
+        private void FlushAccidentSurfaceCues()
+        {
+            if (CanShowAccidentSurfaceCue())
+            {
+                PlayAccidentSurfaceCue(wallCueContact, ref wallCue, false);
+                PlayAccidentSurfaceCue(floorCueContact, ref floorCue, true);
+            }
+            wallCueContact = floorCueContact = default;
+        }
+
+        private void PlayAccidentSurfaceCue(AccidentSurfaceContact contact, ref AccidentSurfaceCue cue, bool floor)
+        {
+            if (contact.strength <= 0f
+                || !cue.TryAccept(Time.time, contact.point, contact.strength, floor, out bool heavy, out float size)) return;
+            RiderIncidentVfx.PlayAccidentSurface(this, contact.point, contact.normal, contact.incoming, floor, heavy, size);
         }
 
         private bool TryReactionSupport()

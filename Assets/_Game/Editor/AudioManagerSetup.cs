@@ -61,6 +61,21 @@ namespace DeliveryRider.Editor
         }
 
 
+        [MenuItem("Tools/Delivery Rider/Audio/Assign Rider Surface Impacts")]
+        public static void AssignRiderSurfaceImpacts()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<GameAudioSettings>(SettingsPath);
+            if (settings == null) throw new System.InvalidOperationException("Create audio settings first.");
+            Undo.RecordObject(settings, "Assign rider surface impacts");
+            var serialized = new SerializedObject(settings);
+            var effects = serialized.FindProperty("sfx");
+            AssignHazard(effects, "rider_impact_wall", "wall_hit", .73f, .18f, 1f, 24f);
+            AssignHazard(effects, "rider_impact_land", "land_hard", .66f, .18f, 1f, 24f);
+            serialized.ApplyModifiedProperties();
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssetIfDirty(settings);
+        }
+
         [MenuItem("Tools/Delivery Rider/Audio/Assign Hazard Sounds")]
         public static void AssignHazardSounds()
         {

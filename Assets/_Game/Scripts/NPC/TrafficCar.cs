@@ -37,6 +37,19 @@ namespace DeliveryRider
         [SerializeField] private GameObject[] modelVariants;
         private Renderer[] modelPaint;
         public void ConfigureModels(GameObject[] variants) => modelVariants = variants;
+        public bool HasModelVariant => SelectModelVariant(0) != null;
+
+        private GameObject SelectModelVariant(int seed)
+        {
+            if (modelVariants == null || modelVariants.Length == 0) return null;
+            int first = (int)((uint)seed % (uint)modelVariants.Length);
+            for (int i = 0; i < modelVariants.Length; i++)
+            {
+                var variant = modelVariants[(first + i) % modelVariants.Length];
+                if (variant != null) return variant;
+            }
+            return null;
+        }
         public const float JunctionStopMargin = 0.3f;
         private const float JunctionEntryClearance = 1f;
         // A car asks for the junction once within its stopping distance plus ReserveMargin of the line (4 m before
@@ -87,19 +100,16 @@ namespace DeliveryRider
         {
             network = owner;
             random = new System.Random(randomSeed);
-            if (modelVariants != null && modelVariants.Length > 0)
+            var source = SelectModelVariant(randomSeed);
+            if (source != null)
             {
-                var source = modelVariants[(int)((uint)randomSeed % (uint)modelVariants.Length)];
-                if (source != null)
-                {
-                    var instance = Instantiate(source, transform, false);
-                    bodywork = instance.transform;
-                    var painted = new List<Renderer>(2);
-                    foreach (var part in instance.GetComponentsInChildren<Renderer>())
-                        if (part.name == "Body" || part.name == "SideMirror") painted.Add(part);
-                    modelPaint = painted.ToArray();
-                    Paint(paint);
-                }
+                var instance = Instantiate(source, transform, false);
+                bodywork = instance.transform;
+                var painted = new List<Renderer>(2);
+                foreach (var part in instance.GetComponentsInChildren<Renderer>())
+                    if (part.name == "Body" || part.name == "SideMirror") painted.Add(part);
+                modelPaint = painted.ToArray();
+                Paint(paint);
             }
             cruiseScale = 1f + ((float)random.NextDouble() * 2f - 1f) * cruiseSpread;
             overtaker = random.NextDouble() < overtakeChance;
