@@ -15,9 +15,14 @@ namespace DeliveryRider
 
         public void BecomePolice(PoliceOfficer officer) => police = officer;
 
+        // 신고 출동 (PoliceCrackdownEvent.Report.cs): the rider knocked an ordinary walker over. Only the first one hit, not
+        // the ones its flight reaches.
+        public static event System.Action<TrafficPedestrian> RiderKnocked;
+
         private void PoliceHit()
         {
             if (police != null) police.ReportHit();
+            else if (chainDepth == 0) RiderKnocked?.Invoke(this);
         }
 
         private bool PoliceStep()

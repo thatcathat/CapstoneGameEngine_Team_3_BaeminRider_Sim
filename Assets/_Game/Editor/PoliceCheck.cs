@@ -64,8 +64,10 @@ namespace DeliveryRider.Editor
         private static void LogicChecks()
         {
             var settings = AssetDatabase.LoadAssetAtPath<PoliceCrackdownSettings>(SettingsPath);
-            Check(settings != null && settings.UnlockDay == 1 && settings.StartWindow == new Vector2(10f, 30f) && settings.OfficerCount == 2,
-                $"설정: 1일차부터, 하루 시작 {settings?.StartWindow} 초 사이, 경찰 {settings?.OfficerCount}명 (시험값은 PoliceCrackdownSettings)");
+            Check(settings != null && settings.UnlockDay == 1 && settings.OfficerCount == 2 && settings.ReportChance > 0f && settings.ReportStars == 1
+                && settings.CheckpointChance == 0f && settings.ReportDistance.y < settings.EscapeRadius,
+                $"설정: 1일차부터, 행인·차를 때리면 {settings?.ReportChance * 100f:0}% 확률로 ★{settings?.ReportStars} 출동, 매일 검문소 확률 {settings?.CheckpointChance}, "
+                + $"경찰 {settings?.OfficerCount}명, 도착 거리 {settings?.ReportDistance} < 도망 반경 {settings?.EscapeRadius} (시험값은 PoliceCrackdownSettings)");
             var officer = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Hazards/PoliceOfficer.prefab");
             var car = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Hazards/PoliceCar.prefab");
             Check(officer != null && officer.GetComponent<PoliceOfficer>() != null && officer.GetComponent<NpcAnger>() == null
@@ -123,22 +125,12 @@ namespace DeliveryRider.Editor
             yield return LoadRun(1);
             yield return Stage();
             StartDayNow();
-            yield return Until(() => police.IsActive, 45, "경찰 단속 등장");
-            if (!police.IsActive) Log($"등장 안 함: {police.Status} (움직일 수 있음 {session.CanMove}, 지도 {session.IsMapOpen})");
-            float at = (float)session.DayElapsedSeconds;
-            var center = rider.transform.position;
-            float farthest = police.Officers.Select(o => Flat(o.transform.position - center).magnitude)
-                .Append(police.Cruiser != null ? Flat(police.Cruiser.transform.position - center).magnitude : 999f).Max();
-            Check(police.IsActive && police.StartAt >= 10f && police.StartAt <= 30f && police.Officers.Count == 2 && police.Cruiser != null && farthest <= 45f
-                && police.Cruiser.SirenOn, $"PoliceUnlocksDay1OncePerDay: 1일차 하루 시작 {at:0.0}초(정한 때 {police.StartAt:0.0}초)에 경찰 {police.Officers.Count}명·경찰차 "
-                + $"{(police.Cruiser != null ? 1 : 0)}대, 가장 먼 것 {farthest:0}m, 사이렌 {police.Cruiser?.SirenOn}");
-            yield return 0.3;
-            var note = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.EndsWith("경찰 단속 중"));
-            if (note != null) note.ForceMeshUpdate();
-            bool sirenDrawn = note != null && note.textInfo.characterCount > 0 && note.textInfo.characterInfo[0].elementType == TMPro.TMP_TextElementType.Sprite;
-            Check(note != null && sirenDrawn && PhoneShows(PoliceCrackdownEvent.AlertBody),
-                $"폰 알림 「{PoliceCrackdownEvent.AlertHead}」/「{PoliceCrackdownEvent.AlertBody}」, 🚨 그림 {sirenDrawn} (폰 있음 {session.HasPhone})");
+            // User 12/11: no longer a random event. The day's one roll for the old checkpoint (chance 0) brings nobody.
+            yield return 3.0;
+            Check(!police.IsActive && police.StartAt >= 0f && !police.CheckpointToday,
+                $"NoRandomCrackdown: 1일차 하루 시작 뒤 저절로 안 나옴 (검문소 확률 {police.Settings.CheckpointChance}, 오늘 검문소 {police.CheckpointToday}, 상태 {police.Status})");
+            yield return ReportOnMisdeed();
+            Vector3 center;
             // On a delivery: a lane 60~110 m from the pickup whose way on gets closer to it; the checkpoint is called there.
             if (session.OpenCall()) session.AcceptOrder();
             bool delivering = session.ActiveOrder != null;
@@ -171,12 +163,72 @@ namespace DeliveryRider.Editor
             typeof(PoliceCrackdownEvent).GetMethod("Finish", Hidden).Invoke(police, null);
             yield return 3.0;
             Check(launchedCruiser == null, $"LaunchedCruiserNotRespawnedAsCivilian: 단속이 끝나면 날아간 경찰차도 사라짐 (남음 {launchedCruiser != null})");
-            Check(!police.IsActive && police.IsDoneToday && police.AppearancesToday == appearances, $"PoliceUnlocksDay1OncePerDay: 끝난 뒤 오늘은 다시 안 나옴 (저절로 1번 + 개발 도구 1번 = {police.AppearancesToday}번)");
+            Check(!police.IsActive && police.AppearancesToday == appearances,
+                $"NoRandomCrackdown: 끝난 뒤 저절로 다시 안 나옴 (오늘 신고 출동 {police.ReportsToday}번, 전체 {police.AppearancesToday}번)");
             // (Today has an open delivery, which keeps the day from closing: tomorrow is loaded directly.)
             yield return LoadRun(2);
             StartDayNow();
-            yield return Until(() => police.IsActive, 45, "2일차 경찰 단속");
-            Check(police.IsActive && police.AppearancesToday == 1 && police.StartAt <= 30f, $"PoliceUnlocksDay1OncePerDay: 2일차에도 한 번 ({police.StartAt:0.0}초)");
+            yield return 3.0;
+            Check(!police.IsActive && police.AppearancesToday == 0 && police.MisdeedsToday == 0 && !police.CheckpointToday,
+                $"NoRandomCrackdown: 2일차도 저절로 안 나옴 (등장 {police.AppearancesToday}, 때린 횟수 {police.MisdeedsToday}, 오늘 검문소 {police.CheckpointToday})");
+        }
+
+        // 신고 출동 (user 12/11 "걸릴만한짓 (시민때리기 등)하면 몇퍼확률로 등장하게. (등장부터 별1개)"): a walker knocked over is a
+        // misdeed. A roll over the chance brings nobody; under it the police car stops nearby and both officers run at the
+        // rider at ★1. Escaped, they leave; for the cooldown after, another misdeed brings nobody.
+        private static IEnumerator ReportOnMisdeed()
+        {
+            yield return Ready();
+            police.ForcedRoll = 1f;
+            int before = police.MisdeedsToday;
+            var first = NearestWalker();
+            yield return Punch(first);
+            bool flew = first != null && first.IsFlying;
+            yield return 1.1;
+            Check(!police.IsActive && flew && police.MisdeedsToday == before + 1,
+                $"ReportOnMisdeed: 확률을 넘는 판정이면 행인을 쳐도 안 옴 (날아감 {flew}, 때린 횟수 {before}→{police.MisdeedsToday}, 등장 {police.IsActive})");
+            police.ForcedRoll = 0f;
+            yield return Ready();
+            yield return Punch(NearestWalker());
+            yield return 0.3;
+            float nearest = Nearest();
+            bool allChase = police.Officers.Count == 2 && police.Officers.All(o => o != null && o.Chasing);
+            var hud = police.GetComponent<PoliceWantedHud>();
+            Check(police.IsReported && police.Stars == 1 && allChase && police.Cruiser != null && police.Cruiser.SirenOn && nearest >= 10f && nearest <= 36f
+                && hud.IsShown && hud.StarText.StartsWith("★☆"),
+                $"ReportOnMisdeed: 행인을 침 → 신고 출동 {police.IsReported}, ★{police.Stars}, 경찰 {police.Officers.Count}명 모두 쫓음 {allChase}, "
+                + $"사이렌 {police.Cruiser?.SirenOn}, 가장 가까운 경찰 {nearest:0.0}m, 화면 「{hud.StarText}」");
+            var note = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.EndsWith("경찰 출동"));
+            Check(note != null && PhoneShows(PoliceCrackdownEvent.ReportBody),
+                $"폰 알림 「{PoliceCrackdownEvent.ReportHead}」/「{PoliceCrackdownEvent.ReportBody}」 (제목 「{note?.text}」, 폰 있음 {session.HasPhone})");
+            yield return 1.5;
+            yield return Capture("police_report.png");
+            float since = Time.time;
+            for (int i = 0; i < 30 && police.Stars > 0; i++)
+            {
+                if (Nearest() < 50f) yield return Away();
+                yield return 0.5;
+            }
+            yield return 0.3;
+            Check(police.Stars == 0 && (police.IsLeaving || !police.IsActive),
+                $"ReportLeavesAfterEscape: 40m 넘게 도망 {Time.time - since:0.0}초 → ★{police.Stars}, 떠남 {police.IsLeaving || !police.IsActive} ({police.Status})");
+            yield return Until(() => !police.IsActive, 15, "신고 출동 경찰 떠남");
+            yield return Ready();
+            yield return Punch(NearestWalker());
+            yield return 1.2;
+            Check(!police.IsActive, $"ReportCooldown: 떠난 뒤 {police.Settings.ReportCooldown:0}초 안에는 행인을 쳐도 안 옴 ({police.Status})");
+            police.ForcedRoll = null;
+        }
+
+        private static TrafficPedestrian NearestWalker()
+        {
+            TrafficPedestrian walker = null;
+            foreach (var person in UnityEngine.Object.FindObjectsByType<TrafficPedestrian>(FindObjectsSortMode.None))
+                if (person.Police == null && !person.IsFlying && !person.IsCelebrity && person.isActiveAndEnabled && (walker == null
+                    || (person.transform.position - rider.transform.position).sqrMagnitude < (walker.transform.position - rider.transform.position).sqrMagnitude))
+                    walker = person;
+            return walker;
         }
 
         // 팀 메모 12/10 "폴리스라인 지면과 같도록 - 현재 지형 곡면이 적용안되어 공중에 떠 보임": every mesh of the checkpoint

@@ -47,6 +47,7 @@ namespace DeliveryRider
         private void OnCarStruck(TrafficCar car)
         {
             if (cruiser != null && car != null && car.Police == cruiser) CruiserHit(cruiser);
+            else if (car != null && car.Police == null) Misdeed();
         }
 
         private bool Counts(Object target)

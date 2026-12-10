@@ -4,6 +4,7 @@ namespace DeliveryRider
 {
     // 경찰 단속 (패러디, 패러디_경찰단속_시안.md). Every number is a test value; the user's own decision is only the shape:
     // police and a siren car, stars only for hitting them, caught → thrown very far with a grey slow WASTED, as an event.
+    // 12/11: they come for a misdeed at a chance, already at ★1 (report); the daily random checkpoint is off.
     [CreateAssetMenu(menuName = "Delivery Rider/Police Crackdown Settings", fileName = "PoliceCrackdownSettings")]
     public sealed class PoliceCrackdownSettings : ScriptableObject
     {
@@ -33,6 +34,17 @@ namespace DeliveryRider
         [Tooltip("A rider thrown by something else ending this close to an officer counts as a hit (억울한 수배).")]
         [SerializeField, Min(0.3f)] private float launchedReach = 1f;
         [SerializeField, Min(0.3f)] private float barrierHeight = 1f;
+        [Header("Report (user 12/11: not a random event any more; a misdeed brings them at a chance, already at ★1)")]
+        [Tooltip("Chance one misdeed brings the police: the rider knocking a walker over (punch, body knock, bulldozer) or striking a car. Test value.")]
+        [SerializeField, Range(0f, 1f)] private float reportChance = 0.1f;
+        [Tooltip("Wanted stars they arrive with (user 12/11: 등장부터 별1개).")]
+        [SerializeField, Range(1, 5)] private int reportStars = 1;
+        [Tooltip("The police car stops on a lane this far from the rider (nearest, farthest), ahead of the camera; the officers get out and run.")]
+        [SerializeField] private Vector2 reportDistance = new Vector2(18f, 30f);
+        [Tooltip("After the police leave, misdeeds bring nobody for this many seconds. Test value.")]
+        [SerializeField, Min(0f)] private float reportCooldown = 60f;
+        [Tooltip("The once-a-day checkpoint at a random moment in startWindow: chance per day (user 12/11: the random event off, 0).")]
+        [SerializeField, Range(0f, 1f)] private float checkpointChance = 0f;
         [Header("Wanted stars")]
         [SerializeField, Range(1, 5)] private int maximumStars = 5;
         [Tooltip("From this many stars the car joins the chase and rams.")]
@@ -59,6 +71,11 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float wastedSeconds = 1.5f;
         [SerializeField, Range(0.05f, 1f)] private float slowTimeScale = 0.3f;
 
+        public float ReportChance => reportChance;
+        public int ReportStars => reportStars;
+        public Vector2 ReportDistance => reportDistance;
+        public float ReportCooldown => reportCooldown;
+        public float CheckpointChance => checkpointChance;
         public Vector2 CheckpointDistance => checkpointDistance;
         public float InspectSpeedShare => inspectSpeedShare;
         public float InspectReach => inspectReach;

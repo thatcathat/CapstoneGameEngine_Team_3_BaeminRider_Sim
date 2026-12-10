@@ -41,14 +41,17 @@ namespace DeliveryRider
 
         // The lane point 25~40 m away that brings the rider closest to the target (or lies most ahead), nothing in it.
         private bool FindCheckpoint(out int lane, out float distance, out Vector3 center, out Vector3 along)
+            => FindLane(settings.CheckpointDistance, session.Target, out lane, out distance, out center, out along);
+
+        // A lane point in range, nothing in it: closest to the target if there is one, otherwise most ahead of the camera.
+        // Also where the car stops when the police come for a misdeed (PoliceCrackdownEvent.Report.cs).
+        private bool FindLane(Vector2 range, Transform target, out int lane, out float distance, out Vector3 center, out Vector3 along)
         {
             lane = -1; distance = 0f; center = along = Vector3.zero;
             var at = rider.transform.position;
-            var target = session.Target;
             var camera = Camera.main;
             var ahead = Flat(camera != null ? camera.transform.forward : rider.transform.forward).normalized;
             float best = float.NegativeInfinity;
-            var range = settings.CheckpointDistance;
             for (int p = 0; p < traffic.PathCount; p++)
             {
                 var path = traffic.Path(p);

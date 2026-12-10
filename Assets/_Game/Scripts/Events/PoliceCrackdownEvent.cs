@@ -3,9 +3,10 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // 경찰 단속 (패러디: 수배 별 + WASTED, 패러디_경찰단속_시안.md). Once a day, a random moment early in the working day, two
-    // officers and a siren car turn up near the rider and patrol for a while, then leave. Leaving them alone is safe; only
-    // hitting them raises the wanted stars (PoliceCrackdownEvent.Wanted.cs). Timing and spawning live here.
+    // 경찰 단속 (패러디: 수배 별 + WASTED, 패러디_경찰단속_시안.md). Two officers and a siren car turn up near the rider, then
+    // leave. Since 12/11 they come for a misdeed, at a chance, already chasing at ★1 (PoliceCrackdownEvent.Report.cs); the
+    // old once-a-day checkpoint at a random moment early in the day only comes at checkpointChance (0 now). Only hitting
+    // them raises the wanted stars (PoliceCrackdownEvent.Wanted.cs). Timing and spawning live here.
     public sealed partial class PoliceCrackdownEvent : MonoBehaviour
     {
         public const string AlertHead = "🚨 경찰 단속 중", AlertBody = "경찰은 건드리지 마세요";
@@ -36,9 +37,10 @@ namespace DeliveryRider
         public IReadOnlyList<PoliceOfficer> Officers => officers;
         public PoliceCruiser Cruiser => cruiser;
         public WastedScreen Wasted => wasted;
-        public string Status => IsActive ? $"{(IsLeaving ? "떠나는 중" : "순찰 중")} · 수배 ★{Stars} · {Time.time - startedAt:0}초"
-            : !string.IsNullOrEmpty(lastFailure) ? lastFailure : phase == Phase.Done ? "오늘 단속 끝"
-            : $"{settings?.UnlockDay ?? 1}일차부터 · 하루 시작 {(startAt >= 0f ? startAt : settings != null ? settings.StartWindow.x : 10f):0}초 뒤";
+        public string Status => IsActive ? $"{(reported ? "신고 출동" : "검문소")} {(IsLeaving ? "떠나는 중" : "순찰 중")} · 수배 ★{Stars} · {Time.time - startedAt:0}초"
+            : !string.IsNullOrEmpty(lastFailure) ? lastFailure
+            : Time.time < reportReadyAt ? $"다시 출동할 수 있기까지 {reportReadyAt - Time.time:0}초 (오늘 때린 횟수 {MisdeedsToday})"
+            : $"{settings?.UnlockDay ?? 1}일차부터 · 행인·차를 때리면 {(settings != null ? settings.ReportChance : 0f) * 100f:0}% 확률로 출동 (오늘 때린 횟수 {MisdeedsToday})";
 
         private void Awake()
         {
@@ -48,10 +50,16 @@ namespace DeliveryRider
             day = session.Progress != null ? session.Progress.Day : 1;
         }
 
-        private void OnEnable() => TrafficCar.RiderStruck += OnCarStruck;
+        private void OnEnable()
+        {
+            TrafficCar.RiderStruck += OnCarStruck;
+            TrafficPedestrian.RiderKnocked += OnWalkerKnocked;
+        }
+
         private void OnDisable()
         {
             TrafficCar.RiderStruck -= OnCarStruck;
+            TrafficPedestrian.RiderKnocked -= OnWalkerKnocked;
             Finish();
         }
 
@@ -59,13 +67,19 @@ namespace DeliveryRider
         {
             if (session.Progress == null) return;
             if (session.Progress.Day != day)
-            { Finish(); day = session.Progress.Day; phase = Phase.Waiting; startAt = -1f; AppearancesToday = 0; lastFailure = ""; }
+            {
+                Finish(); day = session.Progress.Day; phase = Phase.Waiting; startAt = -1f; lastFailure = "";
+                AppearancesToday = ReportsToday = MisdeedsToday = 0; reportReadyAt = 0f;
+            }
             if (session.IsSettled || session.IsDayClosed) { if (IsActive) Finish(); return; }
+            // Came for a misdeed: once the stars are gone (escaped, or after the WASTED) they leave.
+            if (phase == Phase.Patrol && reported && Stars == 0 && !Caught) BeginLeave();
             if (phase == Phase.Patrol && Time.time - startedAt >= settings.PatrolSeconds && !Caught
                 && (Stars == 0 || Time.time - startedAt >= settings.PatrolSeconds + settings.ChaseExtraSeconds)) BeginLeave();
             if (phase != Phase.Waiting || !session.HasDayStarted || !session.CanMove || day < settings.UnlockDay || Time.time < nextAttempt) return;
-            if (startAt < 0f) startAt = Random.Range(settings.StartWindow.x, settings.StartWindow.y);
-            if (session.DayElapsedSeconds >= startAt) Begin();
+            // The daily checkpoint: one roll a day; a crackdown for a misdeed earlier the same day takes its place.
+            if (startAt < 0f) { startAt = Random.Range(settings.StartWindow.x, settings.StartWindow.y); checkpointToday = Random.value < settings.CheckpointChance; }
+            if (checkpointToday && session.DayElapsedSeconds >= startAt) Begin();
         }
 
         // Developer tools: now, near the rider, whatever the day (it still counts as today's crackdown).
@@ -84,6 +98,7 @@ namespace DeliveryRider
             if (!FindCheckpoint(out var lane, out var distance, out var center, out var along))
             { lastFailure = "라이더 앞 길에 검문소를 세울 차로를 못 찾았습니다. 다시 시도합니다."; return false; }
             lastFailure = "";
+            reported = false;
             var cross = Vector3.Cross(Vector3.up, along).normalized;
             cruiser = Instantiate(carPrefab, center, Quaternion.LookRotation(along));
             cruiser.name = "PoliceCar";
@@ -135,6 +150,7 @@ namespace DeliveryRider
             ResetWanted();
             phase = Phase.Leaving;
             leaveStartedAt = Time.time;
+            reportReadyAt = Time.time + settings.ReportCooldown;
             foreach (var officer in officers) if (officer != null) officer.StopChase();
             if (cruiser != null)
             {
@@ -164,7 +180,7 @@ namespace DeliveryRider
             if (cruiser != null) Destroy(cruiser.gameObject);
             cruiser = null;
             ResetWanted();
-            if (IsActive) phase = Phase.Done;
+            if (IsActive) { phase = Phase.Done; reportReadyAt = Time.time + settings.ReportCooldown; }
         }
 
         private bool OpenAt(Vector3 point) => session.ZoneMap == null || session.IsZoneOpen(session.ZoneMap.ZoneAt(point));
