@@ -29,7 +29,7 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float rewardPerMeter = 8f;
         [Header("Zones (html-tuning: one more zone opens each day)")]
         [SerializeField] private string[] zoneOrder = { "C", "A", "B", "D" };
-        [SerializeField, Min(1)] private int[] openCountByDay = { 1, 2, 3, 4 };
+        [SerializeField, Min(1)] private int[] openCountByDay = { 2, 3, 4 };
         [Tooltip("Shortest call distance for 1, 2, 3 and 4 open zones; fewer zones leave shorter routes.")]
         [SerializeField, Min(0f)] private float[] minimumDistanceByOpenCount = { 120f, 220f, 300f, 300f };
         [Tooltip("A house delivered to earlier today may come back only when the rider is farther from it than this.")]
