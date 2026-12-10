@@ -8,7 +8,7 @@ namespace DeliveryRider
     public enum GrowthNode
     {
         PhoneGrip, LidGrip, Breakfall, SteelBag, CatLanding, ThickSkin, Unstoppable,
-        PunchPower, LongArm, FirstStrike, BoxerHunter, BreakFree, ChainPunch, Bulldozer,
+        PunchPower, LongArm, FirstStrike, CarCounter, BreakFree, ChainPunch, Bulldozer,
         ManholeAim, AirControl, MuscleStep, LandingBoost, AirDelivery, Reversal, Jetpack,
     }
 
@@ -47,7 +47,7 @@ namespace DeliveryRider
             new NodeInfo(GrowthBranch.Fight, 0, 3, GrowthNodeKind.Plain, true, "power", "주먹 세기"),
             new NodeInfo(GrowthBranch.Fight, 0, 2, GrowthNodeKind.Plain, true, "reach", "긴 팔"),
             new NodeInfo(GrowthBranch.Fight, 1, 2, GrowthNodeKind.Plain, true, "first", "먼저 치기"),
-            new NodeInfo(GrowthBranch.Fight, 1, 2, GrowthNodeKind.Plain, true, "boxer", "복서 사냥꾼"),
+            new NodeInfo(GrowthBranch.Fight, 1, 2, GrowthNodeKind.Plain, true, "counter", "차 받아치기"),
             new NodeInfo(GrowthBranch.Fight, 2, 1, GrowthNodeKind.Action, true, "breakfree", "뿌리치기"),
             new NodeInfo(GrowthBranch.Fight, 2, 2, GrowthNodeKind.Action, true, "chain", "연쇄 펀치"),
             new NodeInfo(GrowthBranch.Fight, 3, 1, GrowthNodeKind.Star, true, "star", "불도저"),

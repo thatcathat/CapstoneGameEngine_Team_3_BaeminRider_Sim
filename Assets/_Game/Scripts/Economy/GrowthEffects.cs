@@ -28,8 +28,11 @@ namespace DeliveryRider
         public float PunchPower => Pick(settings.PunchPower, GrowthNode.PunchPower, 1f);
         public float PunchRadius(float ownRadius) => Pick(settings.PunchRadius, GrowthNode.LongArm, ownRadius);
         public float PigeonBlockWindowScale => Pick(settings.PigeonBlockWindowScale, GrowthNode.FirstStrike, 1f);
-        public int BoxerGuardHits => Rank(GrowthNode.BoxerHunter) >= 1 ? 1 : 0;
-        public int BoxerHitsToWin(int ownHits) => Rank(GrowthNode.BoxerHunter) >= 2 ? Mathf.Min(ownHits, settings.BoxerHitsToWin) : ownHits;
+        // 먼저 치기 from rank 1 also knocks back a charging dog, a leaping monkey and chasing chickens (12/10).
+        public bool FistKnock => Rank(GrowthNode.FirstStrike) > 0;
+        // 차 받아치기: rank 1 throws the running cars the fist reaches; the fist reaches cars this much farther.
+        public bool CarCounter => Rank(GrowthNode.CarCounter) > 0;
+        public float CarCounterRadiusScale => Pick(settings.CarCounterRadiusScale, GrowthNode.CarCounter, 1f);
         // 이용하기
         public float ManholeAimDegrees => Pick(settings.ManholeAimDegrees, GrowthNode.ManholeAim, 0f);
         public float AirSteeringScale => Pick(settings.AirSteeringScale, GrowthNode.AirControl, 1f);

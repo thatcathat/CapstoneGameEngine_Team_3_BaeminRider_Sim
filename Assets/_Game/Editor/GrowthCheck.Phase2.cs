@@ -8,7 +8,7 @@ namespace DeliveryRider.Editor
     public static partial class GrowthCheck
     {
         private const string FallStar = "fall:phone=3,lid=2,roll=2,bag=2,cat=1,star=1";
-        private const string FightAll = "fight:power=3,reach=2,first=2,boxer=2,breakfree=1,chain=2,star=1";
+        private const string FightAll = "fight:power=3,reach=2,first=2,counter=2,breakfree=1,chain=2,star=1";
         private const string UseAll = "use:manhole=2,air=3,step=1,boost=2,airdrop=2,reverse=2,star=1";
 
         private static void PhaseTwoLogic(GrowthSettings s)
@@ -24,9 +24,9 @@ namespace DeliveryRider.Editor
             }
             run.SetStarsForDevelopment(78);
             bool alias = GrowthTree.DevApply(run, s, "fight:power=3,reach=2,first=2,boxer=2,escape=1;use:manhole=2,air=3,boost=1,redirect=2", out string aliasReport);
-            Check(alias && run.GrowthRank(GrowthNode.BreakFree) == 1 && run.GrowthRank(GrowthNode.Reversal) == 2
-                && GrowthTree.Summary(run).Contains("breakfree=1") && GrowthTree.Summary(run).Contains("reverse=2"),
-                "의뢰서 예시 이름 escape·redirect도 받음 → 기록은 breakfree·reverse: " + GrowthTree.Summary(run));
+            Check(alias && run.GrowthRank(GrowthNode.BreakFree) == 1 && run.GrowthRank(GrowthNode.Reversal) == 2 && run.GrowthRank(GrowthNode.CarCounter) == 2
+                && GrowthTree.Summary(run).Contains("breakfree=1") && GrowthTree.Summary(run).Contains("reverse=2") && GrowthTree.Summary(run).Contains("counter=2"),
+                "의뢰서 예시 이름 escape·redirect, 옛 이름 boxer도 받음 → 기록은 breakfree·reverse·counter: " + GrowthTree.Summary(run));
 
             var spend = new RunProgress(5, 0);
             spend.SetStarsForDevelopment(39);
@@ -70,6 +70,14 @@ namespace DeliveryRider.Editor
                 && Text(GrowthNode.MuscleStep, 0).Contains("2배") && Text(GrowthNode.AirDelivery, 1).Contains("8m → 15m")
                 && Text(GrowthNode.Reversal, 2).Contains("45° → 90°") && !Text(GrowthNode.ChainPunch, 1).Contains("다음 단계"),
                 "특성 창 설명(마우스 올림): " + Text(GrowthNode.AirDelivery, 1) + " / " + Text(GrowthNode.Jetpack, 1));
+            Check(GrowthTree.Info(GrowthNode.CarCounter).Name == "차 받아치기" && GrowthTree.Info(GrowthNode.CarCounter).Key == "counter"
+                && GrowthTree.Info(GrowthNode.CarCounter).MaxRank == 2 && GrowthTree.Info(GrowthNode.CarCounter).Row == 1
+                && GrowthTree.Info(GrowthNode.CarCounter).Branch == GrowthBranch.Fight
+                && Text(GrowthNode.CarCounter, 1).Contains("차를 날려 보냄") && Text(GrowthNode.CarCounter, 2).Contains("×1.6")
+                && Text(GrowthNode.FirstStrike, 1).Contains("×1.5 → ×2") && Text(GrowthNode.FirstStrike, 1).Contains("개·원숭이·닭을 주먹으로 쳐냄"),
+                "차 받아치기(옛 복서 사냥꾼 자리, 싸우기 2줄 최대 2) 설명: " + Text(GrowthNode.CarCounter, 1) + " / 먼저 치기: " + Text(GrowthNode.FirstStrike, 1));
+            Check(Near(s.CarCounterSpeed, 12f) && Near(s.CarCounterLift, 7f) && Near(s.CarCounterGuardSeconds, 0.5f) && Near(s.FistKnockSeconds, 3f),
+                $"시험값: 받아친 차 앞 {s.CarCounterSpeed} m/s·위 {s.CarCounterLift} m/s(× 주먹 세기), 받아친 뒤 차 사고 무시 {s.CarCounterGuardSeconds}초, 쳐낸 원숭이·닭 {s.FistKnockSeconds}초");
         }
     }
 }

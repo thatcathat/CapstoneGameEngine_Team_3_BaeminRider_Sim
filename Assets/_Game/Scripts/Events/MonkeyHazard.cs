@@ -33,6 +33,8 @@ namespace DeliveryRider
         private Quaternion homeRotation;
         private Phase phase;
         private float elapsed, turnAt, carryEndsAt, carryDuration;
+        // 먼저 치기 (growth tree): after a punch knocked it out of a leap, the monkey does not leap again before this.
+        private float restUntil;
         private readonly RaycastHit[] hits = new RaycastHit[32];
         public float ThrowSpeed => throwSpeed;
         public float ThrowLift => throwLift;
@@ -102,7 +104,7 @@ namespace DeliveryRider
             switch (phase)
             {
                 case Phase.Sitting:
-                    if ((slot == null || slot.StrikeAllowed) && !rider.IsRecovering && !rider.IsMonkeyCarried
+                    if ((slot == null || slot.StrikeAllowed) && !rider.IsRecovering && !rider.IsMonkeyCarried && Time.time >= restUntil
                         && Flat(rider.transform.position - home).sqrMagnitude <= detectionRadius * detectionRadius
                         && Mathf.Abs(rider.transform.position.y - home.y) < 3f)
                     {
@@ -166,6 +168,15 @@ namespace DeliveryRider
                     if ((rider.transform.position - home).sqrMagnitude >= respawnDistance * respawnDistance) ResetHome();
                     break;
             }
+        }
+        // 먼저 치기 (growth tree): the rider's punch stops a leap before the grab; the monkey drops, walks home and rests.
+        public bool TryFistKnock(float restSeconds)
+        {
+            if (phase != Phase.Jumping) return false;
+            phase = Phase.Returning;
+            transform.position = Ground(transform.position);
+            restUntil = Time.time + restSeconds;
+            return true;
         }
         private bool Blocked(Vector3 origin, Vector3 step)
         {

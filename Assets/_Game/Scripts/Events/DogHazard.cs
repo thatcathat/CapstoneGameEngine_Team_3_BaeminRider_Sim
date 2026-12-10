@@ -269,6 +269,13 @@ namespace DeliveryRider
             rider.CrashFromMonkeyCarry(this, rider.AimThrow(impulse), 0.8f);
         }
         private void BeginDizzy() { phase = Phase.Dizzy; timer = dizzySeconds; }
+        // 먼저 치기 (growth tree): the rider's punch knocks a barking or charging dog dizzy; it then goes back as after a wall.
+        public bool TryFistKnock()
+        {
+            if (phase != Phase.Bark && phase != Phase.Charge) return false;
+            BeginDizzy();
+            return true;
+        }
         private void RestoreHead()
         {
             if (headOffsetApplied && head != null) head.localRotation = headPose;

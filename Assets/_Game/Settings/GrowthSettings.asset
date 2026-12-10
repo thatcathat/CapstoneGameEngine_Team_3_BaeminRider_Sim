@@ -61,7 +61,13 @@ MonoBehaviour:
   pigeonBlockWindowScale:
   - 1.5
   - 2
-  boxerHitsToWin: 2
+  fistKnockSeconds: 3
+  carCounterSpeed: 12
+  carCounterLift: 7
+  carCounterGuardSeconds: 0.5
+  carCounterRadiusScale:
+  - 1
+  - 1.6
   manholeAimDegrees:
   - 30
   - 60

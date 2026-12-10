@@ -44,6 +44,8 @@ namespace DeliveryRider.Editor
             ("◆ 뿌리치기", BreakFreeChecks),
             ("◆ 역이용", ReversalChecks),
             ("◆ 연쇄 펀치", ChainPunchChecks),
+            ("차 받아치기", CarCounterChecks),
+            ("먼저 치기: 개·원숭이·닭", FistKnockChecks),
             ("러닝크루 발판", RunningCrewStep),
             ("탈것 모습 캡처", VehicleShot),
             ("특성 창 캡처", TreeWindowShot),

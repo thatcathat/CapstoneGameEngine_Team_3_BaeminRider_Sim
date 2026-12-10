@@ -15,7 +15,7 @@ namespace DeliveryRider.Editor
     public static partial class GrowthCheck
     {
         private const string PresetA = "fall:phone=3,lid=2,roll=2,bag=2";
-        private const string PresetB = "fight:power=3,reach=2,first=2,boxer=2;use:manhole=2,air=3";
+        private const string PresetB = "fight:power=3,reach=2,first=2,counter=2;use:manhole=2,air=3";
         private const string PresetC = "fall:phone=3,lid=2,roll=1,cat=1,calm=2;use:air=3,boost=2";
         private static readonly long[] StarsAtStart = { 0, 12, 35, 55 };
         private static readonly float[] SpeedAtStart = { 12f, 15f, 18f, 22f };
@@ -177,11 +177,9 @@ namespace DeliveryRider.Editor
             var pigeons = UnityEngine.Object.FindObjectsByType<PigeonSnatchHazard>(FindObjectsSortMode.None);
             bool pigeonOk = Near(session.Growth.PigeonBlockWindowScale, 2f);
             foreach (var pigeon in pigeons) pigeonOk &= Near(pigeon.SwoopSpeed, pigeon.FlightSpeed / 2f, 0.001f);
-            Check(pigeonOk, $"먼저 치기 2: 막을 틈 ×{session.Growth.PigeonBlockWindowScale:0.#} (오늘 비둘기 {pigeons.Length}마리 급강하 속도 ½)");
-            var boxers = UnityEngine.Object.FindObjectsByType<BoxerCatHazard>(FindObjectsSortMode.None);
-            bool boxerOk = session.Growth.BoxerGuardHits == 1 && session.Growth.BoxerHitsToWin(3) == 2;
-            foreach (var boxer in boxers) boxerOk &= boxer.GuardHits == 1 && boxer.HitsToWin == 2;
-            Check(boxerOk, $"복서 사냥꾼 2: 한 대 버팀 + 2타에 이김 (오늘 고양이 복서 {boxers.Length}마리)");
+            Check(pigeonOk && session.Growth.FistKnock, $"먼저 치기 2: 막을 틈 ×{session.Growth.PigeonBlockWindowScale:0.#} (오늘 비둘기 {pigeons.Length}마리 급강하 속도 ½), 개·원숭이·닭 쳐내기 켜짐");
+            Check(session.Growth.CarCounter && Near(rider.CarFistRadius, rider.PunchRadius * 1.6f, 0.001f),
+                $"차 받아치기 2: 차에 닿는 주먹 반경 {rider.PunchRadius:0.##} → {rider.CarFistRadius:0.##}m (×1.6, 차에만; 행인·동물은 {rider.PunchRadius:0.##}m 그대로)");
             var grounds = UnityEngine.Object.FindObjectsByType<GroundContactHazard>(FindObjectsSortMode.None);
             bool aimOk = Near(session.Growth.ManholeAimDegrees, 60f);
             foreach (var ground in grounds) aimOk &= Near(ground.AimLimitDegrees, 60f);

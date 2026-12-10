@@ -37,6 +37,8 @@ namespace DeliveryRider
         private Phase phase;
         private float elapsed;
         private bool hasAttachedBirds;
+        // 먼저 치기 (growth tree): birds punched away cannot land on the rider before this.
+        private float knockedUntil;
         private AnimalModelVisual[] models;
         private AnimalModelFade[] fades;
 
@@ -194,7 +196,7 @@ namespace DeliveryRider
                 // Sweep the travelled segment so fast birds can touch the rider between fixed frames.
                 var flatStep = Vector3.ProjectOnPlane(position - before, Vector3.up);
                 float t = flatStep.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(feet - before, flatStep) / flatStep.sqrMagnitude) : 0f;
-                if (Near(Vector3.Lerp(before, position, t), contactRadius) && !rider.IsRecovering)
+                if (Near(Vector3.Lerp(before, position, t), contactRadius) && !rider.IsRecovering && Time.time >= knockedUntil)
                 {
                     if (rider.TryAttachChicken(this, attachmentSeconds, extraAttachmentSeconds))
                     {
@@ -207,6 +209,15 @@ namespace DeliveryRider
             bool anyBird = false;
             foreach (var bird in birds) if (bird.gameObject.activeSelf) { anyBird = true; break; }
             if (!anyBird && !hasAttachedBirds) Finish();
+        }
+
+        // 먼저 치기 (growth tree): a punch at the chasing birds keeps them off the rider for seconds; birds already
+        // clinging stay until shaken off with Space.
+        public bool TryFistKnock(float seconds)
+        {
+            if (phase != Phase.Chasing) return false;
+            knockedUntil = Time.time + seconds;
+            return true;
         }
 
         private void LateUpdate()

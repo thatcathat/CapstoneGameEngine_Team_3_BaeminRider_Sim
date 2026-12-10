@@ -96,6 +96,7 @@ namespace DeliveryRider.Editor
                 && Rank(GrowthNode.Breakfall) == s.GetUpTimeCut.Count && Rank(GrowthNode.SteelBag) == s.TheftBlockChance.Count
                 && Rank(GrowthNode.ThickSkin) == s.AngerChanceScale.Count && Rank(GrowthNode.PunchPower) == s.PunchPower.Count
                 && Rank(GrowthNode.LongArm) == s.PunchRadius.Count && Rank(GrowthNode.FirstStrike) == s.PigeonBlockWindowScale.Count
+                && Rank(GrowthNode.CarCounter) == s.CarCounterRadiusScale.Count
                 && Rank(GrowthNode.ManholeAim) == s.ManholeAimDegrees.Count && Rank(GrowthNode.AirControl) == s.AirSteeringScale.Count
                 && Rank(GrowthNode.LandingBoost) == s.LandingBoostScale.Count, "설정 에셋의 단계별 값 개수 = 칸 최대 단계");
             int notReady = 0;
@@ -136,7 +137,7 @@ namespace DeliveryRider.Editor
             Check(GrowthTree.RowUnlocked(stars, s, GrowthBranch.Fall, 3) && GrowthTree.RulesAllow(stars, s, GrowthNode.Unstoppable)
                 && GrowthTree.CanSpend(stars, s, GrowthNode.Unstoppable), "맞기 10포인트 → ★ 줄 열림, 무적 질주를 찍을 수 있음");
             stars.SetGrowthRank(GrowthNode.Unstoppable, 1);
-            Force(stars, (GrowthNode.PunchPower, 3), (GrowthNode.LongArm, 2), (GrowthNode.FirstStrike, 2), (GrowthNode.BoxerHunter, 2), (GrowthNode.BreakFree, 1));
+            Force(stars, (GrowthNode.PunchPower, 3), (GrowthNode.LongArm, 2), (GrowthNode.FirstStrike, 2), (GrowthNode.CarCounter, 2), (GrowthNode.BreakFree, 1));
             Check(GrowthTree.ChosenStar(stars) == GrowthNode.Unstoppable && GrowthTree.RowUnlocked(stars, s, GrowthBranch.Fight, 3)
                 && !GrowthTree.RulesAllow(stars, s, GrowthNode.Bulldozer) && !GrowthTree.RulesAllow(stars, s, GrowthNode.Jetpack),
                 "★는 한 판에 하나: 무적 질주를 고르면 싸우기 줄이 열려도 불도저·제트팩은 잠김");
@@ -208,7 +209,7 @@ namespace DeliveryRider.Editor
             fx.Bind(run);
             Check(Near(fx.PhoneDropChance(0.18f), 0.18f) && Near(fx.FoodDropChance(0.18f), 0.18f) && Near(fx.GetUpTimeScale, 1f)
                 && Near(fx.TheftBlockChance, 0f) && !fx.CatLanding && Near(fx.AngerChanceScale, 1f) && Near(fx.PunchPower, 1f)
-                && Near(fx.PunchRadius(0.9f), 0.9f) && Near(fx.PigeonBlockWindowScale, 1f) && fx.BoxerGuardHits == 0 && fx.BoxerHitsToWin(3) == 3
+                && Near(fx.PunchRadius(0.9f), 0.9f) && Near(fx.PigeonBlockWindowScale, 1f) && !fx.FistKnock && !fx.CarCounter && Near(fx.CarCounterRadiusScale, 1f)
                 && Near(fx.ManholeAimDegrees, 0f) && Near(fx.AirSteeringScale, 1f) && Near(fx.LandingBoostScale, 1f), "0단계는 지금 게임 값 그대로");
             Ladder(run, fx, GrowthNode.PhoneGrip, () => fx.PhoneDropChance(0.18f), 0.18f, 0.15f, 0.12f, 0.09f);
             Ladder(run, fx, GrowthNode.LidGrip, () => fx.FoodDropChance(0.18f), 0.18f, 0.15f, 0.12f);
@@ -219,7 +220,11 @@ namespace DeliveryRider.Editor
             Ladder(run, fx, GrowthNode.PunchPower, () => fx.PunchPower, 1f, 1.3f, 1.6f, 2f);
             Ladder(run, fx, GrowthNode.LongArm, () => fx.PunchRadius(0.9f), 0.9f, 1.15f, 1.4f);
             Ladder(run, fx, GrowthNode.FirstStrike, () => fx.PigeonBlockWindowScale, 1f, 1.5f, 2f);
-            Ladder(run, fx, GrowthNode.BoxerHunter, () => fx.BoxerGuardHits * 10 + fx.BoxerHitsToWin(3), 3f, 13f, 12f);
+            Ladder(run, fx, GrowthNode.CarCounter, () => (fx.CarCounter ? 10f : 0f) + fx.CarCounterRadiusScale, 1f, 11f, 11.6f);
+            var knock = new bool[3];
+            for (int rank = 0; rank < 3; rank++) { run.SetGrowthRank(GrowthNode.FirstStrike, rank); knock[rank] = fx.FistKnock; }
+            run.SetGrowthRank(GrowthNode.FirstStrike, 0);
+            Check(!knock[0] && knock[1] && knock[2], $"먼저 치기 개·원숭이·닭 쳐내기: 0단계 {knock[0]}, 1단계 {knock[1]}, 2단계 {knock[2]} (1단계부터)");
             Ladder(run, fx, GrowthNode.ManholeAim, () => fx.ManholeAimDegrees, 0f, 30f, 60f);
             Ladder(run, fx, GrowthNode.AirControl, () => fx.AirSteeringScale, 1f, 1.5f, 2f, 2.5f);
             Ladder(run, fx, GrowthNode.LandingBoost, () => fx.LandingBoostScale, 1f, 1.2f, 1.4f);
@@ -233,7 +238,7 @@ namespace DeliveryRider.Editor
                 "맨홀 조준: 방향키가 90° 옆이면 30°/60°까지만 틂, 작은 각도는 그대로, 키 없으면 그대로, 세기 유지");
         }
 
-        // One node's value at ranks 0..max; the boxer reads as guard×10 + hits to win.
+        // One node's value at ranks 0..max; 차 받아치기 reads as on×10 + the fist's radius scale against cars.
         private static void Ladder(RunProgress run, GrowthEffects fx, GrowthNode node, Func<float> read, params float[] expected)
         {
             var seen = new float[expected.Length];

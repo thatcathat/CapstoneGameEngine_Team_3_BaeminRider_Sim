@@ -149,7 +149,7 @@ namespace DeliveryRider
 
         public bool TryTrafficCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
-            if (!TryContactCrash(impulse, recoverySeconds, source)) return false;
+            if (CarCountered(source) || !TryContactCrash(impulse, recoverySeconds, source)) return false;
             AudioManager.Instance?.PlaySFX("vehicle_hit");
             return true;
         }
@@ -158,7 +158,7 @@ namespace DeliveryRider
         // instead of pushing the rider along. minimumInterval keeps one contact from relaunching every step.
         public bool TryTrafficRelaunch(Vector3 velocity, float recoverySeconds, float minimumInterval, UnityEngine.Object source = null)
         {
-            if (StarShield(source)) return false;
+            if (CarCountered(source) || StarShield(source)) return false;
             if (IsAirCarried || zoneHopping || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled || Time.time < nextRelaunchAt) return false;
             nextRelaunchAt = Time.time + minimumInterval;
             lastHazard = null;
@@ -434,6 +434,8 @@ namespace DeliveryRider
                 punched.Add(target);
                 target.ReceivePunch(forward);
             }
+            // 차 받아치기 · 먼저 치기 (growth tree): cars and animals the same punch reaches.
+            PunchGrowth(center, forward);
             Punched?.Invoke();
         }
 

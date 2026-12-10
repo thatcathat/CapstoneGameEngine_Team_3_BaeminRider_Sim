@@ -53,8 +53,15 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float[] punchRadius = { 1.15f, 1.4f };
         [Tooltip("How much longer a swooping pigeon stays punchable (its swoop slows by this share).")]
         [SerializeField, Min(1f)] private float[] pigeonBlockWindowScale = { 1.5f, 2f };
-        [Tooltip("Boxer hunter rank 2: hits that knock the cat boxer out (it takes 3 without).")]
-        [SerializeField, Min(1)] private int boxerHitsToWin = 2;
+        [Tooltip("먼저 치기: a monkey or chicken flock knocked back by the fist cannot grab or cling for this long (seconds).")]
+        [SerializeField, Min(0f)] private float fistKnockSeconds = 3f;
+        [Tooltip("차 받아치기: a punched running car flies along the punch this fast and up, times the punch power (m/s).")]
+        [SerializeField, Min(0f)] private float carCounterSpeed = 12f;
+        [SerializeField, Min(0f)] private float carCounterLift = 7f;
+        [Tooltip("차 받아치기: after throwing a car, no car accident takes the rider for this long (seconds).")]
+        [SerializeField, Min(0f)] private float carCounterGuardSeconds = 0.5f;
+        [Tooltip("차 받아치기: the fist's radius against cars, as a multiple of the punch radius.")]
+        [SerializeField, Min(1f)] private float[] carCounterRadiusScale = { 1f, 1.6f };
         [Header("이용하기 (values from rank 1)")]
         [SerializeField, Range(0f, 180f)] private float[] manholeAimDegrees = { 30f, 60f };
         [SerializeField, Min(1f)] private float[] airSteeringScale = { 1.5f, 2f, 2.5f };
@@ -118,7 +125,11 @@ namespace DeliveryRider
         public IReadOnlyList<float> PunchPower => punchPower;
         public IReadOnlyList<float> PunchRadius => punchRadius;
         public IReadOnlyList<float> PigeonBlockWindowScale => pigeonBlockWindowScale;
-        public int BoxerHitsToWin => Mathf.Max(1, boxerHitsToWin);
+        public float FistKnockSeconds => fistKnockSeconds;
+        public float CarCounterSpeed => carCounterSpeed;
+        public float CarCounterLift => carCounterLift;
+        public float CarCounterGuardSeconds => carCounterGuardSeconds;
+        public IReadOnlyList<float> CarCounterRadiusScale => carCounterRadiusScale;
         public IReadOnlyList<float> ManholeAimDegrees => manholeAimDegrees;
         public IReadOnlyList<float> AirSteeringScale => airSteeringScale;
         public IReadOnlyList<float> LandingBoostScale => landingBoostScale;

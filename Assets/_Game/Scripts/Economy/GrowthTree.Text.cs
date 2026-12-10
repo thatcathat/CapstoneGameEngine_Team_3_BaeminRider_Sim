@@ -30,9 +30,12 @@ namespace DeliveryRider
                 case GrowthNode.ThickSkin: return "날린 행인·수취인이 화나서 쫓아올 확률 " + Steps(1f, s.AngerChanceScale, rank, Times);
                 case GrowthNode.PunchPower: return "주먹 맞은 것이 날아가는 힘 " + Steps(1f, s.PunchPower, rank, Times);
                 case GrowthNode.LongArm: return "주먹 닿는 거리 " + Steps(bases.PunchRadius, s.PunchRadius, rank, v => v.ToString("0.##", CultureInfo.InvariantCulture) + "m");
-                case GrowthNode.FirstStrike: return "날아드는 비둘기를 주먹으로 막을 수 있는 틈 " + Steps(1f, s.PigeonBlockWindowScale, rank, Times);
-                case GrowthNode.BoxerHunter:
-                    return Mark("1: 고양이 복서에게 한 대 맞아도 버팀", rank == 1) + " / " + Mark($"2: {s.BoxerHitsToWin}타 만에 이김(기본 3타)", rank >= 2);
+                case GrowthNode.FirstStrike:
+                    return "날아드는 비둘기를 주먹으로 막을 수 있는 틈 " + Steps(1f, s.PigeonBlockWindowScale, rank, Times) + ", "
+                        + Mark($"달려드는 개·원숭이·닭을 주먹으로 쳐냄(원숭이·닭은 {Seconds(s.FistKnockSeconds)} 동안 다시 못 덤빔)", rank > 0);
+                case GrowthNode.CarCounter:
+                    return Mark("1: 주먹이 닿은 차를 날려 보냄(받아치는 동안 안 치임)", rank == 1) + " / "
+                        + Mark("2: 차에 닿는 주먹 범위 " + Times(s.CarCounterRadiusScale[s.CarCounterRadiusScale.Count - 1]), rank >= 2);
                 case GrowthNode.ManholeAim: return "맨홀·소화전에 날려질 때 방향키 쪽으로 최대 " + Steps(0f, s.ManholeAimDegrees, rank, v => v.ToString("0", CultureInfo.InvariantCulture) + "°") + " 틀어 날아감";
                 case GrowthNode.AirControl: return "날아가는 중 방향키 힘 " + Steps(1f, s.AirSteeringScale, rank, Times);
                 case GrowthNode.LandingBoost:
