@@ -32,6 +32,18 @@ namespace DeliveryRider
         [Tooltip("Off: always use the seed below, to reproduce a layout.")]
         [SerializeField] private bool randomEachRun = true;
         [SerializeField] private int seed = 37;
+        [Header("Everyday moods (test values)")]
+        [Tooltip("Seconds between two moods over strolling walkers' heads; one walker in view at a time.")]
+        [SerializeField] private Vector2 moodInterval = new Vector2(20f, 40f);
+        [Tooltip("Only walkers this near to and this far from the camera show one.")]
+        [SerializeField] private Vector2 moodDistance = new Vector2(5f, 22f);
+        [Tooltip("Walkers this close to someone being knocked down are startled.")]
+        [SerializeField, Min(0f)] private float startleDistance = 7f;
+        private const int MaximumStartled = 3;
+        private const float StartleChance = 0.7f;
+        // Presentation only, so it never shifts the gameplay random numbers.
+        private readonly System.Random moodRandom = new System.Random();
+        private float nextMoodAt = -1f;
         private const float LaneOffset = 0.35f;
         // Lane offset slack when ruling out sidewalks and segments that cannot beat the best spot so far.
         private const float ReturnMargin = 0.01f;
@@ -104,6 +116,43 @@ namespace DeliveryRider
                 pedestrians.Add(walker);
             }
             progress?.Invoke(1f);
+        }
+
+        private float MoodGap() => Mathf.Lerp(moodInterval.x, moodInterval.y, (float)moodRandom.NextDouble());
+
+        // Now and then one walker the player can see shows what is on their mind.
+        private void Update()
+        {
+            if (nextMoodAt < 0f) nextMoodAt = Time.time + MoodGap();
+            if (Time.time < nextMoodAt || session != null && (session.IsPaused || session.IsSettled)) return;
+            nextMoodAt = Time.time + 1f;
+            var lens = Camera.main;
+            if (lens == null) return;
+            TrafficPedestrian chosen = null;
+            int seen = 0;
+            foreach (var walker in pedestrians)
+            {
+                if (walker == null || !walker.isActiveAndEnabled || !walker.IsStrolling || walker.Emotion.IsBusy) continue;
+                var point = lens.WorldToViewportPoint(walker.transform.position + Vector3.up * 2f);
+                if (point.z < moodDistance.x || point.z > moodDistance.y || point.x < 0.08f || point.x > 0.92f || point.y < 0.08f || point.y > 0.92f) continue;
+                if (moodRandom.Next(++seen) == 0) chosen = walker;
+            }
+            if (chosen == null) return;
+            chosen.Emotion.ShowEverydayMood();
+            nextMoodAt = Time.time + MoodGap();
+        }
+
+        internal void StartleAround(TrafficPedestrian victim)
+        {
+            int startled = 0;
+            foreach (var walker in pedestrians)
+            {
+                if (walker == null || walker == victim || !walker.isActiveAndEnabled || !walker.IsStrolling) continue;
+                if ((walker.transform.position - victim.transform.position).sqrMagnitude > startleDistance * startleDistance) continue;
+                if (moodRandom.NextDouble() >= StartleChance) continue;
+                walker.Emotion.Startle();
+                if (++startled >= MaximumStartled) return;
+            }
         }
 
         private bool Clear(Vector3 feet)

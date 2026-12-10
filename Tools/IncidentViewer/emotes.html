@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NPC 감정 뷰어</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+:root{--bg:#f3f1ea;--panel:#fffdf7;--ink:#24303a;--mut:#5d6870;--line:#dcd7c9;--on:#12806f;--onbg:#dff1ec}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-columns:308px minmax(0,1fr);background:var(--bg);color:var(--ink);font:14px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px 12px}
+h1{font-size:16px;margin:0 4px 12px}h2{font-size:13px;margin:16px 4px 6px;color:var(--mut);font-weight:600}
+button,select{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:7px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+#scenes{display:grid;gap:2px}#scenes button{text-align:left;padding:6px 8px}
+#scenes button:hover,.grid button:hover{background:#efebdf}
+aside button[aria-current=true],aside button[aria-current=true]:hover{background:var(--onbg);color:#0c5b4f;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.grid button{display:grid;justify-items:center;padding:4px 0 6px;font-size:12px;line-height:1.25;white-space:nowrap}.grid canvas{width:62px;height:62px;display:block}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;height:100vh}
+#stage{position:relative;overflow:hidden;background:#9ccbe8;touch-action:none}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#overlay{position:absolute;inset:0;pointer-events:none}
+#note{position:absolute;left:14px;top:12px;max-width:calc(100% - 28px);padding:6px 11px;border-radius:7px;background:rgba(255,253,247,.94);pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:15px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+#bar button,#bar select{border-color:var(--line);padding:5px 11px;background:#fff}
+#bar button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+.seg{display:flex;gap:4px;align-items:center}.seg>span,.seg label{color:var(--mut);margin-right:2px}
+#time{flex:1 1 140px;min-width:90px;accent-color:var(--on)}.seg[hidden]{display:none}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:38vh minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line)}main{height:auto;min-height:0}}
+</style>
+</head>
+<body>
+<aside><h1>NPC 감정 뷰어</h1><h2>상황으로 보기</h2><nav id="scenes"></nav><div id="emotes"></div></aside>
+<main>
+  <div id="stage"><canvas id="c"></canvas><div id="overlay"></div><div id="note"></div><div id="load">모델 불러오는 중</div></div>
+  <div id="bar">
+    <div class="seg" id="style"><span>모양</span><button data-v="symbol">만화 기호</button><button data-v="face">얼굴 이모지</button></div>
+    <div class="seg" id="cam"><span>카메라</span><button data-v="game">게임</button><button data-v="event">가까이</button></div>
+    <div class="seg" id="rate"><span>빈도</span><button data-v="low">적게</button><button data-v="mid">보통</button><button data-v="high">많이</button></div>
+    <button id="replay">처음부터</button><button id="play">멈춤</button>
+    <input id="time" type="range" min="0" max="5" step="0.0167" value="0" aria-label="재생 위치">
+    <div class="seg"><label for="speed">속도</label><select id="speed"><option value="1">1배</option><option value=".5">0.5배</option><option value=".25">0.25배</option></select></div>
+  </div>
+</main>
+<script type="module">
+import { Stage, loadModels } from './core.js';
+import { EMOTES, thumb } from './emotes-art.js';
+import { SCENES, SINGLE, OPT } from './emotes-scenes.js';
+const $ = id => document.getElementById(id), stage = new Stage($('c')), SIZE = 124, thumbs = [];
+let playing = true, speed = 1, acc = 0, last = performance.now(), cur, ready = false;
+const add = (box, id, html, fn) => { const b = document.createElement('button'); b.innerHTML = html; b.dataset.id = id; b.onclick = fn; box.append(b); return b; };
+for (const s of SCENES) add($('scenes'), s.id, s.name, () => open(s.id));
+for (const group of new Set(EMOTES.map(e => e.group))) {
+  const h = document.createElement('h2'), box = document.createElement('div'); h.textContent = group; box.className = 'grid'; $('emotes').append(h, box);
+  for (const e of EMOTES.filter(e => e.group === group)) { const b = add(box, e.id, `<canvas width="${SIZE}" height="${SIZE}" aria-hidden="true"></canvas>${e.name}`, () => open(e.id)); thumbs.push([b.querySelector('canvas').getContext('2d'), e.id]); }
+}
+const press = (box, v) => document.querySelectorAll(`#${box} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+function open(id) {
+  const e = EMOTES.find(e => e.id === id); cur = e ? SINGLE : SCENES.find(s => s.id === id) || SCENES[0]; if (e) OPT.pick = id; else id = cur.id;
+  history.replaceState(0, '', '#' + id); document.querySelectorAll('aside button').forEach(b => b.setAttribute('aria-current', b.dataset.id === id));
+  $('note').textContent = e ? e.name : cur.note; $('time').max = cur.dur; $('rate').hidden = cur.id !== 'street';
+  Object.assign(stage.orbit, cur.orbit); camera(cur.cam); $('cam').querySelector('[data-v=game]').disabled = !!e; restart(); setPlay(true);
+}
+function restart() { acc = 0; stage.load(cur, 'now'); }
+function setPlay(v) { playing = v; $('play').textContent = v ? '멈춤' : '재생'; last = performance.now(); }
+function camera(v) { stage.camMode = v; press('cam', v); }
+function option(box, key, v, keep) { OPT[key] = v; press(box, v); if (cur) keep ? stage.seek(stage.t) : restart(); }
+const pick = (box, fn) => $(box).onclick = e => { const v = e.target.dataset.v; if (v && !e.target.disabled) fn(v); };
+pick('style', v => option('style', 'style', v, true)); pick('rate', v => option('rate', 'rate', v)); pick('cam', camera);
+$('replay').onclick = () => { restart(); setPlay(true); }; $('play').onclick = () => setPlay(!playing);
+$('time').oninput = e => { setPlay(false); stage.seek(+e.target.value); }; $('speed').onchange = e => speed = +e.target.value;
+let drag; $('stage').onpointerdown = e => { drag = [e.clientX, e.clientY]; $('stage').setPointerCapture(e.pointerId); };
+$('stage').onpointermove = e => { if (!drag) return; if (stage.camMode === 'game') camera('event'); const o = stage.orbit; o.yaw -= (e.clientX - drag[0]) * .007; o.pitch = Math.min(1.5, Math.max(-.05, o.pitch + (e.clientY - drag[1]) * .006)); drag = [e.clientX, e.clientY]; };
+$('stage').onpointerup = $('stage').onpointercancel = () => drag = null;
+$('stage').addEventListener('wheel', e => { e.preventDefault(); stage.orbit.dist = Math.min(40, Math.max(2, stage.orbit.dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+addEventListener('keydown', e => { if (e.target.matches('select,input,button')) return; if (e.code === 'Space') { e.preventDefault(); setPlay(!playing); } if (e.key === 'r') $('replay').click(); });
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+  for (const [g, id] of thumbs) thumb(g, SIZE, id, OPT.style, .3 + now / 1000 % 4);
+  if (!ready) return;
+  if (playing) { acc += dt * speed; while (acc >= 1 / 60) { stage.step(1 / 60); acc -= 1 / 60; } if (stage.t >= cur.dur) restart(); $('time').value = stage.t; }
+  stage.draw();
+}
+press('style', OPT.style); press('rate', OPT.rate); requestAnimationFrame(frame);
+window.V = { stage, open, OPT, shot(id, t, cam, orbit, style) { if (style) { OPT.style = style; press('style', style); } open(id); camera(cam || cur.cam); Object.assign(stage.orbit, orbit); setPlay(false); stage.draw(); stage.seek(t); stage.draw(); } };
+try { await loadModels(['Rider', 'Npc1', 'Npc2', 'Npc3', 'Npc4', 'Npc5', 'Car_Npc1'], (n, all) => $('load').textContent = `모델 불러오는 중 ${n}/${all}`); $('load').remove(); ready = true; open(decodeURIComponent(location.hash.slice(1))); }
+catch (e) { $('load').textContent = '모델을 불러오지 못했습니다: ' + e.message; throw e; }
+</script>
+</body>
+</html>

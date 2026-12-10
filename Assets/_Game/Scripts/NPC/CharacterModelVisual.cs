@@ -26,6 +26,7 @@ namespace DeliveryRider
         private DistanceAnimation simulation;
         internal void SetSimulation(DistanceAnimation value) => simulation = value;
         public Transform RightHand => rightHand;
+        internal Transform Bone(HumanBodyBones bone) => animator != null && animator.isHuman ? animator.GetBoneTransform(bone) : null;
         public GameObject Root => poseSpace != null ? poseSpace.gameObject : gameObject;
         public bool HasRagdoll => ragdoll != null;
         public bool IsReacting => reacting;

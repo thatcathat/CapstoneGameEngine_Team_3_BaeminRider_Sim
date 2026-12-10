@@ -13,6 +13,7 @@ namespace DeliveryRider
         [SerializeField] private Transform modelAnchor;
         [SerializeField] private CharacterModelVisual modelVisual;
         private int modelIndex;
+        private NpcEmotion emotion;
         [Header("Punch reaction (test values)")]
         [SerializeField, Min(0f)] private float deliveredLaunchSpeed = 14f;
         [SerializeField, Min(0f)] private float deliveredLaunchLift = 9f;
@@ -49,6 +50,7 @@ namespace DeliveryRider
         private void ConnectModel()
         {
             if (anger != null) anger.SetModelVisual(modelVisual);
+            emotion = NpcEmotion.Attach(this, modelVisual, anger, session);
             visualSimulation = DistanceAnimation.Configure(gameObject, session);
         }
 
@@ -156,7 +158,7 @@ namespace DeliveryRider
         private void Enrage()
         {
             if (anger == null || session != null && (session.IsPaused || session.IsSettled)) return;
-            if (!anger.Provoke(false)) return;
+            if (!anger.Provoke(false)) { if (emotion != null) emotion.Hurt(false, false); return; }
             walkingHome = false;
             anger.BeginChase();
         }
@@ -170,6 +172,7 @@ namespace DeliveryRider
             flyingUntil = Time.time + flightSeconds;
             body.linearVelocity = velocity;
             if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
+            if (emotion != null) emotion.Hurt(true, false);
             return true;
         }
 
@@ -196,6 +199,7 @@ namespace DeliveryRider
         {
             home = position;
             facing = rotation;
+            if (emotion != null) emotion.Clear();
             if (anger != null) anger.CalmQuietly();
             ChangeModel();
             ReturnHome();

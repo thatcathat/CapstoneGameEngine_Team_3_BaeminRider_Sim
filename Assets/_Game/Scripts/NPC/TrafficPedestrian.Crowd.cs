@@ -111,6 +111,7 @@ namespace DeliveryRider
             foreach (var collider in departing.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
             visual = null;
             modelVisual = null;
+            if (emotion != null) emotion.SetModel(null);
             return departing;
         }
 
