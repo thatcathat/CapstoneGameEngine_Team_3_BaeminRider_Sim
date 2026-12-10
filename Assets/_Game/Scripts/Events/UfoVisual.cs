@@ -35,7 +35,7 @@ namespace DeliveryRider
             if (pullAudio == null) return;
             var audio = AudioManager.Instance;
             pullAudio.mute = audio == null || audio.IsMuted;
-            pullAudio.volume = 0.35f * pullAmount * (audio != null ? audio.SfxVolume : 0f);
+            pullAudio.volume = 0.35f * pullAmount * (audio != null ? audio.SfxSourceVolume : 0f);
             pullAudio.pitch = Mathf.Lerp(0.7f, 1.8f, pullAmount);
             if (pullAmount <= 0.001f) { pullAudio.Stop(); audioPaused = false; return; }
             if (Time.timeScale <= 0f)

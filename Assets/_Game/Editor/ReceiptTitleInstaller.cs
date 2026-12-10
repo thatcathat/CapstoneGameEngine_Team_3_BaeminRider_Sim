@@ -126,18 +126,19 @@ namespace DeliveryRider.Editor
 
         private static void BuildSettings(RectTransform root,Dictionary<string,Object> fields)
         {
-            var modal=Modal("SettingsPanel",root,new Vector2(620,780),out var card);fields["settingsPanel"]=modal.gameObject;
+            var modal=Modal("SettingsPanel",root,new Vector2(620,872),out var card);fields["settingsPanel"]=modal.gameObject;
             Label("Kicker",card,"골목 배달 센터 / 환경 설정",13,Muted,34,-28,470,25);
             Label("Title",card,"배달 환경 설정",40,Ink,34,-74,530,62,TextAlignmentOptions.Left,true);
             Label("Subtitle",card,"내 페이스대로 준비하고 출발해요.",15,Muted,34,-139,530,28);Rule(card,181,34,552);
             fields["settingsClose"]=CloseButton(card,new Vector2(550,-24));
-            SliderRow(card,"Volume","전체 소리",208,0,100,50,fields,"volume","volumeValue");
-            SliderRow(card,"Sensitivity","마우스 감도",300,25,200,100,fields,"sensitivity","sensitivityValue");
-            SliderRow(card,"Shake","흔들림 세기",392,0,100,100,fields,"shake","shakeValue");
-            ChoiceRow(card,"Screen","화면 모드","전체 화면",486,fields,"screenButton","screenChoice");
-            ChoiceRow(card,"Motion","배경 카메라 이동","켜짐",548,fields,"motionButton","motionChoice");
-            ChoiceRow(card,"District","출발 동네","명지대 확장 구역",610,fields,"districtButton","districtChoice");
-            var done=Button("Done",card,"설정 완료  →",CartoonUiStyle.Mint,24);Box((RectTransform)done.transform,new Vector2(0,1),new Vector2(34,-698),new Vector2(552,56));
+            SliderRow(card,"Bgm","배경 음악",208,0,100,GameSettings.DefaultAudioPercent,fields,"bgmVolume","bgmVolumeValue");
+            SliderRow(card,"Sfx","효과음",300,0,100,GameSettings.DefaultAudioPercent,fields,"sfxVolume","sfxVolumeValue");
+            SliderRow(card,"Sensitivity","마우스 감도",392,25,200,100,fields,"sensitivity","sensitivityValue");
+            SliderRow(card,"Shake","흔들림 세기",484,0,100,100,fields,"shake","shakeValue");
+            ChoiceRow(card,"Screen","화면 모드","전체 화면",578,fields,"screenButton","screenChoice");
+            ChoiceRow(card,"Motion","배경 카메라 이동","켜짐",640,fields,"motionButton","motionChoice");
+            ChoiceRow(card,"District","출발 동네","명지대 확장 구역",702,fields,"districtButton","districtChoice");
+            var done=Button("Done",card,"설정 완료  →",CartoonUiStyle.Mint,24);Box((RectTransform)done.transform,new Vector2(0,1),new Vector2(34,-790),new Vector2(552,56));
             fields["settingsDone"]=done;
             modal.gameObject.SetActive(false);
         }

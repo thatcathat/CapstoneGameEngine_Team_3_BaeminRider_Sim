@@ -103,7 +103,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: vehicle_hit
     clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
-    volume: 1
+    volume: 0.7
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -535,7 +535,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: title_start_click
     clip: {fileID: 8300000, guid: 6c25e829f926266498dbe3e14b130d6d, type: 3}
-    volume: 0.1
+    volume: 0.07
     pitch: 1
     minDistance: 2
     maxDistance: 35
