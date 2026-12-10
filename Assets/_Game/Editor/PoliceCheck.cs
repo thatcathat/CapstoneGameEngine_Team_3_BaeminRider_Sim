@@ -577,6 +577,8 @@ namespace DeliveryRider.Editor
             rider = session.Player.GetComponent<RiderMotor>();
             police = UnityEngine.Object.FindFirstObjectByType<PoliceCrackdownEvent>();
             if (police == null) throw new Exception("장면에 PoliceCrackdownEvent 없음 (PoliceCrackdownInstaller 먼저)");
+            police.StarsChanged -= NoteStarRise;
+            police.StarsChanged += NoteStarRise;
             yield return 1.0;
         }
 
@@ -597,6 +599,20 @@ namespace DeliveryRider.Editor
         }
 
         private static void ResetWanted() => typeof(PoliceCrackdownEvent).GetMethod("ResetWanted", Hidden).Invoke(police, null);
+
+        // Evidence only, no pass or fail: every star with where the rider and the police were and the call path that raised it
+        // (officer hit by a punch or knock, a flight ending at an officer, the police car), so a star that shows up where a
+        // check expects none (SlowPassIsInspectionNoStar ★2, 12/10) can be traced instead of guessed.
+        private static void NoteStarRise(int stars)
+        {
+            if (stars <= 0 || police == null || rider == null) return;
+            var at = rider.transform.position;
+            var officers = string.Join(" ", police.Officers.Where(o => o != null)
+                .Select(o => $"{Flat(o.transform.position - at).magnitude:0.0}m{(o.Walker.IsFlying ? "(날아감)" : "")}{(o.Chasing ? "(쫓음)" : "")}"));
+            string car = police.Cruiser != null ? $"{Flat(police.Cruiser.transform.position - at).magnitude:0.0}m" : "없음";
+            var trace = new System.Diagnostics.StackTrace(1, false).GetFrames()?.Take(7).Select(f => f.GetMethod()?.DeclaringType?.Name + "." + f.GetMethod()?.Name);
+            Log($"수배 기록 · ★{stars} {Time.time:0.00}초 · 라이더 {rider.ReactionState} 회복 {rider.IsRecovering} 속도 {rider.GetComponent<Rigidbody>().linearVelocity.magnitude:0.0} · 경찰 {officers} · 경찰차 {car} · 검문 {police.IsInspecting} · 경로 {string.Join(" ← ", trace ?? Enumerable.Empty<string>())}");
+        }
 
         // On the feet, free, and past the short guard after getting up, so a hit or catch is accepted.
         private static IEnumerator Ready()

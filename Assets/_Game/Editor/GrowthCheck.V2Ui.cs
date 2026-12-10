@@ -177,13 +177,15 @@ namespace DeliveryRider.Editor
             Check(receipt && shotSaved, $"Esc 영수증: 보유 현금·남은 빚 아래 「별 (특성 포인트) {stars}」: {shotPath}");
             session.TogglePause();
             yield return 0.2;
-            if (!session.IsCallOpen) session.ToggleCall();
+            // Tab opens the order view instead of the call while a delivery is on: close whichever this opened.
+            bool phoneOpened = !session.IsCallOpen && !session.IsOrderViewOpen;
+            if (phoneOpened) session.ToggleCall();
             yield return 0.4;
             var bar = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .FirstOrDefault(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith("별 ") && t.text.Contains("빚 "));
             yield return Capture("phone_stars.png");
             Check(bar != null && Drawn(bar) && shotSaved, $"Tab 폰 위 줄: 「{bar?.text}」 (글자 크기 {bar?.fontSize:0}): {shotPath}");
-            if (session.IsCallOpen) session.ToggleCall();
+            if (phoneOpened && (session.IsCallOpen || session.IsOrderViewOpen)) session.ToggleCall();
             yield return 0.2;
         }
 

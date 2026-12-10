@@ -242,6 +242,8 @@ namespace DeliveryRider.Editor
         {
             GrowthTree.DevApply("");
             yield return Settle();
+            // Phase one ends on 착지 가속 3 (×1.45): the speed below is read once that boost from the last landing is over.
+            yield return WaitFor(() => rider.LandingBoost == 1f && rider.LandingStagger == 1f, 8, "앞 단계의 착지 가속 끝", soft: true);
             yield return StageMuscleman();
             var man = stagedMan;
             Check(Near(man.RushSpeed, 30f, 0.01f) && rider.VehicleTier == 3 && Near(rider.Speed, 22f, 0.01f),
