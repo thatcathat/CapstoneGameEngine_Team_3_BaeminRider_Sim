@@ -189,6 +189,7 @@ namespace DeliveryRider
             Arm(leftArm, seeds.z, 1f);
             Arm(rightArm, seeds.z + 31.7f, -1f);
             Wobble();
+            UpdateTubes();
         }
 
         // The shoulder flaps the arm up and down; each further joint bends after the one before, so the arm ripples.
