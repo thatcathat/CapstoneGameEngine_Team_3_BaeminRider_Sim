@@ -546,7 +546,14 @@ namespace DeliveryRider.Editor
 
         private static bool ModelHidden()
         {
-            foreach (var part in rider.GetComponentsInChildren<Renderer>()) if (part.forceRenderingOff) return true;
+            // The bag on the back is left out: on the scooter or the jetpack it is not drawn at all (RiderBackpackVisibility).
+            foreach (var part in rider.GetComponentsInChildren<Renderer>()) if (part.forceRenderingOff && !UnderBackpack(part.transform)) return true;
+            return false;
+        }
+
+        private static bool UnderBackpack(Transform part)
+        {
+            for (var t = part; t != null && t != rider.transform; t = t.parent) if (t.name == "BackpackAnchor") return true;
             return false;
         }
 

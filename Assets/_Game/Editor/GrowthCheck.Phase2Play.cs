@@ -56,6 +56,7 @@ namespace DeliveryRider.Editor
             ("차 쳐내기", CarKnockChecks),
             ("동물 쳐내기: 개·원숭이·닭", AnimalKnockChecks),
             ("성장 v2 화면: 스킬 HUD·글자", V2UiDuringDay),
+            ("새 모델: 탈것 단계·사고 숨김·제트팩·우산", V2ModelChecks),
             ("탈것 모습 캡처", VehicleShot),
             ("특성 창 캡처", TreeWindowShot),
             ("성장 v2 화면: 트리 창·탈것 창", V2UiWindows),
@@ -694,7 +695,7 @@ namespace DeliveryRider.Editor
             return hole;
         }
 
-        // The team's rider model shows its inline skates for any vehicle tier (HasInline); this run rides tier 3.
+        // This run rides tier 3: the scooter model (RiderVehicleVisual; the inline skates are tier 1's).
         private static IEnumerator VehicleShot()
         {
             yield return Settle();
@@ -702,8 +703,9 @@ namespace DeliveryRider.Editor
             yield return 0.8;
             yield return Capture("vehicle_rider.png");
             ReleaseKeys();
-            Check(shotSaved && rider.HasInline && rider.VehicleTier > 0,
-                $"달리는 라이더 캡처(탈것 {rider.VehicleTier}단계 {rider.VehicleName}, 인라인 모델 {rider.HasInline}): {shotPath}");
+            var shown = rider.GetComponentInChildren<RiderVehicleVisual>(true);
+            Check(shotSaved && rider.VehicleTier == 3 && shown != null && shown.Shown == RiderVehicleVisual.Scooter && !rider.HasInline,
+                $"달리는 라이더 캡처(탈것 {rider.VehicleTier}단계 {rider.VehicleName}, 보이는 탈것 {(shown != null ? shown.Shown : -1)}): {shotPath}");
         }
 
         private static IEnumerator TreeWindowShot()

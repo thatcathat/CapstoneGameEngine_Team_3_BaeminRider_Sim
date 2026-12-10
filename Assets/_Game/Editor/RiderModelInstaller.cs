@@ -139,6 +139,8 @@ namespace DeliveryRider.Editor
                 var body = preview.GetComponentsInChildren<Renderer>().Single(r => r.name == "Body");
                 float back = ActorModelInstaller.BoundsOf(body.gameObject).min.z - .21f + .02f;
                 Anchor("BackpackAnchor", HumanBodyBones.Chest, new Vector3(0, height * .56f, back), Quaternion.identity);
+                // The bicycle, scooter, jetpack and umbrella (RiderVehicleInstaller) are part of the rider visual.
+                RiderVehicleInstaller.Attach(root);
                 foreach (var r in root.GetComponentsInChildren<Renderer>())
                     if (r.sharedMaterials.Any(m => m == null)) throw new InvalidOperationException("Missing rider material");
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);

@@ -13,14 +13,22 @@ namespace DeliveryRider
         [SerializeField] private Transform feetSpace;
         [SerializeField] private Transform phoneGrip;
         [SerializeField] private Renderer[] skateParts;
+        // Tier 2·3: the bicycle or scooter under the rider; while it shows, its riding loop plays (RiderVehicleVisual).
+        [SerializeField] private RiderVehicleVisual vehicle;
 
-        private const int Idle = 0, Walk = 1, Run = 2, Inline = 3, Jump = 4, GetUpFront = 5, GetUpBack = 6;
+        private const int Idle = 0, Walk = 1, Run = 2, Inline = 3, Jump = 4, GetUpFront = 5, GetUpBack = 6, Bike = 7, Scooter = 8;
         private const float GroundLossGrace = .08f;
+        // Bike_Rider is one crank turn per second at speed 1: this many m/s per turn per second (the pedals catch up
+        // with the speed only up to the cap).
+        private const float BikeMetresPerTurn = 6f, BikeMaxCadence = 2.2f;
+        // The glide umbrella's hand over the head (README_vehicles.txt, rider model units): the canopy clears the head.
+        private static readonly Vector3 UmbrellaHand = new Vector3(.19f, .75f, .01f);
         private static readonly int[] States = {
             Animator.StringToHash("Base Layer.Idle"), Animator.StringToHash("Base Layer.Walk"),
             Animator.StringToHash("Base Layer.Run"), Animator.StringToHash("Base Layer.Inline"),
             Animator.StringToHash("Base Layer.Jump"), Animator.StringToHash("Base Layer.GetUpFront"),
-            Animator.StringToHash("Base Layer.GetUpBack")
+            Animator.StringToHash("Base Layer.GetUpBack"), Animator.StringToHash("Base Layer.Bike_Rider"),
+            Animator.StringToHash("Base Layer.Scooter_Rider")
         };
 
         private RiderReactionVisual reactionVisual;
@@ -33,11 +41,14 @@ namespace DeliveryRider
         public Transform PhoneGrip => phoneGrip;
         // The model's root, its pivot at the feet: the bulldozer's giant body scales it (RiderMotor.Giant.cs).
         public Transform ModelRoot => feetSpace;
+        private int Ride => vehicle == null ? -1 : vehicle.Riding == RiderVehicleVisual.Bicycle ? Bike
+            : vehicle.Riding == RiderVehicleVisual.Scooter ? Scooter : -1;
 
         private void OnEnable()
         {
             ResetMotion();
             skateVisibilitySet = false;
+            if (vehicle == null) vehicle = GetComponent<RiderVehicleVisual>();
             if (motor == null) return;
             reactionVisual = motor.GetComponent<RiderReactionVisual>();
             motor.Jumped += OnJump;
@@ -137,7 +148,7 @@ namespace DeliveryRider
             float dt = Time.deltaTime;
             bool grounded = motor.IsGroundedForHazards;
             bool normal = motor.ReactionState == RiderReactionState.Normal && !motor.IsCarried;
-            bool plantFeet = normal && grounded && !jumpActive;
+            bool plantFeet = normal && grounded && !jumpActive && Ride < 0;
             groundedIK = Mathf.MoveTowards(groundedIK, plantFeet ? 1f : 0f, dt / (plantFeet ? .13f : .065f));
 
             if (motor.ReactionState == RiderReactionState.GettingUp)
@@ -150,6 +161,24 @@ namespace DeliveryRider
             }
             if (!normal)
             {
+                jumpActive = restartJump = false;
+                airElapsed = 0f;
+                Sample(Jump, .48f);
+                return;
+            }
+            if (Ride >= 0)
+            {
+                // Seated on the bicycle or scooter: its riding loop plays on the ground and in the air alike.
+                jumpActive = restartJump = false;
+                airElapsed = 0f;
+                UpdateGait(dt);
+                animator.speed = locomotionRate;
+                if (current != gait || wasSampling) BlendLocomotion(gait, .16f);
+                return;
+            }
+            if (motor.IsJetting)
+            {
+                // Flying on the jetpack: the airborne pose, not a run in the air.
                 jumpActive = restartJump = false;
                 airElapsed = 0f;
                 Sample(Jump, .48f);
@@ -194,13 +223,16 @@ namespace DeliveryRider
             smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, 1f - Mathf.Exp(-dt / .07f));
             // Keep a deadband around thresholds so small speed changes do
             // not restart walk, run or idle crossfades over and over.
-            if (smoothedSpeed < (gait == Idle ? .16f : .075f)) gait = Idle;
+            int ride = Ride;
+            if (ride >= 0) gait = ride;
+            else if (smoothedSpeed < (gait == Idle ? .16f : .075f)) gait = Idle;
             else if (hasInline) gait = Inline;
             else gait = smoothedSpeed >= (gait == Run ? 2.25f : 2.65f) ? Run : Walk;
 
             float target = gait == Walk ? Mathf.Clamp(smoothedSpeed / 1.4f, .65f, 1.6f)
                 : gait == Run ? Mathf.Clamp(smoothedSpeed / 5.6f, .75f, 1.6f)
-                : gait == Inline ? Mathf.Clamp(smoothedSpeed / 9f, .70f, 1.5f) : 1f;
+                : gait == Inline ? Mathf.Clamp(smoothedSpeed / 9f, .70f, 1.5f)
+                : gait == Bike ? Mathf.Clamp(smoothedSpeed / BikeMetresPerTurn, 0f, BikeMaxCadence) : 1f;
             locomotionRate = Mathf.Lerp(locomotionRate, target, 1f - Mathf.Exp(-dt / .09f));
         }
 
@@ -239,6 +271,13 @@ namespace DeliveryRider
             if (animator == null || !animator.isHuman || visualRoot == null || motor == null) return;
             GroundFoot(AvatarIKGoal.LeftFoot, animator.leftFeetBottomHeight);
             GroundFoot(AvatarIKGoal.RightFoot, animator.rightFeetBottomHeight);
+            if (motor.IsGliding)
+            {
+                // The umbrella (RiderSkillPropVisual) is held up over the head.
+                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1f);
+                animator.SetIKPosition(AvatarIKGoal.RightHand, transform.TransformPoint(UmbrellaHand));
+                return;
+            }
             float p = (Time.time - punchStarted) / .28f;
             float weight = p >= 0f && p < 1f && motor.ReactionState == RiderReactionState.Normal
                 ? Mathf.Sin(p * Mathf.PI) : 0f;

@@ -14,8 +14,8 @@ namespace DeliveryRider
         public int CarsCountered { get; private set; }
         public int AnimalsKnocked { get; private set; }
         public int VehicleTier { get; private set; }
-        // The team's rider model has one vehicle look (inline skates); every tier uses it until the others get models.
-        public bool HasInline => VehicleTier > 0;
+        // Tier 1 rides the rider model's inline skates; tier 2 and 3 sit on the bicycle and scooter models (RiderVehicleVisual).
+        public bool HasInline => VehicleTier == 1;
         public string VehicleName { get; private set; } = "";
         public float BasePunchRadius => punchRadius;
         public float PunchRadius => session != null ? session.Growth.PunchRadius(punchRadius) : punchRadius;
