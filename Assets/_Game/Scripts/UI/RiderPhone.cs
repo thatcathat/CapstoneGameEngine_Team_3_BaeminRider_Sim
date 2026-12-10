@@ -34,6 +34,10 @@ namespace DeliveryRider
         private const string AppName = "라이더콜";
         private Camera phoneCamera;
         private Camera worldCamera;
+        private bool phoneAudioOpen;
+        private bool phoneAudioDirty;
+        private bool PhoneIsExpanded => session != null && session.HasPhone && !session.IsPaused && !session.IsSettled
+            && (session.IsCallOpen || session.IsOrderViewOpen || OnMap);
 
         private void Awake()
         {
@@ -50,8 +54,22 @@ namespace DeliveryRider
 
         private void Start() => AttachToWorldCamera();
 
+        private void QueuePhoneAudioRefresh() => phoneAudioDirty = true;
+
+        private void RefreshPhoneAudio()
+        {
+            bool open = PhoneIsExpanded;
+            if (open == phoneAudioOpen) return;
+            phoneAudioOpen = open;
+            if (!SceneController.IsLoading)
+                AudioManager.Instance?.PlaySFX(open ? "phone_open" : "phone_close");
+        }
+
         private void OnEnable()
         {
+            phoneAudioOpen = PhoneIsExpanded;
+            phoneAudioDirty = false;
+            if (session != null) session.Changed += QueuePhoneAudioRefresh;
             InvalidatePhoneText();
             if (situationCanvas != null) situationCanvas.enabled = true;
             if (comicCanvas != null) comicCanvas.enabled = true;
@@ -65,6 +83,9 @@ namespace DeliveryRider
 
         private void OnDisable()
         {
+            if (session != null) session.Changed -= QueuePhoneAudioRefresh;
+            phoneAudioOpen = false;
+            phoneAudioDirty = false;
             UnsubscribeAlerts();
             if (situationCanvas != null) situationCanvas.enabled = false;
             if (comicCanvas != null) comicCanvas.enabled = false;
@@ -98,6 +119,12 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (session == null || screenRoot == null) return;
+            // Opening a different phone view can close the old one first; use the frame's final state.
+            if (phoneAudioDirty)
+            {
+                phoneAudioDirty = false;
+                RefreshPhoneAudio();
+            }
             // Unscaled: the call screen stops game time, and the phone should still settle while it is open.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             RefreshEscapeHud(dt);

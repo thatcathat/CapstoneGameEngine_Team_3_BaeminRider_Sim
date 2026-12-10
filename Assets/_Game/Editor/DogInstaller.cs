@@ -66,7 +66,7 @@ namespace DeliveryRider.Editor
         {
             var settings = Resources.Load<GameAudioSettings>(AudioManager.SettingsResource);
             if (settings == null) throw new InvalidOperationException("Audio settings missing.");
-            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Game/Sound/SoundEffect/dog_bark.wav");
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Game/Sound/SoundEffect/dog_bark2.mp3");
             if (clip == null) throw new InvalidOperationException("Existing dog bark clip missing.");
             var data = new SerializedObject(settings); var sounds = data.FindProperty("sfx");
             for (int i = 0; i < sounds.arraySize; i++)
@@ -74,7 +74,7 @@ namespace DeliveryRider.Editor
             var entry = sounds.GetArrayElementAtIndex(sounds.arraySize++);
             entry.FindPropertyRelative("id").stringValue = "dog_bark";
             entry.FindPropertyRelative("clip").objectReferenceValue = clip;
-            entry.FindPropertyRelative("volume").floatValue = 1f;
+            entry.FindPropertyRelative("volume").floatValue = 0.05f;
             entry.FindPropertyRelative("pitch").floatValue = 1f;
             entry.FindPropertyRelative("minDistance").floatValue = 4f;
             entry.FindPropertyRelative("maxDistance").floatValue = 35f;

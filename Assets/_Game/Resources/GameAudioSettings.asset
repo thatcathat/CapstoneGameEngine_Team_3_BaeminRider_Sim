@@ -20,20 +20,30 @@ MonoBehaviour:
   bgmOutput: {fileID: -1056419648160330508, guid: d904ca5c6fc86b94a8af8415ace4c371, type: 2}
   sfxOutput: {fileID: -6276362569918367050, guid: d904ca5c6fc86b94a8af8415ace4c371, type: 2}
   bgm:
-  - id: 2
+  - id: BGM_result
     clip: {fileID: 8300000, guid: 89e518eb71743a14db9b707591a8cbc1, type: 3}
-    volume: 1
+    volume: 0.096
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
-  - id: Arcade 80s era_SlimeyFox
+    persistAcrossScenes: 0
+  - id: BGM_title
     clip: {fileID: 8300000, guid: 3b9c8743cb22ce94f84c0db3493224c5, type: 3}
-    volume: 1
+    volume: 0.12
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: BGM_Ingame
+    clip: {fileID: 8300000, guid: 1113c02910419364c9321930968fa5c8, type: 3}
+    volume: 0.192
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
   sfx:
   - id: player_hit
     clip: {fileID: 0}
@@ -42,6 +52,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: delivery_start
     clip: {fileID: 8300000, guid: 6c3f33c8efdfc8043b827e8b96b15c27, type: 3}
     volume: 1
@@ -49,13 +60,15 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: delivery_complete
     clip: {fileID: 8300000, guid: faf81615d4904004b8da52723a1dd5de, type: 3}
-    volume: 1
+    volume: 0.5
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: event_door
     clip: {fileID: 0}
     volume: 1
@@ -63,6 +76,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: event_cat
     clip: {fileID: 0}
     volume: 1
@@ -70,6 +84,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: event_pigeon
     clip: {fileID: 0}
     volume: 1
@@ -77,6 +92,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: jump
     clip: {fileID: 8300000, guid: e543d287d029bd14f90df851099cb6d9, type: 3}
     volume: 1
@@ -84,13 +100,15 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: vehicle_hit
     clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
-    volume: 1
+    volume: 0.7
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: chicken_chase
     clip: {fileID: 8300000, guid: c8a2aa4b7c8928240b5f6f96876898f0, type: 3}
     volume: 1
@@ -98,6 +116,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: chicken_attach
     clip: {fileID: 8300000, guid: a7fd2d8fc18b2b649bf94061848da367, type: 3}
     volume: 1
@@ -105,6 +124,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: chicken_bounce
     clip: {fileID: 8300000, guid: 761ad3a9909f9904e8d11ca2b92f5e60, type: 3}
     volume: 0.7
@@ -112,13 +132,15 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: duck_cross
-    clip: {fileID: 8300000, guid: 945a9bad1711da042ab1681aa7a3d713, type: 3}
-    volume: 1
+    clip: {fileID: 8300000, guid: 7c97c017b53403048a54749489df3686, type: 3}
+    volume: 0.065
     pitch: 1
     minDistance: 2
     maxDistance: 35
-    minimumInterval: 0.5
+    minimumInterval: 0
+    persistAcrossScenes: 0
   - id: duck_hit
     clip: {fileID: 8300000, guid: ed8d8c755b20b8f43840e0144f3cdc2b, type: 3}
     volume: 1
@@ -126,6 +148,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: manhole_burst
     clip: {fileID: 8300000, guid: 4ef1a92cd27c94940914754e88f8f2f0, type: 3}
     volume: 1
@@ -133,6 +156,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: hydrant_spray
     clip: {fileID: 8300000, guid: 69afc4ad750282740a21c111a71bee12, type: 3}
     volume: 1
@@ -140,6 +164,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: melon_roll
     clip: {fileID: 8300000, guid: 9538a558101ab7b419f198c0594e1c5d, type: 3}
     volume: 0.65
@@ -147,6 +172,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: melon_hit
     clip: {fileID: 8300000, guid: db127d412dbc510459acc9229dc71316, type: 3}
     volume: 1
@@ -154,6 +180,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: tire_roll
     clip: {fileID: 8300000, guid: 016733af328662d4ebb0fd6fad0667c8, type: 3}
     volume: 0.7
@@ -161,6 +188,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: tire_hit
     clip: {fileID: 8300000, guid: 3f7f4543a95560246ac77ccca929abdd, type: 3}
     volume: 1
@@ -168,6 +196,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: pigeon_swoop
     clip: {fileID: 8300000, guid: 53d0966d7a482dc4da274ac6db052ad6, type: 3}
     volume: 0.8
@@ -175,6 +204,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.3
+    persistAcrossScenes: 0
   - id: food_drop
     clip: {fileID: 8300000, guid: 804a540afe2edd34cb06e7ad34afd620, type: 3}
     volume: 1
@@ -182,6 +212,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: food_recover
     clip: {fileID: 8300000, guid: 99e4d2543174b144e930a75dc0967e9c, type: 3}
     volume: 1
@@ -189,6 +220,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: bird_flock
     clip: {fileID: 8300000, guid: d4f6fa65a885e6640ad29486abb36bf4, type: 3}
     volume: 1
@@ -196,6 +228,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: muscleman_notice
     clip: {fileID: 8300000, guid: fdbd0d126495a194e807fea71e8a97ba, type: 3}
     volume: 1
@@ -203,6 +236,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: muscleman_step
     clip: {fileID: 8300000, guid: 1f3958a6bb5e3e24f85fe80e653b4d47, type: 3}
     volume: 0.35
@@ -210,6 +244,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: muscleman_hit
     clip: {fileID: 8300000, guid: ea8d7dcb1130615448ce353d3501b532, type: 3}
     volume: 1
@@ -217,13 +252,15 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: cat_ready
-    clip: {fileID: 8300000, guid: bd4ab4d8805c809489dabcba71cc68e4, type: 3}
-    volume: 0.7
+    clip: {fileID: 8300000, guid: ed57b85a82f75a641bece8f22c474593, type: 3}
+    volume: 0.09
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: cat_warning
     clip: {fileID: 8300000, guid: 1d8ea30d9ddab0646b589458944767da, type: 3}
     volume: 0.8
@@ -231,6 +268,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: cat_punch
     clip: {fileID: 8300000, guid: 187acd9c6e3b98d48a71559439e307bc, type: 3}
     volume: 1
@@ -238,6 +276,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: cat_hit
     clip: {fileID: 8300000, guid: 0579424d757b0e54fa57ad3b0d15c5de, type: 3}
     volume: 1
@@ -245,6 +284,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.1
+    persistAcrossScenes: 0
   - id: cat_ko
     clip: {fileID: 8300000, guid: 8a1e3158ac144ec46b831f0b2b9b4b38, type: 3}
     volume: 1
@@ -252,6 +292,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: monkey_jump
     clip: {fileID: 8300000, guid: 8f81c9bafb400bc4c973f355990daa12, type: 3}
     volume: 0.8
@@ -259,6 +300,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: monkey_grab
     clip: {fileID: 8300000, guid: 9c3c36c91f9c7f4459fcc67b7176ce8f, type: 3}
     volume: 0.8
@@ -266,6 +308,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: crowd_cheer
     clip: {fileID: 8300000, guid: 5e7a24c77f85f694ba8b8ed0a5316428, type: 3}
     volume: 0.8
@@ -273,20 +316,23 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: crowd_ambience
-    clip: {fileID: 8300000, guid: b59d6dcfd259ea44989de0da79e48721, type: 3}
-    volume: 0.25
+    clip: {fileID: 8300000, guid: 39651e12389cf364aab6313cc4912136, type: 3}
+    volume: 0.03
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 6
+    persistAcrossScenes: 0
   - id: truck_warning
     clip: {fileID: 8300000, guid: 06447b3b28abc2e44980b29d87e94b36, type: 3}
-    volume: 1
+    volume: 0.65
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: cargo_throw
     clip: {fileID: 8300000, guid: d6b456605603e1f4ea5deb23fe33583e, type: 3}
     volume: 0.6
@@ -294,6 +340,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: cargo_hit
     clip: {fileID: 8300000, guid: 0b1a5879032808a40b2c2d2a94590bbf, type: 3}
     volume: 1
@@ -301,6 +348,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: bed_hit
     clip: {fileID: 8300000, guid: c3180265751aab3409fecab92bff481f, type: 3}
     volume: 1
@@ -308,6 +356,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: npc_angry
     clip: {fileID: 8300000, guid: 1d8ea30d9ddab0646b589458944767da, type: 3}
     volume: 0.8
@@ -315,6 +364,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.3
+    persistAcrossScenes: 0
   - id: npc_punch
     clip: {fileID: 8300000, guid: 187acd9c6e3b98d48a71559439e307bc, type: 3}
     volume: 1
@@ -322,6 +372,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: skydancer_hit
     clip: {fileID: 8300000, guid: 761ad3a9909f9904e8d11ca2b92f5e60, type: 3}
     volume: 1
@@ -329,6 +380,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: car_head_on
     clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
     volume: 1
@@ -336,6 +388,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: meteor_impact
     clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
     volume: 1
@@ -343,6 +396,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 95
     minimumInterval: 1
+    persistAcrossScenes: 0
   - id: meteor_warning
     clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
     volume: 0.35
@@ -350,6 +404,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 80
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: dinosaur_warning
     clip: {fileID: 8300000, guid: 2c65fb9c76626be4fa6c5764aaf032c2, type: 3}
     volume: 0.22
@@ -357,6 +412,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 150
     minimumInterval: 1
+    persistAcrossScenes: 0
   - id: dinosaur_step
     clip: {fileID: 8300000, guid: ed8d8c755b20b8f43840e0144f3cdc2b, type: 3}
     volume: 0.7
@@ -364,6 +420,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 85
     minimumInterval: 0.35
+    persistAcrossScenes: 0
   - id: dinosaur_grab
     clip: {fileID: 8300000, guid: 9c3c36c91f9c7f4459fcc67b7176ce8f, type: 3}
     volume: 0.8
@@ -371,13 +428,15 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.5
+    persistAcrossScenes: 0
   - id: dog_bark
-    clip: {fileID: 8300000, guid: 7b518dc8328ec2e428298c3c1444c9dd, type: 3}
-    volume: 1
+    clip: {fileID: 8300000, guid: 9accf1e2e02dfd6419953baf1592ec81, type: 3}
+    volume: 0.05
     pitch: 1
     minDistance: 4
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: ufo_arrive
     clip: {fileID: 8300000, guid: 543b7ec78e3912941b12a59c252c972b, type: 3}
     volume: 0.65
@@ -385,6 +444,7 @@ MonoBehaviour:
     minDistance: 5
     maxDistance: 45
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: ufo_capture
     clip: {fileID: 8300000, guid: ea5667724df4ead4cbd42dba6ed89bc9, type: 3}
     volume: 0.65
@@ -392,6 +452,7 @@ MonoBehaviour:
     minDistance: 5
     maxDistance: 45
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: ufo_release
     clip: {fileID: 8300000, guid: ab160b3bd04a79b4a9385cad81adeb1d, type: 3}
     volume: 0.65
@@ -399,6 +460,7 @@ MonoBehaviour:
     minDistance: 5
     maxDistance: 45
     minimumInterval: 0.2
+    persistAcrossScenes: 0
   - id: creeper_fuse
     clip: {fileID: 8300000, guid: 7d0aa12b6dcdba54f97546cc8bf4a803, type: 3}
     volume: 0.6
@@ -406,6 +468,7 @@ MonoBehaviour:
     minDistance: 3
     maxDistance: 18
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: creeper_explode
     clip: {fileID: 8300000, guid: 9e0bbcef6370f9e4ca66545c09040881, type: 3}
     volume: 0.85
@@ -413,6 +476,7 @@ MonoBehaviour:
     minDistance: 3
     maxDistance: 45
     minimumInterval: 0
+    persistAcrossScenes: 0
   - id: punch_swing
     clip: {fileID: 8300000, guid: 8f81c9bafb400bc4c973f355990daa12, type: 3}
     volume: 0.62
@@ -420,6 +484,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.1
+    persistAcrossScenes: 0
   - id: punch_hit
     clip: {fileID: 8300000, guid: 48d12c745c2c34c40bfbe095170a6db8, type: 3}
     volume: 0.93
@@ -427,20 +492,23 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.1
+    persistAcrossScenes: 0
   - id: flyer_rustle
     clip: {fileID: 8300000, guid: e9fe852573bde1f4fb42623f26be2364, type: 3}
-    volume: 0.7
+    volume: 0.1
     pitch: 1
     minDistance: 3
     maxDistance: 20
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: flyer_slap
     clip: {fileID: 8300000, guid: be70c3ba5a5080f419680e0a13c397c7, type: 3}
-    volume: 0.8
+    volume: 0.125
     pitch: 1
     minDistance: 3
     maxDistance: 20
     minimumInterval: 0.15
+    persistAcrossScenes: 0
   - id: rider_impact_wall
     clip: {fileID: 8300000, guid: f9613aebf5fe64f45b28ff51c69e0196, type: 3}
     volume: 0.73
@@ -448,6 +516,7 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 24
     minimumInterval: 0.18
+    persistAcrossScenes: 0
   - id: rider_impact_land
     clip: {fileID: 8300000, guid: 3d5b153747f2e17458286c42f4c1d26a, type: 3}
     volume: 0.66
@@ -455,3 +524,60 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 24
     minimumInterval: 0.18
+    persistAcrossScenes: 0
+  - id: banana_slip
+    clip: {fileID: 8300000, guid: 12ef0196842eddc44be382ea30c14769, type: 3}
+    volume: 0.05
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.1
+    persistAcrossScenes: 0
+  - id: title_start_click
+    clip: {fileID: 8300000, guid: 6c25e829f926266498dbe3e14b130d6d, type: 3}
+    volume: 0.07
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.2
+    persistAcrossScenes: 1
+  - id: title_start_hover
+    clip: {fileID: 8300000, guid: 1fb788abcd8180c43ad1ec8e213e8216, type: 3}
+    volume: 0.3
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.12
+    persistAcrossScenes: 0
+  - id: phone_open
+    clip: {fileID: 8300000, guid: 57288ba3a6f67f146969460375d95731, type: 3}
+    volume: 0.25
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: phone_close
+    clip: {fileID: 8300000, guid: cbec7b89e73d40246b7a8aece9bcb1a6, type: 3}
+    volume: 0.25
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ui_click
+    clip: {fileID: 8300000, guid: 946ca76a6c855e446b388e3b4bb6648f, type: 3}
+    volume: 0.25
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 1
+  - id: ui_upgrade
+    clip: {fileID: 8300000, guid: b71ce684e9b26164faf2639f7110e8fd, type: 3}
+    volume: 0.32
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0

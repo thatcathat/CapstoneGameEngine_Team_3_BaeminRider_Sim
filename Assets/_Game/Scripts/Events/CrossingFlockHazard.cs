@@ -33,6 +33,8 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float bounceImpulse = 6.5f;
         [SerializeField, Min(0f)] private float bounceLift = 3f;
         [SerializeField, Min(0.1f)] private float recoverySeconds = 0.8f;
+        [Tooltip("Delay between the two entrance calls; duck_2 lasts 0.6 seconds.")]
+        [SerializeField, Min(0.6f)] private float secondCallDelay = 0.65f;
         private RiderMotor rider;
         private CapsuleCollider riderCapsule;
         private HazardSlot slot;
@@ -41,6 +43,7 @@ namespace DeliveryRider
         private float jumpHeight;
         private float jumpVelocity;
         private bool contactConsumed;
+        private float secondCallAt = -1f;
 
         // Runtime spawn: the ducks cross kerb to kerb (2 m past each kerb), from the slot's side.
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot)
@@ -94,6 +97,7 @@ namespace DeliveryRider
             rider.Jumped += OnRiderJumped;
             jumpHeight = jumpVelocity = 0f;
             phase = Phase.Ready;
+            secondCallAt = -1f;
             ParkBirds();
         }
 
@@ -153,6 +157,7 @@ namespace DeliveryRider
             contactConsumed = false;
             phase = Phase.Crossing;
             AudioManager.Instance?.PlaySFX3D("duck_cross", transform.position);
+            secondCallAt = Time.time + secondCallDelay;
         }
 
         private bool FindEntrance()
@@ -218,6 +223,11 @@ namespace DeliveryRider
         private WetMudHazard.GroundMotion[] birdMud;
         private void Advance()
         {
+            if (secondCallAt >= 0f && Time.time >= secondCallAt)
+            {
+                secondCallAt = -1f;
+                AudioManager.Instance?.PlaySFX3D("duck_cross", transform.position);
+            }
             Vector3 start = transform.TransformPoint(localStart), end = transform.TransformPoint(localEnd);
             float approach = Vector3.Distance(entrance, start);
             float length = approach + Vector3.Distance(start, end);

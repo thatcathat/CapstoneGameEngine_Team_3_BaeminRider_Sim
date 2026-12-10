@@ -104,6 +104,7 @@ namespace DeliveryRider
         private void BeginLoading(string destination, bool immediate)
         {
             loading = true; failed = false; preparedSession = null;
+            AudioManager.Instance?.StopBGM();
             Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             BlockNavigation();
@@ -196,7 +197,11 @@ namespace DeliveryRider
             loading = false;
             RestoreNavigation();
             if (preparedSession != null) preparedSession.ResumeAfterLoading();
-            else { Time.timeScale = 1f; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            else
+            {
+                Time.timeScale = 1f; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+                AudioManager.Instance?.PlayBGM("BGM_title");
+            }
         }
         private void Retry()
         {

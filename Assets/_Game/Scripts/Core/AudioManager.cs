@@ -8,7 +8,6 @@ namespace DeliveryRider
     public sealed class AudioManager : MonoBehaviour
     {
         public const string SettingsResource = "GameAudioSettings";
-        private const string BgmVolumeKey = "audio.bgmVolume", SfxVolumeKey = "audio.sfxVolume";
         public static AudioManager Instance { get; private set; }
         public static AudioManager Singleton => Instance;
         [SerializeField] private GameAudioSettings settings;
@@ -21,6 +20,7 @@ namespace DeliveryRider
         private readonly string[] musicIds = new string[2];
         private AudioSource[] effects;
         private float[] effectVolumes;
+        private bool[] persistentEffects;
         private int target = -1;
         private float fadeElapsed, fadeDuration, bgmVolume, sfxVolume;
         private bool fading, muted, initialized;
@@ -58,11 +58,11 @@ namespace DeliveryRider
             DontDestroyOnLoad(gameObject);
             Register(settings.Bgm, bgm, "BGM");
             Register(settings.Sfx, sfx, "SFX");
-            bgmVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(BgmVolumeKey, settings.BgmVolume));
-            sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SfxVolumeKey, settings.SfxVolume));
+            GameSettings.GetAudioVolumes(out bgmVolume, out sfxVolume, out _);
             for (int i = 0; i < music.Length; i++) music[i] = CreateSource("BGM " + i, true);
             effects = new AudioSource[settings.SfxChannels];
             effectVolumes = new float[effects.Length];
+            persistentEffects = new bool[effects.Length];
             for (int i = 0; i < effects.Length; i++) effects[i] = CreateSource("SFX " + i, false);
             initialized = true;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
@@ -189,6 +189,7 @@ namespace DeliveryRider
                 source.pitch = sound.Pitch;
                 source.clip = sound.Clip;
                 effectVolumes[i] = sound.Volume;
+                persistentEffects[i] = sound.PersistAcrossScenes;
                 source.volume = sound.Volume * sfxVolume;
                 source.mute = muted;
                 source.Play();
@@ -218,23 +219,25 @@ namespace DeliveryRider
             foreach (var source in effects) { source.Stop(); source.clip = null; }
         }
 
-        public float BgmVolume => bgmVolume;
-        public float SfxVolume => sfxVolume;
+        public float BgmVolume => GameSettings.BgmVolumePercent / 100f;
+        public float SfxVolume => GameSettings.SfxVolumePercent / 100f;
+        public float SfxSourceVolume => sfxVolume;
         public bool IsMuted => muted;
         public void SetBgmVolume(float value)
         {
-            bgmVolume = Mathf.Clamp01(value);
-            PlayerPrefs.SetFloat(BgmVolumeKey, bgmVolume);
-            PlayerPrefs.Save();
-            if (initialized) ApplyMusicVolume();
+            GameSettings.BgmVolumePercent = Mathf.RoundToInt(Mathf.Clamp01(value) * 100f);
         }
         public void SetSfxVolume(float value)
         {
-            sfxVolume = Mathf.Clamp01(value);
-            PlayerPrefs.SetFloat(SfxVolumeKey, sfxVolume);
-            PlayerPrefs.Save();
-            if (initialized)
-                for (int i = 0; i < effects.Length; i++) effects[i].volume = effectVolumes[i] * sfxVolume;
+            GameSettings.SfxVolumePercent = Mathf.RoundToInt(Mathf.Clamp01(value) * 100f);
+        }
+        internal void ApplyChannelVolumes(float bgmGain, float sfxGain)
+        {
+            bgmVolume = Mathf.Clamp01(bgmGain);
+            sfxVolume = Mathf.Clamp01(sfxGain);
+            if (!initialized) return;
+            ApplyMusicVolume();
+            for (int i = 0; i < effects.Length; i++) effects[i].volume = effectVolumes[i] * sfxVolume;
         }
         public void SetMuted(bool value)
         {
@@ -247,7 +250,14 @@ namespace DeliveryRider
         {
             for (int i = 0; i < 2; i++) music[i].volume = weights[i] * clipVolumes[i] * bgmVolume;
         }
-        private void OnSceneUnloaded(Scene scene) => StopSFX();
+        private void OnSceneUnloaded(Scene scene)
+        {
+            pending.Clear();
+            nextEffectAt.Clear();
+            if (effects == null) return;
+            for (int i = 0; i < effects.Length; i++)
+                if (!persistentEffects[i]) { effects[i].Stop(); effects[i].clip = null; }
+        }
         private void OnDisable()
         {
             if (!initialized) return;

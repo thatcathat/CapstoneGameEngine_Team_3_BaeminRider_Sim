@@ -191,13 +191,14 @@ namespace DeliveryRider
             if (homeLeaveDistance <= 0f) StartDay();
             FillCandidates(); SelectedOrder = candidates.Count > 0 ? candidates[0] : null;
         }
-        private void Start() { ApplyTimeScale(); Notify(); }
+        private void Start() { ApplyTimeScale(); RefreshBgm(); Notify(); }
 
         // The opening cinematic, behind the loading cover: holds the day back and moves today's start point. The day
         // still starts on leaving that point.
         public void BeginOpening(Vector3 position, Quaternion rotation)
         {
             IsOpening = true;
+            AudioManager.Instance?.StopBGM(0);
             rider.StartFrom(position, rotation);
             homePosition = position;
         }
@@ -207,6 +208,7 @@ namespace DeliveryRider
             if (!IsOpening) return;
             IsOpening = false;
             ApplyTimeScale();
+            RefreshBgm();
             Notify();
         }
 
@@ -354,6 +356,7 @@ namespace DeliveryRider
             SelectedOrder = null;
             IsEnding = EndingCinematic.Begin(this, playOnDevelopmentSave: developerShortcut);
             ApplyTimeScale();
+            RefreshBgm();
         }
 
         public void EndEnding()
@@ -361,6 +364,7 @@ namespace DeliveryRider
             if (!IsEnding) return;
             IsEnding = false;
             ApplyTimeScale();
+            RefreshBgm();
             Notify();
         }
 
@@ -630,7 +634,14 @@ namespace DeliveryRider
         }
 
         private void ApplyTimeScale() => Time.timeScale = IsStreetStopped || IsCallOpen ? 0f : 1f;
-        public void ResumeAfterLoading() { ApplyTimeScale(); Notify(); }
+        public void ResumeAfterLoading() { ApplyTimeScale(); RefreshBgm(); Notify(); }
+
+        private void RefreshBgm()
+        {
+            // The opening stays without music; the ending keeps the day's track until the result screen opens.
+            if (SceneController.IsLoading || IsOpening || IsEnding) return;
+            AudioManager.Instance?.PlayBGM(IsSettled ? "BGM_result" : "BGM_Ingame");
+        }
 
 
         // Settlement actions. RunProgress applies the money rules; the session is the only caller. Tree points are spent

@@ -353,6 +353,7 @@ namespace DeliveryRider
             var colors = button.colors;
             colors.disabledColor = Color.white;
             button.colors = colors;
+            button.onClick.AddListener(PlayResultClick);
             var text = PanelText("Label", obj.transform, 19f, false);
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.Normal;

@@ -15,8 +15,10 @@ namespace DeliveryRider
         [SerializeField] private GameObject settingsPanel, quitPanel;
         [SerializeField] private Button settingsButton, settingsClose, settingsDone, quitCancel, quitConfirm, districtButton, screenButton, motionButton;
         [SerializeField] private TMP_Text districtChoice, screenChoice, motionChoice;
-        [SerializeField] private Slider volume, sensitivity, shake;
-        [SerializeField] private TMP_Text volumeValue, sensitivityValue, shakeValue;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("volume")] private Slider bgmVolume;
+        [SerializeField] private Slider sfxVolume, sensitivity, shake;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("volumeValue")] private TMP_Text bgmVolumeValue;
+        [SerializeField] private TMP_Text sfxVolumeValue, sensitivityValue, shakeValue;
         [SerializeField] private TitleEnvironmentCamera background;
         private TitleUI owner;
         private Button start, continueGame, quit;
@@ -41,7 +43,8 @@ namespace DeliveryRider
             districtButton.onClick.AddListener(() => { owner.CycleNeighborhood(); RefreshDistrict(); });
             screenButton.onClick.AddListener(() => { GameSettings.Fullscreen = !GameSettings.Fullscreen; RefreshSettings(); });
             motionButton.onClick.AddListener(() => { if (background != null) background.SetMotion(!background.MotionEnabled); RefreshSettings(); });
-            volume.onValueChanged.AddListener(value => { GameSettings.VolumePercent = Mathf.RoundToInt(value); volumeValue.text = GameSettings.VolumePercent + "%"; });
+            bgmVolume.onValueChanged.AddListener(value => { GameSettings.BgmVolumePercent = Mathf.RoundToInt(value); bgmVolumeValue.text = GameSettings.BgmVolumePercent + "%"; });
+            sfxVolume.onValueChanged.AddListener(value => { GameSettings.SfxVolumePercent = Mathf.RoundToInt(value); sfxVolumeValue.text = GameSettings.SfxVolumePercent + "%"; });
             sensitivity.onValueChanged.AddListener(value => { GameSettings.LookPercent = Mathf.RoundToInt(value); sensitivityValue.text = GameSettings.LookPercent + "%"; });
             shake.onValueChanged.AddListener(value => { GameSettings.ShakePercent = Mathf.RoundToInt(value); shakeValue.text = GameSettings.ShakePercent + "%"; });
             if (background != null) { background.ShotChanged += ShowShot; ShowShot(background.CurrentLabel); }
@@ -87,7 +90,8 @@ namespace DeliveryRider
 
         private void RefreshSettings()
         {
-            volume.SetValueWithoutNotify(GameSettings.VolumePercent); volumeValue.text = GameSettings.VolumePercent + "%";
+            bgmVolume.SetValueWithoutNotify(GameSettings.BgmVolumePercent); bgmVolumeValue.text = GameSettings.BgmVolumePercent + "%";
+            sfxVolume.SetValueWithoutNotify(GameSettings.SfxVolumePercent); sfxVolumeValue.text = GameSettings.SfxVolumePercent + "%";
             sensitivity.SetValueWithoutNotify(GameSettings.LookPercent); sensitivityValue.text = GameSettings.LookPercent + "%";
             shake.SetValueWithoutNotify(GameSettings.ShakePercent); shakeValue.text = GameSettings.ShakePercent + "%";
             screenChoice.text = GameSettings.Fullscreen ? "전체 화면" : "창 모드";

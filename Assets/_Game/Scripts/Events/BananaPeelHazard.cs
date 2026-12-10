@@ -51,7 +51,8 @@ namespace DeliveryRider
             // A grounded step consumes the peel, even when accident protection rejects the hit.
             contactConsumed = true;
             var slideVelocity = Vector3.ProjectOnPlane(rider.Velocity, Vector3.up) * horizontalSpeedRetention;
-            rider.TryHazardCrash(this, slideVelocity, recoverySeconds);
+            if (rider.TryHazardCrash(this, slideVelocity, recoverySeconds))
+                AudioManager.Instance?.PlaySFX("banana_slip");
             if (fx != null) fx.SlipPeel(transform, slideVelocity);
             gameObject.SetActive(false);
             Destroy(gameObject);

@@ -51,9 +51,13 @@ namespace DeliveryRider
         private int lastOrderSeconds = -1;
         private bool lastLate;
 
+        private static void PlayResultClick() => AudioManager.Instance?.PlaySFX("ui_click");
+
         private void Awake()
         {
             BuildReceipt();
+            foreach (var button in new[] { previousPage, nextPage, backToTitle, replay, buyInline, repay })
+                if (button != null) button.onClick.AddListener(PlayResultClick);
             previousPage.onClick.AddListener(() => ChangePage(-1));
             nextPage.onClick.AddListener(() => ChangePage(1));
 

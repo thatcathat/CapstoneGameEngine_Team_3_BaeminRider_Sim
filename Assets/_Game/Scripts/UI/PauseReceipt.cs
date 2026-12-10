@@ -9,7 +9,7 @@ namespace DeliveryRider
     // stops time and slides a receipt up from below the screen: a mid-day tally of today (the last five deliveries, the
     // one still running with its frozen time, today's pay, cash and debt), then "keep delivering", "settings" and "back
     // to title". Its top is torn and its bottom runs off the screen, as if still coming out of a printer. Settings is
-    // the same sheet turned over: mouse sensitivity, shake strength, screen mode, sound volume (GameSettings) and the
+    // the same sheet turned over: mouse sensitivity, shake strength, screen mode, music/effects volume (GameSettings) and the
     // keys, the only place they are listed. Back to title asks once more, as the day is not saved. Built at runtime on
     // its own overlay canvas above the HUD and the phone; game time is stopped, so it moves on unscaled time.
     public sealed class PauseReceipt : MonoBehaviour
@@ -236,7 +236,8 @@ namespace DeliveryRider
             bool full = GameSettings.Fullscreen;
             c.TwoButtons("전체 화면", full ? Mint : Gray, Ink, () => { GameSettings.Fullscreen = true; Rebuild(); },
                 "창", full ? Gray : Mint, Ink, () => { GameSettings.Fullscreen = false; Rebuild(); });
-            c.Slider("소리 크기", null, 0, 100, 10, GameSettings.VolumePercent, v => $"{v}%", v => GameSettings.VolumePercent = v);
+            c.Slider("배경 음악", null, 0, 100, 1, GameSettings.BgmVolumePercent, v => $"{v}%", v => GameSettings.BgmVolumePercent = v);
+            c.Slider("효과음", null, 0, 100, 1, GameSettings.SfxVolumePercent, v => $"{v}%", v => GameSettings.SfxVolumePercent = v);
             c.Rule();
             c.Text("조작 키", 16f, Faint, false, TextAlignmentOptions.Left);
             string faint = ColorUtility.ToHtmlStringRGB(Faint);

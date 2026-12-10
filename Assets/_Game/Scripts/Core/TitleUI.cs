@@ -38,6 +38,7 @@ namespace DeliveryRider
             {
                 startButton.onClick.AddListener(() =>
                 {
+                    AudioManager.Instance?.PlaySFX("title_start_click");
                     SetButtonsInteractable(false); // 연타 방지
                     SceneController.Instance.StartNewGame(startDay, economy != null ? economy.StartingDebt : 0);
                 });
@@ -67,7 +68,7 @@ namespace DeliveryRider
 
         private void Start()
         {
-            if (receiptView != null) return;
+            if (receiptView != null) { ConfigureStartAudio(); return; }
             mapButton = Instantiate(startButton, startButton.transform.parent, false);
             mapButton.name = "MapSelectButton";
             mapButton.onClick = new Button.ButtonClickedEvent();
@@ -96,6 +97,13 @@ namespace DeliveryRider
                 RefreshMapLabel();
             });
             RefreshMapLabel();
+            ConfigureStartAudio();
+        }
+
+        private void ConfigureStartAudio()
+        {
+            if (startButton != null && startButton.GetComponent<TitleStartHoverAudio>() == null)
+                startButton.gameObject.AddComponent<TitleStartHoverAudio>();
         }
 
         private void Update()
