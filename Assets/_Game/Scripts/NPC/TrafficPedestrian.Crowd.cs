@@ -21,6 +21,8 @@ namespace DeliveryRider
         // Only collision, tumble and get-up reactions are shared with sidewalk pedestrians.
         public bool IsCelebrity => crowdMember && !crowdFan;
         internal bool IsCrowdArriving => arriving;
+        internal bool IsCelebrityEntering => entranceLength > .01f;
+        internal bool IsCelebrityHere => crowd != null && crowd.HasCelebrity;
 
         public void InitializeCrowd(PedestrianNetwork owner, int route, float along, int seed, Material material,
             Transform center, Vector3 spawnPosition, bool fan, float speedMultiplier, float resistance, float massMultiplier = 1f,

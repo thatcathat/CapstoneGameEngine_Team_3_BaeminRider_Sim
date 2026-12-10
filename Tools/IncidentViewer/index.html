@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>발생 사건 뷰어</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+:root{--bg:#f3f1ea;--panel:#fffdf7;--ink:#24303a;--mut:#66717a;--line:#dcd7c9;--on:#12806f;--onbg:#dff1ec}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-columns:224px minmax(0,1fr);background:var(--bg);color:var(--ink);font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px 10px}
+h1{font-size:16px;margin:0 8px 10px}
+#list{display:grid;gap:2px}
+button,select{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:7px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+#list button{display:flex;gap:8px;width:100%;text-align:left;padding:5px 8px}
+#list button span{color:var(--mut);width:20px;text-align:right;font-variant-numeric:tabular-nums}
+#list button:hover{background:#efebdf}#list button[aria-current=true]{background:var(--onbg);color:#0c5b4f;font-weight:700}
+#list em{margin-left:auto;font-style:normal;font-size:12px;color:var(--on)}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;height:100vh}
+#stage{position:relative;overflow:hidden;background:#9ccbe8;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#overlay{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:15px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+#bar button,#bar select{border-color:var(--line);padding:5px 11px;background:#fff}
+#bar button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+.seg{display:flex;gap:4px;align-items:center}.seg>span,.seg label{color:var(--mut);margin-right:2px}
+#time{flex:1 1 180px;accent-color:var(--on)}#clock{font-variant-numeric:tabular-nums;min-width:92px}
+button:disabled{opacity:.45;cursor:default}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line);padding:8px}h1{display:none}#list{display:flex;overflow:auto}#list button{width:auto;white-space:nowrap}main{height:auto}}
+</style>
+</head>
+<body>
+<aside><h1>발생 사건 뷰어</h1><nav id="list"></nav></aside>
+<main>
+  <div id="stage"><canvas id="c"></canvas><div id="overlay"></div><div id="load">모델 불러오는 중</div></div>
+  <div id="bar">
+    <button id="replay">처음부터</button><button id="play">멈춤</button>
+    <input id="time" type="range" min="0" max="5" step="0.0167" value="0" aria-label="재생 위치"><span id="clock"></span>
+    <div class="seg"><label for="speed">속도</label><select id="speed"><option value="1">1배</option><option value=".5">0.5배</option><option value=".25">0.25배</option><option value=".1">0.1배</option></select></div>
+    <div class="seg" id="cam"><span>카메라</span><button data-v="game">게임</button><button data-v="event">사건</button><button data-v="rider">라이더</button></div>
+    <div class="seg" id="ver"><span>연출</span><button data-v="now">현재</button><button data-v="after">개선안</button></div>
+  </div>
+</main>
+<script type="module">
+import { Stage, loadModels, library } from './core.js';
+import { EVENTS } from './events.js';
+const $ = id => document.getElementById(id), stage = new Stage($('c'));
+const NAMES = ['Rider','Npc1','Npc2','Npc3','Npc4','Npc5','Muscle','CatBoxer_Anim','Cat','Chicken','Dino','Dog','Duck','Monkey','Pigeon','creeper','Box','Car_Npc1','Car_Npc2','Car_Truck','Hydrant','Manhole','Refriger','Shell','Sofa','Tire','Washing'];
+let playing = true, speed = 1, acc = 0, last = performance.now(), cur;
+EVENTS.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<span>${i + 1}</span>${e.name}${e.after ? '<em>개선안</em>' : ''}`; b.onclick = () => open(e.id); b.dataset.id = e.id; $('list').append(b); });
+function press(box, v) { document.querySelectorAll(`#${box} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+function open(id) {
+  cur = EVENTS.find(e => e.id === id) || EVENTS[0]; history.replaceState(0, '', '#' + cur.id);
+  document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-current', b.dataset.id === cur.id));
+  $('time').max = cur.dur; $('ver').querySelector('[data-v=after]').disabled = !cur.after; variant(cur.after ? 'after' : 'now'); setPlay(true);
+}
+function variant(v) { stage.variant = v; press('ver', v); acc = 0; stage.load(cur, v); }
+function setPlay(v) { playing = v; $('play').textContent = v ? '멈춤' : '재생'; last = performance.now(); }
+function camera(v) { stage.camMode = v; press('cam', v); }
+$('replay').onclick = () => { stage.load(cur, stage.variant); setPlay(true); };
+$('play').onclick = () => setPlay(!playing);
+$('time').oninput = e => { setPlay(false); stage.seek(+e.target.value); };
+$('speed').onchange = e => speed = +e.target.value;
+$('cam').onclick = e => { if (e.target.dataset.v) camera(e.target.dataset.v); };
+$('ver').onclick = e => { const v = e.target.dataset.v; if (v && !e.target.disabled) { variant(v); setPlay(true); } };
+let drag; $('stage').onpointerdown = e => { drag = [e.clientX, e.clientY]; $('stage').setPointerCapture(e.pointerId); };
+$('stage').onpointermove = e => { if (!drag) return; if (stage.camMode === 'game') camera(stage.focus ? 'event' : 'rider'); const o = stage.orbit; o.yaw -= (e.clientX - drag[0]) * .007; o.pitch = Math.min(1.5, Math.max(-.05, o.pitch + (e.clientY - drag[1]) * .006)); drag = [e.clientX, e.clientY]; };
+$('stage').onpointerup = $('stage').onpointercancel = () => drag = null;
+$('stage').addEventListener('wheel', e => { e.preventDefault(); stage.orbit.dist = Math.min(60, Math.max(2, stage.orbit.dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+addEventListener('keydown', e => { if (e.target.matches('select,input,button')) return; if (e.code === 'Space') { e.preventDefault(); setPlay(!playing); } if (e.key === 'r') $('replay').click(); if (e.key === '.') { setPlay(false); stage.step(1 / 60); } });
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; if (!cur) return;
+  if (playing) { acc += dt * speed; while (acc >= 1 / 60) { stage.step(1 / 60); acc -= 1 / 60; } if (stage.t >= cur.dur) stage.load(cur, stage.variant); $('time').value = stage.t; }
+  $('clock').textContent = `${stage.t.toFixed(2)} / ${cur.dur.toFixed(1)}초`; stage.draw();
+}
+camera('game');
+window.V = { stage, EVENTS, library, shot(id, t, cam, orbit, ver) { open(id); if (ver) variant(ver); camera(cam || 'game'); Object.assign(stage.orbit, orbit); setPlay(false); stage.seek(t); $('time').value = t; stage.draw(); } };
+try { await loadModels(NAMES, (n, all) => $('load').textContent = `모델 불러오는 중 ${n}/${all}`); $('load').remove(); open(location.hash.slice(1)); requestAnimationFrame(frame); }
+catch (e) { $('load').textContent = '모델을 불러오지 못했습니다: ' + e.message; throw e; }
+</script>
+</body>
+</html>

@@ -28,11 +28,17 @@ namespace DeliveryRider
         private float elapsed;
         private bool contactConsumed;
         private HazardSlot slot;
-        private HydrantSprayVisual hydrantVisual;
-        private Transform lid;
-        private Vector3 lidStart;
-        private Quaternion lidRotation;
-        private float nextSeepAt;
+        private Transform lid, hydrantModel;
+        private Vector3 lidStart, hydrantScale;
+        private Quaternion lidRotation, hydrantRotation;
+        private float nextSeepAt, hydrantTop = 1f;
+        // The burst's visuals outlast the hazard's own phases, which keep their timing.
+        private IncidentFx fx;
+        private Coroutine hydrantWater;
+        private Vector3 burstHeading;
+        private float burstAt = -1f;
+        private bool lidLanded;
+        private const float LidFlight = 1.25f, LidGravity = 22f, LidWobble = .75f, LidFlips = 3f;
         private MeshRenderer opening;
         private bool CanStrike => slot == null || slot.StrikeAllowed;
 
@@ -58,6 +64,17 @@ namespace DeliveryRider
                 lid = transform.Find("Model") ?? transform.Find("Lid");
                 if (lid != null) { lidStart = lid.localPosition; lidRotation = lid.localRotation; }
             }
+            if (kind == GroundHazardKind.Hydrant)
+            {
+                hydrantModel = transform.Find("Model");
+                if (hydrantModel != null)
+                {
+                    hydrantRotation = hydrantModel.localRotation; hydrantScale = hydrantModel.localScale;
+                    var look = hydrantModel.GetComponentInChildren<Renderer>();
+                    if (look != null) hydrantTop = Mathf.Max(.4f, look.bounds.max.y - transform.position.y);
+                }
+            }
+            if (kind != GroundHazardKind.Melon) fx = IncidentFx.For(this);
             ClearEffects();
         }
 
@@ -65,28 +82,65 @@ namespace DeliveryRider
         private void Update()
         {
             if (session != null && (session.IsSettled || session.IsMapOpen && phase != Phase.Ready && phase != Phase.Spent)) Finish();
+            bool showing = burstAt >= 0f || hydrantWater != null;
+            if (!showing || session == null || !session.IsSettled && !session.IsMapOpen) return;
+            ClearEffects();
+            // Time stands still behind the settlement screen, so nothing would ever fade there.
+            if (session.IsSettled) IncidentFx.Clear();
         }
         private void LateUpdate()
         {
             if (lid == null || session.IsPaused || session.IsSettled || session.IsMapOpen) return;
-            if (phase == Phase.Active)
-            {
-                float t = Mathf.Clamp01((elapsed + Time.time - Time.fixedTime) / activeSeconds);
-                float lift = 4f * t * (1f - t);
-                lid.localPosition = lidStart + new Vector3(.18f * t * lift, 1.25f * lift, .13f * lift);
-                lid.localRotation = lidRotation * Quaternion.Euler(-52f * lift, 20f * lift, 18f * lift);
-                return;
-            }
+            if (burstAt >= 0f && MoveLid(Time.time - burstAt)) return;
             if (phase != Phase.Ready || !CanStrike || (rider.transform.position - transform.position).sqrMagnitude > 12f * 12f) return;
             float wobble = Mathf.Max(0f, Mathf.Sin(Time.time * 3.4f)) * Mathf.Sin(Time.time * 25f);
-            lid.localPosition = lidStart + Vector3.up * (.014f * Mathf.Abs(wobble));
-            lid.localRotation = lidRotation * Quaternion.Euler(wobble * 1.4f, 0f, 0f);
-            if (Time.time < nextSeepAt) return;
-            nextSeepAt = Time.time + .33f;
-            RiderIncidentVfx.PlayManholeSeep(rider, transform.position, transform.up);
+            lid.localPosition = lidStart + Vector3.up * (.035f * Mathf.Abs(wobble));
+            lid.localRotation = lidRotation * Quaternion.Euler(wobble * 2.2f, 0f, 0f);
+            if (fx == null || Time.time < nextSeepAt) return;
+            nextSeepAt = Time.time + .12f;
+            fx.PlayManholeSeep(transform.position, transform.up);
+        }
+
+        // Flips like a coin beside its hole, drops back on and rattles round its rim. False once it lies still.
+        private bool MoveLid(float age)
+        {
+            if (age < LidFlight)
+            {
+                float t = age / LidFlight, start = IncidentFx.Smooth(-.15f, 1f, 0f);
+                float turned = (IncidentFx.Smooth(-.15f, 1f, t) - start) / (1f - start) * 360f * LidFlips;
+                float drift = Mathf.Sin(t * Mathf.PI);
+                var across = Vector3.Cross(transform.up, burstHeading);
+                var offset = (across * 1.7f - burstHeading * 1.1f) * drift + transform.up * (LidGravity * .5f * age * (LidFlight - age));
+                SetLid(offset, Quaternion.AngleAxis(-turned, across));
+                return true;
+            }
+            if (!lidLanded)
+            {
+                lidLanded = true;
+                if (opening != null) opening.enabled = false;
+                fx?.PlayLidLanding(transform.position, transform.up);
+            }
+            float k = (age - LidFlight) / LidWobble;
+            if (k >= 1f)
+            {
+                burstAt = -1f;
+                SetLid(Vector3.zero, Quaternion.identity);
+                return false;
+            }
+            float tilt = 13f * Mathf.Pow(1f - k, 1.6f), phase = 9f * k + 16f * k * k;
+            float hop = k < .25f ? .16f * Mathf.Sin(k / .25f * Mathf.PI) : 0f;
+            SetLid(transform.up * (hop + Mathf.Sin(tilt * Mathf.Deg2Rad) * .4f),
+                Quaternion.AngleAxis(tilt, transform.right * Mathf.Cos(phase) + transform.forward * Mathf.Sin(phase)));
+            return true;
+        }
+
+        // Offset and turn in world space, applied over the lid's resting place.
+        private void SetLid(Vector3 offset, Quaternion turn)
+        {
+            lid.localPosition = lidStart + transform.InverseTransformVector(offset);
+            lid.localRotation = Quaternion.Inverse(transform.rotation) * turn * transform.rotation * lidRotation;
         }
         private void OnDisable() { ClearEffects(); if (rider != null) rider.CancelSlip(this); phase = Phase.Spent; elapsed = 0; }
-        private void OnDestroy() => hydrantVisual?.Dispose();
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled) return;
@@ -99,7 +153,6 @@ namespace DeliveryRider
                     break;
                 case Phase.Active:
                     if (elapsed >= activeSeconds) Finish();
-                    else hydrantVisual?.Advance(elapsed, activeSeconds);
                     break;
                 case Phase.Spent:
                     // No cooldown: armed again as soon as the rider is off it, so standing on it cannot loop bursts.
@@ -119,24 +172,24 @@ namespace DeliveryRider
             // No warning: at running speed the rider would be past before a timed burst, so it erupts on touch.
             Enter(Phase.Active);
             AudioManager.Instance?.PlaySFX3D(kind == GroundHazardKind.Manhole ? "manhole_burst" : "hydrant_spray", transform.position);
-            rider.TryHazardCrash(this, LaunchHorizontal() + transform.up * upwardImpulse, 0.6f);
+            var launch = LaunchHorizontal();
+            rider.TryHazardCrash(this, launch + transform.up * upwardImpulse, 0.6f);
+            burstHeading = launch.sqrMagnitude > .01f ? Vector3.ProjectOnPlane(launch, transform.up).normalized : transform.forward;
             PlayBurst();
         }
 
         private void PlayBurst()
         {
-            bool shown;
+            ClearEffects();
+            if (fx == null) { if (effect != null) effect.SetActive(true); return; }
             if (kind == GroundHazardKind.Manhole)
             {
+                burstAt = Time.time;
+                lidLanded = false;
                 ShowOpening();
-                shown = RiderIncidentVfx.PlayManholeBurst(rider, transform.position, transform.up);
+                fx.PlayManhole(transform.position, transform.up, rider);
             }
-            else
-            {
-                hydrantVisual ??= new HydrantSprayVisual(transform, effect != null ? effect.GetComponent<Renderer>() : null);
-                shown = hydrantVisual.Begin(activeSeconds);
-            }
-            if (effect != null) effect.SetActive(!shown);
+            else hydrantWater = fx.PlayHydrant(transform, hydrantModel, hydrantTop, rider);
         }
 
         private void ShowOpening()
@@ -171,128 +224,17 @@ namespace DeliveryRider
             return direction * (forwardImpulse + speed * riderSpeedShare);
         }
         private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Ready) contactConsumed = false; }
-        private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); ClearEffects(); }
+        private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); if (effect != null) effect.SetActive(false); }
         private void ClearEffects()
         {
             if (warningLamp != null) warningLamp.enabled = false;
             if (effect != null) effect.SetActive(false);
             if (opening != null) opening.enabled = false;
             if (lid != null) { lid.localPosition = lidStart; lid.localRotation = lidRotation; }
-            hydrantVisual?.Clear();
-        }
-    }
-
-    // Mesh droplets give the burst real highlights and thickness from the chase camera.
-    internal sealed class HydrantSprayVisual
-    {
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        private static readonly int Smoothness = Shader.PropertyToID("_Smoothness");
-        private static Mesh dropletMesh;
-        private readonly Transform hydrant;
-        private readonly ParticleSystem droplets;
-        private readonly Material material;
-        private readonly Vector3 nozzle;
-        private float emittedThrough;
-
-        internal HydrantSprayVisual(Transform hydrant, Renderer previousBurst)
-        {
-            this.hydrant = hydrant;
-            if (previousBurst == null || previousBurst.sharedMaterial == null) return;
-            if (dropletMesh == null)
-            {
-                var primitive = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                primitive.SetActive(false);
-                dropletMesh = primitive.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(primitive);
-            }
-
-            var modelRenderer = hydrant.Find("Model")?.GetComponentInChildren<Renderer>();
-            float top = modelRenderer != null ? modelRenderer.bounds.max.y - hydrant.position.y : 1f;
-            nozzle = Vector3.up * Mathf.Max(.4f, top - .08f);
-            material = new Material(previousBurst.sharedMaterial) { name = "Hydrant water droplets", hideFlags = HideFlags.DontSave };
-            var curved = Shader.Find("DeliveryRider/Curved Lit");
-            if (curved != null) material.shader = curved;
-            material.SetColor(BaseColor, new Color(.16f, .76f, .93f));
-            material.SetFloat(Smoothness, .74f);
-
-            var visual = new GameObject("Hydrant water droplets");
-            visual.SetActive(false);
-            visual.transform.SetParent(hydrant, false);
-            droplets = visual.AddComponent<ParticleSystem>();
-            var main = droplets.main;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.maxParticles = 112;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
-            main.gravityModifier = 2.15f;
-            main.startSize3D = true;
-            var emission = droplets.emission;
-            emission.enabled = false;
-            var shape = droplets.shape;
-            shape.enabled = false;
-            var size = droplets.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
-                new Keyframe(0f, .77f), new Keyframe(.13f, 1f), new Keyframe(.57f, .76f), new Keyframe(1f, 0f)));
-            var renderer = visual.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Mesh;
-            renderer.mesh = dropletMesh;
-            renderer.alignment = ParticleSystemRenderSpace.Velocity;
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            visual.SetActive(true);
-        }
-
-        internal bool Begin(float seconds)
-        {
-            if (droplets == null) return false;
-            droplets.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-            droplets.Play(false);
-            emittedThrough = 0f;
-            EmitWave(0f, seconds, 31);
-            return true;
-        }
-
-        internal void Advance(float elapsed, float seconds)
-        {
-            if (droplets == null) return;
-            float progress = elapsed / seconds;
-            if (progress < emittedThrough + .09f || progress > .54f) return;
-            emittedThrough = progress;
-            EmitWave(progress, seconds, 12);
-        }
-
-        private void EmitWave(float progress, float seconds, int count)
-        {
-            var origin = hydrant.TransformPoint(nozzle);
-            for (int i = 0; i < count; i++)
-            {
-                float rhythm = ((i * 13 + Mathf.RoundToInt(progress * 43f)) % 31) / 30f;
-                float angle = i * 2.399963f + progress * 7f;
-                var radial = hydrant.right * Mathf.Cos(angle) + hydrant.forward * Mathf.Sin(angle);
-                bool glob = i % 3 == 0;
-                float width = glob ? Mathf.Lerp(.27f, .53f, rhythm) : Mathf.Lerp(.075f, .23f, rhythm);
-                droplets.Emit(new ParticleSystem.EmitParams
-                {
-                    position = origin + radial * .11f,
-                    velocity = hydrant.up * Mathf.Lerp(4f, 9.2f, rhythm) + hydrant.forward * 1.35f
-                        + radial * Mathf.Lerp(.55f, glob ? 2.7f : 4.1f, 1f - rhythm),
-                    startSize3D = new Vector3(width * .86f, width, width * (glob ? 1.55f : 1.28f)),
-                    startLifetime = Mathf.Min(Mathf.Lerp(.37f, .66f, rhythm), seconds * (1f - progress))
-                }, 1);
-            }
-        }
-
-        internal void Clear()
-        {
-            if (droplets != null) droplets.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
-
-        internal void Dispose()
-        {
-            if (material != null) Object.Destroy(material);
+            burstAt = -1f;
+            if (hydrantWater != null && fx != null) fx.StopCoroutine(hydrantWater);
+            hydrantWater = null;
+            if (hydrantModel != null) { hydrantModel.localRotation = hydrantRotation; hydrantModel.localScale = hydrantScale; }
         }
     }
 }

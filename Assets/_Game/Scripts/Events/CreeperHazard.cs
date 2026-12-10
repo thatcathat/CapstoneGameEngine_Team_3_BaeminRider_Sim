@@ -113,7 +113,7 @@ namespace DeliveryRider
             }
             if (phase == Phase.Fuse)
             {
-                timer += dt; model.Fuse(Mathf.Clamp01(timer / Mathf.Max(0.1f, fuseSeconds)), timer);
+                timer += dt; model.Fuse(Mathf.Clamp01(timer / Mathf.Max(0.1f, fuseSeconds)), blastRadius);
                 if (timer >= fuseSeconds) Explode();
                 return;
             }

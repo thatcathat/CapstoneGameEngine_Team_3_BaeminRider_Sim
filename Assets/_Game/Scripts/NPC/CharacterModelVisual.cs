@@ -26,6 +26,7 @@ namespace DeliveryRider
         public Transform RightHand => rightHand;
         public GameObject Root => poseSpace != null ? poseSpace.gameObject : gameObject;
         public bool HasRagdoll => ragdoll != null;
+        public bool IsReacting => reacting;
         public bool IsRagdollActive => ragdoll != null && ragdoll.IsActive;
         public Vector3 RagdollVelocity => ragdoll != null ? ragdoll.Velocity : Vector3.zero;
         public void ConfigureRagdoll(CharacterRagdoll physics) => ragdoll = physics;
