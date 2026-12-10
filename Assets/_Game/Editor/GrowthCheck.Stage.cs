@@ -232,7 +232,7 @@ namespace DeliveryRider.Editor
             shotSaved = File.Exists(shotPath) && new FileInfo(shotPath).Length > 10000;
         }
 
-        // A staged accident can drop the phone (the 폰 꽉 쥐기 ranks keep their own 9%): walk out and back onto it.
+        // A staged accident can drop the phone (the 폰 지킴 ranks keep their own chance): walk out and back onto it.
         private static IEnumerator EnsurePhone()
         {
             var phone = rider.GetComponent<RiderPhoneRecovery>();
@@ -247,7 +247,7 @@ namespace DeliveryRider.Editor
             yield return WaitFor(() => phone.IsAvailable, 3, "폰 줍기");
         }
 
-        // Likewise the food (뚜껑 꽉 keeps its own chance).
+        // Likewise the food (음식 지킴 keeps its own chance).
         private static IEnumerator EnsureFood()
         {
             if (session.Stage != DeliveryStage.FoodDropped || session.DroppedFood == null) yield break;

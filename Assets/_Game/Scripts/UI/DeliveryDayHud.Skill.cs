@@ -64,7 +64,7 @@ namespace DeliveryRider
             skillCardFace.color = active ? CartoonUiStyle.Mint : CartoonUiStyle.Paper;
             skillKey.color = active || ready ? CartoonUiStyle.Yellow : CartoonUiStyle.SoftPaper;
             skillBar.gameObject.SetActive(!jetpack && active);
-            if (!jetpack && active) Fill(skillBarFill, skillRider.StarSecondsLeft / Mathf.Max(0.01f, s.StarSeconds));
+            if (!jetpack && active) Fill(skillBarFill, skillRider.StarSecondsLeft / Mathf.Max(0.01f, session.Growth.SkillSeconds(star)));
             for (int i = 0; i < fuelFills.Length; i++)
             {
                 fuelFills[i].parent.gameObject.SetActive(jetpack && i < s.JetFuelCells);

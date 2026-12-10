@@ -130,10 +130,10 @@ namespace DeliveryRider
         public Vector3 Velocity => body == null ? Vector3.zero : body.linearVelocity;
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
-        // Today's vehicle sets the top speed (walking keeps the tuned speed); chickens, a UFO pull, the landing boost
-        // and the bulldozer (★) scale it.
-        public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * (HasAttachedChickens ? chickenSpeedScale : 1f)
-            * (IsUfoPulling ? ufoPullSpeedScale : 1f) * LandingBoost * CatStagger * StarSpeedScale;
+        // Today's vehicle sets the top speed (walking keeps the tuned speed); 빠른 발, chickens, a UFO pull, the landing
+        // boost, the safe landing's stagger and the bulldozer scale it.
+        public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * RunSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f)
+            * (IsUfoPulling ? ufoPullSpeedScale : 1f) * LandingBoost * LandingStagger * StarSpeedScale;
         // Running speed before vehicles, chickens and boosts (angry people chase at a share of it).
         public float BaseSpeed => speed;
         private bool inputBlocked;
@@ -149,7 +149,7 @@ namespace DeliveryRider
 
         public bool TryTrafficCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source = null)
         {
-            if (CarCountered(source) || !TryContactCrash(impulse, recoverySeconds, source)) return false;
+            if (CarCountered(source) || !TryContactCrash(impulse * LaunchScale, recoverySeconds, source)) return false;
             AudioManager.Instance?.PlaySFX("vehicle_hit");
             return true;
         }
@@ -164,7 +164,7 @@ namespace DeliveryRider
             lastHazard = null;
             hazardChainCount = 0;
             velocity.y *= contactLiftScale;
-            ApplyContactCrash(velocity, recoverySeconds, source);
+            ApplyContactCrash(velocity * LaunchScale, recoverySeconds, source);
             Mishap?.Invoke(source);
             AudioManager.Instance?.PlaySFX("vehicle_hit");
             return true;
@@ -269,9 +269,6 @@ namespace DeliveryRider
 
         private void ApplyContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source)
         {
-            // A held muscleman shove (근육맨 발판) is dropped: this accident came first.
-            pendingShoveSource = null;
-            stepWindowUntil = float.NegativeInfinity;
             RefuelJet();
             physicalTumble = false;
             slipOwner = null;
@@ -384,7 +381,7 @@ namespace DeliveryRider
         }
 
         // One mash press (the measurement bot calls these too): Space shakes off clinging chickens; A/D shortens a
-        // monkey's carry, and with 뿌리치기 (growth tree) counts toward breaking free of any grab.
+        // monkey's carry, and with 빠른 탈출 (growth tree) counts toward breaking free of any grab.
         public void MashChickens()
         {
             if (session != null && session.CanMove && HasAttachedChickens) chickenEscapePresses++;
@@ -404,11 +401,12 @@ namespace DeliveryRider
             int grabPresses = breakFreeTaps;
             chickenEscapePresses = monkeyEscapePresses = breakFreeTaps = 0;
             if (!session.CanMove || inputBlocked) return false;
-            // 뿌리치기 first: breaking free ends the grab, so the monkey never gets to throw.
+            // 빠른 탈출 first: breaking free ends the grab, so the monkey never gets to throw. Its rank 3 shakes chickens
+            // off at the first press.
             for (; grabPresses > 0 && CanBreakFree; grabPresses--) CountBreakFree();
-            float chickenScale = session.Growth.BreakFree ? Tuning.BreakFreeChickenScale : 1f;
             if (chickenPresses > 0 && HasAttachedChickens)
-                chickenAttachedUntil = Mathf.Max(Time.time, chickenAttachedUntil - chickenPresses * ChickenEscapeSecondsPerPress * chickenScale);
+                chickenAttachedUntil = session.Growth.ChickenOneTap ? Time.time
+                    : Mathf.Max(Time.time, chickenAttachedUntil - chickenPresses * ChickenEscapeSecondsPerPress);
             if (monkeyPresses > 0 && IsMonkeyCarried && monkeyOwner is MonkeyHazard monkey)
                 monkey.ShortenCarry(monkeyPresses * MonkeyEscapeSecondsPerPress);
             return chickenPresses > 0;
@@ -469,7 +467,6 @@ namespace DeliveryRider
         {
             IsJetting = false;
             if (TickUfoCarry() || TickDinosaurCarry()) return;
-            TickMoves();
             if (monkeyOwner != null && (Time.time >= monkeyUntil || session.IsMapOpen || session.IsSettled)) ClearMonkeyCarry();
             if (chickenSources.Count > 0 && Time.time >= chickenAttachedUntil) ClearChickenAttachments();
             bool wasGrounded = groundedForHazards;
@@ -536,7 +533,7 @@ namespace DeliveryRider
                 normalJumpActive = true;
                 playerJump = jumping;
                 groundedForHazards = false;
-                float lift = jumping ? jumpSpeed : jumpSpeed * Mathf.Sqrt(chickenHopHeightScale);
+                float lift = jumping ? JumpLift : jumpSpeed * Mathf.Sqrt(chickenHopHeightScale);
                 body.linearVelocity = new Vector3(horizontal.x, lift, horizontal.z);
                 if (jumping)
                 {

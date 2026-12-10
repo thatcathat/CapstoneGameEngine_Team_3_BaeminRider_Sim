@@ -8,12 +8,12 @@ using UnityEngine.InputSystem;
 
 namespace DeliveryRider.Editor
 {
-    // Phase 2 Play, on day 6 (motorbike 22 m/s) after the phase 1 checks: each ★ is used with Q from a virtual keyboard
-    // and each ◆ is tried against the real hazard prefab put next to the rider; what cannot be staged is checked at
-    // the call the hazard makes, with the reason in the line. Sections run one after another; a failed wait fails its
-    // section only. Test staging: the hazard planner's own hazards are switched off, the day clock is held open, the
-    // phone and food drop chances are 0 (the 폰 꽉 쥐기·뚜껑 꽉 ranks keep theirs, so a dropped phone or bag is picked up
-    // again), and the traffic cars are switched off for the running crew, the next-to-last section.
+    // Play checks of the moves and skills, on day 6 (motorbike 22 m/s) after the tree window checks: each skill is used
+    // with Q from a virtual keyboard (Q runs the deepest skill of the build until the 1·2·3 keys) and each move is tried
+    // against the real hazard prefab put next to the rider; what cannot be staged is checked at the call the hazard
+    // makes, with the reason in the line. Sections run one after another; a failed wait fails its section only. Test
+    // staging: the hazard planner's own hazards are switched off, the day clock is held open, and the phone and food
+    // drop chances are 0 (the 폰 지킴·음식 지킴 ranks keep theirs, so a dropped phone or bag is picked up again).
     public static partial class GrowthCheck
     {
         private sealed class Until
@@ -36,17 +36,17 @@ namespace DeliveryRider.Editor
         private static readonly (string name, Func<IEnumerator> run)[] Sections =
         {
             ("준비", Prepare),
-            ("근육맨 속도·근육맨 발판", MuscleStepChecks),
-            ("★ 무적 질주", UnstoppableChecks),
-            ("◆ 공중 배달", AirDeliveryChecks),
-            ("★ 불도저", BulldozerChecks),
-            ("★ 제트팩", JetpackChecks),
-            ("◆ 뿌리치기", BreakFreeChecks),
-            ("◆ 역이용", ReversalChecks),
-            ("◆ 연쇄 펀치", ChainPunchChecks),
-            ("차 받아치기", CarCounterChecks),
-            ("먼저 치기: 개·원숭이·닭", FistKnockChecks),
-            ("러닝크루 발판", RunningCrewStep),
+            ("근육맨 속도", MusclemanChecks),
+            ("인간 대포·안전 착지 2", CannonAndLandingChecks),
+            ("무적 질주", UnstoppableChecks),
+            ("공중 배달", AirDeliveryChecks),
+            ("불도저", BulldozerChecks),
+            ("제트팩", JetpackChecks),
+            ("빠른 탈출", BreakFreeChecks),
+            ("방향 꺾기", RedirectChecks),
+            ("인간 볼링", HumanBowlingChecks),
+            ("차 쳐내기", CarKnockChecks),
+            ("동물 쳐내기: 개·원숭이·닭", AnimalKnockChecks),
             ("탈것 모습 캡처", VehicleShot),
             ("특성 창 캡처", TreeWindowShot),
         };
@@ -64,7 +64,7 @@ namespace DeliveryRider.Editor
             routine.Clear();
             waiting = null;
             rider.ReactionChanged += RecordRiderState;
-            Log("2단계 Play 확인 시작");
+            Log("동작·스킬 Play 확인 시작");
         }
 
         private static void PhaseTwoTick()
@@ -205,125 +205,57 @@ namespace DeliveryRider.Editor
             throw new Exception("근육맨이 세 번 놓아도 출발하지 않음");
         }
 
-        private static IEnumerator MuscleStepChecks()
+        // The muscleman's rush keeps the walking speed on any vehicle, and its shove throws the rider (근육맨 발판 was
+        // taken out of the tree, 12/10).
+        private static IEnumerator MusclemanChecks()
         {
             GrowthTree.DevApply("");
             yield return Settle();
             yield return StageMuscleman();
             var man = stagedMan;
             Check(Near(man.RushSpeed, 30f, 0.01f) && rider.VehicleTier == 3 && Near(rider.Speed, 22f, 0.01f),
-                $"근육맨 돌진 속도: {rider.VehicleName} {rider.Speed:0.#} m/s 타는 중에도 {man.RushSpeed:0.#} m/s (= 뚜벅이 {rider.BaseSpeed:0.#} × 2.5, 고치기 전이면 {rider.Speed * 2.5f:0.#})");
+                $"근육맨 돌진 속도: {rider.VehicleName} {rider.Speed:0.#} m/s 타는 중에도 {man.RushSpeed:0.#} m/s (= 뚜벅이 {rider.BaseSpeed:0.#} × 2.5)");
             int mark = riderStates.Count;
             yield return WaitFor(() => rider.ReactionState != RiderReactionState.Normal, 2, "근육맨에게 밀림");
-            Check(ThrownSince(mark) && rider.MuscleSteps == 0, "발판 없음(대조): 근육맨이 밀치면 날아감");
+            Check(ThrownSince(mark), "근육맨이 밀치면 날아감 (근육맨 발판 칸은 지움)");
+        }
 
-            GrowthTree.DevApply("use:step=1");
-            float lift = jumpLift() * Mathf.Sqrt(2f), stepSpeed = 0f;
-            Action<UnityEngine.Object> onStep = _ => stepSpeed = rider.Velocity.y;
-            rider.MuscleStepped += onStep;
+        // 인간 대포: the same real manhole bursts under a standing rider at rank 0 and rank 2; the throw it gives is read
+        // from ContactImpact. 안전 착지 2: thrown up, the rider lands on the feet and runs on at once.
+        private static IEnumerator CannonAndLandingChecks()
+        {
+            float impulse = 0f;
+            Action<float> onImpact = value => impulse = value;
+            var seen = new float[2];
+            rider.ContactImpact += onImpact;
             try
             {
-                yield return Settle();
-                ClearStaged();
-                yield return StageMuscleman();
-                man = stagedMan;
-                int steps = rider.MuscleSteps;
-                float ground = rider.transform.position.y, peak = ground;
-                mark = riderStates.Count;
-                yield return WaitFor(() => Flat(man.RunnerPosition - rider.transform.position).magnitude <= 6.5f || rider.ReactionState != RiderReactionState.Normal, 1.5, "근육맨이 다가옴");
-                Tap(Key.Space);
-                yield return WaitFor(() => rider.MuscleSteps > steps || rider.ReactionState != RiderReactionState.Normal, 1.5, "밟기");
-                double until = Now + 1.4;
-                while (Now < until) { peak = Mathf.Max(peak, rider.transform.position.y); yield return null; }
-                float height = peak - ground, ratio = height / Mathf.Max(0.01f, rider.JumpHeight);
-                Check(rider.MuscleSteps == steps + 1 && !ThrownSince(mark) && Near(stepSpeed, lift, 0.05f) && ratio >= 1.95f,
-                    $"근육맨 발판(직전): 닿기 직전 Space → 안 밀리고 밟음, 뛰는 속도 {stepSpeed:0.00} = 점프 {jumpLift():0.00}×√2, 높이 {height:0.00}m = 일반 점프 {rider.JumpHeight:0.00}m의 {ratio:0.0}배");
-
-                yield return Settle();
-                ClearStaged();
-                yield return StageMuscleman();
-                man = stagedMan;
-                steps = rider.MuscleSteps;
-                mark = riderStates.Count;
-                yield return WaitFor(() => rider.HasPendingShove || rider.ReactionState != RiderReactionState.Normal, 1.5, "근육맨이 닿음");
-                bool held = rider.HasPendingShove;
-                Tap(Key.Space);
-                yield return WaitFor(() => rider.MuscleSteps > steps || rider.ReactionState != RiderReactionState.Normal, 1.0, "닿은 뒤 밟기");
-                yield return 0.4;
-                Check(held && rider.MuscleSteps == steps + 1 && !ThrownSince(mark),
-                    "근육맨 발판(직후): 닿은 뒤 0.25초 안에 Space → 밀치기 대신 밟고 뛰어오름");
+                for (int i = 0; i < seen.Length; i++)
+                {
+                    GrowthTree.DevApply(i == 0 ? "" : "cannon=2");
+                    ClearStaged();
+                    yield return Settle();
+                    impulse = 0f;
+                    Spawn<GroundContactHazard>("Manhole.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
+                    yield return WaitFor(() => impulse > 0f, 1.5, "맨홀에 날아감");
+                    seen[i] = impulse;
+                }
             }
-            finally { rider.MuscleStepped -= onStep; }
-        }
+            finally { rider.ContactImpact -= onImpact; }
+            Check(seen[0] > 1f && Near(seen[1] / seen[0], 1.4f, 0.02f),
+                $"인간 대포 2: 같은 맨홀이 {seen[0]:0.0} → {seen[1]:0.0} m/s로 날림 (×{seen[1] / Mathf.Max(0.01f, seen[0]):0.00}, 실제 맨홀)");
 
-        private static float jumpLift() => Serialized(rider, "jumpSpeed");
-
-        // The crew needs a main road lane in front of the rider; if none takes it, the call the crew makes is used. The
-        // rider stands in the road, so the traffic cars are switched off first (the last section that needs them is done).
-        private static IEnumerator RunningCrewStep()
-        {
-            GrowthTree.DevApply("use:step=1");
-            foreach (var car in UnityEngine.Object.FindObjectsByType<TrafficCar>(FindObjectsSortMode.None)) car.gameObject.SetActive(false);
+            GrowthTree.DevApply("getup=1,landing=2");
+            ClearStaged();
             yield return Settle();
-            var traffic = UnityEngine.Object.FindFirstObjectByType<TrafficNetwork>();
-            Vector3 feet = Vector3.zero, along = Vector3.zero;
-            float best = float.PositiveInfinity;
-            for (int p = 0; traffic != null && p < traffic.PathCount; p++)
-            {
-                var lane = traffic.Path(p);
-                if (lane.IsConnector || !traffic.IsPathOpen(p) || lane.length < 40f) continue;
-                for (float d = 22f; d < lane.length - 6f; d += 8f)
-                {
-                    traffic.Sample(p, d, out var at, out var ahead);
-                    float distance = (at - spotFeet).sqrMagnitude;
-                    if (distance < best && OpenZone(at) && OnMainRoad(at)) { best = distance; feet = at; along = ahead; }
-                }
-            }
-            RunningCrewHazard crew = null;
-            if (best < float.PositiveInfinity)
-            {
-                Teleport(feet, -along);
-                yield return 0.3;
-                crew = Spawn<RunningCrewHazard>("RunningCrew.prefab", RiderFeet, Quaternion.LookRotation(-along));
-                yield return WaitFor(() => crew.IsRunning, 2.5, "러닝크루 출발", soft: true);
-                if (!crew.IsRunning)
-                {
-                    var box = crew.GetComponent<BoxCollider>();
-                    var shape = rider.GetComponent<CapsuleCollider>();
-                    bool touching = Physics.ComputePenetration(box, crew.transform.position, crew.transform.rotation, shape, shape.transform.position, shape.transform.rotation, out _, out _);
-                    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-                    Log($"러닝크루 진단: 켜짐 {crew.enabled}, 닿음 {touching}, spent {typeof(RunningCrewHazard).GetField("spent", flags).GetValue(crew)}, "
-                        + $"라이더 앞·차선 {Vector3.Dot(Flat(rider.transform.forward).normalized, along):0.00}, 차도 위 {OnMainRoad(rider.transform.position)}, 라이더 상태 {rider.ReactionState}, 거리 {Vector3.Distance(rider.transform.position, feet):0.0}m, "
-                        + $"상자 {box.bounds.center}/{box.bounds.size} 켜짐 {box.enabled} 활성 {crew.gameObject.activeInHierarchy}, 라이더 몸 {shape.bounds.center}, 크루 {crew.transform.position}");
-
-                }
-            }
-            int steps = rider.MuscleSteps, mark = riderStates.Count;
-            if (crew != null && crew.IsRunning)
-            {
-                yield return WaitFor(() => rider.StepWindowOpen || rider.ReactionState != RiderReactionState.Normal, 3, "러닝크루가 밂");
-                Tap(Key.Space);
-                yield return WaitFor(() => rider.MuscleSteps > steps, 1, "러닝크루 밟기");
-                Check(rider.MuscleSteps == steps + 1 && !ThrownSince(mark), "러닝크루 발판: 밀리는 순간 Space → 밟고 뛰어오름 (실제 러닝크루)");
-            }
-            else
-            {
-                yield return Settle();
-                if (crew == null) crew = Spawn<RunningCrewHazard>("RunningCrew.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
-                Tap(Key.Space);
-                yield return null;
-                yield return null;
-                bool stepped = rider.TryMuscleStep(crew);
-                Check(stepped && rider.MuscleSteps == steps + 1,
-                    "러닝크루 발판(값 수준): 러닝크루가 출발할 차도 자리를 못 찾아, 러닝크루가 밀 때 부르는 TryMuscleStep으로 확인 → 직전 Space면 밟음");
-            }
-        }
-
-        private static bool OnMainRoad(Vector3 point)
-        {
-            foreach (var road in roads.Roads)
-                if (road != null && road.Kind == RoadKind.Main && road.DistanceToCentre(point) < road.HalfWidth) return true;
-            return false;
+            int mark = riderStates.Count;
+            yield return LaunchUp();
+            yield return WaitFor(() => ThrownSince(mark) && rider.ReactionState == RiderReactionState.Normal, 5, "착지");
+            bool rolled = false;
+            for (int i = mark; i < riderStates.Count; i++)
+                rolled |= riderStates[i] == RiderReactionState.Rolling || riderStates[i] == RiderReactionState.GettingUp;
+            Check(launched && !rolled && Near(rider.LandingStagger, 1f) && Near(rider.Speed, 22f, 0.01f),
+                $"안전 착지 2: 구르지 않고 발로 착지한 순간부터 비틀 없이 최고 속도 {rider.Speed:0.#} m/s ({string.Join(" → ", riderStates.GetRange(mark, riderStates.Count - mark))})");
         }
 
         private static IEnumerator TakeOrder()
@@ -342,7 +274,7 @@ namespace DeliveryRider.Editor
 
         private static IEnumerator UnstoppableChecks()
         {
-            GrowthTree.DevApply(FallStar);
+            GrowthTree.DevApply(UnstoppableBuild);
             yield return Settle();
             yield return 0.1;
             Check(rider.Star == GrowthNode.Unstoppable && !rider.StarCharged && dayHud.IsSkillCardShown && dayHud.SkillCardText.Contains("음식을 받으면 충전"),
@@ -399,7 +331,7 @@ namespace DeliveryRider.Editor
             }
             Check(found, $"배달 집({session.ActiveOrder.CustomerName}) 문에서 12m 떨어진 땅");
             if (!found) yield break;
-            GrowthTree.DevApply("use:airdrop=1");
+            GrowthTree.DevApply("airdrop=1");
             Teleport(landing, door.position - landing);
             yield return 0.3;
             int done = session.CompletedCount;
@@ -410,7 +342,7 @@ namespace DeliveryRider.Editor
             Check(session.CompletedCount == done && session.Stage == DeliveryStage.Carrying,
                 $"공중 배달 1(8m): 문에서 {distance:0.0}m에 떨어지면 배달 안 됨 (끝낸 배달 +{session.CompletedCount - done}, 단계 {session.Stage}, 라이더 {rider.ReactionState})");
             yield return Settle(false);
-            GrowthTree.DevApply("use:airdrop=2");
+            GrowthTree.DevApply("airdrop=2");
             Teleport(landing, door.position - landing);
             yield return 0.3;
             long stars = session.Progress.Stars;
@@ -451,10 +383,10 @@ namespace DeliveryRider.Editor
 
         private static IEnumerator BulldozerChecks()
         {
-            GrowthTree.DevApply(FightAll);
+            GrowthTree.DevApply(BulldozerBuild);
             yield return Settle();
             yield return null;
-            Check(rider.Star == GrowthNode.Bulldozer && !rider.StarCharged, "불도저: 고른 ★를 바꾸면 충전 없이 새로 시작");
+            Check(rider.Star == GrowthNode.Bulldozer && !rider.StarCharged, "불도저: Q 스킬이 바뀌면 충전 없이 새로 시작");
             yield return TakeOrder();
             yield return null;
             Check(rider.StarCharged, "새 콜의 음식을 받으면 불도저 충전");
@@ -462,7 +394,7 @@ namespace DeliveryRider.Editor
             Tap(Key.Q);
             yield return WaitFor(() => rider.IsStarActive, 1, "Q로 불도저 켜기");
             float startedAt = Time.time;
-            Check(rider.IsBulldozing && Near(rider.Speed, 22f * 1.3f, 0.01f), $"Q → 불도저: 최고 속도 22 → {rider.Speed:0.0} m/s (×1.3)");
+            Check(rider.IsBulldozing && Near(rider.Speed, 22f * 1.5f, 0.01f), $"Q → 불도저: 최고 속도 22 → {rider.Speed:0.0} m/s (×1.5)");
             var person = NearestWalker(rider.transform.position);
             if (person != null)
             {
@@ -491,17 +423,17 @@ namespace DeliveryRider.Editor
             yield return 0.3;
             Check(!ThrownSince(mark), "불도저 중에도 맨홀에 날아가지 않음");
             yield return WaitFor(() => !rider.IsStarActive, 6.5, "불도저 끝");
-            Check(Near(Time.time - startedAt, 3f, 0.2f) && Near(rider.Speed, 22f, 0.01f), $"불도저 {Time.time - startedAt:0.00}초 뒤 꺼짐, 속도 22로 돌아옴");
+            Check(Near(Time.time - startedAt, 4f, 0.2f) && Near(rider.Speed, 22f, 0.01f), $"불도저 {Time.time - startedAt:0.00}초 뒤 꺼짐(기대 4초), 속도 22로 돌아옴");
         }
 
         private static IEnumerator JetpackChecks()
         {
             yield return Settle();
-            GrowthTree.DevApply(UseAll);
+            GrowthTree.DevApply(JetBuild);
             yield return null;
             yield return null;
             Check(rider.Star == GrowthNode.Jetpack && Near(rider.JetFuelCells, 1f, 0.001f) && dayHud.SkillCardText.Contains("1.0/3칸"),
-                "제트팩: 하루 시작(★를 고른 때) 연료 1칸, Q 카드 「" + dayHud.SkillCardText + "」");
+                "제트팩: Q 스킬이 된 때 연료 1칸, Q 카드 「" + dayHud.SkillCardText + "」");
             float y0 = rider.transform.position.y, fuel0 = rider.JetFuelCells, t0 = Time.time;
             Hold(Key.Q);
             bool jetted = false;
@@ -542,14 +474,14 @@ namespace DeliveryRider.Editor
 
         private static IEnumerator BreakFreeChecks()
         {
-            GrowthTree.DevApply("fight:breakfree=1");
+            GrowthTree.DevApply("escape=1");
             yield return Settle();
             yield return StageCarrier("Monkey.prefab", 4f, 4);
             int frees = rider.BreakFrees, mark = riderStates.Count;
             yield return null;
             Check(dayHud.IsBreakFreeShown && dayHud.BreakFreeText.Contains("0/5"), "잡히면 화면 아래 「" + dayHud.BreakFreeText + "」");
             yield return Capture("breakfree_monkey.png");
-            Check(shotSaved, "원숭이에게 잡힌 화면 캡처(팀 연타 안내와 뿌리치기 안내가 겹치는지): " + shotPath);
+            Check(shotSaved, "원숭이에게 잡힌 화면 캡처(팀 연타 안내와 빠른 탈출 안내가 겹치는지): " + shotPath);
             for (int i = 0; i < 3; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
             Check(rider.IsMonkeyCarried && rider.BreakFreeCount == 3 && dayHud.BreakFreeText.Contains("3/5"), "A/D 3번: 아직 잡힘, 「" + dayHud.BreakFreeText + "」");
             for (int i = 0; i < 2; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
@@ -591,7 +523,8 @@ namespace DeliveryRider.Editor
             Check(lifted && rider.BreakFrees == frees + 1 && !rider.IsUfoCarried && !rider.GetComponent<Rigidbody>().isKinematic,
                 "UFO: A/D 5번에 빛줄기에서 빠져나옴 (TryBeginUfoCarry에 대역으로 확인)");
 
-            // Chickens: each Space press takes ×2 of the team's 0.25 s off the clinging time.
+            // Chickens: below rank 3 each Space press takes the team's 0.25 s off the clinging time; rank 3 shakes them
+            // off at the first press.
             yield return Settle();
             var hen = StandIn("CheckChicken", rider.transform.position);
             var untilField = typeof(RiderMotor).GetField("chickenAttachedUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -599,7 +532,18 @@ namespace DeliveryRider.Editor
             float before = (float)untilField.GetValue(rider);
             for (int i = 0; i < 2; i++) { Tap(Key.Space); yield return null; yield return null; }
             float cut = before - (float)untilField.GetValue(rider);
-            Check(clung && cut > 0.95f && cut < 1.05f, $"닭: Space 2번에 {cut:0.00}초 줄어듦 (팀 0.25초 × 2배 × 2번 = 1초)");
+            Check(clung && cut > 0.45f && cut < 0.55f && rider.IsChickenClinging, $"빠른 탈출 1의 닭: Space 2번에 {cut:0.00}초 줄어듦 (팀 0.25초 × 2번 그대로)");
+            rider.EndChickenAttachment(hen);
+
+            GrowthTree.DevApply("escape=3");
+            yield return Settle();
+            Check(rider.BreakFreeNeeded == 3, $"빠른 탈출 3: 잡혔을 때 A/D {rider.BreakFreeNeeded}번");
+            hen = StandIn("CheckChicken3", rider.transform.position);
+            clung = rider.TryAttachChicken(hen, 6f, 1f);
+            Tap(Key.Space);
+            yield return null;
+            yield return null;
+            Check(clung && !rider.IsChickenClinging, "빠른 탈출 3의 닭: Space 한 번에 떨어짐");
             rider.EndChickenAttachment(hen);
             yield return Settle(false);
         }
@@ -624,18 +568,18 @@ namespace DeliveryRider.Editor
             return point;
         }
 
-        private static IEnumerator ReversalChecks()
+        private static IEnumerator RedirectChecks()
         {
-            GrowthTree.DevApply("use:manhole=2,air=3,boost=1,reverse=2");
+            GrowthTree.DevApply("air=3,redirect=3");
             yield return HeldThrow("Monkey.prefab", 4f, 4, Key.D);
             var flight = Flat(rider.Velocity);
             ReleaseKeys();
-            CheckThrow("역이용 2(90°): 원숭이", 90f, flight, true);
+            CheckThrow("방향 꺾기 3(60°): 원숭이", 60f, flight, true);
 
-            GrowthTree.DevApply("use:manhole=2,air=3,boost=1,reverse=1");
+            GrowthTree.DevApply("air=3,redirect=1");
             yield return HeldThrow("Dog.prefab", 7f, 6, Key.A);
             ReleaseKeys();
-            CheckThrow("역이용 1(45°): 개", 45f, Vector3.zero, false);
+            CheckThrow("방향 꺾기 1(20°): 개", 20f, Vector3.zero, false);
             yield return null;
             yield return null;
             var given = new Vector3(3f, 6f, 9f);
@@ -675,7 +619,7 @@ namespace DeliveryRider.Editor
                 + (checkFlight ? $", 실제 날아간 방향 차이 {off:0}°" : ""));
         }
 
-        private static IEnumerator ChainPunchChecks()
+        private static IEnumerator HumanBowlingChecks()
         {
             yield return Settle();
             GrowthTree.DevApply("");
@@ -684,16 +628,16 @@ namespace DeliveryRider.Editor
             yield return null;
             Log($"대조 주먹: 날아감 {person.IsFlying}, 연결 {person.ChainLinksLeft}");
             yield return 1.2;
-            Check(hole != null && hole.ChainBursts == 0, "연쇄 펀치 없음(대조): 주먹으로 날린 행인이 맨홀에 닿아도 그대로");
+            Check(hole != null && hole.ChainBursts == 0, "인간 볼링 없음(대조): 주먹으로 날린 행인이 맨홀에 닿아도 그대로");
 
-            GrowthTree.DevApply("fight:chain=1");
+            GrowthTree.DevApply("bowling=1");
             person = NearestWalker(spotFeet, person);
             hole = PunchIntoManhole(person);
             float nearest = float.PositiveInfinity;
             var walker = person;
             var manhole = hole;
             yield return null;
-            Log($"연쇄 1 주먹: 날아감 {person.IsFlying}, 연결 {person.ChainLinksLeft}, 비행 속도 {person.FlightVelocity.magnitude:0.0}");
+            Log($"인간 볼링 1 주먹: 날아감 {person.IsFlying}, 연결 {person.ChainLinksLeft}, 비행 속도 {person.FlightVelocity.magnitude:0.0}");
             yield return WaitFor(() =>
             {
                 nearest = Mathf.Min(nearest, Vector3.Distance(walker.GetComponent<Rigidbody>().position, manhole.transform.position));
@@ -702,15 +646,15 @@ namespace DeliveryRider.Editor
             if (hole.ChainBursts == 0) Log($"맨홀 안 터짐: 행인과 맨홀 가장 가까운 거리 {nearest:0.00}m, 행인 연결 {person.ChainLinksLeft}, 날아감 {person.IsFlying}");
             yield return null;
             Check(hole.ChainBursts == 1 && person.FlightVelocity.y > 2f && person.ChainLinksLeft == 0,
-                $"연쇄 펀치 1: 날린 행인이 맨홀에 닿자 맨홀이 터져 행인을 다시 띄움(위로 {person.FlightVelocity.y:0.0} m/s), 더 이어지지 않음 (실제 행인·맨홀)");
+                $"인간 볼링 1: 날린 행인이 맨홀에 닿자 맨홀이 터져 행인을 다시 띄움(위로 {person.FlightVelocity.y:0.0} m/s), 더 이어지지 않음 (실제 행인·맨홀)");
 
-            GrowthTree.DevApply("fight:chain=2");
+            GrowthTree.DevApply("bowling=2");
             // A real walker on a real street can spend a link on something else (another walker, a car) before the
             // manhole (12/10: "남은 연결 0" now and then). Such a try is staged again, up to three times.
             int left = -1;
             for (int attempt = 1; attempt <= 3 && left != 1; attempt++)
             {
-                if (attempt > 1) { yield return Settle(); Log($"연쇄 펀치 2 다시 놓음 ({attempt}번째, 앞 시도 남은 연결 {left})"); }
+                if (attempt > 1) { yield return Settle(); Log($"인간 볼링 2 다시 놓음 ({attempt}번째, 앞 시도 남은 연결 {left})"); }
                 person = NearestWalker(spotFeet, person);
                 hole = PunchIntoManhole(person);
                 yield return WaitFor(() => hole.ChainBursts > 0, 1.5, "첫 맨홀 터짐", soft: attempt < 3);
@@ -738,7 +682,7 @@ namespace DeliveryRider.Editor
             }
             yield return WaitFor(() => second.ChainBursts > 0, 1, "두 번째 맨홀 터짐", soft: true);
             Check(left == 1 && second.ChainBursts == 1,
-                $"연쇄 펀치 2: 터진 맨홀이 띄운 행인이 이어서 떨어진 자리의 맨홀도 터뜨림 (첫 맨홀 뒤 남은 연결 {left}, 두 번째 맨홀 {(second.ChainBursts > 0 ? "터짐" : "안 터짐")})");
+                $"인간 볼링 2: 터진 맨홀이 띄운 행인이 이어서 떨어진 자리의 맨홀도 터뜨림 (첫 맨홀 뒤 남은 연결 {left}, 두 번째 맨홀 {(second.ChainBursts > 0 ? "터짐" : "안 터짐")})");
 
             // A car: the walker is thrown at a moving car's bonnet.
             TrafficCar target = null;
@@ -760,7 +704,7 @@ namespace DeliveryRider.Editor
                 break;
             }
             Check(target != null && target.IsWrecked && target.ChainLinksLeft == 1,
-                $"연쇄 펀치 2: 날린 행인이 달려오는 차에 부딪히자 차가 날아감, 차가 연결 1개를 더 가짐 ({(target != null ? target.ChainLinksLeft.ToString() : "-")}) (실제 차·행인)");
+                $"인간 볼링 2: 날린 행인이 달려오는 차에 부딪히자 차가 날아감, 차가 연결 1개를 더 가짐 ({(target != null ? target.ChainLinksLeft.ToString() : "-")}) (실제 차·행인)");
         }
 
         // The walker is punched (the call the rider's punch makes) along its walk, at a real manhole 1.7 m ahead.
@@ -798,7 +742,7 @@ namespace DeliveryRider.Editor
             keepDayOpen = false;
             Check(session.DevCloseDayNow(), "6일차를 끝냄 (특성 창 캡처)");
             yield return WaitFor(() => dayHud.IsGrowthWindowOpen, 3, "특성 창");
-            GrowthTree.DevApply(UseAll);
+            GrowthTree.DevApply(JetBuild);
             yield return null;
             var node = GameObject.Find("GrowthNode_" + GrowthNode.AirDelivery);
             ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
@@ -806,7 +750,7 @@ namespace DeliveryRider.Editor
             yield return null;
             var detail = GameObject.Find("GrowthTreeWindow").transform.Find("Detail").GetComponent<TMPro.TMP_Text>();
             yield return Capture("growth_tree_window.png");
-            Check(shotSaved && StripTags(detail.text).Contains("15m"), $"특성 창 캡처(◆·★ 찍힌 이용하기 13포인트, 공중 배달에 마우스): {shotPath}");
+            Check(shotSaved && StripTags(detail.text).Contains("15m"), $"특성 창 캡처(스킬 셋 빌드 {GrowthTree.SpentPoints(session.Progress)}포인트, 공중 배달에 마우스): {shotPath}");
             var card = GameObject.Find("GrowthTreeWindow").transform.parent.Find("Card");
             var cover = card != null ? card.GetComponent<CanvasGroup>() : null;
             Check(cover != null && cover.alpha == 0f && !cover.blocksRaycasts, "특성 창이 열린 동안 뒤의 정산 카드는 숨김(양옆으로 안 비침)");

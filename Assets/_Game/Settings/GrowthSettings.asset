@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bacab0bfc7577264f9efd1dd2a3e5507, type: 3}
   m_Name: GrowthSettings
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.GrowthSettings
-  starsPerPoint: 3
-  maximumPoints: 26
-  rowUnlockPoints: 0000000003000000060000000a000000
+  starsPerPoint: 1
+  maximumPoints: 87
+  rowUnlockPoints: 00000000050000000e0000001a00000028000000
   vehicles:
   - name: "\uB69C\uBC85\uC774"
     stars: 0
@@ -33,79 +33,129 @@ MonoBehaviour:
     speed: 22
     accelerationScale: 0.64
   phoneDropChance:
-  - 0.15
-  - 0.12
-  - 0.09
+  - 0.07
+  - 0.04
+  - 0.02
   foodDropChance:
-  - 0.15
-  - 0.12
+  - 0.07
+  - 0.04
+  - 0.02
   getUpTimeCut:
-  - 0.2
-  - 0.35
-  theftBlockChance:
-  - 0.25
-  - 0.5
-  catLandingMinimumAir: 0.15
-  catLandingStaggerSeconds: 1
-  catLandingStaggerScale: 0.5
-  angerChanceScale:
-  - 0.6
+  - 0.15
   - 0.3
+  - 0.45
+  runSpeedScale:
+  - 1.03
+  - 1.06
+  - 1.09
+  jumpHeightScale:
+  - 1.1
+  - 1.2
+  - 1.3
+  punchRadius:
+  - 1.1
+  - 1.3
+  - 1.5
   punchPower:
   - 1.3
   - 1.6
   - 2
-  punchRadius:
-  - 1.15
-  - 1.4
-  pigeonBlockWindowScale:
-  - 1.5
-  - 2
-  fistKnockSeconds: 3
-  carCounterSpeed: 12
-  carCounterLift: 7
-  carCounterGuardSeconds: 0.5
-  carCounterRadiusScale:
-  - 1
-  - 1.6
-  manholeAimDegrees:
-  - 30
-  - 60
   airSteeringScale:
   - 1.5
   - 2
   - 2.5
-  landingBoostScale:
-  - 1.2
-  - 1.4
-  landingBoostSeconds: 2
-  breakFreePresses: 5
-  breakFreeChickenScale: 2
-  chainMinimumSpeed: 2
-  chainCarSpeed: 10
-  chainCarLift: 7
-  chainRelaunchForward: 3
-  chainRelaunchLift: 8
-  stepHeightScale: 2
-  stepWindowBefore: 0.3
-  stepWindowAfter: 0.25
-  airDeliveryRadius:
-  - 8
+  safeLandingMinimumAir: 0.15
+  safeLandingStaggerSeconds:
+  - 1
+  - 0
+  safeLandingStaggerScale: 0.5
+  redirectDegrees:
+  - 20
+  - 40
+  - 60
+  breakFreePresses: 050000000400000003000000
+  animalKnockWindowScale:
+  - 1
+  - 2
+  fistKnockSeconds: 3
+  callTimeBonusSeconds:
+  - 5
+  - 10
   - 15
-  airDeliveryBonusStars: 1
-  reversalDegrees:
-  - 45
-  - 90
-  starSeconds: 3
-  bulldozerSpeedScale: 1.3
+  doubleJumpHeightScale: 1
+  unstoppableSeconds: 3
+  unstoppableLongerSeconds:
+  - 4
+  - 5
+  doubleCharges: 2
+  carKnockSpeed: 12
+  carKnockLift: 7
+  carKnockGuardSeconds: 0.5
+  carKnockRadiusScale:
+  - 1
+  - 1.6
+  toughnessSeconds:
+  - 1
+  - 2
+  - 3
+  landingBoostScale:
+  - 1.15
+  - 1.3
+  - 1.45
+  landingBoostSeconds: 2
+  bulldozerSeconds: 4
+  bulldozerLongerSeconds:
+  - 5
+  - 6
+  bulldozerStompRadius: 5
+  bulldozerBodyScale: 2.5
+  giantBodyScale:
+  - 3
+  - 3.5
+  bulldozerSpeedScale: 1.5
   bulldozerPersonSpeed: 14
   bulldozerPersonLift: 6
   bulldozerCarSpeed: 12
   bulldozerCarLift: 8
   bulldozerReach: 0.5
-  jetFuelCells: 3
-  jetCellSeconds: 1.5
-  jetStartCells: 1
+  rampageSecondsPerKnock: 0.3
+  rampageMaxSeconds: 3
+  chainMinimumSpeed: 2
+  chainCarSpeed: 10
+  chainCarLift: 7
+  chainRelaunchForward: 3
+  chainRelaunchLift: 8
+  glideSeconds:
+  - 2
+  - 4
+  glideFallSpeed: 2
+  airDeliveryRadius:
+  - 8
+  - 15
+  airDeliveryBonusStars: 1
+  angerBoostScale:
+  - 1.1
+  - 1.15
+  - 1.2
+  angerBoostSeconds: 5
+  knockPayPerHit: 1e0000003c00000064000000
+  knockPayMaxPerCall: 1000
+  jetSeconds: 2
+  jetFuelSeconds:
+  - 3
+  - 4
+  - 5
   jetClimbSpeed: 5
   jetForwardSpeed: 14
   jetAcceleration: 25
+  jetFuelCells: 3
+  jetCellSeconds: 1.5
+  jetStartCells: 1
+  launchScale:
+  - 1.2
+  - 1.4
+  airPayPerSecond: 0a000000140000001e000000
+  airPayMaxPerCall: 600
+  riskPayPerAccident: 6400000096000000c8000000
+  riskPayMaxAccidents: 3
+  spinPunchRadius: 3

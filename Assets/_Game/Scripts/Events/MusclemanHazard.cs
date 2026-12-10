@@ -284,8 +284,7 @@ namespace DeliveryRider
             if (player != null)
             {
                 var carried = Vector3.ProjectOnPlane(player.Velocity, Vector3.up) * shoveRiderShare;
-                // 근육맨 발판 (growth tree): a jump at this moment steps on the runner instead of being shoved.
-                if (player.TryStepOrShove(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds)) AudioManager.Instance?.PlaySFX("muscleman_hit");
+                if (player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds)) AudioManager.Instance?.PlaySFX("muscleman_hit");
             }
             else if (body.TryGetComponent<TrafficPedestrian>(out var pedestrian)) pedestrian.TryHazardKnock(sideways + Vector3.up * pedestrianLift);
         }

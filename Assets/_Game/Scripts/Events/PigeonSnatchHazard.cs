@@ -26,8 +26,8 @@ namespace DeliveryRider
         [SerializeField, Min(0.5f)] private float flyPastDistance = 2f;
         [SerializeField, Min(1f)] private float escapeSeconds = 35f;
         public float FlightSpeed => Mathf.Max(0.1f, rider != null ? rider.BaseSpeed : 7f) * (pigeon != null ? pigeon.SpeedMultiplier : 1.1f);
-        // The first strike node (growth tree) slows the swoop, so the incoming pigeon stays punchable for longer.
-        public float BlockWindowScale => session != null ? Mathf.Max(1f, session.Growth.PigeonBlockWindowScale) : 1f;
+        // 동물 쳐내기 2 (growth tree) slows the swoop, so the incoming pigeon stays punchable for longer.
+        public float BlockWindowScale => session != null ? Mathf.Max(1f, session.Growth.AnimalKnockWindowScale) : 1f;
         public float SwoopSpeed => FlightSpeed / BlockWindowScale;
         private RiderMotor rider;
         private RoadNetwork ground;

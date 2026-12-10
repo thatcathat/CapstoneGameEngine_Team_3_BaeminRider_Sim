@@ -6,10 +6,11 @@ using UnityEngine;
 
 namespace DeliveryRider.Editor
 {
-    // Growth tree check. Edit mode: points, row locks, one star, reset, save round trip, preset and command-line
-    // hooks, every node's per-rank value, the vehicle ladder, and the phase 2 ◆/★ values (GrowthCheck.Phase2.cs). Then
-    // Play (GrowthCheck.Play.cs): day 3 → forced settlements → tree window → presets → real values read back, and
-    // vehicle speeds at 0/10/28/44 stars; on day 6 the phase 2 Play checks (GrowthCheck.Phase2Play.cs).
+    // Growth tree check. Edit mode: points, spending and reset, old saves, preset and command-line hooks, every node's
+    // per-rank value, the vehicle ladder, the skill builds and hover texts (GrowthCheck.Phase2.cs) and the tree v2 rules
+    // (GrowthCheck.V2Rules.cs). Then Play (GrowthCheck.Play.cs): day 3 → forced settlements → tree window → presets →
+    // real values read back, and vehicle speeds at 0/12/35/55 stars; on day 6 the Play checks of the moves and skills
+    // (GrowthCheck.Phase2Play.cs, GrowthCheck.FightPlay.cs).
     // Every line starts with [GrowthCheck]. Run: ucheck3.sh method DeliveryRider.Editor.GrowthCheck.Batch (with graphics).
     // The run saves to its own file, never the player's save.json.
     [InitializeOnLoad]
@@ -66,11 +67,10 @@ namespace DeliveryRider.Editor
         private static void LogicChecks()
         {
             var s = LoadSettings();
-            Check(GrowthTree.TotalPoints(0, s) == 0 && GrowthTree.TotalPoints(2, s) == 0 && GrowthTree.TotalPoints(3, s) == 1
-                && GrowthTree.TotalPoints(35, s) == 11 && GrowthTree.TotalPoints(78, s) == 26 && GrowthTree.TotalPoints(500, s) == 26,
-                "포인트 = min(26, 별÷3): 별 0→0, 2→0, 3→1, 35→11, 78→26, 500→26");
-            Check(GrowthTree.StarsToNextPoint(35, s) == 1 && GrowthTree.StarsToNextPoint(36, s) == 3 && GrowthTree.StarsToNextPoint(78, s) == 0,
-                "다음 포인트까지 별: 35→1, 36→3, 78→0(최대)");
+            Check(GrowthTree.TotalPoints(0, s) == 0 && GrowthTree.TotalPoints(1, s) == 1 && GrowthTree.TotalPoints(55, s) == 55
+                && GrowthTree.TotalPoints(87, s) == 87 && GrowthTree.TotalPoints(500, s) == 87,
+                "포인트 = min(87, 별): 별 0→0, 1→1, 55→55, 87→87, 500→87");
+            Check(GrowthTree.StarsToNextPoint(5, s) == 1 && GrowthTree.StarsToNextPoint(87, s) == 0, "다음 포인트까지 별: 5→1, 87→0(최대)");
             TableChecks(s);
             RuleChecks(s);
             SaveChecks();
@@ -78,31 +78,31 @@ namespace DeliveryRider.Editor
             EffectChecks(s);
             VehicleChecks(s);
             PhaseTwoLogic(s);
+            V2Rules(s);
         }
 
         private static void TableChecks(GrowthSettings s)
         {
-            var perBranch = new int[3];
-            int total = 0;
+            var bases = new GrowthBases(0.1f, 0.1f, 0.9f);
+            int described = 0;
             for (int i = 0; i < GrowthTree.NodeCount; i++)
-            {
-                var info = GrowthTree.Info((GrowthNode)i);
-                perBranch[(int)info.Branch] += info.MaxRank;
-                total += info.MaxRank;
-                GrowthTree.Describe((GrowthNode)i, s, new GrowthBases(0.18f, 0.18f, 0.9f), 0);
-            }
-            Check(perBranch[0] == 13 && perBranch[1] == 13 && perBranch[2] == 13 && total == 39, $"칸 합계 갈래마다 13, 전체 39 (맞기 {perBranch[0]}·싸우기 {perBranch[1]}·이용하기 {perBranch[2]})");
-            Check(Rank(GrowthNode.PhoneGrip) == s.PhoneDropChance.Count && Rank(GrowthNode.LidGrip) == s.FoodDropChance.Count
-                && Rank(GrowthNode.Breakfall) == s.GetUpTimeCut.Count && Rank(GrowthNode.SteelBag) == s.TheftBlockChance.Count
-                && Rank(GrowthNode.ThickSkin) == s.AngerChanceScale.Count && Rank(GrowthNode.PunchPower) == s.PunchPower.Count
-                && Rank(GrowthNode.LongArm) == s.PunchRadius.Count && Rank(GrowthNode.FirstStrike) == s.PigeonBlockWindowScale.Count
-                && Rank(GrowthNode.CarCounter) == s.CarCounterRadiusScale.Count
-                && Rank(GrowthNode.ManholeAim) == s.ManholeAimDegrees.Count && Rank(GrowthNode.AirControl) == s.AirSteeringScale.Count
-                && Rank(GrowthNode.LandingBoost) == s.LandingBoostScale.Count, "설정 에셋의 단계별 값 개수 = 칸 최대 단계");
-            int notReady = 0;
-            for (int i = 0; i < GrowthTree.NodeCount; i++) if (!GrowthTree.Info((GrowthNode)i).Ready) notReady++;
-            // Phase 1 expected the 8 ◆/★ nodes locked as 준비 중; phase 2 built them.
-            Check(notReady == 0, $"준비 중 칸 {notReady}개(◆5·★3은 2단계에서 만듦), 모든 칸 설명 문장 생성");
+                for (int rank = 0; rank <= GrowthTree.Info((GrowthNode)i).MaxRank; rank++)
+                    if (GrowthTree.Describe((GrowthNode)i, s, bases, rank).Length > 0) described++;
+            Check(described == GrowthTree.NodeCount + 87, $"모든 칸·모든 단계의 설명 문장 생성 ({described}줄)");
+            Check(Rank(GrowthNode.PhoneGuard) == s.PhoneDropChance.Count && Rank(GrowthNode.FoodGuard) == s.FoodDropChance.Count
+                && Rank(GrowthNode.QuickGetUp) == s.GetUpTimeCut.Count && Rank(GrowthNode.FastFeet) == s.RunSpeedScale.Count
+                && Rank(GrowthNode.JumpPower) == s.JumpHeightScale.Count && Rank(GrowthNode.LongArm) == s.PunchRadius.Count
+                && Rank(GrowthNode.PowerPunch) == s.PunchPower.Count && Rank(GrowthNode.AirControl) == s.AirSteeringScale.Count
+                && Rank(GrowthNode.SafeLanding) == s.SafeLandingStaggerSeconds.Count && Rank(GrowthNode.Redirect) == s.RedirectDegrees.Count
+                && Rank(GrowthNode.QuickEscape) == s.BreakFreePresses.Count && Rank(GrowthNode.AnimalKnock) == s.AnimalKnockWindowScale.Count
+                && Rank(GrowthNode.TimeExtension) == s.CallTimeBonusSeconds.Count && Rank(GrowthNode.UnstoppableLonger) == s.UnstoppableLongerSeconds.Count
+                && Rank(GrowthNode.CarKnock) == s.CarKnockRadiusScale.Count && Rank(GrowthNode.Toughness) == s.ToughnessSeconds.Count
+                && Rank(GrowthNode.LandingBoost) == s.LandingBoostScale.Count && Rank(GrowthNode.BulldozerLonger) == s.BulldozerLongerSeconds.Count
+                && Rank(GrowthNode.Giant) == s.GiantBodyScale.Count && Rank(GrowthNode.Glide) == s.GlideSeconds.Count
+                && Rank(GrowthNode.AirDelivery) == s.AirDeliveryRadius.Count && Rank(GrowthNode.AngerBoost) == s.AngerBoostScale.Count
+                && Rank(GrowthNode.KnockPay) == s.KnockPayPerHit.Count && Rank(GrowthNode.JetFuel) == s.JetFuelSeconds.Count
+                && Rank(GrowthNode.HumanCannon) == s.LaunchScale.Count && Rank(GrowthNode.AirPay) == s.AirPayPerSecond.Count
+                && Rank(GrowthNode.RiskPay) == s.RiskPayPerAccident.Count, "설정 에셋의 단계별 값 개수 = 칸 최대 단계 (27칸)");
         }
 
         private static int Rank(GrowthNode node) => GrowthTree.Info(node).MaxRank;
@@ -110,42 +110,21 @@ namespace DeliveryRider.Editor
         private static void RuleChecks(GrowthSettings s)
         {
             var run = new RunProgress(3, 80000);
-            run.SetStarsForDevelopment(30);
-            Check(!GrowthTree.TrySpend(run, s, GrowthNode.PhoneGrip), "하루 중(정산 전)에는 찍을 수 없음");
+            run.SetStarsForDevelopment(6);
+            Check(!GrowthTree.TrySpend(run, s, GrowthNode.PhoneGuard), "하루 중(정산 전)에는 찍을 수 없음");
             run.CloseDay(0, 0, 0);
-            Check(!GrowthTree.TrySpend(run, s, GrowthNode.Breakfall), "맞기 2줄: 윗줄 3포인트 전에는 잠김");
             int phone = 0;
-            while (GrowthTree.TrySpend(run, s, GrowthNode.PhoneGrip)) phone++;
-            Check(phone == 3 && run.GrowthRank(GrowthNode.PhoneGrip) == 3, "폰 꽉 쥐기는 3/3까지만 찍힘");
-            Check(GrowthTree.RowUnlocked(run, s, GrowthBranch.Fall, 1) && GrowthTree.TrySpend(run, s, GrowthNode.Breakfall), "윗줄 3포인트 → 맞기 2줄 열림");
-            Check(!GrowthTree.RowUnlocked(run, s, GrowthBranch.Fall, 2) && !GrowthTree.TrySpend(run, s, GrowthNode.CatLanding), "맞기 3줄: 윗줄 6포인트 전에는 잠김 (지금 4)");
-            GrowthTree.TrySpend(run, s, GrowthNode.LidGrip);
-            GrowthTree.TrySpend(run, s, GrowthNode.LidGrip);
-            Check(GrowthTree.TrySpend(run, s, GrowthNode.CatLanding), "윗줄 6포인트 → 맞기 3줄 열림");
-            Check(GrowthTree.RemainingPoints(run, s) == 3 && !GrowthTree.RowUnlocked(run, s, GrowthBranch.Fight, 1), "별 30 → 10포인트, 7 쓰고 3 남음; 다른 갈래 줄은 따로 셈");
-            GrowthTree.TrySpend(run, s, GrowthNode.ThickSkin);
-            GrowthTree.TrySpend(run, s, GrowthNode.ThickSkin);
-            GrowthTree.TrySpend(run, s, GrowthNode.PunchPower);
-            Check(GrowthTree.RemainingPoints(run, s) == 0 && !GrowthTree.TrySpend(run, s, GrowthNode.LongArm), "포인트가 0이면 더 못 찍음");
-            Check(!GrowthTree.CanSpend(run, s, GrowthNode.BreakFree) && !GrowthTree.CanSpend(run, s, GrowthNode.Unstoppable),
-                "◆·★ 칸도 줄 잠금을 따름: 싸우기 1포인트라 뿌리치기 잠김, 맞기 9포인트라 무적 질주 잠김");
-
-            var stars = new RunProgress(5, 80000);
-            stars.SetStarsForDevelopment(78);
-            stars.CloseDay(0, 0, 0);
-            Force(stars, (GrowthNode.PhoneGrip, 3), (GrowthNode.LidGrip, 2), (GrowthNode.Breakfall, 2), (GrowthNode.SteelBag, 2), (GrowthNode.CatLanding, 1));
-            Check(GrowthTree.RowUnlocked(stars, s, GrowthBranch.Fall, 3) && GrowthTree.RulesAllow(stars, s, GrowthNode.Unstoppable)
-                && GrowthTree.CanSpend(stars, s, GrowthNode.Unstoppable), "맞기 10포인트 → ★ 줄 열림, 무적 질주를 찍을 수 있음");
-            stars.SetGrowthRank(GrowthNode.Unstoppable, 1);
-            Force(stars, (GrowthNode.PunchPower, 3), (GrowthNode.LongArm, 2), (GrowthNode.FirstStrike, 2), (GrowthNode.CarCounter, 2), (GrowthNode.BreakFree, 1));
-            Check(GrowthTree.ChosenStar(stars) == GrowthNode.Unstoppable && GrowthTree.RowUnlocked(stars, s, GrowthBranch.Fight, 3)
-                && !GrowthTree.RulesAllow(stars, s, GrowthNode.Bulldozer) && !GrowthTree.RulesAllow(stars, s, GrowthNode.Jetpack),
-                "★는 한 판에 하나: 무적 질주를 고르면 싸우기 줄이 열려도 불도저·제트팩은 잠김");
-            stars.SetGrowthRank(GrowthNode.Bulldozer, 1);
-            Check(GrowthTree.RuleProblems(stars, s).Contains("★ 두 개"), "강제로 ★ 두 개를 넣으면 규칙 위반으로 알림");
-            stars.ClearGrowth();
-            Check(GrowthTree.SpentPoints(stars) == 0 && GrowthTree.RemainingPoints(stars, s) == 26 && GrowthTree.ChosenStar(stars) == null,
-                "초기화(무료): 쓴 포인트 0, 남은 포인트 26, ★ 선택 풀림");
+            while (GrowthTree.TrySpend(run, s, GrowthNode.PhoneGuard)) phone++;
+            Check(phone == 3 && run.GrowthRank(GrowthNode.PhoneGuard) == 3, "폰 지킴은 3/3까지만 찍힘");
+            while (GrowthTree.TrySpend(run, s, GrowthNode.FoodGuard)) { }
+            Check(GrowthTree.RemainingPoints(run, s) == 0 && run.GrowthRank(GrowthNode.FoodGuard) == 3 && !GrowthTree.TrySpend(run, s, GrowthNode.QuickGetUp),
+                "별 6 → 6포인트, 다 쓰면 더 못 찍음");
+            run.ClearGrowth();
+            Check(GrowthTree.SpentPoints(run) == 0 && GrowthTree.RemainingPoints(run, s) == 6, "초기화(무료): 쓴 포인트 0, 남은 포인트 6");
+            var forced = Settled(10);
+            forced.SetGrowthRank(GrowthNode.Jetpack, 1);
+            string problems = GrowthTree.RuleProblems(forced, s);
+            Check(problems.Contains("윗줄 40포인트") && problems.Contains("이어진 윗칸"), "강제로 넣은 제트팩은 줄·이어짐 위반으로 알림: " + problems);
         }
 
         private static void Force(RunProgress run, params (GrowthNode node, int rank)[] ranks)
@@ -158,16 +137,6 @@ namespace DeliveryRider.Editor
             RunProgress.SaveFileName = TestSave;
             try
             {
-                var saved = new RunProgress(5, 70000);
-                saved.SetStarsForDevelopment(44);
-                Force(saved, (GrowthNode.PhoneGrip, 3), (GrowthNode.LidGrip, 2), (GrowthNode.Breakfall, 2), (GrowthNode.SteelBag, 2),
-                    (GrowthNode.CatLanding, 1), (GrowthNode.Unstoppable, 1), (GrowthNode.AirControl, 2));
-                saved.Save();
-                var loaded = RunProgress.Load();
-                bool same = loaded != null && loaded.Day == 5 && loaded.Stars == 44 && loaded.Debt == 70000;
-                for (int i = 0; same && i < GrowthTree.NodeCount; i++) same = loaded.GrowthRank((GrowthNode)i) == saved.GrowthRank((GrowthNode)i);
-                Check(same && GrowthTree.ChosenStar(loaded) == GrowthNode.Unstoppable,
-                    $"저장/불러오기 왕복: 일차·별·칸별 단계·고른 ★ 그대로 ({(loaded != null ? GrowthTree.Summary(loaded) : "불러오기 실패")})");
                 File.WriteAllText(Path.Combine(Application.persistentDataPath, TestSave),
                     "{\"version\":1,\"day\":4,\"cash\":1200,\"debt\":70000,\"stars\":17,\"hasInline\":true,\"upgrades\":6,\"totalDeliveries\":9}");
                 var old = RunProgress.Load();
@@ -183,21 +152,21 @@ namespace DeliveryRider.Editor
 
         private static void HookChecks(GrowthSettings s)
         {
-            const string example = "fall:phone=3,lid=2,roll=2;fight:power=3;use:air=3";
+            const string example = "phone=3,food=2,getup=2,power=3,air=3";
             var run = new RunProgress(3, 0);
-            run.SetStarsForDevelopment(39);
+            run.SetStarsForDevelopment(13);
             bool ok = GrowthTree.DevApply(run, s, example, out string report);
             Check(ok && GrowthTree.Summary(run) == example && GrowthTree.SpentPoints(run) == 13, "DevApply 예시 프리셋: " + report);
-            Check(!GrowthTree.DevApply(run, s, "fight:breakfree=1", out report) && run.GrowthRank(GrowthNode.BreakFree) == 1 && report.Contains("윗줄"),
-                "◆ 칸도 프리셋에 들어감(줄 규칙을 어기면 넣되 알림): " + report);
-            Check(!GrowthTree.DevApply(run, s, "star=1", out report) && GrowthTree.SpentPoints(run) == 0, "갈래 없는 star는 거부: " + report);
-            Check(!GrowthTree.DevApply(run, s, "fall:phone=9", out report) && run.GrowthRank(GrowthNode.PhoneGrip) == 3, "최대보다 큰 단계는 최대로 줄이고 알림: " + report);
-            Check(!GrowthTree.DevApply(run, s, "fall:cat=1", out report) && run.GrowthRank(GrowthNode.CatLanding) == 1 && report.Contains("윗줄"),
-                "줄 규칙을 어긴 빌드도 넣되 알림(측정용 강제): " + report);
+            Check(!GrowthTree.DevApply(run, s, "escape=1", out report) && run.GrowthRank(GrowthNode.QuickEscape) == 1
+                && report.Contains("윗줄") && report.Contains("이어진 윗칸"), "줄·이어짐 규칙을 어긴 빌드도 넣되 알림(측정용 강제): " + report);
+            Check(!GrowthTree.DevApply(run, s, "fall:phone=3", out report) && GrowthTree.SpentPoints(run) == 0 && report.Contains("모름"),
+                "옛 갈래 접두어(fall:)나 모르는 키는 거부: " + report);
+            Check(!GrowthTree.DevApply(run, s, "phone=9", out report) && run.GrowthRank(GrowthNode.PhoneGuard) == 3, "최대보다 큰 단계는 최대로 줄이고 알림: " + report);
+            Check(GrowthTree.DevApply(run, s, "phone=3;food=3", out report) && run.GrowthRank(GrowthNode.FoodGuard) == 3, "';'로 나눈 프리셋도 받음: " + report);
             var line = new RunProgress(1, 0);
-            GrowthTree.ApplyArguments(line, s, new[] { "Unity.exe", GrowthTree.StarsArgument, "30", GrowthTree.PresetArgument, "use:manhole=2,air=1" });
-            Check(line.Stars == 30 && line.GrowthRank(GrowthNode.ManholeAim) == 2 && line.GrowthRank(GrowthNode.AirControl) == 1,
-                $"명령줄 -growthStars 30 -growthPreset use:manhole=2,air=1 → 별 {line.Stars}, {GrowthTree.Summary(line)}");
+            GrowthTree.ApplyArguments(line, s, new[] { "Unity.exe", GrowthTree.StarsArgument, "30", GrowthTree.PresetArgument, "air=3,redirect=2" });
+            Check(line.Stars == 30 && line.GrowthRank(GrowthNode.AirControl) == 3 && line.GrowthRank(GrowthNode.Redirect) == 2,
+                $"명령줄 -growthStars 30 -growthPreset air=3,redirect=2 → 별 {line.Stars}, {GrowthTree.Summary(line)}");
             GrowthTree.ApplyArguments(line, s, new[] { GrowthTree.StarsArgument, "3" });
             Check(line.Stars == 30, "명령줄 인자는 한 판에 한 번만 적용");
         }
@@ -207,38 +176,68 @@ namespace DeliveryRider.Editor
             var run = new RunProgress(1, 0);
             var fx = new GrowthEffects(s);
             fx.Bind(run);
-            Check(Near(fx.PhoneDropChance(0.18f), 0.18f) && Near(fx.FoodDropChance(0.18f), 0.18f) && Near(fx.GetUpTimeScale, 1f)
-                && Near(fx.TheftBlockChance, 0f) && !fx.CatLanding && Near(fx.AngerChanceScale, 1f) && Near(fx.PunchPower, 1f)
-                && Near(fx.PunchRadius(0.9f), 0.9f) && Near(fx.PigeonBlockWindowScale, 1f) && !fx.FistKnock && !fx.CarCounter && Near(fx.CarCounterRadiusScale, 1f)
-                && Near(fx.ManholeAimDegrees, 0f) && Near(fx.AirSteeringScale, 1f) && Near(fx.LandingBoostScale, 1f), "0단계는 지금 게임 값 그대로");
-            Ladder(run, fx, GrowthNode.PhoneGrip, () => fx.PhoneDropChance(0.18f), 0.18f, 0.15f, 0.12f, 0.09f);
-            Ladder(run, fx, GrowthNode.LidGrip, () => fx.FoodDropChance(0.18f), 0.18f, 0.15f, 0.12f);
-            Ladder(run, fx, GrowthNode.Breakfall, () => fx.GetUpTimeScale, 1f, 0.8f, 0.65f);
-            Ladder(run, fx, GrowthNode.SteelBag, () => fx.TheftBlockChance, 0f, 0.25f, 0.5f);
-            Ladder(run, fx, GrowthNode.CatLanding, () => fx.CatLanding ? 1f : 0f, 0f, 1f);
-            Ladder(run, fx, GrowthNode.ThickSkin, () => fx.AngerChanceScale, 1f, 0.6f, 0.3f);
-            Ladder(run, fx, GrowthNode.PunchPower, () => fx.PunchPower, 1f, 1.3f, 1.6f, 2f);
-            Ladder(run, fx, GrowthNode.LongArm, () => fx.PunchRadius(0.9f), 0.9f, 1.15f, 1.4f);
-            Ladder(run, fx, GrowthNode.FirstStrike, () => fx.PigeonBlockWindowScale, 1f, 1.5f, 2f);
-            Ladder(run, fx, GrowthNode.CarCounter, () => (fx.CarCounter ? 10f : 0f) + fx.CarCounterRadiusScale, 1f, 11f, 11.6f);
-            var knock = new bool[3];
-            for (int rank = 0; rank < 3; rank++) { run.SetGrowthRank(GrowthNode.FirstStrike, rank); knock[rank] = fx.FistKnock; }
-            run.SetGrowthRank(GrowthNode.FirstStrike, 0);
-            Check(!knock[0] && knock[1] && knock[2], $"먼저 치기 개·원숭이·닭 쳐내기: 0단계 {knock[0]}, 1단계 {knock[1]}, 2단계 {knock[2]} (1단계부터)");
-            Ladder(run, fx, GrowthNode.ManholeAim, () => fx.ManholeAimDegrees, 0f, 30f, 60f);
+            bool noSkills = true;
+            foreach (var skill in new[] { GrowthNode.Unstoppable, GrowthNode.Bulldozer, GrowthNode.Jetpack })
+                noSkills &= fx.SkillRank(skill) == 0 && fx.SkillMaxCharges(skill) == 0;
+            Check(Near(fx.PhoneDropChance(0.1f), 0.1f) && Near(fx.FoodDropChance(0.1f), 0.1f) && Near(fx.GetUpTimeScale, 1f) && Near(fx.RunSpeedScale, 1f)
+                && Near(fx.JumpScale, 1f) && Near(fx.PunchRadius(0.9f), 0.9f) && Near(fx.PunchPower, 1f) && Near(fx.AirSteeringScale, 1f)
+                && fx.SafeLandingRank == 0 && Near(fx.SafeLandingStaggerSeconds, 0f) && Near(fx.RedirectDegrees, 0f) && fx.BreakFreePresses == 0
+                && !fx.ChickenOneTap && fx.AnimalKnockRank == 0 && Near(fx.AnimalKnockWindowScale, 1f) && Near(fx.CallTimeBonusSeconds, 0f)
+                && !fx.DoubleJump && fx.CarKnockRank == 0 && Near(fx.CarKnockRadiusScale, 1f) && Near(fx.ToughnessSeconds, 0f)
+                && Near(fx.LandingBoostScale, 1f) && fx.ThiefCatchRank == 0 && fx.HumanBowlingRank == 0 && Near(fx.GlideSeconds, 0f)
+                && Near(fx.AirDeliveryRadius, 0f) && Near(fx.AngerBoostScale, 1f) && fx.KnockPayPerHit == 0 && Near(fx.LaunchScale, 1f)
+                && fx.AirPayPerSecond == 0 && fx.RiskPayPerAccident == 0 && !fx.SpinPunch && !fx.Rampage && !fx.Domino && noSkills,
+                "0단계는 지금 게임 값 그대로(폰·음식 10%, 주먹 0.9m), 새 동작·수당·스킬은 없음");
+            Ladder(run, fx, GrowthNode.QuickGetUp, () => fx.GetUpTimeScale, 1f, 0.85f, 0.7f, 0.55f);
+            Ladder(run, fx, GrowthNode.FastFeet, () => fx.RunSpeedScale, 1f, 1.03f, 1.06f, 1.09f);
+            Ladder(run, fx, GrowthNode.JumpPower, () => fx.JumpScale, 1f, 1.1f, 1.2f, 1.3f);
+            Ladder(run, fx, GrowthNode.LongArm, () => fx.PunchRadius(0.9f), 0.9f, 1.1f, 1.3f, 1.5f);
+            Ladder(run, fx, GrowthNode.PowerPunch, () => fx.PunchPower, 1f, 1.3f, 1.6f, 2f);
             Ladder(run, fx, GrowthNode.AirControl, () => fx.AirSteeringScale, 1f, 1.5f, 2f, 2.5f);
-            Ladder(run, fx, GrowthNode.LandingBoost, () => fx.LandingBoostScale, 1f, 1.2f, 1.4f);
-            Check(Near(fx.LandingBoostSeconds, 2f), "착지 가속 시간 2초");
+            // Two values in one number where a node has two: rank (or on/off) × 10 + the other value.
+            Ladder(run, fx, GrowthNode.SafeLanding, () => fx.SafeLandingRank * 10 + fx.SafeLandingStaggerSeconds, 0f, 11f, 20f);
+            Ladder(run, fx, GrowthNode.Redirect, () => fx.RedirectDegrees, 0f, 20f, 40f, 60f);
+            Ladder(run, fx, GrowthNode.QuickEscape, () => fx.BreakFreePresses + (fx.ChickenOneTap ? 100f : 0f), 0f, 5f, 4f, 103f);
+            Ladder(run, fx, GrowthNode.AnimalKnock, () => fx.AnimalKnockRank * 10 + fx.AnimalKnockWindowScale, 1f, 11f, 22f);
+            Ladder(run, fx, GrowthNode.TimeExtension, () => fx.CallTimeBonusSeconds, 0f, 5f, 10f, 15f);
+            Ladder(run, fx, GrowthNode.DoubleJump, () => fx.DoubleJump ? 1f : 0f, 0f, 1f);
+            Ladder(run, fx, GrowthNode.CarKnock, () => fx.CarKnockRank * 10 + fx.CarKnockRadiusScale, 1f, 11f, 21.6f);
+            Ladder(run, fx, GrowthNode.Toughness, () => fx.ToughnessSeconds, 0f, 1f, 2f, 3f);
+            Ladder(run, fx, GrowthNode.LandingBoost, () => fx.LandingBoostScale, 1f, 1.15f, 1.3f, 1.45f);
+            Ladder(run, fx, GrowthNode.ThiefCatch, () => fx.ThiefCatchRank, 0f, 1f, 2f);
+            Ladder(run, fx, GrowthNode.HumanBowling, () => fx.HumanBowlingRank, 0f, 1f, 2f);
+            Ladder(run, fx, GrowthNode.Glide, () => fx.GlideSeconds, 0f, 2f, 4f);
+            Ladder(run, fx, GrowthNode.AirDelivery, () => fx.AirDeliveryRadius, 0f, 8f, 15f);
+            Ladder(run, fx, GrowthNode.AngerBoost, () => fx.AngerBoostScale, 1f, 1.1f, 1.15f, 1.2f);
+            Ladder(run, fx, GrowthNode.KnockPay, () => fx.KnockPayPerHit, 0f, 30f, 60f, 100f);
+            Ladder(run, fx, GrowthNode.HumanCannon, () => fx.LaunchScale, 1f, 1.2f, 1.4f);
+            Ladder(run, fx, GrowthNode.AirPay, () => fx.AirPayPerSecond, 0f, 10f, 20f, 30f);
+            Ladder(run, fx, GrowthNode.RiskPay, () => fx.RiskPayPerAccident, 0f, 100f, 150f, 200f);
+            Ladder(run, fx, GrowthNode.SpinPunch, () => fx.SpinPunch ? 1f : 0f, 0f, 1f);
+            Ladder(run, fx, GrowthNode.UnstoppableLonger, () => fx.SkillSeconds(GrowthNode.Unstoppable), 3f, 4f, 5f);
+            Ladder(run, fx, GrowthNode.BulldozerLonger, () => fx.SkillSeconds(GrowthNode.Bulldozer), 4f, 5f, 6f);
+            Ladder(run, fx, GrowthNode.JetFuel, () => fx.SkillSeconds(GrowthNode.Jetpack), 2f, 3f, 4f, 5f);
+            Ladder(run, fx, GrowthNode.Giant, () => fx.BulldozerBodyScale, 2.5f, 3f, 3.5f);
+            Ladder(run, fx, GrowthNode.Rampage, () => fx.Rampage ? 1f : 0f, 0f, 1f);
+            Ladder(run, fx, GrowthNode.Domino, () => fx.Domino ? 1f : 0f, 0f, 1f);
+            var charges = new int[6];
+            Force(run, (GrowthNode.Unstoppable, 1), (GrowthNode.Bulldozer, 1), (GrowthNode.Jetpack, 1));
+            charges[0] = fx.SkillMaxCharges(GrowthNode.Unstoppable); charges[1] = fx.SkillMaxCharges(GrowthNode.Bulldozer); charges[2] = fx.SkillMaxCharges(GrowthNode.Jetpack);
+            Force(run, (GrowthNode.UnstoppableDouble, 1), (GrowthNode.JetDouble, 1));
+            charges[3] = fx.SkillMaxCharges(GrowthNode.Unstoppable); charges[4] = fx.SkillMaxCharges(GrowthNode.Bulldozer); charges[5] = fx.SkillMaxCharges(GrowthNode.Jetpack);
+            Check(string.Join(",", charges) == "1,1,1,2,1,2" && fx.SkillRank(GrowthNode.UnstoppableDouble) == 1 && fx.SkillRank(GrowthNode.PhoneGuard) == 0,
+                $"스킬 충전 최대: 찍으면 1번, 무적 2회·제트팩 2회가 있으면 2번 ({string.Join(",", charges)})");
+            run.ClearGrowth();
             var forward = new Vector3(0f, 0f, 10f);
-            var aimed30 = GroundContactHazard.Aim(forward, Vector3.right, 30f);
+            var aimed20 = GroundContactHazard.Aim(forward, Vector3.right, 20f);
             var aimed60 = GroundContactHazard.Aim(forward, Vector3.right, 60f);
-            Check(Near(Vector3.Angle(forward, aimed30), 30f, 0.01f) && Near(Vector3.Angle(forward, aimed60), 60f, 0.01f)
+            Check(Near(Vector3.Angle(forward, aimed20), 20f, 0.01f) && Near(Vector3.Angle(forward, aimed60), 60f, 0.01f)
                 && Near(aimed60.magnitude, 10f, 0.001f) && GroundContactHazard.Aim(forward, Vector3.zero, 60f) == forward
                 && Near(Vector3.Angle(forward, GroundContactHazard.Aim(forward, new Vector3(0.2f, 0f, 1f), 60f)), Vector3.Angle(forward, new Vector3(0.2f, 0f, 1f)), 0.01f),
-                "맨홀 조준: 방향키가 90° 옆이면 30°/60°까지만 틂, 작은 각도는 그대로, 키 없으면 그대로, 세기 유지");
+                "방향 꺾기: 방향키가 90° 옆이면 20°/60°까지만 틂, 작은 각도는 그대로, 키 없으면 그대로, 세기 유지");
         }
 
-        // One node's value at ranks 0..max; 차 받아치기 reads as on×10 + the fist's radius scale against cars.
+        // One node's value at ranks 0..max.
         private static void Ladder(RunProgress run, GrowthEffects fx, GrowthNode node, Func<float> read, params float[] expected)
         {
             var seen = new float[expected.Length];
@@ -252,7 +251,6 @@ namespace DeliveryRider.Editor
             run.SetGrowthRank(node, 0);
             Check(ok, $"{GrowthTree.Info(node).Name} 0~{expected.Length - 1}단계: {string.Join(" → ", Array.ConvertAll(seen, v => v.ToString("0.###")))}");
         }
-
         private static void VehicleChecks(GrowthSettings s)
         {
             Check(s.VehicleTier(0) == 0 && s.VehicleTier(11) == 0 && s.VehicleTier(12) == 1 && s.VehicleTier(34) == 1 && s.VehicleTier(35) == 2

@@ -7,10 +7,10 @@ namespace DeliveryRider
     public sealed partial class RiderMotor
     {
         private float vehicleSpeed, vehicleAccelerationScale = 1f;
-        private float landingBoostFrom, landingBoostUntil, landingBoostScale = 1f, catStaggerUntil;
+        private float landingBoostFrom, landingBoostUntil, landingBoostScale = 1f, staggerUntil;
         private float carCounterUntil = float.NegativeInfinity;
         private static readonly List<Renderer> fistParts = new List<Renderer>(32);
-        // Counts for checks and measurements: cars thrown by 차 받아치기, animals knocked back by 먼저 치기.
+        // Counts for checks and measurements: cars thrown by 차 쳐내기, animals knocked back by 동물 쳐내기.
         public int CarsCountered { get; private set; }
         public int AnimalsKnocked { get; private set; }
         public int VehicleTier { get; private set; }
@@ -21,11 +21,16 @@ namespace DeliveryRider
         public float PunchRadius => session != null ? session.Growth.PunchRadius(punchRadius) : punchRadius;
         public float AirSteering => airSteering * (session != null ? session.Growth.AirSteeringScale : 1f);
         public float LandingBoost => Time.time >= landingBoostFrom && Time.time < landingBoostUntil ? landingBoostScale : 1f;
-        // Cat landing's stagger: a short slow walk after landing on the feet.
-        public float CatStagger => Time.time < catStaggerUntil && session != null ? session.Growth.CatLandingStaggerScale : 1f;
+        // 안전 착지's stagger: a short slow walk after landing on the feet (none at rank 2).
+        public float LandingStagger => Time.time < staggerUntil && session != null ? Tuning.SafeLandingStaggerScale : 1f;
         private float GetUpScale => session != null ? session.Growth.GetUpTimeScale : 1f;
-        private bool LandsOnFeet => session != null && session.Growth.CatLanding
-            && Time.time - reactionStartedAt >= session.Growth.CatLandingMinimumAir;
+        private bool LandsOnFeet => session != null && session.Growth.SafeLandingRank > 0
+            && Time.time - reactionStartedAt >= Tuning.SafeLandingMinimumAir;
+        // 빠른 발 on the top speed, 점프력 on the take-off speed (height grows with its square), 인간 대포 on what throws
+        // the rider: manholes and hydrants ask for it themselves, cars and the truck through the traffic crashes.
+        private float RunSpeedScale => session != null ? session.Growth.RunSpeedScale : 1f;
+        public float JumpLift => jumpSpeed * Mathf.Sqrt(session != null ? session.Growth.JumpScale : 1f);
+        private float LaunchScale => session != null ? session.Growth.LaunchScale : 1f;
 
         // The held movement keys in world space (camera-relative), zero without input; launch hazards may aim by it.
         public Vector3 SteerDirection
@@ -41,8 +46,8 @@ namespace DeliveryRider
 
         // Where TryPunch puts the fist for a punch along forward (flat).
         public Vector3 FistCenter(Vector3 forward) => body.position + forward * punchReach + Vector3.up * punchHeight;
-        // 차 받아치기 2 widens the fist against cars only.
-        public float CarFistRadius => PunchRadius * (session != null ? session.Growth.CarCounterRadiusScale : 1f);
+        // 차 쳐내기 2 widens the fist against cars only.
+        public float CarFistRadius => PunchRadius * (session != null ? session.Growth.CarKnockRadiusScale : 1f);
         // The animals stand lower than the fist sphere's bottom (a dog is about 0.7 m tall, the sphere starts about 1 m up),
         // so against them the sphere reaches down to the feet: a column of the same radius from the fist to this floor.
         public float FistFloor => capsule.bounds.min.y;
@@ -66,8 +71,8 @@ namespace DeliveryRider
             landingBoostUntil = landingBoostScale > 1f ? landingBoostFrom + session.Growth.LandingBoostSeconds : 0f;
         }
 
-        // Cat landing: a thrown rider who reaches the floor lands on the feet, with no bounce chain and no roll, then
-        // staggers for a moment (slower) before running on.
+        // 안전 착지: a thrown rider who reaches the floor lands on the feet, with no bounce chain and no roll, then
+        // staggers for a moment (slower) before running on; rank 2 runs on at once.
         private void LandOnFeet(Vector3 velocity)
         {
             body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up);
@@ -75,38 +80,38 @@ namespace DeliveryRider
             nextTrafficHitAt = Mathf.Max(nextTrafficHitAt, Time.time + 1f);
             if (SpawnAllowedHere) spawn = body.position;
             SetReactionState(RiderReactionState.Normal);
-            float stagger = session != null ? session.Growth.CatLandingStaggerSeconds : 0f;
-            catStaggerUntil = Time.time + stagger;
+            float stagger = session != null ? session.Growth.SafeLandingStaggerSeconds : 0f;
+            staggerUntil = Time.time + stagger;
             BeginLandingBoost(stagger);
         }
 
-        // 차 받아치기 · 먼저 치기 (user decision 12/10 "차 받아치기 + 동물 쳐내기"), after the punch's own targets: running
+        // 차 쳐내기 · 동물 쳐내기 (user decision 12/10 "차 받아치기 + 동물 쳐내기"), after the punch's own targets: running
         // cars the fist reaches are thrown, a charging dog, a leaping monkey or chasing chickens are knocked back.
         // Rank 0 adds nothing.
         private bool PunchGrowth(Vector3 center, Vector3 forward)
         {
             if (session == null) return false;
             int before = CarsCountered + AnimalsKnocked;
-            if (session.Growth.CarCounter) CounterCars(center, forward);
-            if (session.Growth.FistKnock) KnockAnimals(center);
+            if (session.Growth.CarKnockRank > 0) CounterCars(center, forward);
+            if (session.Growth.AnimalKnockRank > 0) KnockAnimals(center);
             return CarsCountered + AnimalsKnocked > before;
         }
 
         // Along the punch and up (the bulldozer's car values), times the punch power. For a moment after, no car accident
-        // takes the rider, so the thrown car (or one it shoves) cannot hit back. With 연쇄 펀치 the car carries the
+        // takes the rider, so the thrown car (or one it shoves) cannot hit back. With 인간 볼링 the car carries the
         // links like a punched walker.
         private void CounterCars(Vector3 center, Vector3 forward)
         {
             var s = Tuning;
-            var launch = (forward * s.CarCounterSpeed + Vector3.up * s.CarCounterLift) * session.Growth.PunchPower;
+            var launch = (forward * s.CarKnockSpeed + Vector3.up * s.CarKnockLift) * session.Growth.PunchPower;
             int count = Physics.OverlapSphereNonAlloc(center, CarFistRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var car = punchHits[i].GetComponentInParent<TrafficCar>();
                 // TryThrow refuses a wreck, already thrown or flying, so a car with several colliders goes once.
                 if (car == null || !car.TryThrow(launch, Random.onUnitSphere * 4f)) continue;
-                carCounterUntil = Time.time + s.CarCounterGuardSeconds;
-                if (session.Growth.ChainLinks > 0) car.ContinueChain(launch, session.Growth.ChainLinks, null);
+                carCounterUntil = Time.time + s.CarKnockGuardSeconds;
+                if (session.Growth.HumanBowlingRank > 0) car.ContinueChain(launch, session.Growth.HumanBowlingRank, null);
                 CarsCountered++;
                 AudioManager.Instance?.PlaySFX3D("vehicle_hit", car.transform.position);
             }

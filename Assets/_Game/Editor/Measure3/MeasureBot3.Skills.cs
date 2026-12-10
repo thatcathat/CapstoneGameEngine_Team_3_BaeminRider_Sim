@@ -10,11 +10,11 @@ namespace DeliveryRider.Editor
     //                         so this is right after picking up the food. A refused press (in the air, carried) retries.
     //   ★ 제트팩              never pressed.
     //   연타 탈출 (every build, team rule 12/10): A/D while carried (RiderMotor.MashGrab) and Space while chickens cling
-    //                         (RiderMotor.MashChickens), at a human mash rate. With ◆ 뿌리치기 the A/D presses also break free.
+    //                         (RiderMotor.MashChickens), at a human mash rate. With 빠른 탈출 the A/D presses also break free.
     //   -measureFight 1      punch whatever stands in the fist's reach ahead (walkers, animals, boxer cats, pigeons, thieves;
     //                         not recipients), like a player clearing the way. Off by default so the baseline stays comparable;
     //                         it makes the 싸우기 tree measurable (12/10: without it the bot only punches recipients and thieves).
-    //                         With 차 받아치기 a running car in the fist (×1.6 at rank 2) is a target too; with 먼저 치기 a
+    //                         With 차 쳐내기 a running car in the fist (×1.6 at rank 2) is a target too; with 동물 쳐내기 a
     //                         barking or charging dog, a leaping monkey or chasing chickens in the fist's column
     //                         (RiderMotor.FistTouches, phases read like the dog variant does).
     // The build itself comes from -growthStars / -growthPreset, which the game applies to each run's first day scene.
@@ -84,20 +84,21 @@ namespace DeliveryRider.Editor
             var center = rider.FistCenter(forward);
             var growth = session.Growth;
             float radius = rider.PunchRadius;
-            // The car fist is wider (차 받아치기 2); everything else still needs the ordinary fist.
-            int count = Physics.OverlapSphereNonAlloc(center, growth.CarCounter ? Mathf.Max(radius, rider.CarFistRadius) : radius, aheadHits, ~0, QueryTriggerInteraction.Ignore);
+            // The car fist is wider (차 쳐내기 2); everything else still needs the ordinary fist.
+            bool cars = growth.CarKnockRank > 0;
+            int count = Physics.OverlapSphereNonAlloc(center, cars ? Mathf.Max(radius, rider.CarFistRadius) : radius, aheadHits, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var hit = aheadHits[i];
                 if (hit.attachedRigidbody == body) continue;
-                var car = growth.CarCounter ? hit.GetComponentInParent<TrafficCar>() : null;
+                var car = cars ? hit.GetComponentInParent<TrafficCar>() : null;
                 if (car != null) { if (!car.IsWrecked) { PunchNow(); return; } continue; }
                 var target = hit.GetComponentInParent<IPunchable>();
                 if (target == null || target is DeliveryResident || (hit.ClosestPoint(center) - center).sqrMagnitude > radius * radius) continue;
                 PunchNow();
                 return;
             }
-            if (!growth.FistKnock) return;
+            if (growth.AnimalKnockRank <= 0) return;
             float floor = rider.FistFloor;
             foreach (var dog in dogs)
                 if (Charging(dog, DogPhaseField, "Bark", "Charge") && RiderMotor.FistTouches(dog, center, radius, floor)) { PunchNow(); return; }

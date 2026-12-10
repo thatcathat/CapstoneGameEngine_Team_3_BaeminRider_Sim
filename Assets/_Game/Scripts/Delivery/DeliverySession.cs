@@ -16,7 +16,7 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float homeLeaveDistance = 6f;
         [SerializeField] private GameObject foodBag;
         [SerializeField] private RiderPhoneRecovery phoneRecovery;
-        [SerializeField, Range(0f, 1f)] private float accidentFoodDropChance = 0.18f;
+        [SerializeField, Range(0f, 1f)] private float accidentFoodDropChance = 0.1f;
         private DeliveryBagReadability bagReadability;
         private BoxCollider droppedBag;
         private CapsuleCollider riderCapsule;
@@ -193,7 +193,7 @@ namespace DeliveryRider
 
         public void TryDropFoodOnAccident(Vector3 position, LayerMask groundMask)
         {
-            if (Stage != DeliveryStage.Carrying || ActiveOrder == null || UnityEngine.Random.value >= FoodDropChance) return;
+            if (Stage != DeliveryStage.Carrying || ActiveOrder == null || !GrowthCallouts.Drops(accidentFoodDropChance, FoodDropChance, "음식 지킴!")) return;
             TryPlaceDroppedFood(position, groundMask);
         }
 
@@ -261,12 +261,6 @@ namespace DeliveryRider
         {
             RefreshDayPhase();
             if (!CanMove || ActiveOrder == null || Stage != DeliveryStage.Carrying) return false;
-            // The steel bag node (growth tree) may hold on to the food.
-            if (UnityEngine.Random.value < Growth.TheftBlockChance)
-            {
-                FoodTheftBlocked?.Invoke();
-                return false;
-            }
             recoveryTarget = thief;
             awaitingThief = thief != null;
             Stage = DeliveryStage.FoodLost;
@@ -471,7 +465,7 @@ namespace DeliveryRider
                 int reward = economy.Reward(distance);
                 candidates.Add(new DeliveryOrderOffer(nextOrderNumber++, shopPoints[shop], recipient, doorPoints[door],
                     routeTable.ShopName(shop), economy.RandomCustomer(), economy.RandomFood(), reward, economy.LateReward(reward),
-                    economy.TimeLimit(distance), distance, tier.label, routeTable.ShopZone(shop), zone, shop, door));
+                    economy.TimeLimit(distance) + Growth.CallTimeBonusSeconds, distance, tier.label, routeTable.ShopZone(shop), zone, shop, door));
             }
         }
 

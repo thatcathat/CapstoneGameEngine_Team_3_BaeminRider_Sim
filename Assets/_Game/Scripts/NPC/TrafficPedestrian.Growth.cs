@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Growth tree on walkers: ◆ 연쇄 펀치 (a punched walker's flight sets off cars and manholes it touches) and the
-    // ★ bulldozer's knock (thrown like a body knock with the same anger roll, crowd fans included).
+    // Growth tree on walkers: 인간 볼링 (a punched walker's flight sets off cars and manholes it touches) and the
+    // bulldozer's knock (thrown like a body knock with the same anger roll, crowd fans included).
     public sealed partial class TrafficPedestrian : IChainCarrier
     {
         private int chainLinks;
@@ -12,10 +12,10 @@ namespace DeliveryRider
         public bool IsFlying => flying;
         public Vector3 FlightVelocity => flying ? flightVelocity : Vector3.zero;
 
-        // A punch from a rider with 연쇄 펀치 lets this flight set things off.
+        // A punch from a rider with 인간 볼링 lets this flight set things off.
         private void BeginChainFlight()
         {
-            chainLinks = network.Session != null ? network.Session.Growth.ChainLinks : 0;
+            chainLinks = network.Session != null ? network.Session.Growth.HumanBowlingRank : 0;
             chainLast = null;
         }
 

@@ -6,16 +6,15 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
-    // The growth tree window (growth plan v1, section 11): it opens by itself once each settlement, in place of the old
-    // upgrade shop. Three trees of four rows; hovering a node shows every rank; resetting is free. A plain functional
-    // screen in the existing paper/mint/yellow look, built at runtime like the shop was, for the UI team to restyle.
+    // The growth tree window: it opens by itself once each settlement. The tree's five rows, a node per button in tree
+    // order; hovering a node shows every rank; resetting is free. A plain functional screen in the existing
+    // paper/mint/yellow look, built at runtime, for the UI team to restyle.
     public sealed partial class DeliveryDayHud
     {
-        private const float CardWidth = 1120f, CardHeight = 850f, ColumnWidth = 336f, ColumnGap = 18f, RowHeight = 112f;
+        private const float CardWidth = 1120f, CardHeight = 850f, TreeWidth = 1044f, RowHeight = 104f, NodeGap = 6f;
         private RectTransform growthWindow;
         private TMP_Text growthTitle, growthStatus, growthDetail;
-        private readonly TMP_Text[] branchHeaders = new TMP_Text[3];
-        private readonly TMP_Text[] rowCaptions = new TMP_Text[3 * GrowthTree.RowCount];
+        private readonly TMP_Text[] rowCaptions = new TMP_Text[GrowthTree.RowCount];
         private Button[] nodeButtons;
         private Button growthReset, growthNextDay;
         private bool growthShownThisSettlement;
@@ -90,26 +89,20 @@ namespace DeliveryRider
             string line = $"별 {run.Stars:N0}개 (+{session.StarsToday})   ·   포인트 {GrowthTree.RemainingPoints(run, settings)}개 남음   ·   "
                 + (toNext > 0 ? $"다음 포인트까지 별 {toNext}개" : "포인트 최대");
             growthStatus.text = line + "\n" + VehicleLine(run, settings);
-            for (int b = 0; b < branchHeaders.Length; b++)
-                branchHeaders[b].text = $"{GrowthTree.BranchNames[b]} ({GrowthTree.BranchPoints(run, (GrowthBranch)b)})";
-            for (int b = 0; b < 3; b++)
-                for (int r = 0; r < GrowthTree.RowCount; r++)
-                {
-                    bool open = GrowthTree.RowUnlocked(run, settings, (GrowthBranch)b, r);
-                    string name = r == GrowthTree.RowCount - 1 ? "★" : $"{r + 1}줄";
-                    rowCaptions[b * GrowthTree.RowCount + r].text = open ? name : $"{name} 잠김: {settings.RowUnlockPoints(r)}포인트";
-                }
-            var star = GrowthTree.ChosenStar(run);
+            for (int r = 0; r < GrowthTree.RowCount; r++)
+            {
+                int missing = GrowthTree.PointsToUnlock(run, settings, r);
+                rowCaptions[r].text = missing == 0 ? $"{r + 1}줄" : $"{r + 1}줄 잠김: 윗줄 {missing}포인트 더";
+            }
             for (int i = 0; i < nodeButtons.Length; i++)
             {
                 var node = (GrowthNode)i;
                 var info = GrowthTree.Info(node);
                 int rank = run.GrowthRank(node);
-                string mark = info.Kind == GrowthNodeKind.Star ? "★ " : info.Kind == GrowthNodeKind.Action ? "◆ " : "";
-                SetLabel(nodeButtons[i], $"{mark}{info.Name}\n{(info.Ready ? $"{rank}/{info.MaxRank}" : "준비 중")}");
-                // Grey means locked (row, star rule or not built yet); a full node or no points left just ignores clicks.
-                nodeButtons[i].interactable = info.Ready && GrowthTree.RowUnlocked(run, settings, info.Branch, info.Row)
-                    && (info.Kind != GrowthNodeKind.Star || star == null || star == node);
+                string key = info.Kind == GrowthNodeKind.Skill ? $"[{GrowthTree.SkillKey(node)}] " : "";
+                SetLabel(nodeButtons[i], $"{key}{info.Name}\n{rank}/{info.MaxRank}");
+                // Grey means locked (row or link); a full node or no points left just ignores clicks.
+                nodeButtons[i].interactable = GrowthTree.RowUnlocked(run, settings, info.Row) && GrowthTree.ParentsSatisfied(run, node);
                 ((Image)nodeButtons[i].targetGraphic).color = rank > 0 ? CartoonUiStyle.Yellow : CartoonUiStyle.Paper;
             }
             growthReset.interactable = GrowthTree.SpentPoints(run) > 0;
@@ -159,34 +152,27 @@ namespace DeliveryRider
             growthStatus = PanelText("Status", growthWindow, 22f, false);
             TopLeft(growthStatus.rectTransform, 38f, 88f, 1044f, 72f);
             nodeButtons = new Button[GrowthTree.NodeCount];
-            for (int b = 0; b < 3; b++)
+            var tree = Panel("Tree", growthWindow, CartoonUiStyle.SoftPaper, look, false);
+            TopLeft(tree, 38f, 172f, TreeWidth, RowHeight * GrowthTree.RowCount);
+            for (int r = 0; r < GrowthTree.RowCount; r++)
             {
-                var column = Panel("Branch" + b, growthWindow, CartoonUiStyle.SoftPaper, look, false);
-                TopLeft(column, 38f + b * (ColumnWidth + ColumnGap), 172f, ColumnWidth, 520f);
-                branchHeaders[b] = PanelText("Header", column, 26f, true);
-                TopLeft(branchHeaders[b].rectTransform, 14f, 10f, 308f, 40f);
-                for (int r = 0; r < GrowthTree.RowCount; r++)
+                float top = 6f + r * RowHeight;
+                var caption = PanelText("Row" + r, tree, 16f, false);
+                caption.color = CartoonUiStyle.Muted;
+                TopLeft(caption.rectTransform, 14f, top, TreeWidth - 28f, 22f);
+                rowCaptions[r] = caption;
+                int inRow = 0, count = 0;
+                for (int i = 0; i < GrowthTree.NodeCount; i++) if (GrowthTree.Info((GrowthNode)i).Row == r) count++;
+                float width = (TreeWidth - 28f - (count - 1) * NodeGap) / Mathf.Max(1, count);
+                for (int i = 0; i < GrowthTree.NodeCount; i++)
                 {
-                    float top = 58f + r * RowHeight;
-                    var caption = PanelText("Row" + r, column, 16f, false);
-                    caption.color = CartoonUiStyle.Muted;
-                    TopLeft(caption.rectTransform, 14f, top, 308f, 24f);
-                    rowCaptions[b * GrowthTree.RowCount + r] = caption;
-                    int inRow = 0, count = 0;
-                    for (int i = 0; i < GrowthTree.NodeCount; i++)
-                        if ((int)GrowthTree.Info((GrowthNode)i).Branch == b && GrowthTree.Info((GrowthNode)i).Row == r) count++;
-                    for (int i = 0; i < GrowthTree.NodeCount; i++)
-                    {
-                        var info = GrowthTree.Info((GrowthNode)i);
-                        if ((int)info.Branch != b || info.Row != r) continue;
-                        float width = count > 1 ? 150f : 308f;
-                        var button = PanelButton("GrowthNode_" + (GrowthNode)i, column, look);
-                        TopLeft((RectTransform)button.transform, 14f + inRow++ * 158f, top + 28f, width, 72f);
-                        var node = (GrowthNode)i;
-                        button.onClick.AddListener(() => session.TrySpendGrowth(node));
-                        Hover(button.gameObject, i);
-                        nodeButtons[i] = button;
-                    }
+                    if (GrowthTree.Info((GrowthNode)i).Row != r) continue;
+                    var button = PanelButton("GrowthNode_" + (GrowthNode)i, tree, look);
+                    TopLeft((RectTransform)button.transform, 14f + inRow++ * (width + NodeGap), top + 24f, width, 72f);
+                    var node = (GrowthNode)i;
+                    button.onClick.AddListener(() => session.TrySpendGrowth(node));
+                    Hover(button.gameObject, i);
+                    nodeButtons[i] = button;
                 }
             }
             growthDetail = PanelText("Detail", growthWindow, 19f, false);

@@ -70,11 +70,16 @@ namespace DeliveryRider
             public long cash;
             public long debt; public long stars;
             public int totalDeliveries;
-            // Tree ranks by GrowthNode index (the chosen star is the star node with a rank). Older saves have none: 0.
+            // Tree ranks by GrowthNode index for the tree layout growthVersion names. A save from another layout (tree v1
+            // had 21 nodes and no growthVersion, read as 0) keeps its day, money and stars but none of its ranks: the
+            // stars stay, so the points come back to spend again. No initializer, so a missing field reads as 0.
+            public int growthVersion;
             public int[] growth;
         }
 
         private const int SaveVersion = 1;
+        // The tree layout of the saved ranks (growth tree v2, 12/10). Raising it clears the ranks of older saves only.
+        private const int GrowthVersion = 2;
         // Checks point this elsewhere so they never touch the player's save.
         public static string SaveFileName { get; set; } = "save.json";
         private static string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);
@@ -83,7 +88,8 @@ namespace DeliveryRider
         // Saves the start of the next day; call after StartNextDay.
         public void Save()
         {
-            var data = new SaveData { day = Day, cash = Cash, stars = Stars, debt = Debt, totalDeliveries = TotalDeliveries, growth = (int[])growthRanks.Clone() };
+            var data = new SaveData { day = Day, cash = Cash, stars = Stars, debt = Debt, totalDeliveries = TotalDeliveries,
+                growthVersion = GrowthVersion, growth = (int[])growthRanks.Clone() };
             try { File.WriteAllText(SavePath, JsonUtility.ToJson(data)); }
             catch (Exception exception) { Debug.LogWarning("Save failed: " + exception.Message); }
         }
@@ -96,7 +102,7 @@ namespace DeliveryRider
                 var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
                 if (data == null || data.version != SaveVersion || data.day < 1) return null;
                 var run = new RunProgress(data.day, data.debt) { Cash = Math.Max(0, data.cash), Stars = Math.Max(0, data.stars), TotalDeliveries = data.totalDeliveries };
-                run.LoadGrowth(data.growth);
+                if (data.growthVersion == GrowthVersion) run.LoadGrowth(data.growth);
                 return run;
             }
             catch (Exception exception)

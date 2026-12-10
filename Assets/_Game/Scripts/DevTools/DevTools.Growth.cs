@@ -19,11 +19,11 @@ namespace DeliveryRider
                 + $" · 탈것 오늘 {session.VehicleName(session.TodayVehicleTier)} / 내일 {session.VehicleName(session.TomorrowVehicleTier)}"
                 + $"\n특성: {GrowthTree.Summary(run)}", note);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("별 +3 (포인트 1)")) AddStars(run, 3);
+            if (GUILayout.Button("별 +1 (포인트 1)")) AddStars(run, 1);
             if (GUILayout.Button("별 +10")) AddStars(run, 10);
             if (GUILayout.Button("특성 초기화")) { run.ClearGrowth(); status = "특성을 초기화했습니다."; }
             var rider = session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
-            if (rider != null && rider.Star != null && GUILayout.Button("★ 충전·연료 채우기"))
+            if (rider != null && rider.Star != null && GUILayout.Button("스킬 충전·연료 채우기"))
             {
                 rider.DevFillStar();
                 status = $"{GrowthTree.Info(rider.Star.Value).Name}: Q를 누르세요.";
@@ -37,8 +37,8 @@ namespace DeliveryRider
                 status = report;
             }
             GUILayout.EndHorizontal();
-            GUILayout.Label("예: fall:phone=3,lid=2,roll=2;fight:power=3;use:air=3 (규칙을 어겨도 넣고 문제를 알려 줍니다)", note);
-            GUILayout.Label("◆·★ 키: fall star · fight breakfree, chain, star · use step, airdrop, reverse, star", note);
+            GUILayout.Label("예: phone=3,food=3,getup=3,reach=3,landing=1,escape=1,unstoppable=1 (규칙을 어겨도 넣고 문제를 알려 줍니다)", note);
+            GUILayout.Label("칸 키는 특성 창 칸 순서: 1줄 phone food getup feet jump reach power air · 스킬 unstoppable bulldozer jetpack", note);
             GUI.enabled = !session.IsSettled && !run.IsEnded;
             if (GUILayout.Button("지금 하루 끝내기 (정산·특성 창)"))
             {

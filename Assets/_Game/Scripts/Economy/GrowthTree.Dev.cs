@@ -15,10 +15,10 @@ namespace DeliveryRider
         public static void BindForDevelopment(RunProgress run, GrowthSettings settings) { devRun = run; devSettings = settings; }
         public static void UnbindForDevelopment(RunProgress run) { if (ReferenceEquals(devRun, run)) { devRun = null; devSettings = null; } }
 
-        // e.g. "fall:phone=3,lid=2,roll=2;fight:power=3;use:air=3" replaces the current run's build. Ranks are clamped
-        // to each node's maximum; unknown keys are refused (the old key boxer is read as counter). ◆/★ keys: fall star ·
-        // fight breakfree (or escape), chain, star · use step, airdrop, reverse (or redirect), star. A build that breaks
-        // the point or row rules is still applied, so a measurement can force it, but logged and reported as false.
+        // e.g. "phone=3,food=3,getup=2,reach=3,landing=1,escape=1,unstoppable=1" replaces the current run's build, by the
+        // node keys of the tree (',' or ';' between entries). Ranks are clamped to each node's maximum; unknown keys are
+        // refused. A build that breaks the point, row or link rules is still applied, so a measurement can force it, but
+        // logged and reported as false.
         public static bool DevApply(string preset)
         {
             if (devRun == null) { Debug.LogWarning("[Growth] DevApply: no day scene is running."); return false; }
@@ -67,67 +67,33 @@ namespace DeliveryRider
             Debug.Log("[Growth] " + PresetArgument + ": " + report);
         }
 
-        // "phone=3, lid=2 …" by tree, for logs and the F1 panel.
+        // "phone=3,food=2 …" in tree order, for logs and the F1 panel.
         public static string Summary(RunProgress run)
         {
             var text = new StringBuilder();
-            for (int b = 0; b < BranchKeys.Length; b++)
+            for (int i = 0; i < Nodes.Length; i++)
             {
-                int start = text.Length;
-                for (int i = 0; i < Nodes.Length; i++)
-                {
-                    int rank = run.GrowthRank((GrowthNode)i);
-                    if ((int)Nodes[i].Branch != b || rank == 0) continue;
-                    text.Append(text.Length == start ? BranchKeys[b] + ":" : ",").Append(Nodes[i].Key).Append('=').Append(rank);
-                }
-                if (text.Length > start && b < BranchKeys.Length - 1) text.Append(';');
+                int rank = run.GrowthRank((GrowthNode)i);
+                if (rank == 0) continue;
+                text.Append(text.Length == 0 ? "" : ",").Append(Nodes[i].Key).Append('=').Append(rank);
             }
-            return text.Length == 0 ? "(없음)" : text.ToString().TrimEnd(';');
+            return text.Length == 0 ? "(없음)" : text.ToString();
         }
 
         private static void Parse(string preset, int[] ranks, StringBuilder errors)
         {
-            foreach (string segment in preset.Split(';'))
+            foreach (string entry in preset.Split(',', ';'))
             {
-                string part = segment.Trim();
+                string part = entry.Trim();
                 if (part.Length == 0 || part.Equals("none", StringComparison.OrdinalIgnoreCase)) continue;
-                int branch = -1, colon = part.IndexOf(':');
-                if (colon >= 0)
-                {
-                    branch = Array.IndexOf(BranchKeys, part.Substring(0, colon).Trim().ToLowerInvariant());
-                    if (branch < 0) { errors.Append($"갈래 '{part.Substring(0, colon).Trim()}' 모름; "); continue; }
-                    part = part.Substring(colon + 1);
-                }
-                foreach (string entry in part.Split(','))
-                {
-                    if (entry.Trim().Length == 0) continue;
-                    string[] pair = entry.Split('=');
-                    if (pair.Length != 2 || !int.TryParse(pair[1].Trim(), out int rank)) { errors.Append($"'{entry.Trim()}' 형식 틀림; "); continue; }
-                    int node = FindNode(branch, pair[0].Trim().ToLowerInvariant());
-                    if (node < 0) { errors.Append($"칸 '{pair[0].Trim()}' 모름; "); continue; }
-                    var info = Nodes[node];
-                    if (!info.Ready) { errors.Append($"{info.Name}: 준비 중; "); continue; }
-                    if (rank > info.MaxRank) errors.Append($"{info.Name}: 최대 {info.MaxRank}; ");
-                    ranks[node] = Mathf.Clamp(rank, 0, info.MaxRank);
-                }
+                string[] pair = part.Split('=');
+                if (pair.Length != 2 || !int.TryParse(pair[1].Trim(), out int rank)) { errors.Append($"'{part}' 형식 틀림; "); continue; }
+                int node = Array.FindIndex(Nodes, n => n.Key == pair[0].Trim().ToLowerInvariant());
+                if (node < 0) { errors.Append($"칸 '{pair[0].Trim()}' 모름; "); continue; }
+                var info = Nodes[node];
+                if (rank > info.MaxRank) errors.Append($"{info.Name}: 최대 {info.MaxRank}; ");
+                ranks[node] = Mathf.Clamp(rank, 0, info.MaxRank);
             }
-        }
-
-        // Other names the phase 2 brief used for two keys, and the old key of the 차 받아치기 slot (복서 사냥꾼 until 12/10).
-        private static readonly (string alias, string key)[] KeyAliases = { ("escape", "breakfree"), ("redirect", "reverse"), ("boxer", "counter") };
-
-        // Without a tree prefix a key must name one node ("star" is in every tree).
-        private static int FindNode(int branch, string key)
-        {
-            foreach (var (alias, canonical) in KeyAliases) if (key == alias) key = canonical;
-            int found = -1;
-            for (int i = 0; i < Nodes.Length; i++)
-            {
-                if (Nodes[i].Key != key || branch >= 0 && (int)Nodes[i].Branch != branch) continue;
-                if (found >= 0) return -1;
-                found = i;
-            }
-            return found;
         }
 
         private static string Argument(string[] args, string name)

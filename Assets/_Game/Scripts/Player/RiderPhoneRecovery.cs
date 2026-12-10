@@ -11,7 +11,7 @@ namespace DeliveryRider
         [SerializeField] private RiderPhone presentation;
         [SerializeField] private GameObject droppedPhonePrefab;
         [SerializeField] private LayerMask groundMask = 1;
-        [SerializeField, Range(0f, 1f)] private float phoneDropChance = 0.18f;
+        [SerializeField, Range(0f, 1f)] private float phoneDropChance = 0.1f;
         [SerializeField, Min(0.1f)] private float dropDistance = 1.8f;
         [SerializeField, Min(0.1f)] private float pickupRange = 0.9f;
         [SerializeField, Min(0.1f)] private float pickupHeight = 1.65f;
@@ -29,7 +29,7 @@ namespace DeliveryRider
         public Vector3 DroppedPosition => dropped != null ? dropped.position : dropPoint;
         public Transform DroppedPhone => dropped;
         public float BaseDropChance => phoneDropChance;
-        // The phone grip node (growth tree) lowers the chance from its first rank.
+        // 폰 지킴 (growth tree) lowers the chance from its first rank; 폰 끈 stops the drop.
         public float DropChance => session != null ? session.Growth.PhoneDropChance(phoneDropChance) : phoneDropChance;
 
         // Meteor sites move a phone that fell inside the blocked footprint back to a standable point outside.
@@ -101,7 +101,7 @@ namespace DeliveryRider
         private void Drop()
         {
             if (!IsAvailable || session == null || session.IsPaused || session.IsSettled || droppedPhonePrefab == null) return;
-            if (Random.value >= DropChance) return;
+            if (!GrowthCallouts.Drops(phoneDropChance, DropChance, "폰 지킴!")) return;
             if (!FindDropPoint(out var floor, out var normal)) return;
             launchPoint = presentation != null ? presentation.PhoneDropOrigin : transform.position + Vector3.up * 0.3f;
             launchRotation = presentation != null ? presentation.PhoneDropRotation : transform.rotation;

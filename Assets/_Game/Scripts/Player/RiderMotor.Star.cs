@@ -3,10 +3,11 @@ using UnityEngine.InputSystem;
 
 namespace DeliveryRider
 {
-    // ★ The run's one Q skill (growth plan v1, sections 4–7). 무적 질주 and 불도저 hold one charge, filled by the first
-    // pickup of each call (it never stacks), and run for a few seconds on Q. The jetpack burns fuel while Q is held,
-    // gains a cell each time the rider is thrown and starts each day with one. What the running skill refuses and
-    // throws is in RiderMotor.Shield.cs; every timing and amount is on the growth settings.
+    // The skill the Q key runs: the deepest of the three the build has taken (제트팩, else 불도저, else 무적 질주).
+    // 무적 질주 and 불도저 hold one charge, filled by the first pickup of each call (it never stacks), and run for their
+    // seconds on the growth effects (무적 연장 · 불도저 연장 included). The jetpack burns fuel while Q is held, gains a
+    // cell each time the rider is thrown and starts each day with one. What the running skill refuses and throws is in
+    // RiderMotor.Shield.cs; the other timings and amounts are on the growth settings.
     public sealed partial class RiderMotor
     {
         private InputAction starKey;
@@ -15,8 +16,11 @@ namespace DeliveryRider
         private float starActiveUntil, jetFuel;
 
         private GrowthSettings Tuning => session.GrowthSettings;
-        // The star this run took (null without one); the rider follows it from the next frame.
-        public GrowthNode? Star => session != null ? session.Growth.Star : null;
+        // The skill Q runs (null without one); the rider follows it from the next frame.
+        public GrowthNode? Star => session == null ? null
+            : session.Growth.SkillRank(GrowthNode.Jetpack) > 0 ? GrowthNode.Jetpack
+            : session.Growth.SkillRank(GrowthNode.Bulldozer) > 0 ? GrowthNode.Bulldozer
+            : session.Growth.SkillRank(GrowthNode.Unstoppable) > 0 ? GrowthNode.Unstoppable : (GrowthNode?)null;
         public bool StarCharged => starCharged;
         public bool IsStarActive => Time.time < starActiveUntil;
         public float StarSecondsLeft => Mathf.Max(0f, starActiveUntil - Time.time);
@@ -56,7 +60,7 @@ namespace DeliveryRider
             if (!HasTimedStar || !starCharged || IsStarActive || session == null || !session.CanMove || IsCarried
                 || ReactionState != RiderReactionState.Normal) return false;
             starCharged = false;
-            starActiveUntil = Time.time + Tuning.StarSeconds;
+            starActiveUntil = Time.time + session.Growth.SkillSeconds(boundStar.Value);
             bulldozed.Clear();
             StarUsed?.Invoke(boundStar.Value);
             return true;

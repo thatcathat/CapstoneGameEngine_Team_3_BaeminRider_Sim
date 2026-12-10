@@ -85,7 +85,7 @@ namespace DeliveryRider
             if (kind == GroundHazardKind.Melon) { rider.TryHazardSlip(this, transform.forward, slipSeconds); Finish(); return; }
             // No warning: at running speed the rider would be past before a timed burst, so it erupts on touch.
             Burst();
-            if (rider.TryHazardCrash(this, AimedHorizontal() + transform.up * upwardImpulse, 0.6f)
+            if (rider.TryHazardCrash(this, (AimedHorizontal() + transform.up * upwardImpulse) * LaunchScale, 0.6f)
                 && kind == GroundHazardKind.Manhole && RiderIncidentVfx.PlayManholeBurst(rider, transform.position, transform.up)
                 && effect != null) effect.SetActive(false);
         }
@@ -125,8 +125,9 @@ namespace DeliveryRider
             var direction = speed > 0.5f ? heading / speed : transform.forward;
             return direction * (forwardImpulse + speed * riderSpeedShare);
         }
-        // The manhole aim node (growth tree) turns the throw toward the held movement keys, up to its angle.
-        public float AimLimitDegrees => session != null ? session.Growth.ManholeAimDegrees : 0f;
+        // 방향 꺾기 (growth tree) turns the throw toward the held movement keys, up to its angle; 인간 대포 throws harder.
+        public float AimLimitDegrees => session != null ? session.Growth.RedirectDegrees : 0f;
+        public float LaunchScale => session != null ? session.Growth.LaunchScale : 1f;
         private Vector3 AimedHorizontal() => Aim(LaunchHorizontal(), rider.SteerDirection, AimLimitDegrees);
 
         public static Vector3 Aim(Vector3 horizontal, Vector3 steer, float limitDegrees)

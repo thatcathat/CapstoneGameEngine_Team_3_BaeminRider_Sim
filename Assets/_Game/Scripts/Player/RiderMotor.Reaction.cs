@@ -139,9 +139,6 @@ namespace DeliveryRider
             airMovement = Vector2.zero;
             jumpQueued = false;
             normalJumpActive = false;
-            pendingShoveSource = null;
-            stepQueued = false;
-            stepWindowUntil = float.NegativeInfinity;
             pendingStrength = noProgressTime = 0f;
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;

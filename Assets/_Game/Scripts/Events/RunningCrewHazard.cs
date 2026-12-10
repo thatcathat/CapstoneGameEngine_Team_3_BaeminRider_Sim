@@ -225,8 +225,6 @@ namespace DeliveryRider
                 if ((resolved - beforePass).sqrMagnitude < 0.000001f) break;
             }
             if ((resolved - horizontal).sqrMagnitude <= 0.000001f) return;
-            // 근육맨 발판 (growth tree): a jump at the moment of contact steps on the crew instead of being blocked.
-            if (rider.TryMuscleStep(this)) return;
             playerBody.linearVelocity = resolved + Vector3.up * velocity.y;
         }
 
