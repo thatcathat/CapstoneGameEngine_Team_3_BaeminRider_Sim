@@ -37,7 +37,7 @@ namespace DeliveryRider
             if (!body.isKinematic)
             { body.linearVelocity = body.angularVelocity = Vector3.zero; SetWalking(); }
             speed = Mathf.Max(evacuationSpeed, ordinarySpeed * 2.5f);
-            waitUntil = 0f; idleAt = Time.time + 5f;
+            waitUntil = 0f;
             if (!threatened || returning || Time.time < nextEvacuationTurn) return;
             network.Sample(path, distance, out _, out var forward);
             // Reverse only when the path is clearly taking the walker back into danger.

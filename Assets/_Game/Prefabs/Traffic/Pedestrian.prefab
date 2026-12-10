@@ -316,6 +316,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.TrafficPedestrian
   crowdPushDeceleration: 4
   crowdStepHeight: 0.3
+  evacuationSpeed: 4.5
   visual: {fileID: 9180963251460460451}
   coat: {fileID: 420023027647532180}
   modelVariants:
@@ -332,7 +333,7 @@ MonoBehaviour:
   obstacleReach: 1.1
   obstacleMask:
     serializedVersion: 2
-    m_Bits: 4294967039
+    m_Bits: 567
   avoidHoldSeconds: 1.2
   turnBackSeconds: 1
   punchSpeed: 5

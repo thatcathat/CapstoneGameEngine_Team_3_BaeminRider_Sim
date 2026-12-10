@@ -460,6 +460,18 @@ namespace DeliveryRider
             return overtakers[lane] > 0 || pair >= 0 && overtakers[pair] > 0;
         }
 
+        internal bool HasMappedCrossingLanes(PedestrianCrossingSignal signal)
+        {
+            int first = -1;
+            foreach (var stop in signalStops)
+            {
+                if (stop.signal != signal || stop.path < 0 || stop.path >= paths.Length) continue;
+                if (first >= 0 && first != stop.path) return true;
+                first = stop.path;
+            }
+            return false;
+        }
+
         public bool HasSignalStop(int lane, float from, float to)
         {
             foreach (var stop in signalStops)
@@ -922,13 +934,6 @@ namespace DeliveryRider
                     float gap = ahead - (other.Length + car.Length) * 0.5f;
                     if (gap < best) best = gap;
                 }
-                foreach (var stop in signalStops)
-                {
-                    if (stop.path != path || stop.signal == null || !stop.signal.VehiclesMustStop) continue;
-                    float gap = offset + stop.distance - from - car.Length * 0.5f;
-                    // Vehicles whose front already passed the line must clear the crossing.
-                    if (gap >= 0f) best = Mathf.Min(best, gap);
-                }
                 offset += paths[path].length - from;
                 from = 0f;
                 path = step == 0 ? car.NextIndex : (paths[path].next.Length == 1 ? paths[path].next[0] : -1);
@@ -936,7 +941,7 @@ namespace DeliveryRider
             return best;
         }
 
-        // The whole car must fit beyond the junction, even when stopped at the next stop line, and behind the cars still
+        // The whole car must fit beyond the junction and behind the cars still
         // on its own connector (via), which get there first. A stop line needs only its boundary margin; an actual car
         // ahead needs the following gap.
         public bool HasEntryRoom(int lane, TrafficCar car, float followingGap, float entryClearance, int via = -1)

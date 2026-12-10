@@ -18,7 +18,7 @@ namespace DeliveryRider
 
     // Independent sidewalk traffic; no vehicle junction reservations or delivery recipient logic.
     // Paths are baked by Delivery Rider -> Apply Pedestrian Network; walkers are spawned from the prefab at start.
-    public sealed class PedestrianNetwork : MonoBehaviour
+    public sealed partial class PedestrianNetwork : MonoBehaviour
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private PedestrianPath[] paths = Array.Empty<PedestrianPath>();
@@ -52,6 +52,11 @@ namespace DeliveryRider
         public int ReturnSpotsSampled { get; private set; }
         private readonly List<TrafficPedestrian> pedestrians = new List<TrafficPedestrian>();
         private readonly Collider[] spawnHits = new Collider[8];
+        private readonly RaycastHit[] clearanceHits = new RaycastHit[24];
+        private readonly Collider[] clearanceOverlaps = new Collider[24];
+        private readonly Dictionary<int, bool> singleFile = new Dictionary<int, bool>();
+        private readonly Dictionary<int, TrafficPedestrian> passageOwner = new Dictionary<int, TrafficPedestrian>();
+        private const float WalkingRadius = 0.28f, PassingOffset = 0.39f, MinimumTwoWayHalfWidth = 0.75f;
         public DeliverySession Session => session;
         public int PathCount => paths.Length;
         public int PedestrianCount => pedestrians.Count;
@@ -60,7 +65,7 @@ namespace DeliveryRider
         public IReadOnlyList<TrafficPedestrian> Pedestrians => pedestrians;
         public PedestrianPath Path(int index) => paths[index];
         public void Configure(DeliverySession owner, PedestrianPath[] routes, TrafficPedestrian walker, Material[] coatMaterials)
-        { session = owner; paths = routes; prefab = walker; coats = coatMaterials; }
+        { session = owner; paths = routes; prefab = walker; coats = coatMaterials; singleFile.Clear(); passageOwner.Clear(); walkLinksReady = false; }
 
         private void Start() { if (!SceneController.IsLoading) Spawn(); }
         public System.Collections.IEnumerator PrepareForScene(System.Action<float> progress = null) => SpawnRoutine(true, progress);
@@ -71,6 +76,7 @@ namespace DeliveryRider
             foreach (var walker in pedestrians)
                 if (walker != null) { walker.gameObject.SetActive(false); Destroy(walker.gameObject); }
             pedestrians.Clear();
+            passageOwner.Clear();
             Spawn();
         }
 
@@ -84,6 +90,7 @@ namespace DeliveryRider
         private System.Collections.IEnumerator SpawnRoutine(bool spreadWork, System.Action<float> progress = null)
         {
             if (prefab == null) yield break;
+            PrepareWalkLinks();
             double frameStarted = Time.realtimeSinceStartupAsDouble;
             var random = randomEachRun ? new System.Random() : new System.Random(seed);
             var lanes = new List<int>();
@@ -94,6 +101,9 @@ namespace DeliveryRider
             var start = session != null && session.Player != null ? session.Player.position : (Vector3?)null;
 
             int attempts = 0;
+            int groups = 0, pairBudget = Mathf.RoundToInt(population * 0.05f);
+            var pairRandom = new System.Random(unchecked(seed ^ (int)0x85ebca6bu));
+            if (randomEachRun) pairRandom = new System.Random();
             while (pedestrians.Count < population && attempts++ < population * 60)
             {
                 if (spreadWork && Time.realtimeSinceStartupAsDouble - frameStarted >= 0.003d)
@@ -106,14 +116,29 @@ namespace DeliveryRider
                 foreach (int candidate in lanes) { if (pick < paths[candidate].length) { lane = candidate; break; } pick -= paths[candidate].length; }
                 float distance = 1f + (float)random.NextDouble() * (paths[lane].length - 2f);
                 Sample(lane, distance, out var feet, out var forward);
-                feet += Vector3.Cross(Vector3.up, forward) * Mathf.Min(LaneOffset, Mathf.Max(0f, paths[lane].halfWidth - 0.35f));
+                if (!IsSingleFile(lane))
+                    feet += Vector3.Cross(Vector3.up, forward) * Mathf.Min(LaneOffset, Mathf.Max(0f, paths[lane].halfWidth - 0.35f));
                 if (start.HasValue && (feet - start.Value).sqrMagnitude < playerClearance * playerClearance) continue;
-                if (!Free(feet, null) || !Clear(feet)) continue;
+                if (!PassageFree(lane, null) || !Free(feet, null) || !Clear(feet)) continue;
 
                 var walker = Instantiate(prefab, feet, Quaternion.LookRotation(forward), transform);
                 walker.name = prefab.name + "_" + pedestrians.Count;
                 walker.Initialize(this, lane, distance, random.Next(), coats.Length > 0 ? coats[random.Next(coats.Length)] : null);
                 pedestrians.Add(walker);
+                TryEnterPassage(lane, walker);
+                if (groups >= pairBudget || pedestrians.Count >= population || IsSingleFile(lane) || distance < 2.6f
+                    || pairRandom.NextDouble() > (pedestrians.Count < population * 0.65f ? 0.08 : 0.28)) continue;
+                float behind = distance - 1.25f;
+                Sample(lane, behind, out var mateFeet, out var mateForward);
+                mateFeet += Vector3.Cross(Vector3.up, mateForward) * Mathf.Min(LaneOffset, Mathf.Max(0f, paths[lane].halfWidth - 0.35f));
+                if (start.HasValue && (mateFeet - start.Value).sqrMagnitude < playerClearance * playerClearance) continue;
+                if (!Free(mateFeet, null) || !Clear(mateFeet) || !StaticClear(mateFeet, feet)) continue;
+                var mate = Instantiate(prefab, mateFeet, Quaternion.LookRotation(mateForward), transform);
+                mate.name = prefab.name + "_" + pedestrians.Count;
+                mate.Initialize(this, lane, behind, pairRandom.Next(), coats.Length > 0 ? coats[pairRandom.Next(coats.Length)] : null);
+                pedestrians.Add(mate);
+                walker.PairWith(mate);
+                groups++;
             }
             progress?.Invoke(1f);
         }
@@ -153,6 +178,79 @@ namespace DeliveryRider
                 walker.Emotion.Startle();
                 if (++startled >= MaximumStartled) return;
             }
+        }
+
+        // Pair the two directed copies of a sidewalk. Reserve a single-file run before
+        // entering its connector, rather than letting walkers meet in the pinch point.
+        internal int PassageKey(int route)
+        {
+            if (route < 0 || route >= paths.Length) return -1;
+            var p = paths[route];
+            if (p.connector)
+            {
+                if (p.next.Length != 1 || p.next[0] < 0 || p.next[0] >= paths.Length) return -1;
+                route = p.next[0];
+                p = paths[route];
+            }
+            return !p.connector && p.reverse >= 0 && p.reverse < paths.Length
+                && paths[p.reverse].reverse == route ? Mathf.Min(route, p.reverse) : -1;
+        }
+
+        internal bool IsSingleFile(int route)
+        {
+            int key = PassageKey(route);
+            if (key < 0) return false;
+            if (singleFile.TryGetValue(key, out bool result)) return result;
+            var p = paths[key];
+            result = p.halfWidth < MinimumTwoWayHalfWidth;
+            if (!result)
+            {
+                int samples = Mathf.Clamp(Mathf.CeilToInt(p.length / 1.25f), 1, 256);
+                for (int i = 0; i <= samples; i++)
+                {
+                    Sample(key, p.length * i / samples, out var feet, out var forward);
+                    var sideways = Vector3.Cross(Vector3.up, forward) * PassingOffset;
+                    if (StaticClear(feet + sideways, feet + sideways) && StaticClear(feet + sideways, feet - sideways)) continue;
+                    result = true;
+                    break;
+                }
+            }
+            singleFile[key] = result;
+            return result;
+        }
+
+        internal bool PassageFree(int route, TrafficPedestrian walker)
+        {
+            int key = PassageKey(route);
+            if (key < 0 || !IsSingleFile(route)) return true;
+            if (!passageOwner.TryGetValue(key, out var owner) || owner == walker) return true;
+            if (owner != null && owner.UsesPassage(key)) return false;
+            passageOwner.Remove(key);
+            return true;
+        }
+
+        internal bool TryEnterPassage(int route, TrafficPedestrian walker)
+        {
+            if (!PassageFree(route, walker)) return false;
+            if (IsSingleFile(route)) passageOwner[PassageKey(route)] = walker;
+            return true;
+        }
+
+        internal bool StaticClear(Vector3 from, Vector3 to)
+        {
+            int count = Physics.OverlapCapsuleNonAlloc(to + Vector3.up * 0.38f, to + Vector3.up * 1.42f,
+                WalkingRadius, clearanceOverlaps, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            if (count == clearanceOverlaps.Length) return false;
+            for (int i = 0; i < count; i++)
+                if (clearanceOverlaps[i].attachedRigidbody == null) return false;
+            var delta = to - from;
+            if (delta.sqrMagnitude < 0.0001f) return true;
+            count = Physics.CapsuleCastNonAlloc(from + Vector3.up * 0.38f, from + Vector3.up * 1.42f,
+                WalkingRadius, delta.normalized, clearanceHits, delta.magnitude, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            if (count == clearanceHits.Length) return false;
+            for (int i = 0; i < count; i++)
+                if (clearanceHits[i].rigidbody == null && clearanceHits[i].normal.y < 0.7f) return false;
+            return true;
         }
 
         private bool Clear(Vector3 feet)
@@ -215,7 +313,7 @@ namespace DeliveryRider
                 if (path.connector) continue;
                 // Neither a sidewalk nor a segment can give a nearer spot than its line allows, lane offset included.
                 float margin = Mathf.Abs(Mathf.Min(LaneOffset, path.halfWidth - 0.35f)) + ReturnMargin;
-                if (Beyond(Mathf.Sqrt(returnBounds[p].SqrDistance(from)), margin, best)) continue;
+                if (Beyond(Mathf.Sqrt(returnBounds[p].SqrDistance(from)), margin, best) || !PassageFree(p, self)) continue;
                 for (int i = 0; i < path.points.Length - 1; i++)
                 {
                     var a = path.points[i];
@@ -226,7 +324,8 @@ namespace DeliveryRider
                     ReturnSpotsSampled++;
                     float along = Mathf.Lerp(path.cumulative[i], path.cumulative[i + 1], t);
                     Sample(p, along, out var position, out var direction);
-                    position += Vector3.Cross(Vector3.up, direction) * Mathf.Min(LaneOffset, path.halfWidth - 0.35f);
+                    if (!IsSingleFile(p))
+                        position += Vector3.Cross(Vector3.up, direction) * Mathf.Min(LaneOffset, Mathf.Max(0f, path.halfWidth - 0.35f));
                     float squared = (position - from).sqrMagnitude;
                     if (squared >= best || !Free(position, self) || !self.HasRoom(position)) continue;
                     best = squared; pathIndex = p; distance = along; feet = position;

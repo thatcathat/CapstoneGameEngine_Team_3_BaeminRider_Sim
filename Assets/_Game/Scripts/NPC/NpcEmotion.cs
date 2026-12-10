@@ -27,6 +27,11 @@ namespace DeliveryRider
         private CharacterModelVisual model;
         private NpcAnger anger;
         private DeliverySession session;
+        private TrafficPedestrian walker;
+        private GameObject heldPhone;
+        private bool phoneThisFrame;
+        private static GameObject phoneModel;
+        private static bool phoneModelSearched;
         private IncidentFx fx;
         private Transform root, head, spine;
         private bool posed, hurt, hurtByVehicle, crowd, flicked;
@@ -39,6 +44,7 @@ namespace DeliveryRider
         {
             if (!owner.TryGetComponent<NpcEmotion>(out var emotion)) emotion = owner.gameObject.AddComponent<NpcEmotion>();
             emotion.anger = anger;
+            emotion.walker = owner as TrafficPedestrian;
             emotion.session = session;
             emotion.fx = IncidentFx.For(owner);
             emotion.SetModel(model);
@@ -87,6 +93,11 @@ namespace DeliveryRider
             Begin(pick < .3f ? Emote.Hum : pick < .52f ? Emote.Joy : pick < .68f ? Emote.Question : pick < .84f ? Emote.Love : Emote.Sleepy, EverydaySeconds);
         }
 
+        internal void ShowVisitArrival()
+        {
+            if (!IsBusy && (anger == null || !anger.IsAngry)) Begin(Emote.Joy, 1.4f);
+        }
+
         // Saw somebody being knocked down.
         internal void Startle()
         {
@@ -126,7 +137,7 @@ namespace DeliveryRider
             return pick < .4f ? Emote.Cry : pick < .7f ? Emote.Sweat : Emote.Grumble;
         }
 
-        private void OnDisable() { Restore(); Clear(); }
+        private void OnDisable() { Restore(); Clear(); if (heldPhone != null) heldPhone.SetActive(false); }
 
         // The animator does not write while it is culled, so the added pose is always taken off again first.
         private void Update() => Restore();
@@ -141,7 +152,14 @@ namespace DeliveryRider
 
         private void LateUpdate()
         {
-            if (!hurt && mood == Emote.None && (anger == null || !anger.IsAngry)) return;
+            phoneThisFrame = false;
+            DrawCurrentFeeling();
+            if (heldPhone != null && heldPhone.activeSelf != phoneThisFrame) heldPhone.SetActive(phoneThisFrame);
+        }
+
+        private void DrawCurrentFeeling()
+        {
+            if (!hurt && mood == Emote.None && walker == null && (anger == null || !anger.IsAngry)) return;
             if (model == null || head == null || fx == null) return;
             if (session != null && session.IsSettled) { Clear(); return; }
             bool down = model.IsRagdollActive || model.IsReacting;
@@ -166,17 +184,27 @@ namespace DeliveryRider
             }
             if (angry && (mood != Emote.Angry || !float.IsPositiveInfinity(life))) Begin(Emote.Angry, float.PositiveInfinity);
             else if (!angry && mood == Emote.Angry && float.IsPositiveInfinity(life)) life = Time.time - startedAt + .4f;
-            if (mood == Emote.None) return;
-
             float age = Time.time - startedAt;
-            if (age < 0f) return;
-            if (age >= life)
+            if (mood != Emote.None && age >= life)
             {
                 var next = afterwards;
                 Clear();
                 if (next != Emote.None) Begin(next, SecondsOf(next));
                 return;
             }
+            if (!down && !angry && (mood == Emote.None || mood == Emote.Hum || mood == Emote.Love || mood == Emote.Sleepy)
+                && walker != null && walker.TryGetEverydayExpression(out var mark, out bool phone, out float stopAge, out float stopLife))
+            {
+                if (fx.DistanceTo(head.position) <= VisibleDistance)
+                {
+                    fx.ShowEmote(mark, head.position + Vector3.up * MarkHeight, stopAge, stopLife);
+                    if (phone) PosePhoneCheck(stopAge, stopLife);
+                }
+                return;
+            }
+            if (mood == Emote.None) return;
+
+            if (age < 0f) return;
             if (fx.DistanceTo(head.position) > VisibleDistance) return;
             if (mood != Emote.Cry && mood != Emote.Angry && mood != Emote.Sweat)
             {
@@ -301,6 +329,48 @@ namespace DeliveryRider
             flicked = true;
             for (int i = 0; i < 2; i++)
                 fx.FlingDrop(OnHead(.26f, .32f, .22f), root.right * R(.9f, 2.2f) + root.forward * R(0f, .6f) + Vector3.up * R(.6f, 1.9f), R(.07f, .12f), root.position.y);
+        }
+
+        private void PosePhoneCheck(float age, float duration)
+        {
+            float share = Smooth(0f, .3f, age) * (1f - Smooth(duration - .30f, duration, age));
+            if (share <= 0f) return;
+            for (int i = 0; i < bones.Length; i++) if (bones[i] != null) rest[i] = bones[i].localRotation;
+            posed = true;
+            Tilt(head, root.right, .38f * share);
+            Tilt(spine, root.right, .08f * share);
+            foreach (var arm in arms)
+            {
+                if (arm.upper == null) continue;
+                var target = arm.upper.position + root.forward * .28f - Vector3.up * .18f - root.right * (arm.side * .13f);
+                if (arm.side < 0f) target += Vector3.up * Mathf.Sin(age * 12f) * .018f;
+                Reach(arm, target, root.right * arm.side - Vector3.up, share);
+            }
+            if (share > 0.4f && arms[0].hand != null) ShowPhoneInHand(arms[0].hand);
+        }
+
+        private void ShowPhoneInHand(Transform hand)
+        {
+            if (!phoneModelSearched)
+            {
+                phoneModelSearched = true;
+                phoneModel = Resources.Load<GameObject>("NpcHandPhone");
+            }
+            if (phoneModel == null) return;
+            if (heldPhone == null)
+            {
+                // Copy of the dropped-phone art only. No collision, pickup or world gameplay.
+                heldPhone = Instantiate(phoneModel, transform);
+                heldPhone.name = "EverydayPhone";
+                heldPhone.transform.localScale = Vector3.one * 0.56f;
+                foreach (var mesh in heldPhone.GetComponentsInChildren<MeshRenderer>())
+                    mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            var grip = hand.position + root.forward * 0.045f + Vector3.up * 0.05f;
+            var towardEyes = (head.position - grip).normalized;
+            if (towardEyes.sqrMagnitude < 0.01f) towardEyes = -root.forward;
+            heldPhone.transform.SetPositionAndRotation(grip, Quaternion.LookRotation(-towardEyes, root.up));
+            phoneThisFrame = true;
         }
 
         /* ---- head and bones. The head bones of all NPC models look along +Z with +Y up, so one set of metres fits them ---- */

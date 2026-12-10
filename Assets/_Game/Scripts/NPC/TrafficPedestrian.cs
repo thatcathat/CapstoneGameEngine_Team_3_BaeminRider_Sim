@@ -54,7 +54,7 @@ namespace DeliveryRider
         private Rigidbody body;
         private System.Random random;
         private int path;
-        private float distance, speed, waitUntil, hitAt, nextReturnAt, idleAt, nextObstacleAt;
+        private float distance, speed, waitUntil, hitAt, nextReturnAt, nextObstacleAt;
         private bool flying, blocked;
         private float floorAt = float.NegativeInfinity;
         // The visual turns about the middle of the body, not the feet, and its centre is raised
@@ -90,7 +90,7 @@ namespace DeliveryRider
         private DistanceAnimation visualSimulation;
         private float simulationStep;
         bool ISimulationPriority.RequiresFullSimulation => flying || returning || chasing || needsSidewalk || evacuating
-            || entranceLength > 0f
+            || entranceLength > 0f || walkLink != null
             || anger != null && anger.IsAngry || crowdMember && (arriving || walkingHome)
             || crowdFan && body != null && !body.isKinematic && body.linearVelocity.sqrMagnitude > 0.01f;
 
@@ -100,7 +100,8 @@ namespace DeliveryRider
         public NpcAnger Anger => anger;
         internal NpcEmotion Emotion => emotion;
         // An undisturbed sidewalk walker: may show an everyday mood or react to what happens nearby.
-        internal bool IsStrolling => emotion != null && !crowdMember && !flying && !returning && !chasing && !needsSidewalk && !evacuating;
+        internal bool IsStrolling => emotion != null && !crowdMember && !flying && !returning && !chasing && !needsSidewalk && !evacuating
+            && walkStatus == WalkStatus.Walking && Time.time - lastForwardAt < 0.4f;
 
         // Editor-time wiring for the prefab.
         public void SetAppearance(Transform appearance, Renderer coatRenderer) { visual = appearance; coat = coatRenderer; }
@@ -154,12 +155,13 @@ namespace DeliveryRider
 
         private void OnEnable() { if (anger != null) anger.Calmed += OnCalmed; }
         private void OnDisable()
-        { if (anger != null) anger.Calmed -= OnCalmed; if (modelVisual != null) modelVisual.EndRagdoll(true); }
+        { SeparatePair(); CancelWalkLink(); if (anger != null) anger.Calmed -= OnCalmed; if (modelVisual != null) modelVisual.EndRagdoll(true); }
 
         // Called right after spawning; the walker stays still until then.
         public void Initialize(PedestrianNetwork owner, int route, float along, int randomSeed, Material coatMaterial)
         {
             InitializeState(owner, route, along, randomSeed, coatMaterial);
+            InitializeEverydayProfile(randomSeed);
             CreateModel(randomSeed, false, false);
             SetupAnger(NpcAnger.Kind.Pedestrian);
             network.Sample(path, distance, out var feet, out var forward);
@@ -174,7 +176,7 @@ namespace DeliveryRider
             speed = Mathf.Lerp(walkingSpeed.x, walkingSpeed.y, (float)random.NextDouble());
             path = route; distance = along;
             ResetAvoidance();
-            idleAt = Time.time + 8f + (float)random.NextDouble() * 15f;
+            blockedWalkSeconds = 0f; plannedExit = -1; lastForwardAt = Time.time;
             if (coat != null && coatMaterial != null) coat.sharedMaterial = coatMaterial;
             SetWalking();
         }
@@ -212,6 +214,10 @@ namespace DeliveryRider
             }
             if (flying)
             {
+                SeparatePair();
+                CancelWalkLink();
+                walkStatus = WalkStatus.RoleAction;
+                walkRepairPath = -1;
                 if (modelVisual != null) modelVisual.SyncRagdollRoot();
                 // Velocity before this physics step, so a contact sees the speed the flight hit with.
                 flightVelocity = modelVisual != null && modelVisual.IsRagdollActive ? modelVisual.RagdollVelocity : body.linearVelocity;
@@ -221,11 +227,14 @@ namespace DeliveryRider
                 if (Time.time >= nextReturnAt && (Time.time - hitAt >= minimumFlight && landed || lost)) BeginReturn(lost);
                 return;
             }
-            if (PoliceStep()) return;
+            if (walkLink != null && crossingMove == CrossingMove.Crossing && StepWalkLink()) return;
+            if (PoliceStep()) { CancelWalkLink(); walkStatus = WalkStatus.RoleAction; return; }
             UpdateEvacuation();
-            if (returning) { WalkBack(); return; }
-            if (chasing) { anger.Tick(); return; }
-            if (needsSidewalk) { if (Time.time >= nextReturnAt) WalkToSidewalk(); return; }
+            if (returning) { CancelWalkLink(); walkStatus = WalkStatus.Recovering; WalkBack(); return; }
+            if (chasing) { SeparatePair(); CancelWalkLink(); walkStatus = WalkStatus.RoleAction; anger.Tick(); return; }
+            if (needsSidewalk) { CancelWalkLink(); walkStatus = WalkStatus.Recovering; if (Time.time >= nextReturnAt) WalkToSidewalk(); return; }
+            if (evacuating) { SeparatePair(); CancelWalkLink(); }
+            else if (walkLink != null && StepWalkLink()) return;
             bool critical = ((ISimulationPriority)this).RequiresFullSimulation;
             bool near = simulation.IsNear(network.Session, body.position);
             if (crowdMember && !evacuating)
@@ -236,30 +245,45 @@ namespace DeliveryRider
                     if (crowdFan && !body.isKinematic && !body.IsSleeping()) body.Sleep();
                     return;
                 }
-                if (UpdateCrowdGoal()) return;
+                if (UpdateCrowdGoal()) { walkStatus = WalkStatus.RoleAction; return; }
             }
             simulation.PhysicsDetail(body, near || critical);
             if (!simulation.FixedStep(network.Session, body.position, critical, out simulationStep)) return;
-            if (Time.time < waitUntil) return;
-            if (!evacuating && !crowdMember && avoidPhase == AvoidPhase.None && Time.time >= idleAt)
-            {
-                waitUntil = Time.time + 0.5f + (float)random.NextDouble();
-                idleAt = Time.time + 10f + (float)random.NextDouble() * 20f;
-                return;
-            }
+            if (Time.time < waitUntil) { walkStatus = WalkStatus.Turning; return; }
+            walkRoute = path;
+            if (plannedFrom != path) { plannedFrom = path; plannedExit = -1; }
+            if (walkRepairPath >= 0 && !evacuating && StepWalkRepair()) return;
+            if (!crowdMember && !evacuating && TryStartWalkLink()) { StepWalkLink(); return; }
             network.Sample(path, distance, out var currentFeet, out var forward);
             var currentRoute = network.Path(path);
             var right = Vector3.Cross(Vector3.up, forward);
-            if (!UpdateAvoidance(currentFeet, forward, right, currentRoute)) return;
+            UpdatePair(currentRoute, currentFeet, forward, right);
+            if (plannedExit >= 0 && currentRoute.length - distance <= 0.5f && !network.PassageFree(plannedExit, this))
+            { YieldAtEntrance(currentRoute, currentFeet, right, forward); return; }
+            bool follow = TryFollowWalker(forward, out float followSpace);
+            if (!follow && !UpdateAvoidance(currentFeet, forward, right, currentRoute))
+            { ResolveWalkBlock(currentRoute); return; }
             var currentTarget = WetMudHazard.FollowRoadHeight(currentFeet + right * Lane(currentRoute), gameObject.scene);
-            float walkStep = speed * mudMotion.AtFeet(body.position, simulationStep) * simulationStep;
+            float walkStep = PairWalkSpeed() * mudMotion.AtFeet(body.position, simulationStep) * simulationStep;
+            walkStep = Mathf.Min(walkStep, DistanceToPairCrossing());
+            walkStatus = WalkStatus.Walking;
+            narrowWaitSeconds = 0f;
+            if (follow)
+            {
+                walkStep = Mathf.Min(walkStep, followSpace);
+                if (walkStep < 0.005f)
+                { walkStatus = WalkStatus.Following; blockedWalkSeconds = 0f; return; }
+            }
+            if (walkStep < 0.005f)
+            { walkStatus = WalkStatus.Following; blockedWalkSeconds = 0f; return; }
             // An outer corner or U-turn is longer than the centre line. Catch up before advancing
             // route distance, otherwise repeated turns leave the actor increasingly behind its path.
             // Sidesteps use the same catch-up, so the walker moves across before going on.
             if ((currentTarget - body.position).sqrMagnitude > 0.0144f)
             {
                 var step = Vector3.MoveTowards(body.position, currentTarget, walkStep);
-                if (!ClearMove(body.position, step)) { blocked = true; nextObstacleAt = 0f; return; }
+                if (!ClearMove(body.position, step)) { ResolveWalkBlock(currentRoute); return; }
+                RecordWalkStep(step, forward);
                 body.MovePosition(step);
                 body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * simulationStep));
                 return;
@@ -270,27 +294,44 @@ namespace DeliveryRider
             bool turningBack = false;
             if (nextDistance >= route.length)
             {
-                nextPath = network.Next(path, random);
+                if (plannedExit < 0)
+                {
+                    plannedExit = FollowPairExit(route);
+                    if (plannedExit < 0 && !crowdMember && !evacuating && Time.time >= revisitAt && (GetInstanceID() & 3) == 0)
+                        plannedExit = network.NextTowardsWalkLink(path, this);
+                    if (plannedExit < 0) plannedExit = network.Next(path, random);
+                }
+                nextPath = plannedExit;
+                if (nextPath < 0 || nextPath >= network.PathCount) { ResolveWalkBlock(currentRoute); return; }
                 nextDistance -= route.length;
                 turningBack = nextPath == route.reverse;
                 route = network.Path(nextPath);
             }
             network.Sample(nextPath, nextDistance, out var feet, out forward);
-            float nextOffset = nextPath == path ? Lane(route) : Mathf.Clamp(laneOffset, -Limit(route), Limit(route));
+            float nextOffset = nextPath == path ? Lane(route) : network.IsSingleFile(nextPath) ? 0f : Mathf.Clamp(laneOffset, -Limit(route), Limit(route));
             var target = WetMudHazard.FollowRoadHeight(feet + Vector3.Cross(Vector3.up, forward) * nextOffset, gameObject.scene);
             var nextPosition = Vector3.MoveTowards(body.position, target, walkStep);
-            if (!ClearMove(body.position, nextPosition)) { blocked = true; nextObstacleAt = 0f; return; }
-            if (nextPath != path) ResetAvoidance();
+            if (nextPath != path && !network.PassageFree(nextPath, this))
+            { YieldAtEntrance(currentRoute, currentFeet, right, forward); return; }
+            if (!ClearMove(body.position, nextPosition)) { ResolveWalkBlock(currentRoute); return; }
+            if (nextPath != path && !network.TryEnterPassage(nextPath, this)) return;
+            if (nextPath != path) { RecordPairTurn(path, nextPath); ResetAvoidance(); plannedExit = -1; }
             path = nextPath;
             distance = nextDistance;
             if (turningBack) waitUntil = Time.time + 0.3f;
             // Turn/side changes ease toward the new walking lane instead of teleporting sideways.
+            RecordWalkStep(nextPosition, forward);
             body.MovePosition(nextPosition);
             body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * simulationStep));
         }
 
         private static float Limit(PedestrianPath route) => Mathf.Max(0f, route.halfWidth - 0.35f);
-        private float Lane(PedestrianPath route) => Mathf.Clamp(sideOffset, -Limit(route), Limit(route));
+        private float Lane(PedestrianPath route)
+        {
+            if (avoidPhase == AvoidPhase.None && network.IsSingleFile(path)) return 0f;
+            float offset = avoidPhase == AvoidPhase.None && pairWide ? (leadsPair ? 0.65f : -0.05f) : sideOffset;
+            return Mathf.Clamp(offset, -Limit(route), Limit(route));
+        }
 
         private void ResetAvoidance()
         {
@@ -315,7 +356,7 @@ namespace DeliveryRider
                 if (Time.time >= progressDeadline)
                 {
                     if (avoidPhase != AvoidPhase.Passing || !TrySidestep(feet, forward, right, route))
-                    { TurnBack(route); return false; }
+                    { ResetAvoidance(); blocked = true; return false; }
                     blocked = false;
                     nextObstacleAt = 0f;
                 }
@@ -354,15 +395,16 @@ namespace DeliveryRider
         private bool TrySidestep(Vector3 feet, Vector3 forward, Vector3 right, PedestrianPath route)
         {
             float limit = Limit(route), current = Lane(route);
-            for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < 5; i++)
             {
-                int mask = side < 0 ? 1 : 2;
+                int mask = 1 << i;
                 if ((triedSides & mask) != 0) continue;
                 triedSides |= mask;
-                float offset = side * limit;
-                if (Mathf.Abs(offset - current) < 0.3f) continue;
+                float offset = i == 0 ? 0f : limit * (i < 3 ? 1f : -1f) * (i % 2 == 0 ? 1f : 0.55f);
+                if (Mathf.Abs(offset - current) < 0.23f) continue;
                 var spot = feet + right * offset;
-                if (!HasRoom(spot) || Blocked(spot, forward) || !ClearMove(body.position, spot)) continue;
+                if (!HasRoom(spot) || Blocked(spot, forward) || !ClearMove(body.position, spot)
+                    || !network.StaticClear(spot, spot + forward * 0.55f)) continue;
                 sideOffset = offset;
                 avoidUntil = Time.time + avoidHoldSeconds;
                 progressPosition = body.position;
@@ -375,10 +417,11 @@ namespace DeliveryRider
 
         private void TryReturnToLane(Vector3 feet, Vector3 forward, Vector3 right, PedestrianPath route)
         {
-            var spot = feet + right * Mathf.Clamp(laneOffset, -Limit(route), Limit(route));
+            float preferred = network.IsSingleFile(path) ? 0f : Mathf.Clamp(laneOffset, -Limit(route), Limit(route));
+            var spot = feet + right * preferred;
             if (HasRoom(spot) && !Blocked(spot, forward) && ClearMove(body.position, spot))
             {
-                sideOffset = laneOffset;
+                sideOffset = preferred;
                 avoidPhase = AvoidPhase.ReturningToLane;
                 progressPosition = body.position;
                 progressDeadline = Time.time + Vector3.Distance(body.position, spot) / Mathf.Max(0.1f, speed)
@@ -415,6 +458,148 @@ namespace DeliveryRider
             progressDeadline = waitUntil + Vector3.Distance(body.position, target) / Mathf.Max(0.1f, speed)
                 + Mathf.Max(0.1f, turnBackSeconds);
             avoidUntil = waitUntil + avoidHoldSeconds;
+        }
+
+        private enum WalkStatus { Walking, Following, Yielding, Turning, Rechecking, Rerouting, Recovering, RoleAction, ToCrossing, SignalWait, Crossing, CrossingExit, Visiting, Browsing, CheckingPhone, Resting, WaitingForCompanion }
+        [SerializeField] private WalkStatus walkStatus;
+        [SerializeField] private float lastForwardAt;
+        [SerializeField] private int plannedExit = -1;
+        [SerializeField] private int walkRoute = -1;
+        private float blockedWalkSeconds;
+        private int plannedFrom = -1, walkRepairPath = -1;
+        private float walkRepairAlong, narrowWaitSeconds;
+        private Vector3 walkRepairFeet;
+        [SerializeField] private Vector3 walkGoal;
+        internal bool UsesPassage(int key) => isActiveAndEnabled && !flying && !returning && !chasing && !needsSidewalk
+            && crossingMove != CrossingMove.Crossing && crossingMove != CrossingMove.Exit
+            && network != null && network.PassageKey(path) == key;
+
+        private void RecordWalkStep(Vector3 next, Vector3 forward)
+        {
+            walkGoal = next;
+            if (Vector3.Dot(next - body.position, forward) <= 0.005f) return;
+            lastForwardAt = Time.time;
+            blockedWalkSeconds = 0f;
+        }
+
+        private void YieldAtEntrance(PedestrianPath route, Vector3 feet, Vector3 right, Vector3 forward)
+        {
+            walkStatus = WalkStatus.Yielding;
+            blockedWalkSeconds = 0f;
+            int currentPassage = network.PassageKey(path);
+            if (currentPassage >= 0 && currentPassage != network.PassageKey(plannedExit) && network.IsSingleFile(path))
+            {
+                // Do not hold one narrow run while waiting indefinitely for the next.
+                narrowWaitSeconds += simulationStep;
+                if (narrowWaitSeconds >= 1.25f && route.reverse >= 0 && route.reverse < network.PathCount && !route.connector)
+                {
+                    plannedExit = -1;
+                    narrowWaitSeconds = 0f;
+                    TurnBack(route);
+                    return;
+                }
+            }
+            float limit = Limit(route);
+            if (limit < 0.48f || network.IsSingleFile(path)) return;
+            var bay = feet + right * limit;
+            if (!network.StaticClear(body.position, bay) || !ClearMove(body.position, bay)) return;
+            float step = speed * mudMotion.AtFeet(body.position, simulationStep) * simulationStep;
+            walkGoal = bay;
+            body.MovePosition(Vector3.MoveTowards(body.position, bay, step));
+            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(forward), turnSpeed * simulationStep));
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (!Application.isPlaying || network == null || path < 0 || path >= network.PathCount) return;
+            var route = network.Path(path);
+            Gizmos.color = walkStatus == WalkStatus.Walking ? Color.cyan : Color.yellow;
+            for (int i = 1; i < route.points.Length; i++) Gizmos.DrawLine(route.points[i - 1], route.points[i]);
+            Gizmos.DrawWireSphere(walkGoal + Vector3.up * 0.1f, 0.18f);
+        }
+
+        private bool TryFollowWalker(Vector3 heading, out float space)
+        {
+            space = float.PositiveInfinity;
+            int count = Physics.CapsuleCastNonAlloc(body.position + Vector3.up * 0.35f,
+                body.position + Vector3.up * 1.45f, 0.28f, heading, hits, obstacleReach,
+                obstacleMask, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length) return false;
+            TrafficPedestrian leader = null;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = hits[i];
+                if (hit.rigidbody == body || hit.normal.y >= 0.7f || hit.distance >= space) continue;
+                space = hit.distance;
+                leader = hit.rigidbody != null ? hit.rigidbody.GetComponent<TrafficPedestrian>() : null;
+            }
+            if (leader == null || leader.flying || Vector3.Dot(leader.transform.forward, heading) < 0.6f) return false;
+            space = Mathf.Max(0f, space - 0.18f);
+            return true;
+        }
+
+        private void ResolveWalkBlock(PedestrianPath route)
+        {
+            blocked = true;
+            nextObstacleAt = 0f;
+            float before = blockedWalkSeconds;
+            blockedWalkSeconds += simulationStep;
+            walkStatus = WalkStatus.Rechecking;
+            if (before < 1f && blockedWalkSeconds >= 1f) ResetAvoidance();
+            if (blockedWalkSeconds < 2.5f) return;
+            walkStatus = WalkStatus.Rerouting;
+            blockedWalkSeconds = 0f;
+            if (route.length - distance <= 0.45f)
+                foreach (int option in route.next)
+                {
+                    if (option == plannedExit || option < 0 || option >= network.PathCount) continue;
+                    network.Sample(option, Mathf.Min(0.8f, network.Path(option).length), out var step, out _);
+                    if (!network.StaticClear(body.position, step)) continue;
+                    plannedExit = option;
+                    ResetAvoidance();
+                    return;
+                }
+
+            if (route.reverse < 0 || route.reverse >= network.PathCount) return;
+            int retreat = route.connector ? network.Path(route.reverse).reverse : route.reverse;
+            if (retreat < 0 || retreat >= network.PathCount) return;
+            float along = route.connector ? 0f : Mathf.Clamp(route.length - distance, 0f, network.Path(retreat).length);
+            network.Sample(retreat, Mathf.Min(network.Path(retreat).length, along + 0.65f), out var retreatFeet, out _);
+            if (network.StaticClear(body.position, retreatFeet) && network.TryEnterPassage(retreat, this))
+            { plannedExit = -1; TurnBack(route); return; }
+
+            walkStatus = WalkStatus.Recovering;
+            if (network.FindReturn(body.position, this, out var found, out float at, out var feet)
+                && network.StaticClear(body.position, feet) && ClearMove(body.position, feet))
+            {
+                walkRepairPath = found; walkRepairAlong = at; walkRepairFeet = feet;
+                StepWalkRepair();
+            }
+        }
+
+        private bool StepWalkRepair()
+        {
+            walkStatus = WalkStatus.Recovering;
+            walkGoal = walkRepairFeet;
+            if (!network.PassageFree(walkRepairPath, this)) return true;
+            var delta = walkRepairFeet - body.position;
+            if (delta.sqrMagnitude < 0.0144f)
+            {
+                if (!network.TryEnterPassage(walkRepairPath, this)) return true;
+                path = walkRepairPath; distance = walkRepairAlong;
+                walkRepairPath = plannedExit = -1;
+                ResetAvoidance();
+                return true;
+            }
+            float walkStep = speed * mudMotion.AtFeet(body.position, simulationStep) * simulationStep;
+            var next = Vector3.MoveTowards(body.position, walkRepairFeet, walkStep);
+            if (!ClearMove(body.position, next)) { walkRepairPath = -1; return false; }
+            body.MovePosition(next);
+            var heading = Vector3.ProjectOnPlane(delta, Vector3.up);
+            if (heading.sqrMagnitude > 0.0025f)
+                body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(heading), turnSpeed * simulationStep));
+            lastForwardAt = Time.time;
+            return true;
         }
 
         private bool Blocked(Vector3 feet, Vector3 direction)
@@ -738,7 +923,10 @@ namespace DeliveryRider
 
         private void JoinPath()
         {
+            if (!network.TryEnterPassage(returnPath, this))
+            { returning = false; needsSidewalk = true; nextReturnAt = Time.time + 0.5f; return; }
             returning = false;
+            walkRepairPath = plannedExit = -1;
             path = returnPath; distance = returnDistance;
             network.Sample(path, distance, out _, out var forward);
             body.rotation = Quaternion.LookRotation(forward);
