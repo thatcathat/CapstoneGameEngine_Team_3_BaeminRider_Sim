@@ -97,8 +97,7 @@ namespace DeliveryRider
             var look = CardLook();
             growthVehicleWindow = Panel("GrowthVehicleWindow", growthWindow, CartoonUiStyle.Paper, look, true);
             TopLeft(growthVehicleWindow, TreeLeft, TreeTop, TreeWidth, TreeHeight);
-            var title = PanelText("Title", growthVehicleWindow, 30f, false);
-            title.fontStyle = FontStyles.Bold;
+            var title = PanelText("Title", growthVehicleWindow, 30f, true);
             title.text = "탈것";
             TopLeft(title.rectTransform, 28f, 16f, 300f, 40f);
             var rule = PanelText("Rule", growthVehicleWindow, 17f, false);
@@ -137,7 +136,7 @@ namespace DeliveryRider
 
         private TMP_Text Cell(RectTransform row, string name, float size, bool bold, float left, float width)
         {
-            // The display font lacks many Hangul glyphs: emphasis is the regular font in bold.
+            // Row text uses the body family, with emphasis reserved for vehicle names.
             var text = PanelText(name, row, size, false);
             if (bold) text.fontStyle = FontStyles.Bold;
             TopLeft(text.rectTransform, left, 7f, width, 40f);

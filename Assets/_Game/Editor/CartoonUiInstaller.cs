@@ -77,7 +77,7 @@ namespace DeliveryRider.Editor
             var fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset")
                 ?? throw new InvalidOperationException("Missing Korean body font.");
 
-            var characters = DisplayCharacters(existing);
+            var characters = DisplayCharacters();
             var pending = new string(characters
                 .Where(c => (existing == null || !existing.HasCharacter((int)c)) && source.HasCharacter(c))
                 .OrderBy(c => c).ToArray());
@@ -137,7 +137,7 @@ namespace DeliveryRider.Editor
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static HashSet<char> DisplayCharacters(TMP_FontAsset existing)
+        private static HashSet<char> DisplayCharacters()
         {
             var chars = new HashSet<char>(Enumerable.Range(32, 95).Select(i => (char)i));
             void Collect(string value)
@@ -146,10 +146,27 @@ namespace DeliveryRider.Editor
                     if (!char.IsControl(c) && !char.IsSurrogate(c)) chars.Add(c);
             }
             Collect(File.ReadAllText(FontFolder + "FontCharacters.txt"));
-            foreach (string file in Directory.GetFiles("Assets/_Game/Scripts/UI", "*.cs"))
-                foreach (char c in File.ReadAllText(file))
+            // Runtime headings also use strings from core, economy, and gameplay scripts, not just the UI folder.
+            void CollectHangul(string value)
+            {
+                foreach (char c in value)
                     if (c >= '\uac00' && c <= '\ud7a3') chars.Add(c);
-            foreach (string path in new[] { TitlePath, GamePath })
+                foreach (System.Text.RegularExpressions.Match match in
+                    System.Text.RegularExpressions.Regex.Matches(value, @"\\u([a-fA-F0-9]{4})"))
+                {
+                    int code = Convert.ToInt32(match.Groups[1].Value, 16);
+                    if (code >= 0xac00 && code <= 0xd7a3) chars.Add((char)code);
+                }
+            }
+            foreach (string file in Directory.EnumerateFiles("Assets/_Game/Scripts", "*.cs", SearchOption.AllDirectories))
+                CollectHangul(File.ReadAllText(file));
+            foreach (string file in Directory.EnumerateFiles("Assets/_Game/Settings", "*.asset", SearchOption.AllDirectories))
+                CollectHangul(File.ReadAllText(file));
+            foreach (string file in Directory.EnumerateFiles("Assets/_Game/Prefabs", "*.prefab", SearchOption.AllDirectories))
+                foreach (string line in File.ReadLines(file))
+                    if (line.TrimStart().StartsWith("m_text:", StringComparison.Ordinal)) CollectHangul(line);
+            foreach (string path in Directory.EnumerateFiles("Assets/_Game/Scenes", "*.unity", SearchOption.AllDirectories)
+                .Select(p => p.Replace('\\', '/')))
             {
                 // Read saved labels even when another scene is open. Never save a scene here.
                 var scene = EditorSceneManager.OpenPreviewScene(path);
@@ -157,7 +174,7 @@ namespace DeliveryRider.Editor
                 {
                     foreach (var root in scene.GetRootGameObjects())
                         foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
-                            if (existing == null || label.font == existing) Collect(label.text);
+                            Collect(label.text);
                 }
                 finally { EditorSceneManager.ClosePreviewScene(scene); }
             }

@@ -98,7 +98,6 @@ namespace DeliveryRider
             tooltip = Text("Place", tooltipPlate.transform, 13f, TextAlignmentOptions.Center);
             if (tooltipTail != null)
             {
-                tooltip.fontStyle = FontStyles.Bold;
                 CartoonUiStyle.UseBubbleFont(tooltip, 8f);
             }
             Stretch(tooltip.rectTransform, 5f);

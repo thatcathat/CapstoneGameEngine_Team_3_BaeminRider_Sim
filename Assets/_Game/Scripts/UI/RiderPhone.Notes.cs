@@ -180,9 +180,9 @@ namespace DeliveryRider
             Place(note.title.rectTransform, top, Vector2.one, new Vector2(94f, -72f), new Vector2(-16f, -35f));
             Place(note.body.rectTransform, top, Vector2.one, new Vector2(94f, -101f), new Vector2(-16f, -72f));
             CartoonUiStyle.UseBubbleFont(note.icon, 16f);
-            CartoonUiStyle.UseBubbleFont(note.source, 10f);
+            CartoonUiStyle.FitBubbleText(note.source, 10f);
             CartoonUiStyle.UseBubbleFont(note.title, 14f);
-            CartoonUiStyle.UseBubbleFont(note.body, 8f);
+            CartoonUiStyle.FitBubbleText(note.body, 8f);
             note.body.textWrappingMode = TextWrappingModes.Normal;
             UpdateCartoonNote(note, 0f, 0f);
         }

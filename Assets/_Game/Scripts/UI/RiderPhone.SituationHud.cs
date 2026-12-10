@@ -110,7 +110,6 @@ namespace DeliveryRider
             {
                 HudBox(objectiveDetail.rectTransform, new Vector2(1f, 0.5f), new Vector2(-179f, 0f), new Vector2(66f, 36f));
                 objectiveDetail.alignment = TextAlignmentOptions.Center;
-                objectiveDetail.fontStyle = FontStyles.Bold;
                 objectiveDetail.color = ObjectiveCapsuleInk;
                 objectiveDetail.enableAutoSizing = true;
                 objectiveDetail.fontSizeMin = 10f;
@@ -135,7 +134,6 @@ namespace DeliveryRider
             objectiveClock = Label("Time", objectiveClockPlate.transform, 20f, Ink, true, TextAlignmentOptions.Center);
             if (cartoonObjective)
             {
-                objectiveClock.fontStyle = FontStyles.Bold;
                 objectiveClock.color = ObjectiveCapsuleInk;
             }
             objectiveClock.enableAutoSizing = true;
@@ -223,7 +221,6 @@ namespace DeliveryRider
             if (animateEscapeCues)
             {
                 CartoonUiStyle.UseBubbleFont(caption, 17f);
-                caption.fontStyle = FontStyles.Normal;
                 Place(caption.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(16f, -47f), new Vector2(-16f, -7f));
                 cue.FirstKey = BuildEscapeKey(root, firstKey, secondKey == null ? 0f : -39f,
                     secondKey == null ? 114f : 54f, color);

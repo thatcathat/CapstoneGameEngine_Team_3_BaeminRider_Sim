@@ -21,15 +21,22 @@ namespace DeliveryRider
 
         public static void Display(TMP_Text text)
         {
-            if (DisplayFont != null) text.font = DisplayFont;
-            text.fontStyle = FontStyles.Normal;
+            var display = DisplayFont;
+            if (display == null) return;
+            if (text.font != display) text.font = display;
+            // Black Han Sans already carries the headline weight. Don't add TMP's synthetic bold.
+            text.fontStyle &= ~FontStyles.Bold;
+            text.fontWeight = FontWeight.Regular;
         }
 
         internal static void UseBubbleFont(TMP_Text text, float minimumSize)
         {
-            var display = DisplayFont;
-            if (display == null) return;
-            if (text.font != display) text.font = display;
+            Display(text);
+            FitBubbleText(text, minimumSize);
+        }
+
+        internal static void FitBubbleText(TMP_Text text, float minimumSize)
+        {
             text.fontSizeMax = text.fontSize;
             text.fontSizeMin = Mathf.Min(minimumSize, text.fontSizeMax);
             text.enableAutoSizing = true;

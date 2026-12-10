@@ -43,7 +43,6 @@ namespace DeliveryRider
         private Image joinedTail, paperGloss, badgeGloss, badgeShade, distanceCapsule, keyGloss;
         private Outline paperOutline;
         private Shadow paperShadow;
-        private Material keyMaterial, boldKeyMaterial;
         private Transform previousTarget;
         private Collider targetCollider;
         private DeliveryStage previousStage, contentStage;
@@ -317,7 +316,7 @@ namespace DeliveryRider
             title = Label("Target", marker, 26f, CartoonUiStyle.Ink, true);
             title.enableAutoSizing = true;
             detail = Label("Role", marker, 17f, CartoonUiStyle.Muted, false);
-            if (useCartoonFinish) CartoonUiStyle.UseBubbleFont(detail, 10f);
+            if (useCartoonFinish) CartoonUiStyle.FitBubbleText(detail, 10f);
             if (useCartoonFinish)
             {
                 distanceCapsule = Panel("DistanceCapsule", marker, new Color32(248, 230, 188, 255), 15f);
@@ -336,16 +335,7 @@ namespace DeliveryRider
             CartoonUiStyle.Frame(keyPanel, false, 1.2f);
             if (useCartoonFinish) keyGloss = Gloss("KeyGloss", keyBadge, 3f, 2f, 16f, 0.8f);
             keys = Label("Keys", keyBadge, 16f, CartoonUiStyle.Ink, false);
-            if (useCartoonFinish)
-            {
-                CartoonUiStyle.UseBubbleFont(keys, 11f);
-                keyMaterial = keys.fontSharedMaterial;
-                if (keyMaterial != null && keyMaterial.HasProperty("_FaceDilate"))
-                {
-                    boldKeyMaterial = new Material(keyMaterial) { hideFlags = HideFlags.DontSave };
-                    boldKeyMaterial.SetFloat("_FaceDilate", 0.14f);
-                }
-            }
+            if (useCartoonFinish) CartoonUiStyle.FitBubbleText(keys, 11f);
             keys.text = "좌클릭 / F";
             keys.alignment = TextAlignmentOptions.Midline;
             At(keys.rectTransform, 3f, 0f, 105f, 28f);
@@ -366,15 +356,12 @@ namespace DeliveryRider
             paperOutline.effectDistance = Vector2.one * (show ? 3.5f : 2.5f);
             if (paperShadow != null) paperShadow.enabled = !show;
             metres.alignment = show ? TextAlignmentOptions.Midline : TextAlignmentOptions.MidlineRight;
-            metres.fontStyle = show ? FontStyles.Bold : FontStyles.Normal;
             metres.color = show ? new Color32(22, 18, 14, 255) : CartoonUiStyle.Ink;
             metres.richText = show;
             bool handoff = show && range == CardRange.Action && session.Stage == DeliveryStage.Carrying;
             keyGloss.enabled = handoff;
             keys.fontStyle = handoff ? FontStyles.Bold : FontStyles.Normal;
             keys.color = handoff ? new Color32(22, 18, 14, 255) : CartoonUiStyle.Ink;
-            if (boldKeyMaterial != null)
-                keys.fontSharedMaterial = handoff ? boldKeyMaterial : keyMaterial;
 
             metres.enableAutoSizing = show;
             metres.overflowMode = show ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
@@ -562,7 +549,6 @@ namespace DeliveryRider
             if (tailGlyph != null) { Destroy(tailGlyph.texture); Destroy(tailGlyph); }
             if (joinedTailSprite != null) { Destroy(joinedTailSprite.texture); Destroy(joinedTailSprite); }
             if (glossSprite != null) { Destroy(glossSprite.texture); Destroy(glossSprite); }
-            if (boldKeyMaterial != null) Destroy(boldKeyMaterial);
         }
     }
 }
