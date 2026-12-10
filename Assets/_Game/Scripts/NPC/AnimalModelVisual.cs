@@ -15,6 +15,8 @@ namespace DeliveryRider
         private static readonly int Move = Animator.StringToHash("Base Layer.Move");
         private Transform motionRoot;
         private Vector3 previous;
+        private double previousPhysicsTime;
+        private float sampledSpeed;
         private bool started, moving, forced, forcedMoving;
         private DistanceAnimation simulation;
         internal void SetSimulation(DistanceAnimation value) => simulation = value;
@@ -28,18 +30,48 @@ namespace DeliveryRider
         private void OnEnable()
         {
             motionRoot = transform.parent;
-            previous = motionRoot != null ? motionRoot.position : transform.position;
+            ResetMotionSample(MotionPosition, Time.fixedTimeAsDouble);
             started = false;
         }
+
+        private Vector3 MotionPosition => motionRoot != null ? motionRoot.position : transform.position;
+
+        private void ResetMotionSample(Vector3 position, double physicsTime)
+        {
+            previous = position;
+            previousPhysicsTime = physicsTime;
+            sampledSpeed = 0f;
+        }
+
         private void Update()
         {
             if (animator == null || alignment == null) return;
             if (simulation != null && !simulation.AnimateThisFrame) return;
-            float dt = simulation != null ? simulation.VisualDelta : Time.deltaTime;
-            var position = motionRoot != null ? motionRoot.position : transform.position;
-            float speed = Vector3.ProjectOnPlane(position - previous, Vector3.up).magnitude / Mathf.Max(0.001f, dt);
-            previous = position;
-            if (dt <= 0f) { animator.speed = 0f; return; }
+            TickVisual(simulation != null ? simulation.VisualDelta : Time.deltaTime, Time.fixedTimeAsDouble);
+        }
+
+        private void TickVisual(float dt, double physicsTime)
+        {
+            var position = MotionPosition;
+            if (dt <= 0f)
+            {
+                ResetMotionSample(position, physicsTime);
+                animator.speed = 0f;
+                return;
+            }
+
+            // Keep the last speed between physics ticks. A render frame without a
+            // physics tick is not a new zero-speed sample.
+            double elapsed = physicsTime - previousPhysicsTime;
+            float distance = Vector3.ProjectOnPlane(position - previous, Vector3.up).magnitude;
+            if (elapsed > 0d || distance > 0f)
+            {
+                // A bird can be enabled and moved within the same physics tick.
+                sampledSpeed = distance / Mathf.Max(Time.fixedDeltaTime, (float)elapsed);
+                previous = position;
+                previousPhysicsTime = physicsTime;
+            }
+            float speed = sampledSpeed;
             bool next = alwaysMoving || (forced ? forcedMoving : speed > 0.08f);
             animator.speed = alwaysMoving || forced || !next ? 1f : Mathf.Clamp(speed / Mathf.Max(0.1f, referenceSpeed), 0.5f, 1.8f);
             if (!started || moving != next)
