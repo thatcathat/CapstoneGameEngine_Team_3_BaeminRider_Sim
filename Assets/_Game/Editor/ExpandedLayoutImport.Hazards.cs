@@ -62,11 +62,6 @@ namespace DeliveryRider.Editor
             bool Clear(Vector3 feet) => Physics.OverlapCapsule(feet + Vector3.up * 0.5f, feet + Vector3.up * 1.5f, 0.5f, ~0, QueryTriggerInteraction.Ignore).All(terrain.Contains);
             bool ClearPile(Vector3 feet, Vector3 along) => Physics.OverlapBox(feet + Vector3.up * 1.2f, new Vector3(pileHalf, 1.1f, pileHalf),
                 Quaternion.LookRotation(along), ~0, QueryTriggerInteraction.Ignore).All(terrain.Contains);
-            bool Wall(Vector3 feet, Vector3 outward)
-            {
-                var origin = feet + Vector3.up * 1.2f - outward * 0.3f;
-                return Physics.RaycastAll(origin, outward, 2.5f, ~0, QueryTriggerInteraction.Ignore).Any(h => !terrain.Contains(h.collider) && h.rigidbody == null);
-            }
 
             var kept = new List<HazardCandidate>();
             int branchOnly = 0, hydrants = 0, hydrantsDropped = 0, melons = 0, melonsDropped = 0, doorsDropped = 0, musclemenDropped = 0;

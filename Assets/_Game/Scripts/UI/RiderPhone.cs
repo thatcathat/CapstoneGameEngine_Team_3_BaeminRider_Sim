@@ -52,6 +52,7 @@ namespace DeliveryRider
 
         private void OnEnable()
         {
+            InvalidatePhoneText();
             if (situationCanvas != null) situationCanvas.enabled = true;
             if (comicCanvas != null) comicCanvas.enabled = true;
             if (escapeHudCanvas != null) escapeHudCanvas.enabled = true;
@@ -100,6 +101,7 @@ namespace DeliveryRider
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             RefreshEscapeHud();
             bool missing = SuppressMissingPhone();
+            if (missing) InvalidatePhoneText();
             if (!missing)
             {
                 RefreshScreen();

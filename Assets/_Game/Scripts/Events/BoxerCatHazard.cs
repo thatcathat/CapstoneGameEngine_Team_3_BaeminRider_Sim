@@ -1,8 +1,11 @@
 using UnityEngine;
 namespace DeliveryRider
 {
-    public sealed class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable
+    public sealed partial class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        private float simulationStep;
+        bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Wander && phase != Phase.Rest;
         private enum Phase { Wander, Rise, Approach, Circle, KeepDistance, AttackApproach, Windup, Strike, Recover, Rest }
         [SerializeField] private Transform torso, head, leftHand, rightHand;
         [SerializeField] private CharacterModelVisual modelVisual;
@@ -52,12 +55,14 @@ namespace DeliveryRider
             }
             Pose(0f);
             if (modelVisual != null) boxerScale = modelVisual.Root.transform.localScale;
+            PrepareVisual();
             RefreshModel();
         }
         private void OnEnable() { if (rider != null) rider.SafePositionRestored += ResetCat; }
         private void OnDisable() { if (rider != null) rider.SafePositionRestored -= ResetCat; }
         private void Update()
         {
+            if (session != null && !simulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             RefreshModel();
             if (modelVisual == null || session == null || !modelVisual.Root.activeInHierarchy) return;
             modelVisual.SetPaused(session.IsPaused || session.IsSettled);
@@ -78,11 +83,12 @@ namespace DeliveryRider
             var boxer = modelVisual.Root;
             if (restModel.gameObject.activeSelf != ordinary) restModel.gameObject.SetActive(ordinary);
             if (boxer.activeSelf == ordinary) boxer.SetActive(!ordinary);
-            boxer.transform.localScale = boxerScale * (phase == Phase.Rise ? Mathf.Lerp(0.65f, 1f, Mathf.Clamp01((rise - 0.5f) * 2f)) : 1f);
+            boxer.transform.localScale = boxerScale * (phase == Phase.Rise ? BoxerScale(rise) : 1f);
         }
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
         private void ResetCat()
         {
+            ShowReturn();
             if (phase != Phase.Wander && phase != Phase.Rest) GetComponent<HazardSlot>()?.CompleteEncounter();
             phase = Phase.Rest; timer = 10f; wait = -1f; hits = 0;
             hopTime = 0f;
@@ -125,8 +131,8 @@ namespace DeliveryRider
             float desiredSpeed = Mathf.Min(speed, Mathf.Sqrt(2f * deceleration * delta.magnitude));
             var desiredVelocity = direction * (desiredSpeed * WetMudHazard.SpeedScaleAt(transform.position));
             bool braking = desiredVelocity.sqrMagnitude < moveVelocity.sqrMagnitude || Vector3.Dot(desiredVelocity, moveVelocity) < 0f;
-            moveVelocity = Vector3.MoveTowards(moveVelocity, desiredVelocity, (braking ? deceleration : acceleration) * Time.fixedDeltaTime);
-            float step = moveVelocity.magnitude * Time.fixedDeltaTime;
+            moveVelocity = Vector3.MoveTowards(moveVelocity, desiredVelocity, (braking ? deceleration : acceleration) * simulationStep);
+            float step = moveVelocity.magnitude * simulationStep;
             if (step < 0.00001f) return;
             var travelDirection = moveVelocity.normalized;
             if (!Clear(travelDirection, step + 0.05f))
@@ -142,7 +148,7 @@ namespace DeliveryRider
             }
             var next = transform.position + travelDirection * step;
             transform.position = ground != null ? ground.OnGround(next, 0f) : next;
-            if (!orbit) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(travelDirection), 1f - Mathf.Exp(-10f * Time.fixedDeltaTime));
+            if (!orbit) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(travelDirection), 1f - Mathf.Exp(-10f * simulationStep));
         }
         private void ScheduleDirectionChange() => directionTimer = Random.Range(Mathf.Max(0.1f, directionChangeSeconds.x), Mathf.Max(directionChangeSeconds.x, directionChangeSeconds.y));
         private void ReverseDirection()
@@ -154,7 +160,8 @@ namespace DeliveryRider
         {
             if (rider == null || session.IsPaused) return;
             if (session.IsSettled) { if (phase != Phase.Rest) ResetCat(); return; }
-            float dt = Time.fixedDeltaTime;
+            if (!simulation.FixedStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out float dt)) return;
+            simulationStep = dt;
             var toward = Flat(rider.transform.position - transform.position);
             float distance = toward.magnitude;
             timer -= dt;
@@ -207,7 +214,7 @@ namespace DeliveryRider
                 var fist = hand == 0 ? leftHand : rightHand;
                 if (modelVisual == null) fist.localPosition += Vector3.forward * 0.6f;
                 if (!struck && distance <= attackRange && Mathf.Abs(rider.transform.position.y - transform.position.y) < 2f && recoveryGrace <= 0f && Vector3.Dot(strikeDirection, toward.normalized) > 0.6f && Clear(toward.normalized, distance))
-                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) AudioManager.Instance?.PlaySFX("cat_punch"); }
+                { struck = true; if (rider.TryHazardCrash(this, strikeDirection * strikeForward + Vector3.up * strikeUp, 0.6f)) { ShowHit(strikeDirection); AudioManager.Instance?.PlaySFX("cat_punch"); } }
                 if (timer <= 0f) { phase = Phase.Recover; timer = recovery; hand = 1 - hand; }
             }
             else if (phase == Phase.Recover)

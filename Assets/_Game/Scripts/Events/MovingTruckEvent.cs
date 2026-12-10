@@ -107,6 +107,7 @@ namespace DeliveryRider
                 return;
             }
             BuildBanner();
+            IncidentFx.For(this); // Build the shared pictures now, not at the first drop.
         }
 
         private void OnDestroy()
@@ -267,6 +268,7 @@ namespace DeliveryRider
             var velocity = truck.Velocity * 0.5f + back * dropBackSpeed + Vector3.up * dropUpSpeed + truck.transform.right * Signed() * dropSideSpeed;
             cargo.Launch(velocity, new Vector3(Signed(), Signed(), Signed()) * dropSpin);
             dropped.Add(cargo);
+            truck.Jolt();
             AudioManager.Instance?.PlaySFX3D("cargo_throw", cargo.transform.position);
         }
 
@@ -277,6 +279,7 @@ namespace DeliveryRider
             var back = -truck.transform.forward;
             bed.Begin(session, rider, back, truck.Velocity.magnitude * 0.3f + 2f);
             bed.Woken += OnWoken;
+            truck.Jolt();
             goal = GoalText;
             Banner(GoalText, 1f);
         }

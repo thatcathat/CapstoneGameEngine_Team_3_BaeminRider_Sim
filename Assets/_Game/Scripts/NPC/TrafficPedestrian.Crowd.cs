@@ -13,11 +13,16 @@ namespace DeliveryRider
         private Transform crowdCenter;
         private Vector3 crowdHome;
         private float crowdPhase, crowdBaseMass, crowdMassMultiplier = 1f;
+        private Vector3 entranceOrigin, entranceLead, entranceRest;
+        private Quaternion entranceRotation;
+        private float entranceFirstLeg, entranceLength, entranceDistance;
         public float BodyResistance { get; private set; } = 1f;
 
         // Only collision, tumble and get-up reactions are shared with sidewalk pedestrians.
         public bool IsCelebrity => crowdMember && !crowdFan;
         internal bool IsCrowdArriving => arriving;
+        internal bool IsCelebrityEntering => entranceLength > .01f;
+        internal bool IsCelebrityHere => crowd != null && crowd.HasCelebrity;
 
         public void InitializeCrowd(PedestrianNetwork owner, int route, float along, int seed, Material material,
             Transform center, Vector3 spawnPosition, bool fan, float speedMultiplier, float resistance, float massMultiplier = 1f,
@@ -42,6 +47,72 @@ namespace DeliveryRider
         }
 
         public void SetCrowdCenter(Transform center) => crowdCenter = center;
+
+        internal void BeginCelebrityEntrance(Vector3 origin, Vector3 lead)
+        {
+            if (modelVisual == null || activeModel == null) return;
+            var model = activeModel.transform;
+            entranceOrigin = origin;
+            entranceLead = lead;
+            entranceRest = model.localPosition;
+            entranceRotation = model.localRotation;
+            entranceFirstLeg = Vector3.Distance(origin, lead);
+            entranceLength = entranceFirstLeg + Vector3.Distance(lead, transform.position);
+            entranceDistance = 0f;
+            UpdateCelebrityEntrance(0f, false);
+        }
+
+        private float UpdateCelebrityEntrance(float delta, bool interrupted)
+        {
+            if (entranceLength <= .01f) return 0f;
+            var model = activeModel.transform;
+            float pace = Mathf.Clamp(entranceLength / 2.2f, 1.9f, 6f);
+            entranceDistance += pace * delta;
+            if (interrupted || entranceDistance >= entranceLength)
+            {
+                model.SetLocalPositionAndRotation(entranceRest, entranceRotation);
+                entranceLength = 0f;
+                return 0f;
+            }
+
+            bool firstLeg = entranceDistance < entranceFirstLeg;
+            var from = firstLeg ? entranceOrigin : entranceLead;
+            var to = firstLeg ? entranceLead : transform.position;
+            float leg = firstLeg ? entranceFirstLeg : entranceLength - entranceFirstLeg;
+            float along = firstLeg ? entranceDistance : entranceDistance - entranceFirstLeg;
+            var feet = Vector3.Lerp(from, to, along / Mathf.Max(.01f, leg));
+            var facing = Vector3.ProjectOnPlane(to - from, Vector3.up).normalized;
+            model.position = feet + transform.rotation * entranceRest;
+            if (facing.sqrMagnitude > .01f)
+            {
+                var rotation = Quaternion.LookRotation(facing) * entranceRotation;
+                rotation = Quaternion.Slerp(rotation, model.parent.rotation * entranceRotation,
+                    Mathf.Clamp01(1f - (entranceLength - entranceDistance)));
+                if (entranceDistance <= .001f) model.rotation = rotation;
+                else model.rotation = Quaternion.RotateTowards(model.rotation, rotation, 650f * delta);
+            }
+            return pace;
+        }
+
+        internal Transform DetachDispersingVisual(Transform parent, out CharacterModelVisual model)
+        {
+            model = null;
+            if (visual == null || modelVisual == null || flying || modelVisual.IsRagdollActive) return null;
+            visualSimulation?.WakeForInteraction();
+            UpdateCelebrityEntrance(0f, true);
+            model = modelVisual;
+            model.EndRagdoll(true);
+            model.SetReaction(false);
+            model.SetFightPose(false, 0f);
+            model.SetAnger(false, Color.clear, Color.clear, 0f);
+            model.SetPaused(false);
+            var departing = visual;
+            departing.SetParent(parent, true);
+            foreach (var collider in departing.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            visual = null;
+            modelVisual = null;
+            return departing;
+        }
 
         public void BeginCrowdArrival(Vector3 exit, Vector3 goal)
         {

@@ -7,16 +7,14 @@ namespace DeliveryRider
     [DisallowMultipleComponent]
     public sealed class RiderIncidentVfx : MonoBehaviour
     {
-        private const int VehicleFlecks = 12, ManholeJets = 8, ManholeRimPuffs = 15;
+        private const int VehicleFlecks = 12;
         private const string ParticleShader = "Sprites/Default";
 
         private static readonly Color32 HotFleck = new Color32(255, 200, 112, 255);
         private static readonly Color32 WarmFleck = new Color32(218, 135, 67, 255);
-        private static readonly Color32 Steam = new Color32(185, 219, 225, 230);
-        private static readonly Color32 RimDust = new Color32(197, 185, 161, 185);
 
         private Material material;
-        private ParticleSystem roadFlecks, steamJets, rimDust, punchStars, punchRings;
+        private ParticleSystem roadFlecks, punchStars, punchRings;
         private Material punchStarMaterial, punchRingMaterial;
         private bool shaderUnavailable;
 
@@ -44,42 +42,6 @@ namespace DeliveryRider
                     Mathf.Lerp(.30f, .46f, 1f - rhythm), Mathf.Lerp(.10f, .17f, rhythm),
                     i % 3 == 0 ? HotFleck : WarmFleck);
             }
-        }
-
-        internal static bool PlayManholeBurst(RiderMotor rider, Vector3 point, Vector3 up)
-        {
-            var fx = For(rider);
-            if (fx == null) return false;
-            if (fx.steamJets == null)
-                fx.steamJets = fx.CreateSystem("Manhole steam jet", ParticleSystemRenderMode.Stretch, .45f, 24);
-            if (fx.rimDust == null)
-                fx.rimDust = fx.CreateSystem("Manhole expanding dust rim", ParticleSystemRenderMode.Billboard, 0f, 48);
-            if (fx.steamJets == null || fx.rimDust == null) return false;
-
-            var right = Vector3.Cross(up, Vector3.forward);
-            if (right.sqrMagnitude < .01f) right = Vector3.Cross(up, Vector3.right);
-            right.Normalize();
-            var forward = Vector3.Cross(right, up);
-            StartIfNeeded(fx.steamJets);
-            for (int i = 0; i < ManholeJets; i++)
-            {
-                var radial = Radial(i, ManholeJets, right, forward);
-                float rhythm = (i * 3 % ManholeJets) / (float)(ManholeJets - 1);
-                Emit(fx.steamJets, point + up * .14f + radial * .16f,
-                    up * Mathf.Lerp(4.4f, 6.6f, rhythm) + radial * .60f,
-                    Mathf.Lerp(.35f, .54f, rhythm), Mathf.Lerp(.15f, .23f, rhythm), Steam);
-            }
-
-            StartIfNeeded(fx.rimDust);
-            for (int i = 0; i < ManholeRimPuffs; i++)
-            {
-                var radial = Radial(i, ManholeRimPuffs, right, forward);
-                float rhythm = (i * 7 % ManholeRimPuffs) / (float)(ManholeRimPuffs - 1);
-                Emit(fx.rimDust, point + up * .14f + radial * .68f,
-                    radial * Mathf.Lerp(1.45f, 2.30f, rhythm) + up * .21f,
-                    Mathf.Lerp(.38f, .64f, rhythm), Mathf.Lerp(.19f, .34f, rhythm), RimDust);
-            }
-            return true;
         }
 
         internal static void PlayPunchContact(RiderMotor rider, Vector3 contact, Vector3 direction)
@@ -242,7 +204,7 @@ namespace DeliveryRider
             return system;
         }
 
-        private static void DestroyPunchMaterial(Material effectMaterial)
+        private static void DestroyTexturedMaterial(Material effectMaterial)
         {
             if (effectMaterial == null) return;
             Destroy(effectMaterial.mainTexture);
@@ -251,8 +213,8 @@ namespace DeliveryRider
 
         private void OnDestroy()
         {
-            DestroyPunchMaterial(punchStarMaterial);
-            DestroyPunchMaterial(punchRingMaterial);
+            DestroyTexturedMaterial(punchStarMaterial);
+            DestroyTexturedMaterial(punchRingMaterial);
             if (material != null) Destroy(material);
         }
     }

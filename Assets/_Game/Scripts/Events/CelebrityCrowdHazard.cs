@@ -1,11 +1,14 @@
+using System.Collections;
+using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace DeliveryRider
 {
     // Each gathering lasts ten gameplay seconds and rearms after the rider leaves.
-    public sealed class CelebrityCrowdHazard : MonoBehaviour, IPlacedHazard
+    public sealed class CelebrityCrowdHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        bool ISimulationPriority.RequiresFullSimulation => appeared;
         public const float FanDistance = 2f;
         [SerializeField] private Material celebrityCoat;
         [SerializeField] private Material glowMaterial;
@@ -24,12 +27,18 @@ namespace DeliveryRider
         private int centerPath;
         private float centerAlong, retryAt;
         private Transform celebrity;
+        private CrowdExit celebrityExit;
         private bool appeared;
         private bool waitingForExit, searchedExits;
         private float activeSeconds;
         private const float GatheringDuration = 10f;
         [SerializeField, Min(6f)] private float ambienceInterval = 8f;
         private float nextAmbienceAt;
+        private IncidentFx fx;
+        private TrafficPedestrian star;
+        private bool greeted;
+        private float nextHeart, nextFlash, nextGlitter;
+        internal bool HasCelebrity => star != null;
         private readonly List<TrafficPedestrian> actors = new List<TrafficPedestrian>();
         private sealed class CrowdExit
         {
@@ -66,6 +75,7 @@ namespace DeliveryRider
             network = FindFirstObjectByType<PedestrianNetwork>();
             traffic = FindFirstObjectByType<TrafficNetwork>();
             slot = GetComponent<HazardSlot>();
+            fx = IncidentFx.For(this);
             if (session == null || network == null || network.Prefab == null ||
                 !FindCenter(network, transform.position, out centerPath, out centerAlong)) { enabled = false; return; }
             SpawnWaitingFans();
@@ -94,6 +104,7 @@ namespace DeliveryRider
                 if (activeSeconds >= GatheringDuration)
                 {
                     slot?.CompleteEncounter();
+                    DisperseActors();
                     ClearActors();
                     appeared = false;
                     activeSeconds = 0f;
@@ -138,15 +149,48 @@ namespace DeliveryRider
             retryAt = Time.time + 1f;
             appeared = true;
             activeSeconds = 0f;
-            var star = SpawnActor(centerPath, centerAlong, transform.position, false, celebrityCoat, 1f, 1f, 100);
+            star = SpawnActor(centerPath, centerAlong, transform.position, false, celebrityCoat, 1f, 1f, 100);
             star.name = "Celebrity";
+            greeted = false;
+            CrowdCheerVisual.Attach(star, null, 0, session);
             celebrity = star.transform;
             foreach (var actor in actors) if (actor != star) actor.SetCrowdCenter(celebrity);
+            celebrityExit = FindCelebrityEntrance();
+            if (celebrityExit != null) star.BeginCelebrityEntrance(celebrityExit.Origin, celebrityExit.Lead);
             ReleaseArrivals();
             Physics.SyncTransforms();
             Appeared?.Invoke();
             nextAmbienceAt = Time.time + 2f;
             AudioManager.Instance?.PlaySFX3D("crowd_cheer", transform.position);
+        }
+
+        // Presentation only: spotlight and glitter on the celebrity; hearts, camera flashes and confetti from the fans.
+        private void LateUpdate()
+        {
+            if (fx == null || star == null || star.ModelVisual == null || session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            if (star.ModelVisual.IsRagdollActive || star.Anger != null && star.Anger.IsAngry) return;
+            var feet = star.ModelVisual.Root.transform.position;
+            fx.ShowSpotlight(feet);
+            if (Time.time >= nextGlitter) { nextGlitter = Time.time + .06f; fx.Glitter(feet); }
+            if (star.IsCelebrityEntering) return;
+            if (!greeted) { greeted = true; fx.Confetti(feet); }
+            if (Time.time >= nextHeart)
+            {
+                nextHeart = Time.time + .13f;
+                if (CheeringFan() is { } fan) fx.Heart(fan.transform.position);
+            }
+            if (Time.time < nextFlash) return;
+            nextFlash = Time.time + Mathf.Lerp(.1f, .4f, (float)looks.NextDouble());
+            if (CheeringFan() is { } photographer) fx.CameraFlash(photographer.transform.position + photographer.transform.forward * .45f + Vector3.up * 1.35f);
+        }
+
+        // Cosmetic choices must not consume Unity's gameplay random numbers.
+        private readonly System.Random looks = new System.Random(311);
+        private TrafficPedestrian CheeringFan()
+        {
+            var fan = actors.Count > 0 ? actors[looks.Next(actors.Count)] : null;
+            return fan != null && fan != star && !fan.IsCrowdArriving && (fan.Anger == null || !fan.Anger.IsAngry)
+                && fan.ModelVisual != null && !fan.ModelVisual.IsRagdollActive ? fan : null;
         }
 
         private TrafficPedestrian SpawnFan(int route, float along, Vector3 spot, bool waiting, int index)
@@ -173,6 +217,7 @@ namespace DeliveryRider
                 stick.transform.localScale = new Vector3(0.065f / Mathf.Abs(scale.x), 0.3f / Mathf.Abs(scale.y), 0.065f / Mathf.Abs(scale.z));
                 stick.transform.localPosition = new Vector3(0f, 0.12f / Mathf.Abs(scale.y), 0f);
                 if (actor.Anger != null) actor.Anger.HideWhileAngry(stick);
+                CrowdCheerVisual.Attach(actor, stick.transform, index, session);
                 return actor;
             }
             var hand = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -187,6 +232,7 @@ namespace DeliveryRider
             if (head != null) hand.GetComponent<Renderer>().sharedMaterial = head.GetComponent<Renderer>().sharedMaterial;
             // The fists replace the glow stick while the fan is angry.
             if (actor.Anger != null) { actor.Anger.HideWhileAngry(stick); actor.Anger.HideWhileAngry(hand); }
+            actor.GetComponent<DistanceAnimation>()?.RefreshRenderers();
             return actor;
         }
 
@@ -197,6 +243,81 @@ namespace DeliveryRider
                 transform, spot, fan, speed, resistance, fan ? fanMassMultiplier : 1f, this);
             actors.Add(actor);
             return actor;
+        }
+
+        private CrowdExit FindCelebrityEntrance()
+        {
+            CrowdExit best = null;
+            float bestScore = float.PositiveInfinity;
+            foreach (var exit in exits)
+            {
+                float score = Vector3.Distance(exit.Lead, transform.position) + (exit.IsDoor ? 0f : 12f);
+                if (score >= bestScore || !StaticSegment(exit.Lead, transform.position)) continue;
+                best = exit;
+                bestScore = score;
+            }
+            return best;
+        }
+
+        private void DisperseActors()
+        {
+            if (actors.Count == 0 || session.IsSettled) return;
+            // The planner deactivates this slot at the end of this frame. Only detached models outlive it.
+            var dispersal = new CrowdDispersal(gameObject.scene);
+            for (int i = 0; i < actors.Count; i++)
+            {
+                var actor = actors[i];
+                if (actor == null) continue;
+                var feet = actor.transform.position;
+                FindDeparture(feet, actor.IsCelebrity ? celebrityExit : null, i, out var lead, out var end, out var inside);
+                var appearance = actor.DetachDispersingVisual(dispersal.Root, out var model);
+                if (appearance == null) continue;
+                if (model.TryGetComponent<CrowdCheerVisual>(out var cheer)) cheer.Release();
+                dispersal.Add(appearance, model, lead, end, inside, i);
+            }
+            session.StartCoroutine(dispersal.Play(session));
+        }
+
+        private void FindDeparture(Vector3 feet, CrowdExit preferred, int index, out Vector3 lead, out Vector3 end, out Vector3? inside)
+        {
+            inside = null;
+            CrowdExit best = preferred != null && SameGround(feet, preferred.Lead) && StaticSegment(feet, preferred.Lead)
+                ? preferred : null;
+            float bestDistance = 14f * 14f;
+            if (best == null)
+            {
+                foreach (var exit in exits)
+                {
+                    float distance = (feet - exit.Lead).sqrMagnitude;
+                    if (distance >= bestDistance || !SameGround(feet, exit.Lead) || !StaticSegment(feet, exit.Lead)) continue;
+                    best = exit;
+                    bestDistance = distance;
+                }
+            }
+            if (best != null)
+            {
+                lead = best.Lead;
+                end = best.Origin;
+                inside = InsideBuilding(best);
+                return;
+            }
+
+            // Fall back to the same sidewalk that located the original gathering.
+            float side = index % 2 == 0 ? 1f : -1f;
+            network.Sample(centerPath, centerAlong + side * (4f + index % 4), out var sidewalk, out _);
+            network.Sample(centerPath, centerAlong + side * (6f + index % 4), out var farther, out _);
+            lead = SameGround(feet, sidewalk) && StaticSegment(feet, sidewalk) ? sidewalk : feet;
+            end = SameGround(lead, farther) && StaticSegment(lead, farther) ? farther : lead;
+        }
+
+        // A point behind the facade, so leaving models walk out of sight instead of shrinking away in the street.
+        private static Vector3 InsideBuilding(CrowdExit exit)
+        {
+            var inward = exit.IsDoor || exit.Building == null ? exit.Origin - exit.Lead
+                : exit.Building.bounds.ClosestPoint(exit.Origin) - exit.Origin;
+            inward = Vector3.ProjectOnPlane(inward, Vector3.up);
+            if (inward.sqrMagnitude < .0001f) inward = exit.Origin - exit.Lead;
+            return exit.Origin + inward.normalized * 1.5f;
         }
 
         private void PlanArrivals()
@@ -719,7 +840,96 @@ namespace DeliveryRider
             foreach (var actor in actors) if (actor != null) { actor.gameObject.SetActive(false); Destroy(actor.gameObject); }
             actors.Clear();
             celebrity = null;
+            star = null;
+            celebrityExit = null;
             arrivals.Clear();
+        }
+    }
+
+    // The encounter is already over. These models have no pedestrian bodies, reactions or colliders.
+    internal sealed class CrowdDispersal
+    {
+        private sealed class Walker
+        {
+            public Transform Visual;
+            public CharacterModelVisual Model;
+            public Vector3 Start, Lead, End, Inside, Scale;
+            public bool Indoors;
+            public float StartAt, Length, FirstLeg, LastLeg, Pace;
+        }
+
+        private readonly List<Walker> walkers = new List<Walker>();
+        private readonly GameObject root;
+        internal Transform Root => root.transform;
+
+        internal CrowdDispersal(Scene scene)
+        {
+            root = new GameObject("Celebrity crowd dispersal");
+            SceneManager.MoveGameObjectToScene(root, scene);
+        }
+
+        internal void Add(Transform visual, CharacterModelVisual model, Vector3 lead, Vector3 end, Vector3? inside, int index)
+        {
+            float first = Vector3.Distance(visual.position, lead);
+            float distance = first + Vector3.Distance(lead, end);
+            model.SetMotion(CharacterModelVisual.Motion.Idle);
+            walkers.Add(new Walker
+            {
+                Visual = visual, Model = model, Start = visual.position, Lead = lead, End = end, Scale = visual.localScale,
+                Inside = inside ?? end, Indoors = inside.HasValue, LastLeg = inside.HasValue ? Vector3.Distance(end, inside.Value) : 0f,
+                StartAt = (index * 7 % 17) * .027f, Length = distance, FirstLeg = first,
+                Pace = Mathf.Clamp(distance / 3f, 1.85f, 4.7f)
+            });
+        }
+
+        internal IEnumerator Play(DeliverySession session)
+        {
+            float elapsed = 0f;
+            try
+            {
+                while (root != null && session != null && !session.IsSettled && walkers.Count > 0)
+                {
+                    bool paused = session.IsPaused;
+                    if (!paused) elapsed += Time.deltaTime;
+                    Advance(elapsed, paused);
+                    yield return null;
+                }
+            }
+            finally { if (root != null) Object.Destroy(root); }
+        }
+
+        private void Advance(float elapsed, bool paused)
+        {
+            for (int i = walkers.Count - 1; i >= 0; i--)
+            {
+                var walker = walkers[i];
+                walker.Model.SetPaused(paused);
+                if (paused || elapsed < walker.StartAt) continue;
+                float age = elapsed - walker.StartAt;
+                float traveled = age * walker.Pace;
+                float tail = age - (walker.Length + walker.LastLeg) / walker.Pace;
+                // Indoors the wall hides them. Only someone with no building to enter still shrinks away.
+                if (tail >= (walker.Indoors ? 0f : .28f))
+                {
+                    walker.Visual.gameObject.SetActive(false);
+                    Object.Destroy(walker.Visual.gameObject);
+                    walkers.RemoveAt(i);
+                    continue;
+                }
+                Vector3 from = walker.Start, to = walker.Lead;
+                float leg = walker.FirstLeg, along = traveled;
+                if (traveled >= walker.Length && walker.Indoors)
+                { from = walker.End; to = walker.Inside; leg = walker.LastLeg; along = traveled - walker.Length; }
+                else if (traveled >= walker.FirstLeg)
+                { from = walker.Lead; to = walker.End; leg = walker.Length - walker.FirstLeg; along = traveled - walker.FirstLeg; }
+                var visual = walker.Visual;
+                visual.position = Vector3.Lerp(from, to, along / Mathf.Max(.01f, leg));
+                var heading = Vector3.ProjectOnPlane(to - from, Vector3.up);
+                if (heading.sqrMagnitude > .001f)
+                    visual.rotation = Quaternion.RotateTowards(visual.rotation, Quaternion.LookRotation(heading), 600f * Time.deltaTime);
+                walker.Model.SetLocomotion(tail < 0f ? walker.Pace : 0f);
+                visual.localScale = walker.Scale * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tail / .28f)));
+            }
         }
     }
 }

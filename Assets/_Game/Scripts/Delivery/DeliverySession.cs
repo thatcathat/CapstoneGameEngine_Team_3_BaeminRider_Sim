@@ -11,6 +11,9 @@ namespace DeliveryRider
     public sealed partial class DeliverySession : MonoBehaviour
     {
         [SerializeField] private Transform player;
+        [Header("Distant simulation (test values)")]
+        [SerializeField] private DistanceSimulationSettings distanceSimulation = new DistanceSimulationSettings();
+        public DistanceSimulationSettings DistanceSimulation => distanceSimulation;
         [SerializeField, Range(1, 2)] private int candidateCount = 2;
         [Tooltip("The day clock starts once the player walks this far from the start point. 0 starts it immediately.")]
         [SerializeField, Min(0f)] private float homeLeaveDistance = 6f;

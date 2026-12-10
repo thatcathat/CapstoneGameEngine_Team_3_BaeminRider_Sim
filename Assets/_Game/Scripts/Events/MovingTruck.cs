@@ -8,7 +8,7 @@ namespace DeliveryRider
     // bodies are kinematic, so the truck looks for cars itself instead of waiting for a collision). Cargo drops from
     // the Rear point.
     [RequireComponent(typeof(Rigidbody))]
-    public sealed class MovingTruck : MonoBehaviour
+    public sealed partial class MovingTruck : MonoBehaviour
     {
         [SerializeField] private Transform rear;
         [Header("Driving (test values)")]
@@ -49,6 +49,7 @@ namespace DeliveryRider
             body.isKinematic = true;
             body.useGravity = false;
             body.interpolation = RigidbodyInterpolation.Interpolate;
+            PrepareVisual();
         }
 
         public void Begin(TrafficNetwork owner, int startPath, float startDistance, Transform follow, int seed, float startSpeed)

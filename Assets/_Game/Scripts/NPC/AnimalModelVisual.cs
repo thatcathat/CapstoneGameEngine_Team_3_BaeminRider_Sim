@@ -16,6 +16,8 @@ namespace DeliveryRider
         private Transform motionRoot;
         private Vector3 previous;
         private bool started, moving, forced, forcedMoving;
+        private DistanceAnimation simulation;
+        internal void SetSimulation(DistanceAnimation value) => simulation = value;
 
         public void Configure(Animator controller, Transform adjustment, Vector3 idle, Vector3 move, float speed, float duration)
         { animator = controller; alignment = adjustment; idlePosition = idle; movingPosition = move; referenceSpeed = speed; motionSeconds = duration; }
@@ -32,10 +34,12 @@ namespace DeliveryRider
         private void Update()
         {
             if (animator == null || alignment == null) return;
+            if (simulation != null && !simulation.AnimateThisFrame) return;
+            float dt = simulation != null ? simulation.VisualDelta : Time.deltaTime;
             var position = motionRoot != null ? motionRoot.position : transform.position;
-            float speed = Vector3.ProjectOnPlane(position - previous, Vector3.up).magnitude / Mathf.Max(0.001f, Time.deltaTime);
+            float speed = Vector3.ProjectOnPlane(position - previous, Vector3.up).magnitude / Mathf.Max(0.001f, dt);
             previous = position;
-            if (Time.deltaTime <= 0f) { animator.speed = 0f; return; }
+            if (dt <= 0f) { animator.speed = 0f; return; }
             bool next = alwaysMoving || (forced ? forcedMoving : speed > 0.08f);
             animator.speed = alwaysMoving || forced || !next ? 1f : Mathf.Clamp(speed / Mathf.Max(0.1f, referenceSpeed), 0.5f, 1.8f);
             if (!started || moving != next)
@@ -45,7 +49,7 @@ namespace DeliveryRider
                 moving = next; started = true;
             }
             alignment.localPosition = Vector3.Lerp(alignment.localPosition, moving ? movingPosition : idlePosition,
-                1f - Mathf.Exp(-20f * Time.deltaTime));
+                1f - Mathf.Exp(-20f * dt));
         }
     }
 }

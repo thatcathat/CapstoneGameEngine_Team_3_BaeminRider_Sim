@@ -19,7 +19,12 @@ namespace DeliveryRider
                     if (canvas.GetComponentInParent<DroppedPhoneGuide>(true) != null) continue;
                     var phone = canvas.GetComponentInParent<RiderPhone>(true);
                     if (phone != null && (canvas == phone.ComicEffectsCanvas || canvas == phone.EscapeHudCanvas)) continue;
+                    // Existing groups belong to UI controllers that keep their own visibility/input rules
+                    // (e.g. DestinationGuide checks HasPhone; the meteor guide remains visible without it).
+                    // Only groups created here may be reset or destroyed by this gate.
+                    if (canvas.TryGetComponent<CanvasGroup>(out _)) continue;
                     var group = canvas.gameObject.AddComponent<CanvasGroup>();
+                    if (group == null) continue;
                     group.hideFlags = HideFlags.DontSave;
                     groups.Add(group);
                 }

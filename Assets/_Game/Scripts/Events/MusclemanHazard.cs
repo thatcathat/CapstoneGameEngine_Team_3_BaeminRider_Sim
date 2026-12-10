@@ -5,8 +5,10 @@ namespace DeliveryRider
 {
     // An invisible sidewalk trigger releases a runner behind the rider on a fixed sidewalk route.
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class MusclemanHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class MusclemanHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase == Phase.Running || phase == Phase.Turning;
         private enum Phase { Ready, Running, Turning, Spent }
         [SerializeField] private Transform runner;
         [SerializeField] private CharacterModelVisual modelVisual;
@@ -60,6 +62,7 @@ namespace DeliveryRider
             if (rider == null || sidewalks == null || runner == null) { enabled = false; return; }
             playerShape = rider.GetComponent<CapsuleCollider>();
             runner.gameObject.SetActive(false);
+            PrepareVisual();
         }
 
         private void OnDisable() => Finish();
@@ -77,6 +80,7 @@ namespace DeliveryRider
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
             if (session.IsMapOpen) { if (phase == Phase.Running || phase == Phase.Turning) Finish(); return; }
+            if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             switch (phase)
             {
                 case Phase.Ready:
@@ -214,6 +218,7 @@ namespace DeliveryRider
             sidewalks.Sample(path, distance, out var feet, out var forward);
             runner.SetPositionAndRotation(feet, Quaternion.LookRotation(forward));
             runner.gameObject.SetActive(true);
+            ShowCloud(1.5f);
             if (modelVisual != null) modelVisual.SetMotion(CharacterModelVisual.Motion.Run);
             phase = Phase.Running;
             AudioManager.Instance?.PlaySFX3D("muscleman_notice", runner.position);
@@ -227,7 +232,7 @@ namespace DeliveryRider
         {
             float dt = Time.fixedDeltaTime;
             if (phase == Phase.Turning) turningTime += dt;
-            if (phase == Phase.Turning && turningTime >= disappearAfterTurn) { Finish(); return; }
+            if (phase == Phase.Turning && turningTime >= disappearAfterTurn) { ShowCloud(1.6f); Finish(); return; }
             var before = runner.position;
             float travel = rushSpeed * WetMudHazard.SpeedScaleAt(before) * dt;
             for (int guard = 0; travel > 0f && guard < 12; guard++)
@@ -284,7 +289,11 @@ namespace DeliveryRider
             if (player != null)
             {
                 var carried = Vector3.ProjectOnPlane(player.Velocity, Vector3.up) * shoveRiderShare;
-                if (player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds)) AudioManager.Instance?.PlaySFX("muscleman_hit");
+                if (player.TryHazardCrash(this, sideways + forward * shoveForward + carried + Vector3.up * shoveLift, recoverySeconds))
+                {
+                    ShowShove();
+                    AudioManager.Instance?.PlaySFX("muscleman_hit");
+                }
             }
             else if (body.TryGetComponent<TrafficPedestrian>(out var pedestrian)) pedestrian.TryHazardKnock(sideways + Vector3.up * pedestrianLift);
         }

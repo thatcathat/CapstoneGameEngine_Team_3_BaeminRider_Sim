@@ -3,8 +3,10 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Ducks emerge from a nearby building and join the crossing at the kerb.
-    public sealed class CrossingFlockHazard : MonoBehaviour, IPlacedHazard
+    public sealed class CrossingFlockHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase == Phase.Crossing || jumpVelocity != 0f || jumpHeight > 0f;
         public const int FlockSize = 10;
         private enum Phase { Ready, Crossing, Spent }
         [SerializeField] private DeliverySession session;
@@ -102,6 +104,7 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
+            if (session != null && !((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             if (session.IsPaused || session.IsSettled) return;
             if (session.IsMapOpen && phase == Phase.Crossing) { Finish(); return; }
             if (jumpVelocity != 0f || jumpHeight > 0f)

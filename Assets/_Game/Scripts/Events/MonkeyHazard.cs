@@ -3,8 +3,10 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // The player remains a dynamic physics body throughout the carry, so traffic keeps its normal hit response.
-    public sealed class MonkeyHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class MonkeyHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Sitting && phase != Phase.Spent;
         private enum Phase { Sitting, Jumping, Returning, Carrying, Spent }
         private const float ThrowScale = 0.6f;
         [SerializeField] private Transform model, leftArm, rightArm;
@@ -57,6 +59,8 @@ namespace DeliveryRider
             home = transform.position;
             homeRotation = transform.rotation;
             Pose(false);
+            fx = modelVisual != null ? IncidentFx.For(this) : null;
+            if (fx != null) footfalls = new Footfalls(modelVisual.transform, "LeftFoot", "RightFoot");
         }
         private void OnEnable()
         {
@@ -73,7 +77,9 @@ namespace DeliveryRider
         }
         private void OnReaction(RiderReactionState state)
         {
-            if (phase == Phase.Carrying && state != RiderReactionState.Normal) Finish();
+            if (phase != Phase.Carrying || state == RiderReactionState.Normal) return;
+            ShowVanish(transform.position);
+            Finish();
         }
         private void OnSafeReturn() { if (phase == Phase.Carrying) Finish(); }
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
@@ -83,6 +89,7 @@ namespace DeliveryRider
         {
             if (modelVisual == null || session == null || phase == Phase.Spent) return;
             modelVisual.SetPaused(session.IsPaused || session.IsMapOpen || session.IsSettled);
+            if (!simulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             switch (phase)
             {
                 case Phase.Sitting: modelVisual.SetMotion(MonkeyModelVisual.Motion.Idle); break;
@@ -100,6 +107,7 @@ namespace DeliveryRider
                 return;
             }
             if (session.IsPaused) return;
+            if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             float dt = Time.fixedDeltaTime;
             switch (phase)
             {
@@ -206,7 +214,7 @@ namespace DeliveryRider
             if (count == hits.Length) reach = 0f;
             return Ground(home + delta / distance * reach);
         }
-        private void LateUpdate()
+        private void FollowRider()
         {
             if (phase != Phase.Carrying || rider == null) return;
             if (Time.time >= carryEndsAt || !rider.IsMonkeyCarried) { CompleteCarry(); return; }
@@ -225,8 +233,10 @@ namespace DeliveryRider
         {
             bool reachedDeadline = Time.time >= carryEndsAt && !session.IsMapOpen && !session.IsSettled
                 && rider.ReactionState == RiderReactionState.Normal;
+            var droppedAt = transform.position;
             Finish();
             if (!reachedDeadline) return;
+            ShowVanish(droppedAt);
             slot?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
             // 역이용 (growth tree) turns the throw toward the held keys.

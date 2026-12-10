@@ -5,6 +5,7 @@ namespace DeliveryRider
     [DisallowMultipleComponent]
     public sealed class FlyerHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         public const string Type = "flyer";
         [SerializeField] private DeliverySession session;
         [SerializeField] private SpriteRenderer sheet;
@@ -84,6 +85,7 @@ namespace DeliveryRider
                 return;
             }
             if (session.IsPaused || !session.HasDayStarted) return;
+            if (!active && !simulation.IsNear(session, transform.position)) return;
 
             var local = transform.InverseTransformPoint(session.Player.position);
             bool inLane = Mathf.Abs(local.x) < halfWidth && Mathf.Abs(local.z) < triggerHalfLength && local.y > -.6f && local.y < 3f;

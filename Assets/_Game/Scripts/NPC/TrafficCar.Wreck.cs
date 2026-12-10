@@ -34,6 +34,7 @@ namespace DeliveryRider
         public bool TryThrow(Vector3 velocity, Vector3 spin)
         {
             if (IsWrecked || network == null || body == null || !isActiveAndEnabled) return false;
+            GetComponent<DistanceAnimation>()?.WakeForInteraction();
             IsWrecked = true;
             ReleasePlaces();
             PathIndex = NextIndex = -1;
@@ -48,6 +49,7 @@ namespace DeliveryRider
             body.linearVelocity = velocity;
             body.angularVelocity = spin;
             wreckedAt = Time.time;
+            wreckFx = IncidentFx.For(this);
             network.Wrecked(this);
             return true;
         }
@@ -57,9 +59,13 @@ namespace DeliveryRider
             if (sinkFrom >= 0f)
             {
                 float t = (Time.time - sinkFrom) / wreckSinkSeconds;
-                var position = body.position;
-                position.y = sinkStartY - Mathf.Clamp01(t) * SinkDepth;
-                body.MovePosition(position);
+                if (wreckFx != null) ShowWreckShrinking(Time.time - sinkFrom);
+                else
+                {
+                    var position = body.position;
+                    position.y = sinkStartY - Mathf.Clamp01(t) * SinkDepth;
+                    body.MovePosition(position);
+                }
                 if (t >= 1f) Destroy(gameObject);
                 return;
             }
@@ -70,7 +76,8 @@ namespace DeliveryRider
                 return;
             }
             PassWreckChain();
-            if (headOnWreck && crashEffect != null && Time.time >= nextPuffAt)
+            if (headOnWreck && wreckFx != null) ShowSmoulder();
+            else if (headOnWreck && crashEffect != null && Time.time >= nextPuffAt)
             {
                 nextPuffAt = Time.time + PuffSeconds;
                 var at = body.position + Vector3.up;
@@ -86,6 +93,7 @@ namespace DeliveryRider
         {
             sinkFrom = Time.time;
             sinkStartY = body.position.y;
+            ShowWreckCloud();
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             body.isKinematic = true;
@@ -98,6 +106,7 @@ namespace DeliveryRider
         private void WreckContact(Collision collision)
         {
             if (sinkFrom >= 0f || body.isKinematic) return;
+            ShowWreckLanding(collision);
             var velocity = body.linearVelocity;
             if (velocity.magnitude < wreckKnockSpeed) return;
             var thrown = Vector3.ProjectOnPlane(velocity, Vector3.up) * wreckKnockShare + Vector3.up * wreckKnockLift;

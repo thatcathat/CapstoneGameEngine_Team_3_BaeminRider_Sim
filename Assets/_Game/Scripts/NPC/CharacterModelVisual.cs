@@ -23,13 +23,20 @@ namespace DeliveryRider
         private bool started, paused, attackSample, fan, guard, reacting;
         private float punchOffset;
         private MaterialPropertyBlock block;
+        private DistanceAnimation simulation;
+        internal void SetSimulation(DistanceAnimation value) => simulation = value;
         public Transform RightHand => rightHand;
         public GameObject Root => poseSpace != null ? poseSpace.gameObject : gameObject;
         public bool HasRagdoll => ragdoll != null;
+        public bool IsReacting => reacting;
         public bool IsRagdollActive => ragdoll != null && ragdoll.IsActive;
         public Vector3 RagdollVelocity => ragdoll != null ? ragdoll.Velocity : Vector3.zero;
         public void ConfigureRagdoll(CharacterRagdoll physics) => ragdoll = physics;
-        public void BeginRagdoll(Component owner, Rigidbody body) { if (ragdoll != null) ragdoll.Begin(owner, body); }
+        public void BeginRagdoll(Component owner, Rigidbody body)
+        {
+            simulation?.WakeForInteraction();
+            if (ragdoll != null) ragdoll.Begin(owner, body);
+        }
         public void SyncRagdollRoot() { if (ragdoll != null) ragdoll.SyncOwner(); }
         public void ThrowRagdoll(Vector3 velocity) { if (ragdoll != null) ragdoll.Throw(velocity); }
         public void EndRagdoll(bool immediate = false) { if (ragdoll != null) ragdoll.End(immediate); started = false; }
@@ -48,6 +55,7 @@ namespace DeliveryRider
 
         public void SetMotion(Motion motion, float playback = 1f)
         {
+            if (simulation != null && !simulation.AnimateThisFrame) return;
             if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null) return;
             attackSample = false;
             animator.speed = paused ? 0f : playback;
@@ -69,6 +77,7 @@ namespace DeliveryRider
         // Sampling the visual attack makes its extension coincide with the owner's existing strike phase.
         public void SetAttackProgress(float progress)
         {
+            simulation?.WakeForInteraction();
             if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null || paused) return;
             current = Motion.Punch; started = true; attackSample = true;
             animator.speed = 0f;
@@ -78,6 +87,7 @@ namespace DeliveryRider
         public void SetFightPose(bool raised, float extension) { guard = raised; punchOffset = extension; }
         private void OnAnimatorIK(int layer)
         {
+            if (simulation != null && !simulation.FullRate) return;
             if (animator == null || !animator.isHuman) return;
             float scale = height / 1.8f;
             var space = poseSpace;

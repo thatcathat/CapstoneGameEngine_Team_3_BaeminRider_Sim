@@ -4,9 +4,9 @@ namespace DeliveryRider
 {
     // A box or piece of furniture dropped by the moving truck. While it flies or tumbles fast it knocks the rider over;
     // once it lies still it is only something to go around. A box opens its flaps on the first landing. When the event
-    // ends it sinks into the ground and is gone.
+    // ends it vanishes in a cloud (or sinks into the ground where the event effects are unavailable).
     [RequireComponent(typeof(Rigidbody))]
-    public sealed class MovingTruckCargo : MonoBehaviour
+    public sealed partial class MovingTruckCargo : MonoBehaviour
     {
         [Tooltip("Parts hidden until the first landing (a box's open flaps).")]
         [SerializeField] private GameObject[] openParts = System.Array.Empty<GameObject>();
@@ -27,6 +27,7 @@ namespace DeliveryRider
         {
             body = GetComponent<Rigidbody>();
             colliders = GetComponentsInChildren<Collider>();
+            PrepareVisual();
         }
 
         public void Launch(Vector3 velocity, Vector3 spin)
@@ -47,6 +48,7 @@ namespace DeliveryRider
             sinkDepth = height + 0.5f;
             body.isKinematic = true;
             foreach (var c in colliders) c.enabled = false;
+            PrepareVanish();
         }
 
         // The velocity before this step's contacts, so a hit is judged by how fast the cargo came in.
@@ -56,9 +58,13 @@ namespace DeliveryRider
         {
             if (sinkFrom < 0f) return;
             float t = (Time.time - sinkFrom) / sinkSeconds;
-            var position = transform.position;
-            position.y = sinkStartY - Mathf.Clamp01(t) * sinkDepth;
-            transform.position = position;
+            if (fx != null) ShowVanish();
+            else
+            {
+                var position = transform.position;
+                position.y = sinkStartY - Mathf.Clamp01(t) * sinkDepth;
+                transform.position = position;
+            }
             if (t >= 1f) Destroy(gameObject);
         }
 
@@ -69,6 +75,7 @@ namespace DeliveryRider
                 landed = true;
                 foreach (var part in openParts) if (part != null) part.SetActive(true);
             }
+            ShowLanding(collision);
             if (lastVelocity.magnitude < hitSpeed) return;
             var other = collision.collider;
             var away = Vector3.ProjectOnPlane(other.transform.position - transform.position, Vector3.up).normalized;
@@ -76,7 +83,11 @@ namespace DeliveryRider
             var rider = other.GetComponentInParent<RiderMotor>();
             if (rider != null)
             {
-                if (rider.TryHazardCrash(this, push * knock + Vector3.up * lift, recovery)) AudioManager.Instance?.PlaySFX("cargo_hit");
+                if (rider.TryHazardCrash(this, push * knock + Vector3.up * lift, recovery))
+                {
+                    ShowHit(collision);
+                    AudioManager.Instance?.PlaySFX("cargo_hit");
+                }
                 return;
             }
             var person = other.GetComponentInParent<TrafficPedestrian>();

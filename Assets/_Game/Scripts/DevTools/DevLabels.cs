@@ -8,7 +8,7 @@ namespace DeliveryRider
     {
         private static readonly Dictionary<string, string> HazardTypes = new Dictionary<string, string>
         {
-            { "wetmud", "젖은 흙바닥" }, { "flyer", "전단지 돌풍" }, { "robot", "배달 로봇" },
+            { "wetmud", "젖은 흙바닥" }, { "banana", "바나나 껍질" }, { "flyer", "전단지 돌풍" }, { "robot", "배달 로봇" },
             { "manhole", "맨홀" }, { "hydrant", "소화전" }, { "melon", "거북이 등껍질" }, { "duck", "오리" }, { "ufo", "UFO" }, { "creeper", "크리퍼" },
             { "chicken", "닭" }, { "monkey", "원숭이" }, { "dog", "개 패턴" }, { "tire", "타이어" }, { "theft", "비둘기 도둑" }, { "skydancer", "스카이댄서" }, { "muscleman", "근육맨" }, { "celebrity", "연예인 인파" }, { "pigeonflock", "비둘기 떼" },
             { "boxercat", "고양이 복서" }, { "runningcrew", "러닝크루" }
@@ -16,6 +16,17 @@ namespace DeliveryRider
 
         private static readonly Dictionary<string, string> Fields = new Dictionary<string, string>
         {
+            { "DistanceSimulationSettings.enabled", "원거리 계산 절감 사용" },
+            { "wakeDistance", "정상 계산으로 복귀하는 거리(m)" },
+            { "sleepDistance", "원거리 계산으로 전환하는 거리(m)" },
+            { "distantInterval", "원거리 갱신 간격(초)" },
+            { "suspendHiddenVisuals", "곡률 뒤 원거리 표시 중지" },
+            { "visualWakeDistance", "원거리 표시 복귀 최소 거리(m)" },
+            { "visualSleepDistance", "원거리 표시 중지 최소 거리(m)" },
+            { "visibilityCheckInterval", "원거리 표시 검사 간격(초)" },
+            { "visualHorizonMargin", "지평선 복귀 여유(m)" },
+            { "visualGroundClearance", "지형 최저 높이 여유(m)" },
+            { "BananaPeelHazard.horizontalSpeedRetention", "수평속도 유지 비율" },
             { "CreeperHazard.patrolSpeed", "크리퍼 배회 속도(m/s)" }, { "CreeperHazard.approachSpeed", "플레이어 접근 속도(m/s)" },
             { "CreeperHazard.detectionRadius", "플레이어 발견 거리(m)" }, { "CreeperHazard.lostSightSeconds", "시야 상실 후 포기(초)" },
             { "CreeperHazard.turnSpeed", "크리퍼 방향 전환 속도" }, { "CreeperHazard.fuseSeconds", "접촉 후 폭발 대기(초)" },

@@ -121,6 +121,12 @@ MonoBehaviour:
     unlockDay: 1
     countPerDay: 04000000
     poolSize: 10
+  - type: banana
+    prefab: {fileID: 8735593074548248632, guid: 4ff9953ebb1dc39458f78ff802f6f127, type: 3}
+    role: 0
+    unlockDay: 1
+    countPerDay: 06000000
+    poolSize: 10
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1

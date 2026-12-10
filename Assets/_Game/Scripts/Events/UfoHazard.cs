@@ -5,6 +5,7 @@ namespace DeliveryRider
     [DefaultExecutionOrder(-50)]
     public sealed class UfoHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         public const string Type = "ufo";
         private enum Phase { Waiting, Arrival, Searching, Lifting, Transporting, Releasing, Leaving, Spent }
         [SerializeField] private UfoVisual visual;
@@ -105,6 +106,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsDayClosed) return;
+            if (!IsActive && !simulation.IsNear(session, transform.position)) return;
             float dt = Time.fixedDeltaTime;
             if (phase == Phase.Waiting)
             {

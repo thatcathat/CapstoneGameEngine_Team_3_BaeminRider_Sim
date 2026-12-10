@@ -22,7 +22,9 @@ namespace DeliveryRider
         private bool running, started;
         private float headPitch, headYaw, jawAngle;
         private Quaternion animationHead;
-        private bool posed;
+        private bool posed, roared;
+        private float roar;
+        private Quaternion plainHead, plainJaw;
         public Transform Mouth => mouth;
         public float AuthoredHeight => authoredHeight;
         public float ClearanceRadius => clearanceRadius;
@@ -65,6 +67,16 @@ namespace DeliveryRider
             }
             headPitch = pitch; headYaw = yaw; jawAngle = opening;
         }
+        // A roar is only for the eyes: Mouth and the body volumes hang on these bones, so the event puts the plain pose
+        // back with EndRoar before it measures anything.
+        public void ShowRoar(float amount) => roar = amount;
+        public void EndRoar()
+        {
+            if (!roared) return;
+            roared = false;
+            head.localRotation = plainHead;
+            jaw.localRotation = plainJaw;
+        }
         public void SetTravelSpeed(float speed, float runSpeed)
         { if (animator != null) animator.speed = Mathf.Clamp(speed / Mathf.Max(0.1f, runSpeed), 0f, 1.5f); }
         private void Update() { if (posed && head != null) head.localRotation = animationHead; }
@@ -74,6 +86,12 @@ namespace DeliveryRider
             animationHead = head.localRotation; posed = true;
             head.rotation = Quaternion.AngleAxis(headYaw, Vector3.up) * Quaternion.AngleAxis(headPitch, transform.right) * head.rotation;
             jaw.rotation = Quaternion.AngleAxis(jawAngle, transform.right) * head.rotation;
+            roared = roar > 0f;
+            if (!roared) return;
+            plainHead = head.localRotation;
+            plainJaw = jaw.localRotation;
+            head.rotation = Quaternion.AngleAxis(-22f * roar, transform.right) * head.rotation;
+            jaw.rotation = Quaternion.AngleAxis(38f * roar, transform.right) * head.rotation;
         }
     }
 }

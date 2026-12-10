@@ -120,24 +120,51 @@ namespace DeliveryRider
             return surface;
         }
 
+        private (DeliveryOrderOffer order, DeliveryStage stage, bool fetching, bool chasing, bool late, string pickup, string destination, bool table)? shownMapDetails;
+        private (DeliveryOrderOffer order, int meters)? shownMapDistance;
+        private (int mode, int seconds)? shownMapTimer;
+
         private void RefreshMapScreen()
         {
-            if (mapScreen == null || mapAmount < 0.01f && !OnMap) return;
+            if (mapScreen == null || mapAmount < 0.01f && !OnMap)
+            {
+                shownMapDetails = null; shownMapDistance = null; shownMapTimer = null;
+                return;
+            }
             mapStatusLeft.text = statusLeft.text; mapStatusRight.text = statusRight.text;
             if (callsWide) return;
             var order = session.ActiveOrder;
             bool fetching = session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
             bool recovery = session.IsChasingFood || session.Stage == DeliveryStage.FoodDropped;
-            mapPhase.text = order == null ? "주변 둘러보기" : recovery ? "음식 회수" : fetching ? "수령 전" : session.IsOrderLate ? "지각 · 전달 가능" : "전달 중";
-            mapTitle.text = order == null ? "다음 배달을 준비해요" : recovery ? session.IsChasingFood ? "음식 도둑 추격" : "떨어진 음식 회수"
-                : fetching ? order.RestaurantName + "에서 수령" : order.CustomerName + "님에게 전달";
-            mapSubtitle.text = order == null ? "Tab으로 새 콜을 확인하세요" : recovery ? "음식을 되찾아 배달을 이어가요" : fetching ? ZoneLabel(order.PickupZone) : ZoneLabel(order.DestinationZone);
-            mapDistance.text = order == null ? "—" : Mathf.RoundToInt(session.TargetDistance) + "<size=50%>m</size>";
-            mapTimerText.text = order == null ? "—" : !session.HasPickedUp ? "수령 후 시작" : session.IsOrderLate ? "+" + Clock(session.OrderOverdueSeconds) : Clock(session.OrderRemainingSeconds);
-            mapTimerText.color = session.IsOrderLate ? new Color32(192, 94, 70, 255) : MapCustomer;
-            mapPickup.text = order == null ? "1  가게에서 음식 받기" : (fetching ? "1  수령  " : "✓  수령 완료  ") + order.RestaurantName;
-            mapDropoff.text = order == null ? "2  손님에게 전달하기" : "2  전달  " + order.CustomerName + "님";
-            mapAction.text = order == null ? "드래그로 이동 · 휠로 확대" : session.Stage == DeliveryStage.FoodDropped ? "음식에 닿으면 회수해요" : session.IsChasingFood ? "도둑을 쳐서 음식을 되찾아요" : fetching ? "가게에 도착하면 자동 수령" : "손님을 주먹으로 쳐서 전달";
+            var details = (order, session.Stage, fetching, session.IsChasingFood, session.IsOrderLate,
+                order != null && session.RouteTable != null ? session.RouteTable.ZoneName(order.PickupZone) : null,
+                order != null && session.RouteTable != null ? session.RouteTable.ZoneName(order.DestinationZone) : null, session.RouteTable != null);
+            if (shownMapDetails != details)
+            {
+                shownMapDetails = details;
+                mapPhase.text = order == null ? "주변 둘러보기" : recovery ? "음식 회수" : fetching ? "수령 전" : session.IsOrderLate ? "지각 · 전달 가능" : "전달 중";
+                mapTitle.text = order == null ? "다음 배달을 준비해요" : recovery ? session.IsChasingFood ? "음식 도둑 추격" : "떨어진 음식 회수"
+                    : fetching ? order.RestaurantName + "에서 수령" : order.CustomerName + "님에게 전달";
+                mapSubtitle.text = order == null ? "Tab으로 새 콜을 확인하세요" : recovery ? "음식을 되찾아 배달을 이어가요" : fetching ? ZoneLabel(order.PickupZone) : ZoneLabel(order.DestinationZone);
+                mapPickup.text = order == null ? "1  가게에서 음식 받기" : (fetching ? "1  수령  " : "✓  수령 완료  ") + order.RestaurantName;
+                mapDropoff.text = order == null ? "2  손님에게 전달하기" : "2  전달  " + order.CustomerName + "님";
+                mapAction.text = order == null ? "드래그로 이동 · 휠로 확대" : session.Stage == DeliveryStage.FoodDropped ? "음식에 닿으면 회수해요" : session.IsChasingFood ? "도둑을 쳐서 음식을 되찾아요" : fetching ? "가게에 도착하면 자동 수령" : "손님을 주먹으로 쳐서 전달";
+            }
+            int meters = order != null ? Mathf.RoundToInt(session.TargetDistance) : 0;
+            if (shownMapDistance != (order, meters))
+            {
+                shownMapDistance = (order, meters);
+                mapDistance.text = order == null ? "—" : meters + "<size=50%>m</size>";
+            }
+            int mode = order == null ? 0 : !session.HasPickedUp ? 1 : session.IsOrderLate ? 3 : 2;
+            int seconds = mode < 2 ? 0 : Mathf.CeilToInt((float)System.Math.Max(0d,
+                mode == 3 ? session.OrderOverdueSeconds : session.OrderRemainingSeconds));
+            if (shownMapTimer != (mode, seconds))
+            {
+                shownMapTimer = (mode, seconds);
+                mapTimerText.text = mode == 0 ? "—" : mode == 1 ? "수령 후 시작" : mode == 3 ? "+" + Clock(seconds) : Clock(seconds);
+                mapTimerText.color = session.IsOrderLate ? new Color32(192, 94, 70, 255) : MapCustomer;
+            }
             int day = session.Progress != null ? session.Progress.Day : 0;
             if (day != zonesDay)
             {

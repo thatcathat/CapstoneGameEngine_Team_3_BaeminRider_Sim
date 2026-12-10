@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [RequireComponent(typeof(Rigidbody))]
-    public sealed class DeliveryResident : MonoBehaviour, IPunchable, IVehicleHittable
+    public sealed class DeliveryResident : MonoBehaviour, IPunchable, IVehicleHittable, ISimulationPriority
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private float recoveryRadius = 12f;
@@ -31,6 +31,9 @@ namespace DeliveryRider
         private Quaternion facing;
         private float flyingUntil = float.NegativeInfinity, walkGiveUpAt;
         private bool flying, walkingHome;
+        private SimulationUpdateGate simulation;
+        private DistanceAnimation visualSimulation;
+        bool ISimulationPriority.RequiresFullSimulation => flying || walkingHome || anger != null && anger.IsAngry;
 
         public NpcAnger Anger => anger;
         public void SetAnger(NpcAnger component) => anger = component;
@@ -46,6 +49,7 @@ namespace DeliveryRider
         private void ConnectModel()
         {
             if (anger != null) anger.SetModelVisual(modelVisual);
+            visualSimulation = DistanceAnimation.Configure(gameObject, session);
         }
 
         private void ChangeModel()
@@ -68,8 +72,12 @@ namespace DeliveryRider
         {
             if (modelVisual == null || body == null) return;
             bool paused = session != null && (session.IsPaused || session.IsSettled);
-            modelVisual.SetPaused(paused);
+            bool hidden = visualSimulation != null && visualSimulation.VisualsSuspended;
+            if (!hidden) modelVisual.SetPaused(paused);
             if (paused) return;
+            if (!simulation.VisualStep(session, transform.position,
+                ((ISimulationPriority)this).RequiresFullSimulation || visualSimulation != null && visualSimulation.JustWoke, out _)) return;
+            if (hidden) return;
             modelVisual.SetReaction(flying);
             modelVisual.SetLocomotion(flying ? 0f : Flat(body.linearVelocity).magnitude);
         }
@@ -98,6 +106,7 @@ namespace DeliveryRider
                 else ReturnHome();
                 return;
             }
+            if (!simulation.FixedStep(session, body.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             if (body.position.y < -3f) { if (anger != null) anger.CalmQuietly(); ReturnHome(); return; }
             if (anger != null && anger.IsChasing)
             {

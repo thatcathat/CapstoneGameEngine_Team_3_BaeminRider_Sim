@@ -65,6 +65,8 @@ namespace DeliveryRider
         private DevTarget walkerTarget, walkerAngerTarget;
         private DevTarget pigeonAttackTarget, pigeonFlightTarget;
         private DevTarget seedTarget;
+        private HazardSpawnSettings.Kind[] visualReviewHazards = System.Array.Empty<HazardSpawnSettings.Kind>();
+        private string[] visualReviewLabels = System.Array.Empty<string>();
         private HazardSpawnSettings.Kind[] developmentHazards = System.Array.Empty<HazardSpawnSettings.Kind>();
         private string[] developmentHazardLabels = System.Array.Empty<string>();
         private RunStats stats;
@@ -163,7 +165,10 @@ namespace DeliveryRider
             if (hazardSettings != null)
             {
                 tabs[2].Add(HazardCounts());
-                developmentHazards = hazardSettings.Kinds.Where(kind => kind.prefab != null).ToArray();
+                var linkedHazards = hazardSettings.Kinds.Where(kind => kind.prefab != null);
+                visualReviewHazards = linkedHazards.Where(IsVisualReviewHazard).ToArray();
+                visualReviewLabels = visualReviewHazards.Select(kind => DevLabels.HazardType(kind.type)).ToArray();
+                developmentHazards = linkedHazards.Where(kind => !IsVisualReviewHazard(kind)).ToArray();
                 developmentHazardLabels = developmentHazards.Select(kind => DevLabels.HazardType(kind.type)).ToArray();
             }
             if (hazards != null)
@@ -481,14 +486,26 @@ namespace DeliveryRider
                 typing.Clear();
                 GUIUtility.ExitGUI();
             }
-            GUILayout.Label(TabNotes[tab], note);
-            DrawTabActions();
+            if (tab == 2) DrawVisualReviewHazards();
+            else
+            {
+                GUILayout.Label(TabNotes[tab], note);
+                DrawTabActions();
+            }
             scroll[tab] = GUILayout.BeginScrollView(scroll[tab]);
             if (tab == 0) DrawResults();
             else
             {
-                if (tab == 2 && hazards != null && developmentHazards.Length > 0)
-                    DrawDevelopmentHazards();
+                if (tab == 2)
+                {
+                    GUILayout.Label(TabNotes[tab], note);
+                    DrawTabActions();
+                    if (hazards != null && developmentHazards.Length > 0)
+                    {
+                        GUILayout.Label("그 외 테스트용 사건", note);
+                        DrawDevelopmentHazards(developmentHazards, developmentHazardLabels);
+                    }
+                }
                 foreach (var target in tabs[tab])
                 {
                     if (target == seedTarget || target == pigeonFlightTarget && pigeonAttackTarget != null) continue;
@@ -538,14 +555,27 @@ namespace DeliveryRider
             else if (tab == 6 && daySky != null) DrawSkyPreview();
         }
 
-        private void DrawDevelopmentHazards()
+        private static bool IsVisualReviewHazard(HazardSpawnSettings.Kind kind)
+            => kind.type == "hydrant" || kind.type == "celebrity" || kind.type == "manhole";
+
+        private void DrawVisualReviewHazards()
         {
             GUILayout.Label("테스트용 사건 실행", note);
-            int selected = GUILayout.SelectionGrid(-1, developmentHazardLabels, 3);
+            if (hazards == null || visualReviewHazards.Length == 0)
+            {
+                GUILayout.Label("이 씬에 연결된 소화전·연예인 인파·맨홀 테스트가 없습니다.", note);
+                return;
+            }
+            DrawDevelopmentHazards(visualReviewHazards, visualReviewLabels);
+        }
+
+        private void DrawDevelopmentHazards(HazardSpawnSettings.Kind[] kinds, string[] labels)
+        {
+            int selected = GUILayout.SelectionGrid(-1, labels, 3);
             if (selected >= 0)
             {
-                hazards.SpawnForDevelopment(developmentHazards[selected].type, out var message);
-                status = $"{developmentHazardLabels[selected]} · {message}";
+                hazards.SpawnForDevelopment(kinds[selected].type, out var message);
+                status = $"{labels[selected]} · {message}";
             }
             GUILayout.Space(6f);
         }

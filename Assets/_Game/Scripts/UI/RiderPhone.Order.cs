@@ -74,37 +74,52 @@ namespace DeliveryRider
             return step;
         }
 
+        private (DeliveryOrderOffer order, DeliveryStage stage, bool recovering, bool chasing, string pickup, string destination, bool table)? shownOrderDetails;
+        private (DeliveryOrderOffer order, DeliveryStage stage, bool fetching, bool chasing, Transform target, int meters)? shownOrderDistance;
+        private (int mode, int seconds, float limit)? shownOrderTimer;
+        private int orderTimerColor = -1;
+
         private void RefreshOrder()
         {
             bool open = session.IsOrderViewOpen;
             if (orderPanel.gameObject.activeSelf != open) orderPanel.gameObject.SetActive(open);
-            if (!open) return;
+            if (!open)
+            {
+                shownOrderDetails = null; shownOrderDistance = null; shownOrderTimer = null; orderTimerColor = -1;
+                return;
+            }
             var order = session.ActiveOrder;
+            if (order == null) return;
             var stage = session.Stage;
             bool fetching = stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
-            orderTitle.text = $"배달 중 #{order.Number:000} · {order.FoodName}";
-
-            pickupStep.title.text = session.IsRecoveringFood && !session.IsChasingFood ? $"{order.RestaurantName}에서 다시 받기" : $"{order.RestaurantName}에서 음식 받기";
-            pickupStep.detail.text = fetching ? $"{ZoneLabel(order.PickupZone)} · 가게에 가면 자동으로 받아요" : "받았어요";
-            deliverStep.title.text = $"{order.CustomerName}님에게 전달";
-            deliverStep.detail.text = stage == DeliveryStage.FoodDropped ? "떨어진 음식에 닿으면 다시 주워요"
-                : session.IsChasingFood ? "도둑을 쳐서 음식을 되찾아요"
-                : $"{ZoneLabel(order.DestinationZone)} · 주먹으로 쳐서 전달";
-            MarkStep(pickupStep, fetching ? StepState.Current : StepState.Done);
-            MarkStep(deliverStep, fetching ? StepState.Next : StepState.Current);
-
-            orderPay.text = $"{order.OnTimeReward:N0}원 <size=60%><color=#6B7278>  지각 {order.LateReward:N0}원</color></size>";
-            string goal = fetching ? "가게" : stage == DeliveryStage.FoodDropped ? "음식" : session.IsChasingFood ? "도둑" : "손님";
-            orderDistance.text = $"{goal}까지 {Mathf.RoundToInt(session.TargetDistance)}m";
-            if (!session.HasPickedUp) { orderClock.text = $"제한 {order.TimeLimitSeconds:0}초"; orderClock.color = Ink; clockChip.color = CartoonUiStyle.Paper; }
-            else if (session.IsOrderLate) { orderClock.text = "지각 +" + Clock(session.OrderOverdueSeconds); orderClock.color = Ink; clockChip.color = Red; }
-            else
+            var details = (order, stage, session.IsRecoveringFood, session.IsChasingFood,
+                session.RouteTable != null ? session.RouteTable.ZoneName(order.PickupZone) : null,
+                session.RouteTable != null ? session.RouteTable.ZoneName(order.DestinationZone) : null, session.RouteTable != null);
+            if (shownOrderDetails != details)
             {
-                double left = session.OrderRemainingSeconds;
-                orderClock.text = Clock(left);
-                orderClock.color = Ink;
-                clockChip.color = left <= 20d ? Orange : Mint;
+                shownOrderDetails = details;
+                orderTitle.text = $"배달 중 #{order.Number:000} · {order.FoodName}";
+
+                pickupStep.title.text = session.IsRecoveringFood && !session.IsChasingFood ? $"{order.RestaurantName}에서 다시 받기" : $"{order.RestaurantName}에서 음식 받기";
+                pickupStep.detail.text = fetching ? $"{ZoneLabel(order.PickupZone)} · 가게에 가면 자동으로 받아요" : "받았어요";
+                deliverStep.title.text = $"{order.CustomerName}님에게 전달";
+                deliverStep.detail.text = stage == DeliveryStage.FoodDropped ? "떨어진 음식에 닿으면 다시 주워요"
+                    : session.IsChasingFood ? "도둑을 쳐서 음식을 되찾아요"
+                    : $"{ZoneLabel(order.DestinationZone)} · 주먹으로 쳐서 전달";
+                MarkStep(pickupStep, fetching ? StepState.Current : StepState.Done);
+                MarkStep(deliverStep, fetching ? StepState.Next : StepState.Current);
+
+                orderPay.text = $"{order.OnTimeReward:N0}원 <size=60%><color=#6B7278>  지각 {order.LateReward:N0}원</color></size>";
             }
+            int meters = Mathf.RoundToInt(session.TargetDistance);
+            var distance = (order, stage, fetching, session.IsChasingFood, session.Target, meters);
+            if (shownOrderDistance != distance)
+            {
+                shownOrderDistance = distance;
+                string goal = fetching ? "가게" : stage == DeliveryStage.FoodDropped ? "음식" : session.IsChasingFood ? "도둑" : "손님";
+                orderDistance.text = $"{goal}까지 {meters}m";
+            }
+            RefreshTimer(orderClock, clockChip, CartoonUiStyle.Paper, ref shownOrderTimer, ref orderTimerColor);
         }
 
         private enum StepState { Done, Current, Next }

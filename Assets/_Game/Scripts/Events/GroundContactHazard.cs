@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DeliveryRider
 {
@@ -8,6 +9,7 @@ namespace DeliveryRider
     [RequireComponent(typeof(BoxCollider))]
     public sealed class GroundContactHazard : MonoBehaviour, IPlacedHazard, IChainTriggerable
     {
+        private SimulationUpdateGate simulation;
         private enum Phase { Ready, Active, Spent }
         [SerializeField] private DeliverySession session;
         [SerializeField] private GroundHazardKind kind;
@@ -27,6 +29,18 @@ namespace DeliveryRider
         private float elapsed;
         private bool contactConsumed;
         private HazardSlot slot;
+        private Transform lid, hydrantModel;
+        private Vector3 lidStart, hydrantScale;
+        private Quaternion lidRotation, hydrantRotation;
+        private float nextSeepAt, hydrantTop = 1f;
+        // The burst's visuals outlast the hazard's own phases, which keep their timing.
+        private IncidentFx fx;
+        private Coroutine hydrantWater;
+        private Vector3 burstHeading;
+        private float burstAt = -1f;
+        private bool lidLanded;
+        private const float LidFlight = 1.25f, LidGravity = 22f, LidWobble = .75f, LidFlips = 3f;
+        private MeshRenderer opening;
         private bool CanStrike => slot == null || slot.StrikeAllowed;
 
         // Manhole/hydrant launches keep both carried items, including hazards without planner slot metadata.
@@ -46,6 +60,22 @@ namespace DeliveryRider
             playerShape = session.Player.GetComponent<CapsuleCollider>();
             if (rider == null || playerShape == null) { enabled = false; return; }
             volume.isTrigger = true;
+            if (kind == GroundHazardKind.Manhole)
+            {
+                lid = transform.Find("Model") ?? transform.Find("Lid");
+                if (lid != null) { lidStart = lid.localPosition; lidRotation = lid.localRotation; }
+            }
+            if (kind == GroundHazardKind.Hydrant)
+            {
+                hydrantModel = transform.Find("Model");
+                if (hydrantModel != null)
+                {
+                    hydrantRotation = hydrantModel.localRotation; hydrantScale = hydrantModel.localScale;
+                    var look = hydrantModel.GetComponentInChildren<Renderer>();
+                    if (look != null) hydrantTop = Mathf.Max(.4f, look.bounds.max.y - transform.position.y);
+                }
+            }
+            if (kind != GroundHazardKind.Melon) fx = IncidentFx.For(this);
             ClearEffects();
         }
 
@@ -53,11 +83,69 @@ namespace DeliveryRider
         private void Update()
         {
             if (session != null && (session.IsSettled || session.IsMapOpen && phase != Phase.Ready && phase != Phase.Spent)) Finish();
+            bool showing = burstAt >= 0f || hydrantWater != null;
+            if (!showing || session == null || !session.IsSettled && !session.IsMapOpen) return;
+            ClearEffects();
+            // Time stands still behind the settlement screen, so nothing would ever fade there.
+            if (session.IsSettled) IncidentFx.Clear();
+        }
+        private void LateUpdate()
+        {
+            if (lid == null || session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            if (burstAt >= 0f && MoveLid(Time.time - burstAt)) return;
+            if (phase != Phase.Ready || !CanStrike || (rider.transform.position - transform.position).sqrMagnitude > 12f * 12f) return;
+            float wobble = Mathf.Max(0f, Mathf.Sin(Time.time * 3.4f)) * Mathf.Sin(Time.time * 25f);
+            lid.localPosition = lidStart + Vector3.up * (.035f * Mathf.Abs(wobble));
+            lid.localRotation = lidRotation * Quaternion.Euler(wobble * 2.2f, 0f, 0f);
+            if (fx == null || Time.time < nextSeepAt) return;
+            nextSeepAt = Time.time + .12f;
+            fx.PlayManholeSeep(transform.position, transform.up);
+        }
+
+        // Flips like a coin beside its hole, drops back on and rattles round its rim. False once it lies still.
+        private bool MoveLid(float age)
+        {
+            if (age < LidFlight)
+            {
+                float t = age / LidFlight, start = IncidentFx.Smooth(-.15f, 1f, 0f);
+                float turned = (IncidentFx.Smooth(-.15f, 1f, t) - start) / (1f - start) * 360f * LidFlips;
+                float drift = Mathf.Sin(t * Mathf.PI);
+                var across = Vector3.Cross(transform.up, burstHeading);
+                var offset = (across * 1.7f - burstHeading * 1.1f) * drift + transform.up * (LidGravity * .5f * age * (LidFlight - age));
+                SetLid(offset, Quaternion.AngleAxis(-turned, across));
+                return true;
+            }
+            if (!lidLanded)
+            {
+                lidLanded = true;
+                if (opening != null) opening.enabled = false;
+                fx?.PlayLidLanding(transform.position, transform.up);
+            }
+            float k = (age - LidFlight) / LidWobble;
+            if (k >= 1f)
+            {
+                burstAt = -1f;
+                SetLid(Vector3.zero, Quaternion.identity);
+                return false;
+            }
+            float tilt = 13f * Mathf.Pow(1f - k, 1.6f), phase = 9f * k + 16f * k * k;
+            float hop = k < .25f ? .16f * Mathf.Sin(k / .25f * Mathf.PI) : 0f;
+            SetLid(transform.up * (hop + Mathf.Sin(tilt * Mathf.Deg2Rad) * .4f),
+                Quaternion.AngleAxis(tilt, transform.right * Mathf.Cos(phase) + transform.forward * Mathf.Sin(phase)));
+            return true;
+        }
+
+        // Offset and turn in world space, applied over the lid's resting place.
+        private void SetLid(Vector3 offset, Quaternion turn)
+        {
+            lid.localPosition = lidStart + transform.InverseTransformVector(offset);
+            lid.localRotation = Quaternion.Inverse(transform.rotation) * turn * transform.rotation * lidRotation;
         }
         private void OnDisable() { ClearEffects(); if (rider != null) rider.CancelSlip(this); phase = Phase.Spent; elapsed = 0; }
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled) return;
+            if (phase != Phase.Active && !simulation.IsNear(session, transform.position)) return;
             elapsed += Time.fixedDeltaTime;
             switch (phase)
             {
@@ -84,18 +172,22 @@ namespace DeliveryRider
             // Consume even rejected contact: this activation cannot hit repeatedly later.
             if (kind == GroundHazardKind.Melon) { rider.TryHazardSlip(this, transform.forward, slipSeconds); Finish(); return; }
             // No warning: at running speed the rider would be past before a timed burst, so it erupts on touch.
-            Burst();
-            if (rider.TryHazardCrash(this, (AimedHorizontal() + transform.up * upwardImpulse) * LaunchScale, 0.6f)
-                && kind == GroundHazardKind.Manhole && RiderIncidentVfx.PlayManholeBurst(rider, transform.position, transform.up)
-                && effect != null) effect.SetActive(false);
+            var launch = AimedHorizontal();
+            BeginBurst();
+            rider.TryHazardCrash(this, (launch + transform.up * upwardImpulse) * LaunchScale, 0.6f);
+            ShowBurst(launch);
         }
 
-        private void Burst()
+        private void BeginBurst()
         {
             Enter(Phase.Active);
             AudioManager.Instance?.PlaySFX3D(kind == GroundHazardKind.Manhole ? "manhole_burst" : "hydrant_spray", transform.position);
-            if (warningLamp != null) warningLamp.enabled = true;
-            if (effect != null) effect.SetActive(true);
+        }
+
+        private void ShowBurst(Vector3 launch)
+        {
+            burstHeading = launch.sqrMagnitude > .01f ? Vector3.ProjectOnPlane(launch, transform.up).normalized : transform.forward;
+            PlayBurst();
         }
 
         public bool IsBursting => phase == Phase.Active;
@@ -107,13 +199,50 @@ namespace DeliveryRider
         {
             if (kind == GroundHazardKind.Melon || phase != Phase.Ready || !CanStrike || session == null
                 || session.IsPaused || session.IsSettled || session.IsMapOpen) return false;
-            Burst();
-            ChainBursts++;
-            var s = session.GrowthSettings;
             var along = Vector3.ProjectOnPlane(velocity, Vector3.up);
             along = along.sqrMagnitude > 0.0001f ? along.normalized : transform.forward;
+            BeginBurst();
+            ShowBurst(along);
+            ChainBursts++;
+            var s = session.GrowthSettings;
             if (origin is IChainCarrier flier) flier.ContinueChain(along * s.ChainRelaunchForward + transform.up * s.ChainRelaunchLift, onward, this);
             return true;
+        }
+
+        private void PlayBurst()
+        {
+            ClearEffects();
+            if (fx == null) { if (effect != null) effect.SetActive(true); return; }
+            if (kind == GroundHazardKind.Manhole)
+            {
+                burstAt = Time.time;
+                lidLanded = false;
+                ShowOpening();
+                fx.PlayManhole(transform.position, transform.up, rider);
+            }
+            else hydrantWater = fx.PlayHydrant(transform, hydrantModel, hydrantTop, rider);
+        }
+
+        private void ShowOpening()
+        {
+            if (opening == null)
+            {
+                var source = transform.Find("Lid");
+                if (source == null || !source.TryGetComponent<MeshFilter>(out var filter)
+                    || !source.TryGetComponent<MeshRenderer>(out var renderer)) return;
+                var disc = new GameObject("Manhole opening");
+                disc.transform.SetParent(transform, false);
+                disc.transform.localPosition = Vector3.up * .016f;
+                disc.transform.localScale = new Vector3(source.localScale.x * .92f, .012f, source.localScale.z * .92f);
+                disc.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                opening = disc.AddComponent<MeshRenderer>();
+                opening.sharedMaterial = renderer.sharedMaterial;
+                opening.shadowCastingMode = ShadowCastingMode.Off;
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_BaseColor", new Color(.055f, .061f, .065f));
+                opening.SetPropertyBlock(block);
+            }
+            opening.enabled = true;
         }
 
         // A manhole throws the rider onward the way they were heading (html-tuning); a hydrant pushes along its facing.
@@ -138,7 +267,17 @@ namespace DeliveryRider
             return Quaternion.AngleAxis(angle, Vector3.up) * horizontal;
         }
         private void Enter(Phase value) { phase = value; elapsed = 0; if (value == Phase.Ready) contactConsumed = false; }
-        private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); ClearEffects(); }
-        private void ClearEffects() { if (warningLamp != null) warningLamp.enabled = false; if (effect != null) effect.SetActive(false); }
+        private void Finish() { if (phase != Phase.Spent) Enter(Phase.Spent); if (effect != null) effect.SetActive(false); }
+        private void ClearEffects()
+        {
+            if (warningLamp != null) warningLamp.enabled = false;
+            if (effect != null) effect.SetActive(false);
+            if (opening != null) opening.enabled = false;
+            if (lid != null) { lid.localPosition = lidStart; lid.localRotation = lidRotation; }
+            burstAt = -1f;
+            if (hydrantWater != null && fx != null) fx.StopCoroutine(hydrantWater);
+            hydrantWater = null;
+            if (hydrantModel != null) { hydrantModel.localRotation = hydrantRotation; hydrantModel.localScale = hydrantScale; }
+        }
     }
 }

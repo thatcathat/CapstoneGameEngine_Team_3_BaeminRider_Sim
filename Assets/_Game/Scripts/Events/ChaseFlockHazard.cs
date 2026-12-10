@@ -3,8 +3,10 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Unattached birds expire after activation; attached birds use the rider's independent effect timer.
-    public sealed class ChaseFlockHazard : MonoBehaviour, IPlacedHazard
+    public sealed class ChaseFlockHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
+        private SimulationUpdateGate simulation;
+        bool ISimulationPriority.RequiresFullSimulation => phase == Phase.Chasing;
         private enum Phase { Idle, Chasing, Spent }
         [SerializeField] private DeliverySession session;
         [SerializeField] private Transform[] birds = System.Array.Empty<Transform>();
@@ -109,6 +111,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
+            if (phase != Phase.Chasing && !simulation.IsNear(session, transform.position)) return;
             switch (phase)
             {
                 case Phase.Idle:

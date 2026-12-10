@@ -4,11 +4,13 @@ namespace DeliveryRider
 {
     public sealed class SlidingShellHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         private enum Phase { Ready, Sliding, Spent }
 
         public const int ShellCount = 8;
         private const float WallClearance = 0.01f;
         private const int MaximumReflectionsPerStep = 4;
+        private const int MaximumBounces = 10;
         [SerializeField] private Transform[] shells = System.Array.Empty<Transform>();
         [SerializeField] private Vector3 pileOffset;
         [SerializeField, Min(0.01f)] private float radius = 0.6f;
@@ -23,11 +25,23 @@ namespace DeliveryRider
 
         private RaycastHit[] sweepHits = new RaycastHit[32];
         private Collider[] overlaps = new Collider[16];
+        private readonly int[] bounces = new int[ShellCount];
         private DeliverySession session;
         private RiderMotor rider;
         private HazardSlot slot;
         private Phase phase;
         private float elapsed;
+        private IncidentFx fx;
+        private ShellLook[] looks;
+
+        // The model inside each sliding body. Only this child spins; the body's own heading steers the slide.
+        private sealed class ShellLook
+        {
+            public Transform model;
+            public Vector3 position, scale, heading;
+            public Quaternion rotation;
+            public float spin, phase, headingAt, nextDust;
+        }
 
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot) => session = owner;
 
@@ -35,7 +49,19 @@ namespace DeliveryRider
         {
             rider = session != null && session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
             slot = GetComponent<HazardSlot>();
-            if (rider == null || shells.Length != ShellCount) enabled = false;
+            if (rider == null || shells.Length != ShellCount) { enabled = false; return; }
+            fx = IncidentFx.For(this);
+            looks = new ShellLook[shells.Length];
+            for (int i = 0; i < shells.Length; i++)
+            {
+                var model = shells[i].childCount > 0 ? shells[i].GetChild(0) : null;
+                if (model == null) continue;
+                looks[i] = new ShellLook
+                {
+                    model = model, position = model.localPosition, rotation = model.localRotation, scale = model.localScale,
+                    spin = (i % 2 == 0 ? 1f : -1f) * (15f + i * 7 % ShellCount * .5f), phase = i * 2.4f
+                };
+            }
         }
 
         private void OnEnable()
@@ -51,9 +77,34 @@ namespace DeliveryRider
             if (session.IsSettled || session.IsMapOpen && phase == Phase.Sliding) Finish();
         }
 
+        // Presentation only: pop out of the pile, spin like a top, bob and leave skid lines.
+        private void LateUpdate()
+        {
+            if (phase != Phase.Sliding || session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            float age = elapsed + Time.time - Time.fixedTime, pop = Mathf.Clamp01(age / .22f) - 1f;
+            for (int i = 0; i < shells.Length; i++)
+            {
+                var shell = shells[i]; var look = looks[i];
+                if (look == null || !shell.gameObject.activeSelf) continue;
+                var heading = shell.forward;
+                if (Vector3.Dot(look.heading, heading) < .99f) { look.heading = heading; look.headingAt = Time.time; }
+                // The body moves in physics steps; carry the look on between them.
+                var ahead = Vector3.forward * (slideSpeed * WetMudHazard.SpeedScaleAt(shell.position)
+                    * Mathf.Min(Time.time - Time.fixedTime, Time.fixedDeltaTime));
+                look.model.localPosition = look.position + ahead + Vector3.up * (Mathf.Abs(Mathf.Sin(Time.time * 9f + look.phase)) * .05f);
+                look.model.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 13f + look.phase) * 4f, 0f, Mathf.Cos(Time.time * 11f + look.phase) * 4f)
+                    * Quaternion.AngleAxis(age * look.spin * Mathf.Rad2Deg, Vector3.up) * look.rotation;
+                look.model.localScale = look.scale * Mathf.Max(.01f, 1f + 2.7f * pop * pop * pop + 1.7f * pop * pop);
+                if (fx == null) continue;
+                var ground = shell.position + heading * ahead.z + Vector3.down * (radius + .03f);
+                fx.ShowShellSlide(ground, heading, Mathf.Min(3.2f, (Time.time - look.headingAt) * slideSpeed * .8f), ref look.nextDust);
+            }
+        }
+
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled || session.IsMapOpen) return;
+            if (phase != Phase.Sliding && !simulation.IsNear(session, transform.position)) return;
             elapsed += Time.fixedDeltaTime;
             Vector3 riderPosition = rider.transform.position;
             Vector3 origin = transform.TransformPoint(pileOffset);
@@ -69,11 +120,12 @@ namespace DeliveryRider
                 case Phase.Sliding:
                     bool anyActive = false;
                     float limitSquared = despawnDistance * despawnDistance;
-                    foreach (var shell in shells)
+                    for (int i = 0; i < shells.Length; i++)
                     {
+                        var shell = shells[i];
                         if (!shell.gameObject.activeSelf) continue;
                         if ((shell.position - riderPosition).sqrMagnitude < limitSquared)
-                            Move(shell, slideSpeed * WetMudHazard.SpeedScaleAt(shell.position) * Time.fixedDeltaTime);
+                            Move(shell, slideSpeed * WetMudHazard.SpeedScaleAt(shell.position) * Time.fixedDeltaTime, ref bounces[i]);
                         if ((shell.position - riderPosition).sqrMagnitude >= limitSquared)
                             shell.gameObject.SetActive(false);
                         anyActive |= shell.gameObject.activeSelf;
@@ -93,17 +145,25 @@ namespace DeliveryRider
             phase = Phase.Sliding;
             elapsed = 0f;
             AudioManager.Instance?.PlaySFX3D("melon_roll", transform.position);
+            fx?.PlayShellSpawn(origin);
             float startAngle = Random.Range(0f, 360f);
             origin += Vector3.up * (radius + 0.03f);
             for (int i = 0; i < shells.Length; i++)
             {
                 var shell = shells[i];
+                bounces[i] = 0;
                 shell.SetPositionAndRotation(origin, Quaternion.Euler(0f, startAngle + i * 360f / ShellCount, 0f));
                 shell.gameObject.SetActive(true);
+                var look = looks[i];
+                if (look == null) continue;
+                look.heading = shell.forward;
+                look.headingAt = Time.time;
+                look.nextDust = Time.time + .1f + i * .01f;
+                look.model.localScale = look.scale * .01f;
             }
         }
 
-        private void Move(Transform shell, float remaining)
+        private void Move(Transform shell, float remaining, ref int bounceCount)
         {
             Vector3 position = shell.position;
             Vector3 direction = shell.forward;
@@ -150,6 +210,12 @@ namespace DeliveryRider
                     return;
                 }
 
+                if (++bounceCount >= MaximumBounces)
+                {
+                    shell.gameObject.SetActive(false);
+                    return;
+                }
+
                 position += direction * nearest + wallNormal * WallClearance;
                 remaining -= nearest;
                 direction = Vector3.Reflect(direction, wallNormal).normalized;
@@ -175,6 +241,11 @@ namespace DeliveryRider
                 person.TryHazardKnock(direction * 3f + Vector3.up * 1.2f);
             else if (!body.TryGetComponent<TrafficCar>(out _)) return false;
 
+            if (fx != null)
+            {
+                var between = Vector3.Lerp(shell.position, body.worldCenterOfMass, .5f);
+                fx.PlayShellHit(looks[System.Array.IndexOf(shells, shell)]?.model, shell.position + Vector3.down * (radius + .03f), between, direction);
+            }
             shell.gameObject.SetActive(false);
             return true;
         }

@@ -113,6 +113,7 @@ namespace DeliveryRider.Editor
             catch (Exception error)
             {
                 Check(false, "Play 확인 중단: " + error.GetType().Name + ": " + error.Message);
+                Debug.LogException(error);
                 Finish();
             }
         }
@@ -133,7 +134,7 @@ namespace DeliveryRider.Editor
                 + $"{(police.Cruiser != null ? 1 : 0)}대, 가장 먼 것 {farthest:0}m, 사이렌 {police.Cruiser?.SirenOn}");
             yield return 0.3;
             var note = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .FirstOrDefault(t => t.isActiveAndEnabled && t.text.EndsWith("경찰 단속 중"));
+                .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.EndsWith("경찰 단속 중"));
             if (note != null) note.ForceMeshUpdate();
             bool sirenDrawn = note != null && note.textInfo.characterCount > 0 && note.textInfo.characterInfo[0].elementType == TMPro.TMP_TextElementType.Sprite;
             Check(note != null && sirenDrawn && PhoneShows(PoliceCrackdownEvent.AlertBody),

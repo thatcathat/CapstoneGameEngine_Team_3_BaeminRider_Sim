@@ -11,6 +11,7 @@ namespace DeliveryRider
     // reaches into its shop's pickup range plus a margin, and a rider standing there is never hit.
     public sealed class SkyDancerHazard : MonoBehaviour, IPlacedHazard
     {
+        private SimulationUpdateGate simulation;
         public const string Type = "skydancer";
 
         [Tooltip("Body joints from the blower up; each segment's visual sits between its joint and the next.")]
@@ -138,7 +139,7 @@ namespace DeliveryRider
         private void Update()
         {
             if (session != null && session.IsSettled) return;
-            float dt = Time.deltaTime;
+            if (!simulation.VisualStep(session, transform.position, false, out float dt)) return;
             clock += dt * speedScale;
             if (clock >= foldEnd && Random.value < foldChance * dt) Fold();
             Pose();
@@ -204,6 +205,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (riderBody == null || session == null || session.IsSettled) return;
+            if (!simulation.IsNear(session, transform.position)) return;
             var toRider = Flat(riderBody.position - transform.position);
             float distance = toRider.magnitude;
             if (!armed) { if (distance > rearmDistance) armed = true; return; }

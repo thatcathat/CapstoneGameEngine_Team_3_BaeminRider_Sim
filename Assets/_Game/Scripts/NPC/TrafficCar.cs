@@ -10,7 +10,7 @@ namespace DeliveryRider
     // closing the map first if it is open. People in its way (walkers, crowd, the delivery recipient) are thrown by
     // the same bounce and the car drives on. Kinematic.
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
-    public sealed partial class TrafficCar : MonoBehaviour
+    public sealed partial class TrafficCar : MonoBehaviour, ISimulationPriority
     {
         [Header("Driving (test values)")]
         [SerializeField, Min(0.1f)] private float cruiseSpeed = 12f;
@@ -57,6 +57,9 @@ namespace DeliveryRider
         private float speed, cruiseScale = 1f;
         private Color paint = Color.white;
         private int heldJunction = -1;
+        private SimulationUpdateGate simulation;
+        private bool fullVisuals;
+        bool ISimulationPriority.RequiresFullSimulation => IsWrecked || evacuating || overtaking || shift > 0f || fullVisuals;
 
         public int PathIndex { get; private set; } = -1;
         public int NextIndex { get; private set; } = -1;
@@ -111,6 +114,7 @@ namespace DeliveryRider
             network.Sample(path, distance, out var position, out var forward);
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
             speed = Cruise * 0.5f;
+            DistanceAnimation.Configure(gameObject, network.Session);
         }
 
         private void FixedUpdate()
@@ -121,6 +125,16 @@ namespace DeliveryRider
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
             if (UpdateEvacuation(Time.fixedDeltaTime)) return;
+            var currentPath = network.Path(PathIndex);
+            // Keep junction reservations, lane changes and evacuation at their original rate.
+            float junctionReach = speed * speed / (2f * braking) + speed * (session != null ? session.DistanceSimulation.Interval : 0f)
+                + Length + ReserveMargin;
+            bool critical = evacuating || overtaking || shift > 0f || heldJunction >= 0 || clearingJunctions.Count > 0
+                || currentPath.IsConnector || currentPath.length - Distance <= junctionReach;
+            fullVisuals = critical;
+            bool near = simulation.IsNear(session, body.position);
+            simulation.PhysicsDetail(body, near || critical);
+            if (!simulation.FixedStep(session, body.position, critical, out float step)) return;
             // A meteor closure can leave a car with nowhere to go; never let it stop at the end of the lane.
             if (network.IsPathClosed(PathIndex) && !network.CanEscapeClosure(PathIndex))
             {
@@ -130,7 +144,6 @@ namespace DeliveryRider
             // A path chosen before the closure may now be a closed dead end. Drop that plan and choose a usable exit.
             if (NextIndex >= 0 && network.IsPathClosed(NextIndex) && !network.CanEscapeClosure(NextIndex)) NextIndex = -1;
             if (NextIndex < 0 && !TryChooseOpenExit()) return;
-            float step = Time.fixedDeltaTime;
             var path = network.Path(PathIndex);
             float half = Length * 0.5f;
             float stopping = speed * speed / (2f * braking);

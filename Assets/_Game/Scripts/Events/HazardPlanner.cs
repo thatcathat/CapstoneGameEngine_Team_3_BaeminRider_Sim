@@ -430,6 +430,7 @@ namespace DeliveryRider
             var slot = obj.AddComponent<HazardSlot>();
             slot.Configure(kind.type, kind.role, kind.unlockDay, candidates.Routes(spot.spot), developmentSpawn);
             slot.StrikeAllowed = kind.type != "theft" || session.Stage == DeliveryStage.Carrying;
+            DistanceAnimation.Configure(obj, session);
             obj.SetActive(true);
             obj.transform.SetParent(transform, true);
             slots.Add(slot);
