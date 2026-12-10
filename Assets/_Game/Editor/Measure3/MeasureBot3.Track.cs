@@ -48,6 +48,7 @@ namespace DeliveryRider.Editor
                 record.late = session.LateCount;
                 record.money = session.Cash;
                 record.bonusMoney = session.BonusMoney;
+                if (police != null) { record.policeCatches = police.CatchCount; record.policeInspections = police.Inspections; record.policeAppearances = police.AppearancesToday; }
                 record.moneyOnTime = session.Results.Where(r => !r.WasLate).Sum(r => (long)r.Reward);
                 record.moneyLate = session.Results.Where(r => r.WasLate).Sum(r => (long)r.Reward);
                 var progress = session.Progress;

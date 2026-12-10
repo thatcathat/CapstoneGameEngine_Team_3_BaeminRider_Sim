@@ -20,6 +20,7 @@ namespace DeliveryRider
             if (!TryThrow(along * s.ChainCarSpeed + Vector3.up * s.ChainCarLift, Random.onUnitSphere * 5f)) return false;
             wreckChainLinks = Mathf.Max(0, onward);
             wreckChainLast = origin;
+            ReportRiderStrike();
             AudioManager.Instance?.PlaySFX3D("vehicle_hit", body.position);
             return true;
         }

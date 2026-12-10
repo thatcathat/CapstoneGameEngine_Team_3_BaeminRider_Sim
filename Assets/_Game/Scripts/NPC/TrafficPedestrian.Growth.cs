@@ -56,6 +56,8 @@ namespace DeliveryRider
             Launch(velocity, domino ? 0 : chainLimit, false, vehicleHit: true);
             chainLinks = domino ? 1 : 0;
             chainLast = null;
+            // Not angered, but still the rider's hit: an officer thrown by the bulldozer raises the wanted stars.
+            PoliceHit();
             return true;
         }
     }

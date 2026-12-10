@@ -238,6 +238,8 @@ namespace DeliveryRider.Editor
 
         private void SetInput(Vector2 move, Vector2 air)
         {
+            // 검문 (police on): the officer holds the rider as the keys would be blocked for a player.
+            if (police != null && police.IsInspecting) move = air = Vector2.zero;
             MovementField.SetValue(rider, move);
             AirMovementField.SetValue(rider, air);
         }

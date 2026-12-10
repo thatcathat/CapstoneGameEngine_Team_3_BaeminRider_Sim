@@ -107,6 +107,8 @@ namespace DeliveryRider.Editor
         public float TimeScale;
         public string Inline;
         public bool Render, Append, Realtime, JumpDogs, Fight;
+        // 경찰 단속 on (-measurePolice 1); off by default, as GrowthCheck does, so the runs compare with the ones before it.
+        public bool Police;
         public string Plan;
         public float OvertimeLimit;
         public double RunLimitSeconds, WatchdogSeconds;
@@ -126,6 +128,7 @@ namespace DeliveryRider.Editor
                 Realtime = Arg("-measureRealtime", "0") == "1",
                 JumpDogs = Arg("-measureJumpDogs", "0") == "1",
                 Fight = Arg("-measureFight", "0") == "1",
+                Police = Arg("-measurePolice", "0") == "1",
                 Plan = Arg("-measurePlan", "normal").ToLowerInvariant(),
                 OvertimeLimit = float.Parse(Arg("-measureOvertimeLimit", "240"), CultureInfo.InvariantCulture),
                 RunLimitSeconds = double.Parse(Arg("-measureRunLimit", "1500"), CultureInfo.InvariantCulture),

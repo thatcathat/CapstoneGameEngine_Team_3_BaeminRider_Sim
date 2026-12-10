@@ -44,6 +44,7 @@ namespace DeliveryRider.Editor
                 if (!EditorApplication.isPlaying || now < due) return;
                 if (now > finishBy) throw new Exception("전체 시간 초과");
                 if (deadline > 0d && now > deadline) throw new Exception($"단계 {phase} 시간 초과 ({expectDay}일차 기다리는 중)");
+                QuietParody();
                 switch (phase)
                 {
                     case 0: StartRun(); break;
@@ -84,6 +85,9 @@ namespace DeliveryRider.Editor
             if (SceneController.IsLoading || session == null || session.Progress == null || session.Progress.Day != expectDay || !session.isActiveAndEnabled)
             { due = EditorApplication.timeSinceStartup + 0.5; return; }
             rider = session.Player.GetComponent<RiderMotor>();
+            // The police crackdown (from day 1) would stop, hold or throw the rider in the middle of these measurements.
+            var police = UnityEngine.Object.FindFirstObjectByType<PoliceCrackdownEvent>();
+            if (police != null) police.enabled = false;
             Next(2, 1.0, 60);
         }
 

@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64ecaf4eb99f7a44484ada558ac8edbb, type: 3}
+  m_Name: PoliceCrackdownSettings
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.PoliceCrackdownSettings
+  unlockDay: 1
+  startWindow: {x: 10, y: 30}
+  officerCount: 2
+  spawnDistance: {x: 15, y: 60}
+  patrolSeconds: 45
+  chaseExtraSeconds: 20
+  leaveDistance: 35
+  leaveSeconds: 12
+  maximumStars: 5
+  carChaseStars: 3
+  hitCooldown: 0.6
+  escapeRadius: 40
+  escapeSeconds: 8
+  officerRunShare: 0.9
+  carChaseSpeed: 13
+  carTurnDegrees: 110
+  catchReach: 1.2
+  carCatchReach: 1.4
+  catchForward: 18
+  catchLift: 15
+  catchRecovery: 1.2
+  wastedSeconds: 1.5
+  slowTimeScale: 0.3

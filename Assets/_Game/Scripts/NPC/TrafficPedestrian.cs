@@ -200,6 +200,7 @@ namespace DeliveryRider
                 if (Time.time >= nextReturnAt && (Time.time - hitAt >= minimumFlight && landed || lost)) BeginReturn(lost);
                 return;
             }
+            if (PoliceStep()) return;
             UpdateEvacuation();
             if (returning) { WalkBack(); return; }
             if (chasing) { anger.Tick(); return; }
@@ -544,6 +545,7 @@ namespace DeliveryRider
             body.WakeUp();
             body.linearVelocity = flightVelocity = velocity;
             if (modelVisual != null) modelVisual.BeginRagdoll(this, body);
+            if (byPlayer) PoliceHit();
         }
 
         // A fast flier passes the hit on: walkers it reaches fall over, and a pedestrian sent flying

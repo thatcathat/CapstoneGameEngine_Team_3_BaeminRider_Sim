@@ -46,6 +46,8 @@ namespace DeliveryRider.Editor
         public long money, moneyOnTime, moneyLate, livingCost, debtAdded, stars;
         // 퇴치·체공·위험 수당 paid today (inside money).
         public int bonusMoney;
+        public bool police;
+        public int policeCatches, policeInspections, policeAppearances;
         public int dogJumps, aheadPunches;
         // Growth build of the run (-growthStars / -growthPreset) and the tree actions the bot used.
         public string growthPreset = "", growthBuild = "", growthProblems = "", star = "";
@@ -85,6 +87,7 @@ namespace DeliveryRider.Editor
         public Dictionary<string, object> ToJson() => new Dictionary<string, object>
         {
             ["tool"] = "measure3", ["plan"] = plan, ["jumpDogs"] = jumpDogs, ["fight"] = fight, ["aheadPunches"] = aheadPunches,
+            ["police"] = police, ["policeCatches"] = policeCatches, ["policeInspections"] = policeInspections, ["policeAppearances"] = policeAppearances,
             ["startDay"] = day, ["seed"] = seed, ["hazardSeed"] = hazardSeed,
             ["inlineRequested"] = inlineRequested, ["inlineApplied"] = inlineApplied, ["riderSpeed"] = riderSpeed, ["riderSpeedEnd"] = riderSpeedEnd, ["limitRunSpeed"] = limitRunSpeed, ["timeScale"] = timeScale, ["realtime"] = realtime,
             ["openZones"] = openZones,

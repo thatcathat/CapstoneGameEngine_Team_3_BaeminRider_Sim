@@ -105,6 +105,7 @@ namespace DeliveryRider
                 var launch = push * s.BulldozerCarSpeed + Vector3.up * s.BulldozerCarLift;
                 if (!car.IsWrecked && !bulldozed.Contains(car) && car.TryThrow(launch, Random.onUnitSphere * 4f))
                 {
+                    car.ReportRiderStrike();
                     if (domino) car.ContinueChain(launch, 1, null);
                     Bulldozed(car);
                     AudioManager.Instance?.PlaySFX3D("vehicle_hit", car.transform.position);

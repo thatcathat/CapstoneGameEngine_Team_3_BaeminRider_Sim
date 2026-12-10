@@ -519,6 +519,7 @@ namespace DeliveryRider
                     status = dinosaurEvent.SummonForDevelopment() ? "주변 차도·인도의 공룡 출현 경로를 찾습니다. 아래 상태를 확인하세요." : dinosaurEvent.Status;
                 GUILayout.Label("공룡: " + dinosaurEvent.Status, note);
             }
+            if (tab == 2) DrawPoliceAction();
             if (tab == 2 && hazards != null && hazardSettings != null)
             {
                 GUILayout.Label("배치 시드 (아래 값을 바꾼 뒤 다시 배치)", note);

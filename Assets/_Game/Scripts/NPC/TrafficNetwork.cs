@@ -538,7 +538,8 @@ namespace DeliveryRider
             if (occupants != null) foreach (var lane in occupants) lane.Remove(car);
             if (crossed != null) foreach (var lane in crossed) lane.Remove(car);
             if (states != null) foreach (var state in states) Release(state, car);
-            if (!wrecks.Contains(car)) wrecks.Add(car);
+            // A police car is the crackdown's own (it goes with the crackdown): no ordinary car comes back for it.
+            if (!wrecks.Contains(car) && car.Police == null) wrecks.Add(car);
         }
 
         // The wreck is sinking (or fell off the map): a car of the same kind comes in away from the rider.

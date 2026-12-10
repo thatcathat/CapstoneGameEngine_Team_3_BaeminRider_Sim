@@ -39,6 +39,7 @@ namespace DeliveryRider.Editor
         private RiderPhoneRecovery phone;
         private ThirdPersonCamera followCamera;
         private MeteorStrikeEvent meteor;
+        private PoliceCrackdownEvent police;
         private MeasureRoute3 route;
         private Transform proxy;
         private MeasureDayRecord3 record;
@@ -158,6 +159,8 @@ namespace DeliveryRider.Editor
             if (!config.Render)
                 foreach (var lens in UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) lens.cullingMask = 0;
             meteor = UnityEngine.Object.FindFirstObjectByType<MeteorStrikeEvent>();
+            police = UnityEngine.Object.FindFirstObjectByType<PoliceCrackdownEvent>();
+            if (police != null && !config.Police) { police.enabled = false; police = null; }
             route = MeasureRoute3.Create(session);
             choice = new System.Random(seed * 104729 + day);
             startStars = session.Progress.Stars;
@@ -166,7 +169,7 @@ namespace DeliveryRider.Editor
             {
                 day = day, seed = seed, hazardSeed = hazardSeed, inlineRequested = inline, inlineApplied = inlineApplied, riderSpeed = rider.Speed,
                 limitRunSpeed = economy != null && LimitRunSpeedField != null ? (float)LimitRunSpeedField.GetValue(economy) : 0f,
-                timeScale = config.TimeScale, realtime = config.Realtime, plan = config.Plan, jumpDogs = config.JumpDogs, fight = config.Fight, openZones = session.OpenZones.ToArray(), dayLength = session.DayLengthSeconds,
+                timeScale = config.TimeScale, realtime = config.Realtime, plan = config.Plan, jumpDogs = config.JumpDogs, fight = config.Fight, police = police != null, openZones = session.OpenZones.ToArray(), dayLength = session.DayLengthSeconds,
             };
             ApplyPlan();
             var planner = UnityEngine.Object.FindFirstObjectByType<HazardPlanner>();

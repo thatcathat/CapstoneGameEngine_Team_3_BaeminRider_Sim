@@ -111,6 +111,7 @@ namespace DeliveryRider
                 // TryThrow refuses a wreck, already thrown or flying, so a car with several colliders goes once.
                 if (car == null || !car.TryThrow(launch, Random.onUnitSphere * 4f)) continue;
                 carCounterUntil = Time.time + s.CarKnockGuardSeconds;
+                car.ReportRiderStrike();
                 if (session.Growth.HumanBowlingRank > 0) car.ContinueChain(launch, session.Growth.HumanBowlingRank, null);
                 CarsCountered++;
                 session.TryPayKnock(car);
