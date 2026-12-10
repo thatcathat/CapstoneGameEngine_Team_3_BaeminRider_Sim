@@ -6,18 +6,18 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
-    // The tree inside the growth window (tree v2): five rows on GrowthTreeLayout's grid with the skill spine in the middle
-    // column, a line from each node to each node it hangs from (a bracket under the row for a skill's upgrades beside
-    // it), a row caption with the points the rows above still need, and the node cards (GrowthNodeView: icon, name,
-    // rank). Left click spends a rank, right click gives one back; a refused click shakes the card and says why above it
-    // for a moment. Hovering shows the node's text in a box beside the card. Coordinates here are tree pixels from the
-    // tree's top-left corner, y down; the grid has equal margins so the spine column is the tree's middle.
+    // The tree inside the growth window (tree v2), in the scrolling frame of DeliveryDayHud.GrowthScroll.cs: five rows
+    // on GrowthTreeLayout's grid with the skill spine in the middle column, a thick line from each node to each node it
+    // hangs from (GrowthTreeLayout.Route: level and upright pieces between the cards, a bracket under the row for a
+    // skill's upgrades beside it), a row caption with the points the rows above still need, and the node cards
+    // (GrowthNodeView: icon, name, rank). Left click spends a rank, right click gives one back; a refused click shakes
+    // the card and says why above it for a moment. Hovering shows the node's text in a box beside the card. Coordinates
+    // here are tree pixels from the tree's top-left corner, y down, unless they say window.
     public sealed partial class DeliveryDayHud
     {
-        private const float TreeLeft = 20f, TreeTop = 122f, TreeWidth = 1200f, TreeHeight = 480f, GridLeft = 88f, GridRight = 88f;
-        private const float RowTop = 12f, RowPitch = 94f, NodeWidth = 72f, NodeHeight = 74f, LinkWidth = 4f, BusDrop = 8f;
         private const float TooltipWidth = 340f, HeaderTipLeft = 400f, RefusalSeconds = 1.4f;
-        private static readonly Color LinkOff = new Color32(99, 113, 105, 110), RefusalInk = new Color32(120, 44, 30, 255);
+        // A line not linked yet: solid (overlapping pieces stay even), between the frame's paper and the ink.
+        private static readonly Color LinkOff = new Color32(128, 138, 122, 255), RefusalInk = new Color32(120, 44, 30, 255);
         private RectTransform growthTree, growthLinkLayer, growthTooltip, growthRefusal;
         private TMP_Text growthDetail, growthRefusalText;
         private readonly TMP_Text[] rowCaptions = new TMP_Text[GrowthTree.RowCount];
@@ -25,34 +25,27 @@ namespace DeliveryRider
         private readonly List<(GrowthNode parent, GrowthNode child, RectTransform link, Image[] segments)> growthLinks
             = new List<(GrowthNode, GrowthNode, RectTransform, Image[])>();
         private GrowthNodeView hoveredView;
+        private GrowthNode refusedNode;
         private Coroutine refusalTimer;
 
-        private static float RowY(int row) => RowTop + row * RowPitch;
-
-        private static Rect NodeBox(GrowthNode node)
-        {
-            float pitch = (TreeWidth - GridLeft - GridRight) / GrowthTreeLayout.Columns;
-            float left = GridLeft + GrowthTreeLayout.Column(node) * pitch + (pitch - NodeWidth) * 0.5f;
-            return new Rect(left, RowY(GrowthTree.Info(node).Row), NodeWidth, NodeHeight);
-        }
+        private static Rect NodeBox(GrowthNode node) => GrowthTreeLayout.NodeBox(node);
 
         private void BuildGrowthTree(Image look)
         {
-            growthTree = Panel("Tree", growthWindow, CartoonUiStyle.SoftPaper, look, false);
-            TopLeft(growthTree, TreeLeft, TreeTop, TreeWidth, TreeHeight);
+            growthTree = BuildTreeScroll(look);
             var top = NodeBox(GrowthNode.Unstoppable);
-            float bottom = NodeBox(GrowthNode.Jetpack).yMax + BusDrop + 6f;
-            var spine = Part("Spine", growthTree, look, top.x - 9f, top.y - 6f, NodeWidth + 18f, bottom - top.y + 6f, 14f);
+            float bottom = NodeBox(GrowthNode.Jetpack).yMax + GrowthTreeLayout.BracketDrop + GrowthTreeLayout.LineWidth + 6f;
+            var spine = Part("Spine", growthTree, look, top.x - 12f, top.y - 8f, top.width + 24f, bottom - top.y + 8f, 14f);
             spine.color = new Color(CartoonUiStyle.Yellow.r, CartoonUiStyle.Yellow.g, CartoonUiStyle.Yellow.b, 0.32f);
             growthLinkLayer = new GameObject("Links", typeof(RectTransform)).GetComponent<RectTransform>();
             growthLinkLayer.SetParent(growthTree, false);
-            TopLeft(growthLinkLayer, 0f, 0f, TreeWidth, TreeHeight);
+            TopLeft(growthLinkLayer, 0f, 0f, GrowthTreeLayout.Width, GrowthTreeLayout.Height);
             for (int r = 0; r < GrowthTree.RowCount; r++)
             {
                 var caption = PanelText("RowLabel" + r, growthTree, 18f, true);
                 caption.fontSizeMin = 10f;
                 caption.lineSpacing = -6f;
-                TopLeft(caption.rectTransform, 12f, RowY(r), GridLeft - 18f, NodeHeight);
+                TopLeft(caption.rectTransform, 8f, GrowthTreeLayout.RowY(r), GrowthTreeLayout.GridLeft - 12f, GrowthTreeLayout.NodeHeight);
                 rowCaptions[r] = caption;
             }
             var icons = GrowthIconSet.Load();
@@ -76,16 +69,17 @@ namespace DeliveryRider
             var button = obj.GetComponent<Button>();
             button.targetGraphic = card;
             CartoonUiStyle.Button(button);
-            var plate = Part("Plate", rect, look, 16f, 7f, 40f, 40f, 10f);
-            var icon = Part("Icon", rect, null, 21f, 12f, 30f, 30f, 0f);
+            float middle = box.width * 0.5f;
+            var plate = Part("Plate", rect, look, middle - 20f, 8f, 40f, 40f, 10f);
+            var icon = Part("Icon", rect, null, middle - 15f, 13f, 30f, 30f, 0f);
             icon.sprite = icons != null ? icons.For(node) : null;
             icon.preserveAspect = true;
             var name = PanelText("Name", rect, 14f, false);
             name.text = info.Name;
             name.fontSizeMin = 9f;
             name.alignment = TextAlignmentOptions.Center;
-            TopLeft(name.rectTransform, 3f, 50f, NodeWidth - 6f, 21f);
-            var badge = Part("RankBadge", rect, look, 44f, 3f, 26f, 15f, 6f);
+            TopLeft(name.rectTransform, 2f, 51f, box.width - 4f, 22f);
+            var badge = Part("RankBadge", rect, look, box.width - 28f, 3f, 26f, 15f, 6f);
             var rank = PanelText("Rank", badge.transform, 11f, false);
             rank.fontSizeMin = 7f;
             rank.alignment = TextAlignmentOptions.Center;
@@ -109,32 +103,21 @@ namespace DeliveryRider
             return view;
         }
 
-        // A line from the parent's bottom to the child's top; a skill's upgrade in the same row hangs from a bracket under it.
+        // The line along GrowthTreeLayout.Route, one piece per stretch between corners. The cards are drawn over the line
+        // layer, and the route keeps clear of every other card, so no line hides behind one.
         private (GrowthNode, GrowthNode, RectTransform, Image[]) BuildLink(GrowthNode parent, GrowthNode child)
         {
             var link = new GameObject($"GrowthLink_{parent}_{child}", typeof(RectTransform)).GetComponent<RectTransform>();
             link.SetParent(growthLinkLayer, false);
-            TopLeft(link, 0f, 0f, TreeWidth, TreeHeight);
-            Rect from = NodeBox(parent), to = NodeBox(child);
-            var start = new Vector2(from.center.x, from.yMax);
-            Image[] segments;
-            if (GrowthTree.Info(parent).Row < GrowthTree.Info(child).Row)
-                segments = new[] { Segment(link, start, new Vector2(to.center.x, to.yMin), false) };
-            else
-            {
-                float bus = from.yMax + BusDrop;
-                var end = new Vector2(to.center.x, to.yMax);
-                segments = new[]
-                {
-                    Segment(link, start, new Vector2(start.x, bus), false),
-                    Segment(link, new Vector2(start.x, bus), new Vector2(end.x, bus), true),
-                    Segment(link, new Vector2(end.x, bus), end, false),
-                };
-            }
+            TopLeft(link, 0f, 0f, GrowthTreeLayout.Width, GrowthTreeLayout.Height);
+            var points = GrowthTreeLayout.Route(parent, child);
+            var segments = new Image[points.Count - 1];
+            for (int i = 0; i < segments.Length; i++) segments[i] = Segment(link, points[i], points[i + 1]);
             return (parent, child, link, segments);
         }
 
-        private static Image Segment(RectTransform link, Vector2 from, Vector2 to, bool capped)
+        // A piece LineWidth thick, half a width longer at each end so the corners close (the end under a card is hidden).
+        private static Image Segment(RectTransform link, Vector2 from, Vector2 to)
         {
             Vector2 a = new Vector2(from.x, -from.y), b = new Vector2(to.x, -to.y);
             var rect = new GameObject("Segment", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
@@ -142,7 +125,7 @@ namespace DeliveryRider
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = (a + b) * 0.5f;
-            rect.sizeDelta = new Vector2((b - a).magnitude + (capped ? LinkWidth : 0f), LinkWidth);
+            rect.sizeDelta = new Vector2((b - a).magnitude + GrowthTreeLayout.LineWidth, GrowthTreeLayout.LineWidth);
             rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
             var image = rect.GetComponent<Image>();
             image.raycastTarget = false;
@@ -199,20 +182,27 @@ namespace DeliveryRider
             Refuse(view, reason ?? "지금은 못 내려요");
         }
 
-        // The card shakes and the reason shows above it (below it on the top row) for a moment.
+        // The card shakes and the reason shows above it (below it near the frame's top) for a moment.
         private void Refuse(GrowthNodeView view, string reason)
         {
             view.Shake();
             growthRefusalText.text = reason;
-            float width = Mathf.Clamp(growthRefusalText.GetPreferredValues(reason).x + 28f, 96f, 360f);
-            var box = NodeBox(view.Node);
-            float left = Mathf.Clamp(box.center.x - width * 0.5f, 4f, TreeWidth - width - 4f);
-            float top = box.y >= 40f ? box.y - 36f : box.yMax + 6f;
-            TopLeft(growthRefusal, TreeLeft + left, TreeTop + top, width, 32f);
+            refusedNode = view.Node;
+            PlaceRefusal();
             growthRefusal.gameObject.SetActive(true);
             growthRefusal.SetAsLastSibling();
             if (refusalTimer != null) StopCoroutine(refusalTimer);
             refusalTimer = StartCoroutine(HideRefusal());
+        }
+
+        // Window pixels from where the card is drawn now, so the note follows the card when the tree scrolls.
+        private void PlaceRefusal()
+        {
+            float width = Mathf.Clamp(growthRefusalText.GetPreferredValues(growthRefusalText.text).x + 28f, 96f, 360f);
+            var card = NodeInWindow(refusedNode);
+            float left = Mathf.Clamp(card.center.x - width * 0.5f, TreeLeft + 4f, TreeLeft + TreeWidth - width - 4f);
+            float top = card.y - TreeTop >= 40f ? card.y - 36f : card.yMax + 6f;
+            TopLeft(growthRefusal, left, top, width, 32f);
         }
 
         private IEnumerator HideRefusal()
@@ -244,17 +234,16 @@ namespace DeliveryRider
         // Window pixels (y down) for the text box, sized by heightFor(width): beside the card on either side, above or
         // below it slid along its edges, or wide in the header's empty right half above the tree (the title and the
         // star/vehicle lines are on the left) when the text fits there whole. Kept inside the window and clear of the
-        // bottom buttons. The spot that
-        // covers the least card area wins, so a spine card's text no longer hides its neighbours; ties keep the earlier
-        // spot (beside, on the side with more room). A spot over the hovered card is never used.
-        private static Rect TooltipSpot(GrowthNode hovered, System.Func<float, float> heightFor)
+        // bottom buttons. The spot that covers the least of the cards the frame shows now (scrolled) wins, so a spine
+        // card's text no longer hides its neighbours; ties keep the earlier spot (beside, on the side with more room).
+        // A spot over the hovered card is never used.
+        private Rect TooltipSpot(GrowthNode hovered, System.Func<float, float> heightFor)
         {
             const float gap = 12f, edge = 8f, buttonsTop = CardHeight - 18f - 56f;
             float width = TooltipWidth, height = heightFor(width);
             float headerWidth = CardWidth - HeaderTipLeft - 20f, headerHeight = heightFor(headerWidth);
-            var box = NodeBox(hovered);
-            var card = new Rect(TreeLeft + box.x, TreeTop + box.y, box.width, box.height);
-            bool rightFirst = box.center.x < TreeWidth * 0.5f;
+            var card = NodeInWindow(hovered);
+            bool rightFirst = card.center.x < TreeLeft + TreeWidth * 0.5f;
             float near = rightFirst ? card.xMax + gap : card.x - gap - width, far = rightFirst ? card.x - gap - width : card.xMax + gap;
             float below = card.yMax + gap, above = card.y - gap - height, middle = card.center.x - width * 0.5f;
             var spots = new[]
@@ -266,7 +255,7 @@ namespace DeliveryRider
             var rects = new System.Collections.Generic.List<Rect>();
             foreach (var spot in spots)
                 rects.Add(new Rect(Mathf.Clamp(spot.x, edge, CardWidth - width - edge), Mathf.Clamp(spot.y, edge, buttonsTop - gap - height), width, height));
-            if (edge + headerHeight <= TreeTop + RowTop - 4f) rects.Add(new Rect(HeaderTipLeft, edge, headerWidth, headerHeight));
+            if (edge + headerHeight <= TreeTop + GrowthTreeLayout.RowTop - 4f) rects.Add(new Rect(HeaderTipLeft, edge, headerWidth, headerHeight));
             var best = Rect.zero;
             float bestCover = float.MaxValue;
             foreach (var rect in rects)
@@ -274,11 +263,7 @@ namespace DeliveryRider
                 if (rect.Overlaps(card)) continue;
                 float cover = 0f;
                 foreach (GrowthNode other in System.Enum.GetValues(typeof(GrowthNode)))
-                {
-                    if (other == hovered) continue;
-                    var b = NodeBox(other);
-                    cover += OverlapArea(rect, new Rect(TreeLeft + b.x, TreeTop + b.y, b.width, b.height));
-                }
+                    if (other != hovered) cover += OverlapArea(rect, VisibleInWindow(other));
                 if (cover < bestCover - 0.5f) { bestCover = cover; best = rect; }
             }
             if (bestCover == float.MaxValue) best = new Rect(Mathf.Clamp(near, edge, CardWidth - width - edge), edge, width, height);

@@ -108,7 +108,7 @@ namespace DeliveryRider.Editor
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(BatonMaterial);
             if (material != null) return material;
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.08f, 0.08f, 0.09f) };
+            material = new Material(Shader.Find("DeliveryRider/Curved Lit")) { color = new Color(0.08f, 0.08f, 0.09f) };
             material.SetFloat("_Smoothness", 0.35f);
             AssetDatabase.CreateAsset(material, BatonMaterial);
             return material;

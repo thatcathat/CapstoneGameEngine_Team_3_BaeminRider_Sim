@@ -44,6 +44,7 @@ namespace DeliveryRider
             CoverSettlement(true);
             FitGrowthWindow();
             RefreshGrowthWindow();
+            ScrollTreeToTop();
         }
 
         private void CloseGrowthWindow()
@@ -124,7 +125,7 @@ namespace DeliveryRider
             var hint = PanelText("Hint", growthWindow, 17f, false);
             hint.color = CartoonUiStyle.Muted;
             hint.alignment = TextAlignmentOptions.MidlineRight;
-            hint.text = "왼쪽 클릭 찍기   ·   오른쪽 클릭 한 단계 취소   ·   마우스를 올리면 설명";
+            hint.text = "왼쪽 클릭 찍기  ·  오른쪽 클릭 한 단계 취소  ·  마우스를 올리면 설명  ·  휠로 아래 줄";
             TopLeft(hint.rectTransform, 680f, 22f, 532f, 30f);
             growthStatus = PanelText("Status", growthWindow, 19f, false);
             TopLeft(growthStatus.rectTransform, 28f, 62f, 1184f, 54f);

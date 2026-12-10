@@ -230,6 +230,18 @@ namespace DeliveryRider.Editor
                 RenderTexture.ReleaseTemporary(target);
             }
             shotSaved = File.Exists(shotPath) && new FileInfo(shotPath).Length > 10000;
+            // Several work copies run their checks at once into the same folder: a copy under the project's own folder
+            // name keeps this run's picture, and the log names that one.
+            if (shotSaved) shotPath = OwnShotCopy(shotPath);
+        }
+
+        internal static string OwnShotCopy(string path)
+        {
+            string folder = Path.Combine(Path.GetDirectoryName(path), new DirectoryInfo(Application.dataPath).Parent.Name);
+            Directory.CreateDirectory(folder);
+            string copy = Path.Combine(folder, Path.GetFileName(path));
+            File.Copy(path, copy, true);
+            return copy;
         }
 
         // A staged accident can drop the phone (the 폰 지킴 ranks keep their own chance): walk out and back onto it.

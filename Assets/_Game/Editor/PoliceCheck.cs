@@ -152,6 +152,7 @@ namespace DeliveryRider.Editor
                 $"CheckpointOnRoute: 배달 중 {delivering}, 검문선이 라이더 앞 {ahead:0.0}m, 목적지에 {gain:0.0}m 가까운 곳, 길 폭 {police.LineLength:0.0}m를 막음, 경찰차 가로 주차 {police.Cruiser?.Parked}, 경찰 자리 섬");
             int appearances = police.AppearancesToday;
             yield return Capture("police_checkpoint.png", line, line + police.Officers[0].Facing * 14f + Vector3.up * 5f);
+            yield return CheckpointBendsWithStreet(line);
             yield return OppositeLaneStopsAtCheckpoint();
             yield return SlowPassIsInspectionNoStar();
             yield return RamRaisesStar();
@@ -175,6 +176,38 @@ namespace DeliveryRider.Editor
             StartDayNow();
             yield return Until(() => police.IsActive, 45, "2일차 경찰 단속");
             Check(police.IsActive && police.AppearancesToday == 1 && police.StartAt <= 30f, $"PoliceUnlocksDay1OncePerDay: 2일차에도 한 번 ({police.StartAt:0.0}초)");
+        }
+
+        // 팀 메모 12/10 "폴리스라인 지면과 같도록 - 현재 지형 곡면이 적용안되어 공중에 떠 보임": every mesh of the checkpoint
+        // (barriers, officers with their batons, the car) is drawn with Curved Lit, so it drops with the street like the
+        // other street props; seen from behind the rider (the bend's centre) the line further off stands on the bent road
+        // (capture police_checkpoint_far.png). 3D text has its own shader and is left out.
+        private static IEnumerator CheckpointBendsWithStreet(Vector3 line)
+        {
+            var meshes = new List<Renderer>();
+            meshes.AddRange(UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(m => m.name == "PoliceBarrier"));
+            foreach (var officer in police.Officers) if (officer != null) meshes.AddRange(officer.GetComponentsInChildren<Renderer>());
+            if (police.Cruiser != null) meshes.AddRange(police.Cruiser.GetComponentsInChildren<Renderer>());
+            int barriers = 0, batons = 0, drawn = 0;
+            var flat = new List<string>();
+            foreach (var mesh in meshes)
+            {
+                if (!(mesh is MeshRenderer || mesh is SkinnedMeshRenderer) || !mesh.enabled || !mesh.gameObject.activeInHierarchy
+                    || mesh.GetComponent<TMPro.TMP_Text>() != null) continue;
+                drawn++;
+                if (mesh.name == "PoliceBarrier") barriers++;
+                if (mesh.name == "Baton") batons++;
+                foreach (var material in mesh.sharedMaterials)
+                    if (material != null && material.shader.name != "DeliveryRider/Curved Lit") flat.Add($"{mesh.name}({material.shader.name})");
+            }
+            Check(barriers >= 2 && batons == police.Officers.Count && flat.Count == 0,
+                $"CheckpointBendsWithStreet: 검문소 메시 {drawn}개(바리케이드 {barriers}·경찰봉 {batons}·경찰·경찰차)가 모두 Curved Lit, 안 휘는 것 {flat.Count}개"
+                + (flat.Count > 0 ? ": " + string.Join(", ", flat.Distinct()) : ""));
+            var toLine = Flat(line - rider.transform.position);
+            string path = Path.Combine(ShotFolder, new DirectoryInfo(Application.dataPath).Parent.Name, "police_checkpoint_far.png");
+            if (File.Exists(path)) File.Delete(path);
+            yield return Capture("police_checkpoint_far.png", line, rider.transform.position - toLine.normalized * 4f + Vector3.up * 2.2f);
+            Check(File.Exists(path), $"CheckpointBendsWithStreet: 라이더 뒤에서 {toLine.magnitude + 4f:0}m 앞 검문소 캡처 {path}");
         }
 
         private static IEnumerator Stage()
@@ -781,6 +814,7 @@ namespace DeliveryRider.Editor
                 image.Apply();
                 UnityEngine.Object.DestroyImmediate(overlay);
                 File.WriteAllBytes(path, image.EncodeToPNG());
+                GrowthCheck.OwnShotCopy(path);
                 UnityEngine.Object.DestroyImmediate(image);
             }
             finally
