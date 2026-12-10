@@ -132,7 +132,6 @@ namespace DeliveryRider
             if (source is MeteorStrikeEvent || source is MeteorSite) return "meteor";
             if (source is DinosaurEvent) return "dinosaur";
             if (source is PoliceCrackdownEvent) return "police";
-            if (source is DeliveryRobotHazard) return DeliveryRobotHazard.Type;
             if (source is UfoHazard) return "ufo";
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
@@ -153,7 +152,6 @@ namespace DeliveryRider
         private void Accident(string cause)
         {
             if (cause == "theft" || cause == "pigeonflock" || cause == "police") return; // their own notices (police: WASTED) say it better
-            if (cause == DeliveryRobotHazard.Type) { if (rider != null && rider.IsMonkeyCarried) Notify(Tone.Robot, "로봇에게 끌려갔어요!", "빨간 선이 뜨면 옆으로 피하세요."); return; }
             if (cause == "ufo") { Notify(Tone.Warn, "UFO에 붙잡혔어요!", "다른 도로로 옮겨져요. 불빛을 피하세요."); return; }
             if (cause == "creeper") { Notify(Tone.Warn, "크리퍼가 폭발했어요!", "접촉하면 잠깐 뒤 폭발해요."); return; }
             if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }

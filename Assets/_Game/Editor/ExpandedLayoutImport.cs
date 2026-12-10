@@ -222,7 +222,6 @@ namespace DeliveryRider.Editor
             BananaPeelInstaller.AppendCandidates(places);
             UfoInstaller.AppendCandidates(places);
             CreeperInstaller.AppendCandidates(places);
-            DeliveryRobotInstaller.AppendCandidates(places);
             candidates.Configure(candidates.Spots.ToArray(), places.ToArray());
             EditorUtility.SetDirty(candidates);
             AssetDatabase.SaveAssetIfDirty(candidates);

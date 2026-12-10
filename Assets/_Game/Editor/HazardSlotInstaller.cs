@@ -84,7 +84,6 @@ namespace DeliveryRider.Editor
             BananaPeelInstaller.AppendCandidates(bake.candidates);
             UfoInstaller.AppendCandidates(bake.candidates);
             CreeperInstaller.AppendCandidates(bake.candidates);
-            DeliveryRobotInstaller.AppendCandidates(bake.candidates);
             WetMudInstaller.AppendCandidates(bake.candidates, bake.spots, network);
             AssignRoutes(bake, shops, doors);
             MusclemanInstaller.AppendCandidates(bake.spots, bake.candidates, session, components.OfType<PedestrianNetwork>().Single(), network);

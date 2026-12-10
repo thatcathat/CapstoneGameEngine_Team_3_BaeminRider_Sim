@@ -165,9 +165,8 @@ namespace DeliveryRider.Editor
             if (session != null && !session.IsSettled && session.HasDayStarted) DayStartedAt.SetValue(session, Time.timeAsDouble - 1d);
         }
 
-        // The parody events (police crackdown every day, delivery robots placed from day 1) hold, chase, grab or throw the
-        // rider in the middle of these checks; PoliceCheck and RobotCheck cover them. Off in every day scene, looked for
-        // twice a second (the planner places the robots when a day loads).
+        // The police crackdown holds, chases or throws the rider in the middle of these checks; PoliceCheck covers it.
+        // Off in every day scene, looked for twice a second.
         private static double quietAgain;
         private static void QuietParody()
         {
@@ -175,8 +174,6 @@ namespace DeliveryRider.Editor
             quietAgain = EditorApplication.timeSinceStartup + 0.5;
             var police = UnityEngine.Object.FindFirstObjectByType<PoliceCrackdownEvent>();
             if (police != null && police.enabled) police.enabled = false;
-            foreach (var robot in UnityEngine.Object.FindObjectsByType<DeliveryRobotHazard>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-                robot.gameObject.SetActive(false);
         }
 
         private static IEnumerator Prepare()
