@@ -96,7 +96,11 @@ namespace DeliveryRider
             if (screen == Screen.Landscape && gameObject.scene.path == DestinationGuide.ExpandedScenePath)
                 StyleTooltip();
             tooltip = Text("Place", tooltipPlate.transform, 13f, TextAlignmentOptions.Center);
-            if (tooltipTail != null) tooltip.fontStyle = FontStyles.Bold;
+            if (tooltipTail != null)
+            {
+                tooltip.fontStyle = FontStyles.Bold;
+                CartoonUiStyle.UseBubbleFont(tooltip, 8f);
+            }
             Stretch(tooltip.rectTransform, 5f);
             tooltipPlate.gameObject.SetActive(false);
             context = Text("Context", transform, screen == Screen.Landscape ? 13f : 11f, TextAlignmentOptions.MidlineLeft);
@@ -507,7 +511,16 @@ namespace DeliveryRider
             bool show = selected != null && selected.root.gameObject.activeSelf && screen == Screen.Landscape;
             tooltipPlate.gameObject.SetActive(show);
             if (!show) return;
-            tooltip.text = selected.label;
+            if (tooltip.text != selected.label)
+            {
+                tooltip.text = selected.label;
+                if (tooltipTail != null)
+                {
+                    float maxWidth = Mathf.Max(116f, Mathf.Min(180f, viewport.rect.width - 28f));
+                    float preferredWidth = tooltip.GetPreferredValues(selected.label).x + 10f;
+                    tooltipPlate.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(preferredWidth, 116f, maxWidth), 28f);
+                }
+            }
             var size = tooltipPlate.rectTransform.sizeDelta;
             var offsets = new[] { new Vector2(0f, -42f), new Vector2(0f, 44f), new Vector2(-size.x * 0.5f - 27f, 0f), new Vector2(size.x * 0.5f + 27f, 0f) };
             Vector2 best = selected.displayed + offsets[0]; float score = float.PositiveInfinity;

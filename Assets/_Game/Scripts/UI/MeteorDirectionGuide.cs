@@ -51,6 +51,8 @@ namespace DeliveryRider
             label.fontStyle = FontStyles.Bold;
             label.color = CartoonUiStyle.Ink;
             label.alignment = TextAlignmentOptions.Midline;
+            if (gameObject.scene.path == DestinationGuide.ExpandedScenePath)
+                CartoonUiStyle.UseBubbleFont(label, 14f);
             label.raycastTarget = false;
             arrow = Rect("Arrow", marker, Vector2.zero, new Vector2(28f, 28f));
             AddArrowBar(new Vector2(0f, 5f), -45f);

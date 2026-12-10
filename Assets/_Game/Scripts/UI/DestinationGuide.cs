@@ -40,10 +40,10 @@ namespace DeliveryRider
         private TMP_Text title, detail, metres, action, keys;
         private RectTransform keyBadge;
         private Sprite personGlyph, tailGlyph, joinedTailSprite, glossSprite;
-        private Image joinedTail, paperGloss, badgeGloss, badgeShade, distanceCapsule;
+        private Image joinedTail, paperGloss, badgeGloss, badgeShade, distanceCapsule, keyGloss;
         private Outline paperOutline;
         private Shadow paperShadow;
-        private Material distanceMaterial, boldDistanceMaterial;
+        private Material keyMaterial, boldKeyMaterial;
         private Transform previousTarget;
         private Collider targetCollider;
         private DeliveryStage previousStage, contentStage;
@@ -185,7 +185,7 @@ namespace DeliveryRider
             int distanceMetres = Mathf.CeilToInt(distance);
             if (distanceMetres != previousMetres)
             {
-                metres.SetText("{0}m", distanceMetres);
+                metres.SetText(metres.richText ? CartoonUiStyle.DistanceTextFormat : "{0}m", distanceMetres);
                 previousMetres = distanceMetres;
             }
             Project(anchor);
@@ -218,7 +218,7 @@ namespace DeliveryRider
             At(iconRect, compact ? 9f : 16f, compact ? 10f : 17f, compact ? 38f : 50f, compact ? 38f : 50f);
             At(title.rectTransform, compact ? 57f : 80f, compact ? 8f : 8f, compact ? 116f : 235f, compact ? 41f : 42f);
             title.fontSize = title.fontSizeMax = compact ? 19f : 26f;
-            title.fontSizeMin = compact ? 15f : 19f;
+            title.fontSizeMin = distanceCapsule != null ? (compact ? 13f : 14f) : (compact ? 15f : 19f);
             At(detail.rectTransform, 80f, 45f, 230f, 30f);
             detail.gameObject.SetActive(!compact);
             At(metres.rectTransform, compact ? 171f : 247f, compact ? 10f : 45f, compact ? 58f : 67f, compact ? 38f : 30f);
@@ -317,6 +317,7 @@ namespace DeliveryRider
             title = Label("Target", marker, 26f, CartoonUiStyle.Ink, true);
             title.enableAutoSizing = true;
             detail = Label("Role", marker, 17f, CartoonUiStyle.Muted, false);
+            if (useCartoonFinish) CartoonUiStyle.UseBubbleFont(detail, 10f);
             if (useCartoonFinish)
             {
                 distanceCapsule = Panel("DistanceCapsule", marker, new Color32(248, 230, 188, 255), 15f);
@@ -324,15 +325,7 @@ namespace DeliveryRider
                 BottomShade(distanceCapsule.transform, 8f, 3f, 4f, 0.1f);
             }
             metres = Label("Distance", marker, 17f, CartoonUiStyle.Ink, false);
-            if (useCartoonFinish)
-            {
-                distanceMaterial = metres.fontSharedMaterial;
-                if (distanceMaterial != null && distanceMaterial.HasProperty("_FaceDilate"))
-                {
-                    boldDistanceMaterial = new Material(distanceMaterial) { hideFlags = HideFlags.DontSave };
-                    boldDistanceMaterial.SetFloat("_FaceDilate", 0.14f);
-                }
-            }
+            if (useCartoonFinish) CartoonUiStyle.UseBubbleFont(metres, 10f);
             metres.alignment = TextAlignmentOptions.MidlineRight;
             footer = Panel("Action", marker, CartoonUiStyle.Mint, 12f);
             var rule = Panel("Divider", footer.transform, CartoonUiStyle.Ink, 1f);
@@ -341,12 +334,24 @@ namespace DeliveryRider
             keyBadge = keyPanel.rectTransform;
             At(keyBadge, 31f, 10f, 111f, 28f);
             CartoonUiStyle.Frame(keyPanel, false, 1.2f);
+            if (useCartoonFinish) keyGloss = Gloss("KeyGloss", keyBadge, 3f, 2f, 16f, 0.8f);
             keys = Label("Keys", keyBadge, 16f, CartoonUiStyle.Ink, false);
+            if (useCartoonFinish)
+            {
+                CartoonUiStyle.UseBubbleFont(keys, 11f);
+                keyMaterial = keys.fontSharedMaterial;
+                if (keyMaterial != null && keyMaterial.HasProperty("_FaceDilate"))
+                {
+                    boldKeyMaterial = new Material(keyMaterial) { hideFlags = HideFlags.DontSave };
+                    boldKeyMaterial.SetFloat("_FaceDilate", 0.14f);
+                }
+            }
             keys.text = "좌클릭 / F";
             keys.alignment = TextAlignmentOptions.Midline;
             At(keys.rectTransform, 3f, 0f, 105f, 28f);
             action = Label("ActionLabel", footer.transform, 21f, CartoonUiStyle.Ink, true);
             action.alignment = TextAlignmentOptions.Midline;
+            if (useCartoonFinish) CartoonUiStyle.UseBubbleFont(action, 12f);
             Arrange(CardRange.Named);
         }
 
@@ -363,8 +368,14 @@ namespace DeliveryRider
             metres.alignment = show ? TextAlignmentOptions.Midline : TextAlignmentOptions.MidlineRight;
             metres.fontStyle = show ? FontStyles.Bold : FontStyles.Normal;
             metres.color = show ? new Color32(22, 18, 14, 255) : CartoonUiStyle.Ink;
-            if (boldDistanceMaterial != null)
-                metres.fontSharedMaterial = show ? boldDistanceMaterial : distanceMaterial;
+            metres.richText = show;
+            bool handoff = show && range == CardRange.Action && session.Stage == DeliveryStage.Carrying;
+            keyGloss.enabled = handoff;
+            keys.fontStyle = handoff ? FontStyles.Bold : FontStyles.Normal;
+            keys.color = handoff ? new Color32(22, 18, 14, 255) : CartoonUiStyle.Ink;
+            if (boldKeyMaterial != null)
+                keys.fontSharedMaterial = handoff ? boldKeyMaterial : keyMaterial;
+
             metres.enableAutoSizing = show;
             metres.overflowMode = show ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
             if (!show) return;
@@ -551,7 +562,7 @@ namespace DeliveryRider
             if (tailGlyph != null) { Destroy(tailGlyph.texture); Destroy(tailGlyph); }
             if (joinedTailSprite != null) { Destroy(joinedTailSprite.texture); Destroy(joinedTailSprite); }
             if (glossSprite != null) { Destroy(glossSprite.texture); Destroy(glossSprite); }
-            if (boldDistanceMaterial != null) Destroy(boldDistanceMaterial);
+            if (boldKeyMaterial != null) Destroy(boldKeyMaterial);
         }
     }
 }

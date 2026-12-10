@@ -79,7 +79,7 @@ namespace DeliveryRider
             }
             int meters = Mathf.CeilToInt(Vector3.Distance(session.Player.position, position));
             if (meters == previousMeters) return;
-            if (joinedTail != null) distance.SetText("{0}m", meters);
+            if (joinedTail != null) distance.SetText(CartoonUiStyle.DistanceTextFormat, meters);
             else distance.text = $"핸드폰 {meters}m";
             previousMeters = meters;
         }
@@ -137,17 +137,17 @@ namespace DeliveryRider
             Decoration(Rect("PhoneIcon", badge.rectTransform, Vector2.zero, new Vector2(29f, 29f)), phoneSprite);
 
             var title = Label("PhoneLabel", new Vector2(-13f, 0f), new Vector2(84f, 39f), 19f);
+            CartoonUiStyle.UseBubbleFont(title, 14f);
             title.text = "핸드폰";
             var capsule = Panel(Rect("DistanceCapsule", marker, new Vector2(68f, 0f), new Vector2(65f, 30f)),
                 new Color32(248, 230, 188, 255));
             capsule.pixelsPerUnitMultiplier = 48f / 15f;
             AddGloss(capsule.rectTransform, new Vector2(-22f, 5f), 15f, 0.75f);
             distance = Label("PhoneDistance", new Vector2(68f, 0f), new Vector2(61f, 30f), 19f);
+            CartoonUiStyle.UseBubbleFont(distance, 10f);
+            distance.richText = true;
             distance.color = new Color32(22, 18, 14, 255);
             distance.textWrappingMode = TextWrappingModes.NoWrap;
-            distance.enableAutoSizing = true;
-            distance.fontSizeMin = 10f;
-            distance.fontSizeMax = 19f;
         }
 
         private TMP_Text Label(string name, Vector2 position, Vector2 size, float fontSize)

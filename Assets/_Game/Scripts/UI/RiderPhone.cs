@@ -100,7 +100,7 @@ namespace DeliveryRider
             if (session == null || screenRoot == null) return;
             // Unscaled: the call screen stops game time, and the phone should still settle while it is open.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            RefreshEscapeHud();
+            RefreshEscapeHud(dt);
             bool missing = SuppressMissingPhone();
             if (missing) InvalidatePhoneText();
             if (!missing)

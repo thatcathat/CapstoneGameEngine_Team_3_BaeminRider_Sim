@@ -217,7 +217,7 @@ namespace DeliveryRider
         }
 
         // The rounded sprite's 48 px corners are scaled to the asked radius.
-        private Image Panel(string name, Transform parent, Color color, float radius)
+        private Image Panel(string name, Transform parent, Color color, float radius, bool applyStyle = true)
         {
             var image = Rect(name, parent).gameObject.AddComponent<Image>();
             image.sprite = rounded;
@@ -226,7 +226,7 @@ namespace DeliveryRider
             image.pixelsPerUnitMultiplier = 48f / Mathf.Max(1f, corner);
             image.color = color;
             image.raycastTarget = false;
-            CartoonUiStyle.PhonePanel(image, name);
+            if (applyStyle) CartoonUiStyle.PhonePanel(image, name);
             return image;
         }
 
