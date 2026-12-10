@@ -30,7 +30,7 @@ namespace DeliveryRider
         [Header("Vehicles (outside the tree; equipped in the vehicle window; [0] 뚜벅이 = on foot, also E off)")]
         [SerializeField] private Vehicle[] vehicles =
         {
-            new Vehicle { name = "뚜벅이", stars = 0, speed = 0f, accelerationScale = 1f },
+            new Vehicle { name = "뚜벅이", stars = 0, speed = 9f, accelerationScale = 1f }, // 12/11 사용자: 걷기 9
             new Vehicle { name = "인라인", stars = 12, speed = 15f, accelerationScale = 0.64f },
             new Vehicle { name = "자전거", stars = 35, speed = 18f, accelerationScale = 0.64f },
             new Vehicle { name = "오토바이", stars = 55, speed = 22f, accelerationScale = 0.64f },
