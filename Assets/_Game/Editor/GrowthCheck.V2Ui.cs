@@ -21,6 +21,16 @@ namespace DeliveryRider.Editor
     public static partial class GrowthCheck
     {
         private const string IconFolder = "Assets/_Game/Art/UI/GrowthIcons/";
+
+        private static bool Drawn(TMP_Text text)
+        {
+            text.ForceMeshUpdate();
+            var info = text.textInfo;
+            if (text.isTextTruncated || info.characterCount == 0) return false;
+            for (int i = 0; i < info.characterCount; i++) if (!info.characterInfo[i].isVisible && !char.IsWhiteSpace(info.characterInfo[i].character)) return false;
+            return true;
+        }
+
         private const string IconSetResource = "GrowthIconSet";
         private static readonly Color32 IconInk = new Color32(38, 53, 49, 255);
 
@@ -146,8 +156,9 @@ namespace DeliveryRider.Editor
                 ?.Invoke(phone, new object[] { 3200, false, 2 });
             yield return 0.12;
             float fuel = FuelFill(3);
+            // Drawn, not only set: a box too low for its font makes the ellipsis hide the whole line.
             bool starsShown = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .Any(t => t.isActiveAndEnabled && t.text == "별 +2");
+                .Any(t => t.isActiveAndEnabled && t.text == "별 +2" && Drawn(t));
             yield return Capture("skills_hud.png");
             Check(phone != null && starsShown, "배달 완료 알림: 배달비 「+3,200원」 아래 「별 +2」");
             ReleaseKeys();

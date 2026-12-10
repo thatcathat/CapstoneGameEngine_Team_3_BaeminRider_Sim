@@ -112,10 +112,11 @@ namespace DeliveryRider
             rewardDetail = Label("Result", rewardRoot, 14f, Muted, false, TextAlignmentOptions.MidlineLeft);
             HudBox(rewardDetail.rectTransform, Vector2.zero, new Vector2(78f, 9f), new Vector2(148f, 26f));
             rewardAmount = Label("Payment", rewardRoot, 26f, Ink, true, TextAlignmentOptions.MidlineRight);
-            HudBox(rewardAmount.rectTransform, new Vector2(1f, 1f), new Vector2(-22f, -6f), new Vector2(192f, 38f));
-            // Growth stars from this call, under the pay, so each delivery shows both rewards at once.
+            HudBox(rewardAmount.rectTransform, new Vector2(1f, 1f), new Vector2(-22f, -4f), new Vector2(192f, 40f));
+            // Growth stars from this call, under the pay, so each delivery shows both rewards at once. Box 30 for size 18:
+            // under ~1.5x the font size the Korean line does not fit and the ellipsis hides it (see Label).
             rewardStars = Label("Stars", rewardRoot, 18f, Ink, true, TextAlignmentOptions.MidlineRight);
-            HudBox(rewardStars.rectTransform, new Vector2(1f, 0f), new Vector2(-22f, 8f), new Vector2(192f, 26f));
+            HudBox(rewardStars.rectTransform, new Vector2(1f, 0f), new Vector2(-22f, 5f), new Vector2(192f, 30f));
             objectiveRoot.gameObject.SetActive(false);
             rewardRoot.gameObject.SetActive(false);
             BuildComicEffects();
