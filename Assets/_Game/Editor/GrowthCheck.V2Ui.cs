@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using TMPro;
 using UnityEditor;
@@ -139,9 +140,16 @@ namespace DeliveryRider.Editor
             Hold(Key.Digit3);
             yield return 0.45;
             GrowthCallouts.Show("+60 퇴치 수당");
+            // The delivery popup shows the call's stars under its pay (12/10 사용자 요청), in the same shot.
+            var phone = UnityEngine.Object.FindFirstObjectByType<RiderPhone>();
+            typeof(RiderPhone).GetMethod("DeliverySituation", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.Invoke(phone, new object[] { 3200, false, 2 });
             yield return 0.12;
             float fuel = FuelFill(3);
+            bool starsShown = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text == "별 +2");
             yield return Capture("skills_hud.png");
+            Check(phone != null && starsShown, "배달 완료 알림: 배달비 「+3,200원」 아래 「별 +2」");
             ReleaseKeys();
             Check(shotSaved && SlotsShown() == "123" && fuel > 0.05f && fuel < 0.99f,
                 $"스킬 HUD 캡처(스킬 셋, 제트팩 쓰는 중 연료 {fuel:P0}, 글자 하나): {shotPath}");
