@@ -267,7 +267,7 @@ namespace DeliveryRider
             var impulse = push * blastSpeed + Vector3.up * blastLift;
             if (car != null) car.TryThrow(impulse, Random.onUnitSphere * 5f);
             else if (player != null) player.TryHazardCrash(this, impulse, 0.8f);
-            else worldImpact.TryHit(this, owner, ImpactKind.Trap, point, impulse);
+            else worldImpact.TryHit(this, owner, ImpactKind.CreeperBlast, point, impulse);
         }
     }
 }

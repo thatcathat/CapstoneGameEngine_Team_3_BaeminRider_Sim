@@ -479,7 +479,7 @@ namespace DeliveryRider
             if (impact.Kind == ImpactKind.Traffic) return TryVehicleHit(impact.Velocity);
             if (impact.Kind == ImpactKind.PlayerBody) return TryBodyKnock(impact.Velocity);
             if (impact.Kind != ImpactKind.Chain)
-                return TryHazardKnock(impact.Velocity, allowFanFall: impact.Kind == ImpactKind.Shell);
+                return TryHazardKnock(impact.Velocity, allowFanFall: impact.Kind is ImpactKind.Shell or ImpactKind.CreeperBlast);
             if (!CanReact) return false;
             Launch(impact.Velocity, impact.ChainDepth, impact.PlayerResponsible);
             if (impact.PlayerResponsible) Enrage();
@@ -569,7 +569,7 @@ namespace DeliveryRider
         {
             if (crowdMember && crowdFan && !vehicleHit && !allowFanFall)
             {
-                // Vehicles and direct turtle-shell hits can knock fans down. Other hits keep them upright.
+                // Vehicles, direct turtle-shell hits and creeper blasts can knock fans down.
                 if (body.isKinematic) SetCrowdWalking();
                 body.linearVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up)
                     + Vector3.up * body.linearVelocity.y;

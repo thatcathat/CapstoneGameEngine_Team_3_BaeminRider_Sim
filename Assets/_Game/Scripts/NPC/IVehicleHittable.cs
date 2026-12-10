@@ -9,7 +9,7 @@ namespace DeliveryRider
         bool TryVehicleHit(Vector3 velocity);
     }
 
-    internal enum ImpactKind { Traffic, Trap, Disaster, PlayerPunch, PlayerBody, Chain, Shell }
+    internal enum ImpactKind { Traffic, Trap, Disaster, PlayerPunch, PlayerBody, Chain, Shell, CreeperBlast }
 
     internal readonly struct WorldImpact
     {
