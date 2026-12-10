@@ -449,7 +449,7 @@ namespace DeliveryRider
                 connected = true;
                 // 퇴치 수당 counts what is not a walker or the recipient.
                 session.TryPayKnock((UnityEngine.Object)target);
-                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward);
+                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward, target as Component);
                 if (target is BoxerCatHazard || target is RagdollBody proxy && proxy.Owner is BoxerCatHazard)
                     continue; // Keep the cat's existing hit/KO audio instead of layering a second hit.
                 float distance = (contact - fistOrigin).sqrMagnitude;

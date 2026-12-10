@@ -1,8 +1,9 @@
+using System.Collections;
 using UnityEngine;
 
 namespace DeliveryRider
 {
-    // How a thrown car lands, smoulders and goes away. Scales the car only once its collider is off.
+    // How a car takes a hit and how a thrown one lands, smoulders and goes away. Scales the car only once its collider is off.
     public sealed partial class TrafficCar
     {
         private const float SmoulderSeconds = .05f, FreshSeconds = 1.6f, LandingSpeed = 1.5f, LandingGap = .15f, ShrinkSeconds = .35f;
@@ -10,6 +11,38 @@ namespace DeliveryRider
         private Vector3 restSize;
         private float landedAt = -9f;
         private bool wreckHidden;
+        private Transform bodywork;
+        private Vector3 bodyPlace;
+        private Quaternion bodyTurn;
+        private Coroutine jolt;
+
+        // The body rocks on its wheels after hitting the rider; the car itself drives on unchanged.
+        private void Jolt()
+        {
+            if (bodywork == null) return;
+            if (jolt != null) StopCoroutine(jolt);
+            else
+            {
+                bodyPlace = bodywork.localPosition;
+                bodyTurn = bodywork.localRotation;
+            }
+            jolt = StartCoroutine(Rock());
+        }
+
+        private IEnumerator Rock()
+        {
+            const float seconds = 1.6f;
+            for (float age = 0f; age < seconds; age += Time.deltaTime)
+            {
+                float left = 1f - IncidentFx.Smooth(1.1f, seconds, age);
+                bodywork.localRotation = Quaternion.Euler(4.9f * Mathf.Exp(-2.2f * age) * Mathf.Cos(age * 9f) * Mathf.Clamp01(age / .04f) * left, 0f, 0f) * bodyTurn;
+                bodywork.localPosition = bodyPlace + Vector3.up * (Mathf.Abs(Mathf.Sin(age * 16f)) * .05f * Mathf.Exp(-4f * age) * left);
+                yield return null;
+            }
+            bodywork.localPosition = bodyPlace;
+            bodywork.localRotation = bodyTurn;
+            jolt = null;
+        }
 
         private Vector3 WreckCentre => shape.bounds.center;
 

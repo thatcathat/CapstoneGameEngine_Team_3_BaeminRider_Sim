@@ -21,6 +21,10 @@ namespace DeliveryRider
         internal static void PlayVehicleHit(RiderMotor rider, Collision collision, Vector3 direction)
         {
             var point = collision.contactCount > 0 ? collision.GetContact(0).point : rider.transform.position;
+            var heading = Vector3.ProjectOnPlane(direction, Vector3.up);
+            heading = heading.sqrMagnitude > .01f ? heading.normalized : rider.transform.forward;
+            var burst = IncidentFx.For(rider);
+            if (burst != null) burst.PlayCarHit(point, heading);
             var fx = For(rider);
             if (fx == null) return;
             var particles = fx.roadFlecks;
@@ -28,8 +32,6 @@ namespace DeliveryRider
                 fx.roadFlecks = particles = fx.CreateSystem("Vehicle impact flecks", ParticleSystemRenderMode.Stretch, .20f, 48);
             if (particles == null) return;
 
-            var heading = Vector3.ProjectOnPlane(direction, Vector3.up);
-            heading = heading.sqrMagnitude > .01f ? heading.normalized : rider.transform.forward;
             var side = Vector3.Cross(Vector3.up, heading);
             StartIfNeeded(particles);
             for (int i = 0; i < VehicleFlecks; i++)
@@ -44,8 +46,10 @@ namespace DeliveryRider
             }
         }
 
-        internal static void PlayPunchContact(RiderMotor rider, Vector3 contact, Vector3 direction)
+        internal static void PlayPunchContact(RiderMotor rider, Vector3 contact, Vector3 direction, Component target)
         {
+            var burst = IncidentFx.For(rider);
+            if (burst != null) burst.PlayPunch(contact, direction, target);
             var fx = For(rider);
             if (fx == null) return;
             if (fx.punchStars == null)

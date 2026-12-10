@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [DisallowMultipleComponent]
-    public sealed class FlyerHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class FlyerHazard : MonoBehaviour, IPlacedHazard
     {
         private SimulationUpdateGate simulation;
         public const string Type = "flyer";
@@ -69,6 +69,7 @@ namespace DeliveryRider
                 var renderer = i == 0 ? sheet : Instantiate(sheet, transform);
                 papers[i] = new Paper { Renderer = renderer, Phase = Phase.Done };
             }
+            fx = IncidentFx.For(this);
         }
 
         private void OnDisable()

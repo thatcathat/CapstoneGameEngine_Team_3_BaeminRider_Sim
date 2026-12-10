@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 namespace DeliveryRider.Editor
 {
     // The team's Blender vehicles and skill props (Art/Modeling/Vehicles, Props; README_vehicles.txt of 12/10) on the
-    // rider prefab: import settings, the two riding states on Rider.controller, the models under the rider model's root,
+    // rider prefab: import settings, the two riding states on RiderDefault.controller, the models under the rider model's root,
     // the jetpack on Spine2, the umbrella in the right hand and the three presentation components. Running it again
     // gives the same result. RiderModelInstaller calls Attach when it rebuilds the rider prefab. Import settings and the
     // made assets (materials, flame) are in RiderVehicleInstaller.Assets.cs.
@@ -20,9 +20,12 @@ namespace DeliveryRider.Editor
         private const string JetpackPath = Root + "Props/Prop_Jetpack.fbx", UmbrellaPath = Root + "Props/Prop_GlideUmbrella.fbx";
         private const string FlameMeshPath = Root + "Props/JetFlame_Cone.asset";
         private const string MaterialFolder = Root + "Materials/Vehicles";
-        private const string RiderPath = Root + "Character/Rider.fbx";
-        private const string ControllerPath = Root + "Animations/Rider.controller";
-        private const string PrefabPath = "Assets/_Game/Prefabs/Characters/RiderVisual.prefab";
+        // The drawn rider (its avatar reads the riding clips).
+        private const string RiderPath = Root + "Character/Rider_Default.fbx";
+        // The riding clips are rigged on the inline rider's skeleton (Rider.fbx); the rider drawn in the game is the team's
+        // base model (Rider_Default.fbx, RiderDefaultVisual.prefab and RiderDefault.controller since 12/10 d86de49).
+        private const string ControllerPath = Root + "Animations/RiderDefault.controller";
+        private const string PrefabPath = "Assets/_Game/Prefabs/Characters/RiderDefaultVisual.prefab";
         private static readonly (string path, string take)[] RideClips =
         {
             (Root + "Character/Rider_Bike.fbx", "Bike_Rider"), (Root + "Character/Rider_Scooter.fbx", "Scooter_Rider")

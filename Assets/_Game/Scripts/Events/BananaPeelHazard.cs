@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class BananaPeelHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class BananaPeelHazard : MonoBehaviour, IPlacedHazard
     {
         public const string Type = "banana";
         [SerializeField, Min(0.1f)] private float recoverySeconds = 0.6f;
@@ -37,7 +37,8 @@ namespace DeliveryRider
             if (session == null || session.Player == null) { enabled = false; return; }
             rider = session.Player.GetComponent<RiderMotor>();
             playerShape = session.Player.GetComponent<CapsuleCollider>();
-            if (rider == null || playerShape == null) enabled = false;
+            if (rider == null || playerShape == null) { enabled = false; return; }
+            fx = IncidentFx.For(this);
         }
 
         private void FixedUpdate()
@@ -51,6 +52,7 @@ namespace DeliveryRider
             contactConsumed = true;
             var slideVelocity = Vector3.ProjectOnPlane(rider.Velocity, Vector3.up) * horizontalSpeedRetention;
             rider.TryHazardCrash(this, slideVelocity, recoverySeconds);
+            if (fx != null) fx.SlipPeel(transform, slideVelocity);
             gameObject.SetActive(false);
             Destroy(gameObject);
         }

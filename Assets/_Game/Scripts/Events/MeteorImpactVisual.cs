@@ -56,6 +56,8 @@ namespace DeliveryRider
             float life = Mathf.Max(dustDelay * 0.25f + settings.ImpactShockwaveSeconds, settings.ImpactFlashSeconds);
             life = Mathf.Max(life, dustDelay * 0.5f + settings.ImpactFlyingDebrisSeconds) + 0.25f;
             effectLife = life;
+            var fx = IncidentFx.For(this);
+            if (fx != null) fx.PlayMeteorImpact(new Vector3(centre.x, groundY, centre.z), settings.CraterRadius / 10f, ground);
         }
 
         private void Update()

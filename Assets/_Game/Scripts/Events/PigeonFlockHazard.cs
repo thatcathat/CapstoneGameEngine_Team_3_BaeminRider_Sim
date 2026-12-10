@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [RequireComponent(typeof(SphereCollider), typeof(Rigidbody))]
-    public sealed class PigeonFlockHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class PigeonFlockHazard : MonoBehaviour, IPlacedHazard
     {
         private SimulationUpdateGate simulation;
         [SerializeField] private Transform[] birds = System.Array.Empty<Transform>();
@@ -37,6 +37,7 @@ namespace DeliveryRider
             home = transform.position;
             if (session == null) { enabled = false; return; }
             AnimateBirds();
+            PrepareVisual();
         }
 
         private void FixedUpdate()
@@ -53,8 +54,8 @@ namespace DeliveryRider
         {
             for (int i = 0; i < birds.Length; i++)
             {
-                float phase = elapsed * orbitSpeed * (0.8f + i * 0.07f) + i * Mathf.PI * 0.25f;
-                var plane = Quaternion.Euler(25f + i * 23f, i * 47f, i * 31f);
+                float phase = OrbitPhase(i);
+                var plane = OrbitPlane(i);
                 float radius = orbitRadius * (0.65f + 0.35f * (i % 3) / 2f);
                 var radial = plane * new Vector3(Mathf.Cos(phase), Mathf.Sin(phase), 0f);
                 var tangent = plane * new Vector3(-Mathf.Sin(phase), Mathf.Cos(phase), 0f);
@@ -65,6 +66,9 @@ namespace DeliveryRider
                 if (i < rightWings.Length) rightWings[i].localRotation = Quaternion.Euler(0f, 0f, flap);
             }
         }
+
+        private float OrbitPhase(int i) => elapsed * orbitSpeed * (0.8f + i * 0.07f) + i * Mathf.PI * 0.25f;
+        private static Quaternion OrbitPlane(int i) => Quaternion.Euler(25f + i * 23f, i * 47f, i * 31f);
 
         public static Quaternion UprightFlightRotation(Vector3 tangent)
         {
@@ -88,7 +92,9 @@ namespace DeliveryRider
             contactConsumed = true;
             slot?.CompleteEncounter();
             nextContactAt = Time.time + contactCooldown;
-            if (session.TryObscureWithPigeons(obscureSeconds)) AudioManager.Instance?.PlaySFX("bird_flock");
+            if (!session.TryObscureWithPigeons(obscureSeconds)) return;
+            AudioManager.Instance?.PlaySFX("bird_flock");
+            ShowRush();
         }
     }
 }

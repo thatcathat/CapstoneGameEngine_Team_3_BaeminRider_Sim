@@ -259,7 +259,7 @@ export class Stage {
     if (this.group) this.scene.remove(this.group);
     this.particles?.forEach(p => { p.mesh.geometry.dispose(); p.mesh.material.dispose(); });
     this.group = new THREE.Group(); this.scene.add(this.group); this.mixers = []; this.post = []; this.particles = []; this.t = 0; this.shakeAt = -9; this.shakeAmp = 0; this.overlay.replaceChildren(); this.overlay.style.opacity = 1;
-    this.camPos = null; this.focus = null; this.road.visible = true;
+    this.camPos = null; this.focus = null; this.look = null; this.bumped = false; this.road.visible = true;
   }
   load(event, variant) {
     this.reset(); this.event = event; this.random = rng(event.seed || 1234);

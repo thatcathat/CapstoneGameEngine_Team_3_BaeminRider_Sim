@@ -7,11 +7,13 @@ using UnityEngine;
 namespace DeliveryRider.Editor
 {
     // RiderVehicleInstaller's import side: the riding clips, the vehicle and prop models with their materials, the two
-    // riding states on Rider.controller and the jetpack flame's mesh and material.
+    // riding states on RiderDefault.controller and the jetpack flame's mesh and material.
     public static partial class RiderVehicleInstaller
     {
         // README section 3: Humanoid with the rider's avatar; the root stays where the clip has it (Original), so the
-        // hips sit on the seat; no compression, so the hands stay on the grips.
+        // hips sit on the seat; no compression, so the hands stay on the grips. The avatar is the drawn rider's
+        // (Rider_Default since 12/10 d86de49): its hips stand lower than the inline rider's the clips were made on, so
+        // read with that one the retargeted hips sank 4~5 cm (model units) into the seat.
         private static void ImportRideClip(string path, string take)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);

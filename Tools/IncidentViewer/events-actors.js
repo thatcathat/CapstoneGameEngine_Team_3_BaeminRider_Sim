@@ -11,8 +11,8 @@ export function ducksNow(c) {
   return dt => {
     const r = c.rider;
     list.forEach(a => {
-      a.p.x -= 2.6 * dt; if (a.gone) return; a.show(a.p.x < 9.6 && a.p.x > -9.6);
-      if (r.state === 'run' && a.o.visible && dist(a.p, r.p) < .75) { r.crash(V(0, 15.6, -18.8)); a.gone = true; a.show(false); }
+      a.p.x -= 2.6 * dt; a.show(a.p.x < 9.6 && a.p.x > -9.6);
+      if (r.state === 'run' && a.o.visible && !c.bumped && dist(a.p, r.p) < .75) { c.bumped = true; r.crash(V(0, 15.6, -18.8)); } // 게임: 부딪힌 오리는 사라지지 않는다
     });
   };
 }

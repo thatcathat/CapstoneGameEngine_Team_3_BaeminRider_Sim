@@ -160,7 +160,7 @@ namespace DeliveryRider
                     }
                     break;
                 case Phase.Leaving:
-                    if (elapsed >= 1f) { Finish(); return; }
+                    if (elapsed >= 1f) { visual.Vanish(); Finish(); return; }
                     break;
             }
             Draw();
@@ -265,6 +265,14 @@ namespace DeliveryRider
             if (phase == Phase.Releasing) light *= 0.45f + 0.55f * Mathf.Sin(elapsed * 55f);
             float capture = phase == Phase.Searching ? pullProgress : phase == Phase.Lifting || phase == Phase.Transporting || phase == Phase.Releasing ? 1f : 0f;
             visual.Pose(ship, floor, currentBeamRadius, Mathf.Clamp01(light), capture);
+            visual.Show(phase switch
+            {
+                Phase.Searching => UfoVisual.Stage.Searching,
+                Phase.Lifting or Phase.Transporting => UfoVisual.Stage.Carrying,
+                Phase.Releasing => UfoVisual.Stage.Releasing,
+                Phase.Leaving => UfoVisual.Stage.Leaving,
+                _ => UfoVisual.Stage.Arrival
+            }, rider.transform.position);
         }
     }
 }

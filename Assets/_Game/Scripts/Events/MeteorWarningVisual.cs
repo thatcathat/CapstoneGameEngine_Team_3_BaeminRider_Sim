@@ -96,6 +96,7 @@ namespace DeliveryRider
             active = true;
             ApplyPosition(0f);
             UpdateCurvature();
+            gameObject.AddComponent<MeteorRumbleVisual>().Begin(target, impactTime, settings.CraterRadius, siteGround, session);
             if (settings.WarningDirectionGuide && view != null)
                 gameObject.AddComponent<MeteorDirectionGuide>().Begin(this, session, view, settings);
         }

@@ -35,7 +35,7 @@ export function kit(c, color = DUST) {
   const wind = new Particles(c, { mode: 'stretch', cap: 160, curved: true, size: curve([[0, .3], [.3, 1], [1, .2]]) });
   const feather = new Particles(c, { mode: 'mesh', geo: FEATHER, cap: 70, gravity: .16, roughness: 1, size: curve([[0, 1], [.8, 1], [1, 0]]) });
   const k = {
-    R, dust, star, ring, ring2, wind,
+    R, dust, star, ring, ring2, wind, feather,
     // 사방으로 깔리는 먼지
     burst(p, n, s, col = color) {
       for (let i = 0; i < n; i++) { const d = radial(i + R() * .7, n); dust.puff(p.clone().addScaledVector(d, .25 * s).add(V(0, .12 * s, 0)), d.multiplyScalar(lerp(1.8, 4, R()) * s).setY(lerp(.4, 1.8, R()) * s), lerp(.4, .75, R()), lerp(.45, .85, R()) * s, col, { drag: 4 }); }

@@ -22,6 +22,9 @@ namespace DeliveryRider
             {
                 image = paper.rectTransform;
                 paper.raycastTarget = false;
+                var shade = paper.gameObject.AddComponent<Shadow>();
+                shade.effectColor = new Color(.12f, .08f, .04f, .24f);
+                shade.effectDistance = new Vector2(0f, -14f);
             }
         }
 
@@ -65,6 +68,16 @@ namespace DeliveryRider
             image.localRotation = Quaternion.Euler(-62f * peel, side * 32f * peel,
                 side * (9f + 19f * (1f - enter) + 21f * peel));
             group.alpha = 1f - Mathf.InverseLerp(.69f, 1f, peel);
+            Flutter(duration - left, Mathf.Clamp01(left / .30f));
+        }
+
+        // The wind shakes the sheet while it sticks.
+        private void Flutter(float age, float stuck)
+        {
+            float now = Time.time, share = stuck * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.04f, .12f, age));
+            image.localRotation *= Quaternion.Euler(Mathf.Sin(now * 23f + 1f) * 9f * share, Mathf.Sin(now * 31f) * 11f * share, Mathf.Sin(now * 31f) * 1.2f * share);
+            image.localScale = Vector3.Scale(image.localScale,
+                new Vector3(1f + .012f * Mathf.Sin(now * 38f) * share, 1f - .03f * Mathf.Abs(Mathf.Sin(now * 19f)) * share, 1f));
         }
     }
 }

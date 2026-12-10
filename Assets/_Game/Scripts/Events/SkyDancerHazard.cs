@@ -9,7 +9,7 @@ namespace DeliveryRider
     // touching the body, an arm or the head just throws the rider like any hazard. It has no colliders: hits come from
     // overlap checks along its current pose, so it never wedges the rider and people walk through it. Nothing ever
     // reaches into its shop's pickup range plus a margin, and a rider standing there is never hit.
-    public sealed class SkyDancerHazard : MonoBehaviour, IPlacedHazard
+    public sealed partial class SkyDancerHazard : MonoBehaviour, IPlacedHazard
     {
         private SimulationUpdateGate simulation;
         public const string Type = "skydancer";
@@ -127,10 +127,13 @@ namespace DeliveryRider
             seeds = new Vector3(Random.value, Random.value, Random.value) * 100f;
             speedScale = 1f + Random.Range(-speedSpread, speedSpread);
             clock = Random.value * 10f;
-            if (colours.Length == 0) return;
-            block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", colours[Random.Range(0, colours.Length)]);
-            foreach (var part in tinted) if (part != null) part.SetPropertyBlock(block);
+            if (colours.Length > 0)
+            {
+                block = new MaterialPropertyBlock();
+                block.SetColor("_BaseColor", colours[Random.Range(0, colours.Length)]);
+                foreach (var part in tinted) if (part != null) part.SetPropertyBlock(block);
+            }
+            PrepareVisual();
         }
 
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
@@ -185,6 +188,7 @@ namespace DeliveryRider
             }
             Arm(leftArm, seeds.z, 1f);
             Arm(rightArm, seeds.z + 31.7f, -1f);
+            Wobble();
         }
 
         // The shoulder flaps the arm up and down; each further joint bends after the one before, so the arm ripples.
@@ -208,7 +212,14 @@ namespace DeliveryRider
             if (!simulation.IsNear(session, transform.position)) return;
             var toRider = Flat(riderBody.position - transform.position);
             float distance = toRider.magnitude;
-            if (!armed) { if (distance > rearmDistance) armed = true; return; }
+            if (!armed)
+            {
+                if (distance <= rearmDistance) return;
+                armed = true;
+                // Hits are checked against the plain pose again, not against the wobble.
+                if (fx != null) Pose();
+                return;
+            }
             if (distance > MaxReachCached + 1.5f) return;
             // Inside the pickup range (plus margin) the rider is never hit, so a pickup always works.
             if (hasShop && Flat(riderBody.position - pickupPoint).magnitude < pickupRange + pickupClearance) return;
@@ -217,6 +228,7 @@ namespace DeliveryRider
             if (rider.TryHazardCrash(this, away * launchSpeed + Vector3.up * launchLift, recoverySeconds))
             {
                 armed = false;
+                ShowHit();
                 AudioManager.Instance?.PlaySFX3D("skydancer_hit", riderBody.position);
             }
         }
