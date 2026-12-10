@@ -219,6 +219,7 @@ namespace DeliveryRider.Editor
                 else if (source.type == "chicken") { copy.type = "boxercat"; places.Add(copy); cats++; }
             }
             DogInstaller.AppendCandidates(places);
+            BananaPeelInstaller.AppendCandidates(places);
             UfoInstaller.AppendCandidates(places);
             CreeperInstaller.AppendCandidates(places);
             candidates.Configure(candidates.Spots.ToArray(), places.ToArray());

@@ -81,6 +81,7 @@ namespace DeliveryRider.Editor
             foreach (var road in bake.roads) BakeRoad(bake, road);
             MonkeyInstaller.AppendCandidates(bake.candidates);
             DogInstaller.AppendCandidates(bake.candidates);
+            BananaPeelInstaller.AppendCandidates(bake.candidates);
             UfoInstaller.AppendCandidates(bake.candidates);
             CreeperInstaller.AppendCandidates(bake.candidates);
             WetMudInstaller.AppendCandidates(bake.candidates, bake.spots, network);
@@ -122,6 +123,7 @@ namespace DeliveryRider.Editor
                 Kind("manhole", prefabs.manhole, HazardRole.Object, 1, 6, 8, 10, 12),
                 Kind("hydrant", prefabs.hydrant, HazardRole.Object, 1, 4, 5, 6, 6),
                 WetMudInstaller.CreateKind(),
+                BananaPeelInstaller.CreateKind(),
                 Kind("melon", prefabs.melon, HazardRole.Object, 1, 4, 5, 6, 8),
                 Kind("muscleman", prefabs.muscleman, HazardRole.Object, 1, 8, 8, 8, 8),
                 Kind("duck", prefabs.ducks, HazardRole.Trigger, 1),
