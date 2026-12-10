@@ -17,6 +17,8 @@ namespace DeliveryRider
             [SerializeField, Min(0.01f)] private float minDistance = 2;
             [SerializeField, Min(0.01f)] private float maxDistance = 35;
             [SerializeField, Min(0)] private float minimumInterval;
+            [SerializeField] private bool persistAcrossScenes;
+            public bool PersistAcrossScenes => persistAcrossScenes;
             public float MinimumInterval => Mathf.Max(0, minimumInterval);
             public string Id => id;
             public AudioClip Clip => clip;

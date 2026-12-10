@@ -171,20 +171,29 @@ namespace DeliveryRider
         private void SpendFromTree(GrowthNodeView view)
         {
             string reason = GrowthTree.SpendRefusal(session.Progress, session.GrowthSettings, view.Node);
-            if (reason == null && session.TrySpendGrowth(view.Node)) return;
+            if (reason == null && session.TrySpendGrowth(view.Node))
+            {
+                AudioManager.Instance?.PlaySFX("ui_upgrade");
+                return;
+            }
             Refuse(view, reason ?? "지금은 못 찍어요");
         }
 
         private void RefundFromTree(GrowthNodeView view)
         {
             string reason = GrowthTree.RefundRefusal(session.Progress, session.GrowthSettings, view.Node);
-            if (reason == null && session.IsSettled && GrowthTree.TryRefund(session.Progress, session.GrowthSettings, view.Node)) return;
+            if (reason == null && session.IsSettled && GrowthTree.TryRefund(session.Progress, session.GrowthSettings, view.Node))
+            {
+                PlayResultClick();
+                return;
+            }
             Refuse(view, reason ?? "지금은 못 내려요");
         }
 
         // The card shakes and the reason shows above it (below it near the frame's top) for a moment.
         private void Refuse(GrowthNodeView view, string reason)
         {
+            PlayResultClick();
             view.Shake();
             growthRefusalText.text = reason;
             refusedNode = view.Node;

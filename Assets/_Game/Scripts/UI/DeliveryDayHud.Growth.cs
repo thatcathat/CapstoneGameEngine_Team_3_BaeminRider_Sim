@@ -189,6 +189,7 @@ namespace DeliveryRider
             var button = obj.GetComponent<Button>();
             button.targetGraphic = image;
             CartoonUiStyle.Button(button);
+            button.onClick.AddListener(PlayResultClick);
             var text = PanelText("Label", obj.transform, 19f, false);
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.Normal;

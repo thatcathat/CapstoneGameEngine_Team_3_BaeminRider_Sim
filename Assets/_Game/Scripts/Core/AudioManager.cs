@@ -21,6 +21,7 @@ namespace DeliveryRider
         private readonly string[] musicIds = new string[2];
         private AudioSource[] effects;
         private float[] effectVolumes;
+        private bool[] persistentEffects;
         private int target = -1;
         private float fadeElapsed, fadeDuration, bgmVolume, sfxVolume;
         private bool fading, muted, initialized;
@@ -63,6 +64,7 @@ namespace DeliveryRider
             for (int i = 0; i < music.Length; i++) music[i] = CreateSource("BGM " + i, true);
             effects = new AudioSource[settings.SfxChannels];
             effectVolumes = new float[effects.Length];
+            persistentEffects = new bool[effects.Length];
             for (int i = 0; i < effects.Length; i++) effects[i] = CreateSource("SFX " + i, false);
             initialized = true;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
@@ -189,6 +191,7 @@ namespace DeliveryRider
                 source.pitch = sound.Pitch;
                 source.clip = sound.Clip;
                 effectVolumes[i] = sound.Volume;
+                persistentEffects[i] = sound.PersistAcrossScenes;
                 source.volume = sound.Volume * sfxVolume;
                 source.mute = muted;
                 source.Play();
@@ -247,7 +250,14 @@ namespace DeliveryRider
         {
             for (int i = 0; i < 2; i++) music[i].volume = weights[i] * clipVolumes[i] * bgmVolume;
         }
-        private void OnSceneUnloaded(Scene scene) => StopSFX();
+        private void OnSceneUnloaded(Scene scene)
+        {
+            pending.Clear();
+            nextEffectAt.Clear();
+            if (effects == null) return;
+            for (int i = 0; i < effects.Length; i++)
+                if (!persistentEffects[i]) { effects[i].Stop(); effects[i].clip = null; }
+        }
         private void OnDisable()
         {
             if (!initialized) return;
