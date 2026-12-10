@@ -3,7 +3,8 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Growth tree on walkers: 인간 볼링 (a punched walker's flight sets off cars and manholes it touches) and the
-    // bulldozer's knock (thrown like a body knock with the same anger roll, crowd fans included).
+    // bulldozer's knock (thrown like a car hit, crowd fans included, never angered; with 도미노 the flight bowls over
+    // other walkers and sets off a car or manhole it touches).
     public sealed partial class TrafficPedestrian : IChainCarrier
     {
         private int chainLinks;
@@ -47,12 +48,14 @@ namespace DeliveryRider
             chainLast = from;
         }
 
-        // ★ 불도저: thrown like a car hit (fans fall too), angered like a body knock.
-        public bool TryBulldozerKnock(Vector3 velocity)
+        // 불도저: thrown like a car hit (fans fall too) and not angered (spec 12/10). Without 도미노 the flight passes
+        // nothing on; with it, it bowls over walkers and carries one link for a car or manhole.
+        public bool TryBulldozerKnock(Vector3 velocity, bool domino)
         {
             if (!CanReact || network.Session != null && network.Session.IsMapOpen) return false;
-            Launch(velocity, 0, true, vehicleHit: true);
-            Enrage();
+            Launch(velocity, domino ? 0 : chainLimit, false, vehicleHit: true);
+            chainLinks = domino ? 1 : 0;
+            chainLast = null;
             return true;
         }
     }

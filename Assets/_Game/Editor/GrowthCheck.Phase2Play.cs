@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 namespace DeliveryRider.Editor
 {
     // Play checks of the moves and skills, on day 6 (motorbike 22 m/s) after the tree window checks: each skill is used
-    // with Q from a virtual keyboard (Q runs the deepest skill of the build until the 1·2·3 keys) and each move is tried
+    // with its key (1·2·3) from a virtual keyboard (growth v2 sections in GrowthCheck.V2Play.cs) and each move is tried
     // against the real hazard prefab put next to the rider; what cannot be staged is checked at the call the hazard
     // makes, with the reason in the line. Sections run one after another; a failed wait fails its section only. Test
     // staging: the hazard planner's own hazards are switched off, the day clock is held open, and the phone and food
@@ -41,7 +41,15 @@ namespace DeliveryRider.Editor
             ("무적 질주", UnstoppableChecks),
             ("공중 배달", AirDeliveryChecks),
             ("불도저", BulldozerChecks),
-            ("제트팩", JetpackChecks),
+            ("스킬 키 1·2·3·충전", SkillChargeChecks),
+            ("불도저 쿵·거대화·폭주·도미노", BulldozerStompChecks),
+            ("거대화 되돌리기: 잡힘·날려짐", GiantRestoreChecks),
+            ("제트팩 충전", JetChargeChecks),
+            ("2단 점프·활공", AirMoveChecks),
+            ("회전 주먹", SpinPunchChecks),
+            ("맷집·분노 가속", ToughAndAngerChecks),
+            ("수당", PayChecks),
+            ("도둑 잡기", ThiefCatchChecks),
             ("빠른 탈출", BreakFreeChecks),
             ("방향 꺾기", RedirectChecks),
             ("인간 볼링", HumanBowlingChecks),
@@ -131,6 +139,7 @@ namespace DeliveryRider.Editor
             RemoveKeyboard();
             ClearStaged();
             if (rider != null) rider.ReactionChanged -= RecordRiderState;
+            StopCallouts();
             keepDayOpen = false;
         }
 
@@ -160,6 +169,7 @@ namespace DeliveryRider.Editor
             SetSerialized(rider.GetComponent<RiderPhoneRecovery>(), "phoneDropChance", 0f);
             SetSerialized(session, "accidentFoodDropChance", 0f);
             AddKeyboard();
+            WatchCallouts();
             yield return WaitFor(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering, 10, "6일차 착지 뒤 서 있기");
             bool found = FindSidewalkSpot(rider.transform.position, out spotFeet, out spotForward);
             Check(found && dayHud != null && walks != null && roads != null && keyboard != null,
@@ -277,20 +287,22 @@ namespace DeliveryRider.Editor
             GrowthTree.DevApply(UnstoppableBuild);
             yield return Settle();
             yield return 0.1;
-            Check(rider.Star == GrowthNode.Unstoppable && !rider.StarCharged && dayHud.IsSkillCardShown && dayHud.SkillCardText.Contains("음식을 받으면 충전"),
-                "무적 질주: 충전 전 오른쪽 아래 Q 카드 「" + dayHud.SkillCardText + "」");
-            Tap(Key.Q);
+            Check(rider.SkillMaxCharges(GrowthNode.Unstoppable) == 1 && rider.SkillCharges(GrowthNode.Unstoppable) == 0
+                && rider.SkillMaxCharges(GrowthNode.Bulldozer) == 0 && rider.SkillMaxCharges(GrowthNode.Jetpack) == 0,
+                "무적 질주: 찍은 직후 충전 0/1, 안 찍은 불도저·제트팩은 최대 0");
+            Tap(Key.Digit1);
             yield return 0.3;
-            Check(!rider.IsStarActive, "충전 전에는 Q를 눌러도 안 켜짐");
+            Check(!rider.IsUnstoppable, "충전 전에는 1을 눌러도 안 켜짐");
             yield return TakeOrder();
             yield return null;
-            Check(rider.StarCharged && dayHud.SkillCardText.Contains("준비됨"), "콜의 음식을 처음 받으면 1번 충전 → Q 카드 「" + dayHud.SkillCardText + "」");
+            Check(rider.SkillCharges(GrowthNode.Unstoppable) == 1, "콜의 음식을 처음 받으면 1번 충전");
             yield return Settle();
-            Tap(Key.Q);
-            yield return WaitFor(() => rider.IsStarActive, 1, "Q로 무적 질주 켜기");
+            Tap(Key.Digit1);
+            yield return WaitFor(() => rider.IsUnstoppable, 1, "1로 무적 질주 켜기");
             float startedAt = Time.time;
-            Check(rider.IsUnstoppable && !rider.StarCharged && Near(rider.StarSecondsLeft, 3f, 0.3f) && Near(rider.Speed, 22f, 0.01f),
-                $"Q(가상 키보드) → 무적 질주 {rider.StarSecondsLeft:0.0}초, 충전 사라짐(쌓이지 않음), 속도 그대로 {rider.Speed:0.#} m/s");
+            Check(rider.IsUnstoppable && rider.SkillCharges(GrowthNode.Unstoppable) == 0 && Near(rider.SkillSecondsLeft(GrowthNode.Unstoppable), 3f, 0.3f)
+                && Near(rider.Speed, 22f, 0.01f),
+                $"1(가상 키보드) → 무적 질주 {rider.SkillSecondsLeft(GrowthNode.Unstoppable):0.0}초, 충전 1 → 0, 속도 그대로 {rider.Speed:0.#} m/s");
             int mark = riderStates.Count;
             var hole = Spawn<GroundContactHazard>("Manhole.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
             yield return WaitFor(() => hole.IsBursting, 1, "맨홀 터짐");
@@ -306,7 +318,7 @@ namespace DeliveryRider.Editor
             yield return 0.2;
             Check(refused && !ThrownSince(mark) && Near(rider.Speed, 22f, 0.01f),
                 "무적 중 사고 입구 10개(차·트럭·행인 주먹·사건·수박·미끄럼·원숭이·개·공룡·닭)가 모두 거부, 속도 그대로");
-            yield return WaitFor(() => !rider.IsStarActive, 6.5, "무적 질주 끝");
+            yield return WaitFor(() => !rider.IsUnstoppable, 6.5, "무적 질주 끝");
             float lasted = Time.time - startedAt;
             Check(Near(lasted, 3f, 0.2f), $"무적 질주 {lasted:0.00}초 뒤 꺼짐");
             ClearStaged();
@@ -386,15 +398,16 @@ namespace DeliveryRider.Editor
             GrowthTree.DevApply(BulldozerBuild);
             yield return Settle();
             yield return null;
-            Check(rider.Star == GrowthNode.Bulldozer && !rider.StarCharged, "불도저: Q 스킬이 바뀌면 충전 없이 새로 시작");
+            Check(rider.SkillCharges(GrowthNode.Bulldozer) == 0 && rider.SkillMaxCharges(GrowthNode.Bulldozer) == 1,
+                "불도저: 찍기 전에 받은 음식으로는 충전되지 않음 (0/1)");
             yield return TakeOrder();
             yield return null;
-            Check(rider.StarCharged, "새 콜의 음식을 받으면 불도저 충전");
+            Check(rider.SkillCharges(GrowthNode.Bulldozer) == 1, "새 콜의 음식을 받으면 불도저 충전");
             yield return Settle();
-            Tap(Key.Q);
-            yield return WaitFor(() => rider.IsStarActive, 1, "Q로 불도저 켜기");
+            Tap(Key.Digit2);
+            yield return WaitFor(() => rider.IsBulldozing, 1, "2로 불도저 켜기");
             float startedAt = Time.time;
-            Check(rider.IsBulldozing && Near(rider.Speed, 22f * 1.5f, 0.01f), $"Q → 불도저: 최고 속도 22 → {rider.Speed:0.0} m/s (×1.5)");
+            Check(rider.IsBulldozing && Near(rider.Speed, 22f * 1.5f, 0.01f), $"2 → 불도저: 최고 속도 22 → {rider.Speed:0.0} m/s (×1.5)");
             var person = NearestWalker(rider.transform.position);
             if (person != null)
             {
@@ -422,54 +435,8 @@ namespace DeliveryRider.Editor
             yield return WaitFor(() => hole.IsBursting, 1, "맨홀 터짐");
             yield return 0.3;
             Check(!ThrownSince(mark), "불도저 중에도 맨홀에 날아가지 않음");
-            yield return WaitFor(() => !rider.IsStarActive, 6.5, "불도저 끝");
+            yield return WaitFor(() => !rider.IsBulldozing, 6.5, "불도저 끝");
             Check(Near(Time.time - startedAt, 4f, 0.2f) && Near(rider.Speed, 22f, 0.01f), $"불도저 {Time.time - startedAt:0.00}초 뒤 꺼짐(기대 4초), 속도 22로 돌아옴");
-        }
-
-        private static IEnumerator JetpackChecks()
-        {
-            yield return Settle();
-            GrowthTree.DevApply(JetBuild);
-            yield return null;
-            yield return null;
-            Check(rider.Star == GrowthNode.Jetpack && Near(rider.JetFuelCells, 1f, 0.001f) && dayHud.SkillCardText.Contains("1.0/3칸"),
-                "제트팩: Q 스킬이 된 때 연료 1칸, Q 카드 「" + dayHud.SkillCardText + "」");
-            float y0 = rider.transform.position.y, fuel0 = rider.JetFuelCells, t0 = Time.time;
-            Hold(Key.Q);
-            bool jetted = false;
-            double until = Now + 0.6;
-            while (Now < until) { jetted |= rider.IsJetting; yield return null; }
-            float held = Time.time - t0, rise = rider.transform.position.y - y0, used = (fuel0 - rider.JetFuelCells) * 1.5f;
-            Check(jetted && rise > 1f && Near(used, held, 0.1f),
-                $"Q를 누르는 동안 위로 {rise:0.0}m 날아감, 연료 {used:0.00}초 씀(누른 {held:0.00}초)"
-                + (jetted ? "" : $" [Q {rider.StarKeyHeld}, 상태 {rider.ReactionState}, 움직임 {session.CanMove}, 잡힘 {rider.IsCarried}, 지도 {session.IsMapOpen}]"));
-            yield return WaitFor(() => rider.JetFuelCells <= 0f, 3, "연료 다 씀");
-            float climbAtEmpty = rider.Velocity.y;
-            yield return 0.3;
-            Check(!rider.IsJetting && rider.Velocity.y < climbAtEmpty - 1.5f,
-                $"연료 1칸(1.5초)이 떨어지면 Q를 눌러도 추진 멈춤 (오르는 속도 {climbAtEmpty:0.0} → {rider.Velocity.y:0.0} m/s)");
-            ReleaseKeys();
-            yield return Settle();
-            Spawn<GroundContactHazard>("Manhole.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
-            yield return WaitFor(() => rider.ReactionState == RiderReactionState.Airborne, 1.5, "맨홀에 날아감");
-            Check(Near(rider.JetFuelCells, 1f, 0.001f), $"맨홀에 날려지자 연료 +1칸 → {rider.JetFuelCells:0.0}칸 (실제 맨홀)");
-            var source = StandIn("CheckPuncher", rider.transform.position);
-            var seen = new List<float>();
-            for (int i = 0; i < 3; i++)
-            {
-                yield return 0.45;
-                rider.TryAngryPunch(source, Vector3.up * 4f, 0.6f);
-                seen.Add(rider.JetFuelCells);
-            }
-            Check(Near(seen[0], 2f, 0.001f) && Near(seen[1], 3f, 0.001f) && Near(seen[2], 3f, 0.001f),
-                $"날려질 때마다 1칸, 3칸에서 멈춤: {string.Join(" → ", seen.ConvertAll(v => v.ToString("0")))}칸");
-            ClearStaged();
-            yield return Settle();
-            Hold(Key.Q);
-            yield return 0.6;
-            yield return Capture("growth_hud_q.png");
-            Check(shotSaved && dayHud.IsSkillCardShown && rider.IsJetting, $"게임 중 HUD 캡처(제트팩 날아가는 중, 연료 {rider.JetFuelCells:0.0}칸): {shotPath}");
-            ReleaseKeys();
         }
 
         private static IEnumerator BreakFreeChecks()
@@ -482,12 +449,14 @@ namespace DeliveryRider.Editor
             Check(dayHud.IsBreakFreeShown && dayHud.BreakFreeText.Contains("0/5"), "잡히면 화면 아래 「" + dayHud.BreakFreeText + "」");
             yield return Capture("breakfree_monkey.png");
             Check(shotSaved, "원숭이에게 잡힌 화면 캡처(팀 연타 안내와 빠른 탈출 안내가 겹치는지): " + shotPath);
+            int shoutMark = callouts.Count;
             for (int i = 0; i < 3; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
             Check(rider.IsMonkeyCarried && rider.BreakFreeCount == 3 && dayHud.BreakFreeText.Contains("3/5"), "A/D 3번: 아직 잡힘, 「" + dayHud.BreakFreeText + "」");
             for (int i = 0; i < 2; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
             yield return WaitFor(() => !rider.IsCarried, 0.5, "빠져나옴");
             yield return 1.0;
-            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark) && !rider.IsCarried, "A/D 5번째에 원숭이에게서 빠져나옴, 던져지지 않음 (실제 원숭이)");
+            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark) && !rider.IsCarried && SawCallout(shoutMark, "뿌리침!"),
+                $"A/D 5번째에 원숭이에게서 빠져나옴, 던져지지 않음, 「{CalloutsSince(shoutMark)}」 (실제 원숭이)");
 
             yield return Settle();
             ClearStaged();
@@ -739,9 +708,11 @@ namespace DeliveryRider.Editor
             if (session.ActiveOrder != null && session.Stage == DeliveryStage.Carrying)
                 session.ActiveOrder.Recipient.ReceivePunch(Vector3.forward);
             yield return EnsurePhone();
+            yield return GiantAtDayEnd();
             keepDayOpen = false;
-            Check(session.DevCloseDayNow(), "6일차를 끝냄 (특성 창 캡처)");
+            Check(session.DevCloseDayNow(), "6일차를 끝냄 (거대화한 채, 특성 창 캡처)");
             yield return WaitFor(() => dayHud.IsGrowthWindowOpen, 3, "특성 창");
+            CheckGiantAfterDayEnd();
             GrowthTree.DevApply(JetBuild);
             yield return null;
             var node = GameObject.Find("GrowthNode_" + GrowthNode.AirDelivery);

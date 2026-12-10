@@ -230,8 +230,11 @@ namespace DeliveryRider.Editor
 
         private static void WatchBoost()
         {
-            Check(Near(rider.LandingStagger, 1f) && Near(rider.LandingBoost, 1.45f) && Near(rider.Speed, 22f * 1.03f * 1.45f, 0.01f),
-                $"착지 가속 3: 비틀이 끝나면 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s (빠른 발 ×1.03)");
+            // The day's own hazards still run here: a UFO pull or clinging chickens slow the rider on top of the boost.
+            bool slowed = rider.IsUfoPulling || rider.IsChickenClinging;
+            Check(Near(rider.LandingStagger, 1f) && Near(rider.LandingBoost, 1.45f) && (slowed || Near(rider.Speed, 22f * 1.03f * 1.45f, 0.01f)),
+                $"착지 가속 3: 비틀이 끝나면 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s (빠른 발 ×1.03)"
+                + (slowed ? $" [UFO 끌림 {rider.IsUfoPulling}·닭 {rider.IsChickenClinging}로 느려짐, 배율만 확인]" : ""));
             Log($"트리 창·하루 넘김 확인 끝: 통과 {passed}, 실패 {failed}");
             BeginPhaseTwo();
         }

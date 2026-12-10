@@ -97,6 +97,10 @@ namespace DeliveryRider
         [Tooltip("불도저: body size multiplier while it runs; 거대화 ranks replace it.")]
         [SerializeField, Min(1f)] private float bulldozerBodyScale = 2.5f;
         [SerializeField, Min(1f)] private float[] giantBodyScale = { 3f, 3.5f };
+        [Tooltip("불도저: seconds the body takes to grow to its size (and back when the run ends on its own).")]
+        [SerializeField, Min(0.01f)] private float giantGrowSeconds = 0.25f;
+        [Tooltip("불도저: the camera pulls back this share of its distance for each body size above 1 (2.5× → ×1.45).")]
+        [SerializeField, Min(0f)] private float giantCameraPullBack = 0.3f;
         [SerializeField, Min(1f)] private float bulldozerSpeedScale = 1.5f;
         [Tooltip("Bulldozer: launch of the people, cars and loose hazard objects it touches (away from the rider, and up).")]
         [SerializeField, Min(0f)] private float bulldozerPersonSpeed = 14f;
@@ -138,10 +142,6 @@ namespace DeliveryRider
         [Tooltip("Jetpack: forward speed it pushes toward (m/s); a faster flight is not slowed.")]
         [SerializeField, Min(0f)] private float jetForwardSpeed = 14f;
         [SerializeField, Min(0.1f)] private float jetAcceleration = 25f;
-        [Tooltip("The jetpack the Q key runs today: a tank of cells, one more each time the rider is thrown, some at the day's start.")]
-        [SerializeField, Min(1)] private int jetFuelCells = 3;
-        [SerializeField, Min(0.1f)] private float jetCellSeconds = 1.5f;
-        [SerializeField, Min(0)] private int jetStartCells = 1;
         [Tooltip("인간 대포: launch multiplier when a manhole, hydrant or car throws the rider.")]
         [SerializeField, Min(1f)] private float[] launchScale = { 1.2f, 1.4f };
         [Tooltip("체공 수당: won for each second in the air while carrying food.")]
@@ -152,6 +152,8 @@ namespace DeliveryRider
         [SerializeField, Min(0)] private int riskPayMaxAccidents = 3;
         [Tooltip("회전 주먹: radius thrown by one held-and-released F (m).")]
         [SerializeField, Min(0f)] private float spinPunchRadius = 3f;
+        [Tooltip("회전 주먹: how long F must be held before letting go spins (seconds).")]
+        [SerializeField, Min(0.05f)] private float spinPunchHoldSeconds = 0.4f;
 
         public int StarsPerPoint => Mathf.Max(1, starsPerPoint);
         public int MaximumPoints => Mathf.Max(0, maximumPoints);
@@ -190,6 +192,8 @@ namespace DeliveryRider
         public float BulldozerStompRadius => bulldozerStompRadius;
         public float BulldozerBodyScale => bulldozerBodyScale;
         public IReadOnlyList<float> GiantBodyScale => giantBodyScale;
+        public float GiantGrowSeconds => Mathf.Max(0.01f, giantGrowSeconds);
+        public float GiantCameraPullBack => giantCameraPullBack;
         public float BulldozerSpeedScale => bulldozerSpeedScale;
         public float BulldozerPersonSpeed => bulldozerPersonSpeed;
         public float BulldozerPersonLift => bulldozerPersonLift;
@@ -216,15 +220,13 @@ namespace DeliveryRider
         public float JetClimbSpeed => jetClimbSpeed;
         public float JetForwardSpeed => jetForwardSpeed;
         public float JetAcceleration => jetAcceleration;
-        public int JetFuelCells => Mathf.Max(1, jetFuelCells);
-        public float JetCellSeconds => Mathf.Max(0.1f, jetCellSeconds);
-        public int JetStartCells => Mathf.Clamp(jetStartCells, 0, JetFuelCells);
         public IReadOnlyList<float> LaunchScale => launchScale;
         public IReadOnlyList<int> AirPayPerSecond => airPayPerSecond;
         public int AirPayMaxPerCall => airPayMaxPerCall;
         public IReadOnlyList<int> RiskPayPerAccident => riskPayPerAccident;
         public int RiskPayMaxAccidents => riskPayMaxAccidents;
         public float SpinPunchRadius => spinPunchRadius;
+        public float SpinPunchHoldSeconds => spinPunchHoldSeconds;
 
         // The vehicle earned by this many accumulated stars (the list is in rising star order).
         public int VehicleTier(long stars)

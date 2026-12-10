@@ -261,9 +261,11 @@ namespace DeliveryRider
         {
             RefreshDayPhase();
             if (!CanMove || ActiveOrder == null || Stage != DeliveryStage.Carrying) return false;
+            if (ThiefCatchBlocks()) return false;
             recoveryTarget = thief;
             awaitingThief = thief != null;
             Stage = DeliveryStage.FoodLost;
+            MarkThief(thief);
             Notify();
             return true;
         }
@@ -275,6 +277,7 @@ namespace DeliveryRider
             recoveryTarget = null;
             awaitingThief = false;
             Stage = DeliveryStage.Carrying;
+            NoteFoodRecovered();
             Notify();
             return true;
         }
@@ -374,7 +377,7 @@ namespace DeliveryRider
             Stage = DeliveryStage.Carrying;
             Notify();
             AudioManager.Instance?.PlaySFX("delivery_start");
-            // Once per call (a re-pickup after theft does not count): charges the ★ Q skill.
+            // Once per call (a re-pickup after theft does not count): charges the 1·2·3 skills, starts the call's pay.
             if (firstPickup) OrderPickedUp?.Invoke();
             return true;
         }
@@ -409,6 +412,7 @@ namespace DeliveryRider
             LastResult = result;
             results.Add(result);
             Cash += reward;
+            PayRisk(late);
             Progress.AwardStars(stars);
             if (IsDayClosed) EnterSettlement();
             else

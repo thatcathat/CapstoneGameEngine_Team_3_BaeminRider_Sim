@@ -6,9 +6,10 @@ namespace DeliveryRider.Editor
 {
     // The growth tree's actions, when the run's build has them (growth measurement, 2026-12-10). The bot calls what the
     // keys call (no OS input; the input map stays blocked):
-    //   ★ 무적 질주 · 불도저   Q (RiderMotor.TryUseStar) as soon as the charge is there; the charge comes with each pickup,
-    //                         so this is right after picking up the food. A refused press (in the air, carried) retries.
-    //   ★ 제트팩              never pressed.
+    //   1 무적 질주 · 2 불도저 (RiderMotor.TryUseSkill) on the road as soon as a charge is there; the charges come with
+    //                         each call's first pickup. A refused press (in the air, carried) retries.
+    //   3 제트팩              on the road with a charge and the target more than JetMinDistance away: opens the charge
+    //                         and holds 3 (RiderMotor.HoldJet) until its tank is empty, flying along the route.
     //   연타 탈출 (every build, team rule 12/10): A/D while carried (RiderMotor.MashGrab) and Space while chickens cling
     //                         (RiderMotor.MashChickens), at a human mash rate. With 빠른 탈출 the A/D presses also break free.
     //   -measureFight 1      punch whatever stands in the fist's reach ahead (walkers, animals, boxer cats, pigeons, thieves;
@@ -28,6 +29,8 @@ namespace DeliveryRider.Editor
         private ChaseFlockHazard[] flocks = new ChaseFlockHazard[0];
         private readonly Collider[] aheadHits = new Collider[32];
         private int startBreakFrees;
+        private const float JetMinDistance = 30f;
+        private bool jetHolding;
 
         private void BeginSkills()
         {
@@ -39,30 +42,34 @@ namespace DeliveryRider.Editor
             record.growthPointsSpent = GrowthTree.SpentPoints(run);
             record.growthPointsTotal = GrowthTree.TotalPoints(run.Stars, settings);
             record.growthProblems = GrowthTree.RuleProblems(run, settings);
-            record.star = rider.Star?.ToString() ?? "";
+            record.star = string.Join("+", Array.FindAll(RiderMotor.Skills, skill => rider.SkillMaxCharges(skill) > 0));
             if (record.growthProblems.Length > 0) Debug.LogWarning($"[Measure3] growth build breaks the tree rules: {record.growthProblems}");
             startBreakFrees = rider.BreakFrees;
             monkeys = UnityEngine.Object.FindObjectsByType<MonkeyHazard>(FindObjectsSortMode.None);
             flocks = UnityEngine.Object.FindObjectsByType<ChaseFlockHazard>(FindObjectsSortMode.None);
             nextMashAt = 0;
-            rider.StarUsed += OnStarUsed;
+            jetHolding = false;
+            rider.SkillUsed += OnSkillUsed;
         }
 
         private void EndSkills()
         {
             if (rider == null) return;
-            rider.StarUsed -= OnStarUsed;
+            rider.SkillUsed -= OnSkillUsed;
+            rider.HoldJet(false);
             record.breakFrees = rider.BreakFrees - startBreakFrees;
+            if (session != null) record.bonusMoney = session.BonusMoney;
         }
 
-        private void OnStarUsed(GrowthNode star) { if (driving) record.starUses++; }
+        private void OnSkillUsed(GrowthNode skill) { if (driving) record.starUses++; }
 
         // Every fixed step, before driving (also while carried, when driving waits).
         private void UseSkills()
         {
-            var star = rider.Star;
-            if ((star == GrowthNode.Unstoppable || star == GrowthNode.Bulldozer) && rider.StarCharged && !rider.IsStarActive)
-                rider.TryUseStar();
+            bool onRoad = session.CanMove && !rider.IsCarried && rider.ReactionState == RiderReactionState.Normal && session.ActiveOrder != null;
+            if (onRoad && rider.SkillCharges(GrowthNode.Unstoppable) > 0 && !rider.IsUnstoppable) rider.TryUseSkill(GrowthNode.Unstoppable);
+            if (onRoad && rider.SkillCharges(GrowthNode.Bulldozer) > 0 && !rider.IsBulldozing) rider.TryUseSkill(GrowthNode.Bulldozer);
+            UseJetpack(onRoad);
             bool chickens = rider.IsChickenClinging;
             if ((rider.IsCarried || chickens) && Time.timeAsDouble >= nextMashAt)
             {
@@ -72,6 +79,24 @@ namespace DeliveryRider.Editor
                 record.breakFreePresses++;
             }
             PunchAhead();
+        }
+
+        // Hold the jetpack through one charge when the target is far; let go once its tank is empty.
+        private void UseJetpack(bool onRoad)
+        {
+            if (jetHolding)
+            {
+                if (rider.SkillSecondsLeft(GrowthNode.Jetpack) > 0f && !rider.IsCarried) return;
+                jetHolding = false;
+                rider.HoldJet(false);
+                return;
+            }
+            var target = session.Target;
+            if (!onRoad || target == null || rider.SkillCharges(GrowthNode.Jetpack) <= 0
+                || Flat(target.position - body.position).magnitude < JetMinDistance) return;
+            if (rider.SkillSecondsLeft(GrowthNode.Jetpack) <= 0f && !rider.TryUseSkill(GrowthNode.Jetpack)) return;
+            jetHolding = true;
+            rider.HoldJet(true);
         }
 
         // The same sphere RiderMotor.TryPunch uses (fist reach and height along the view), so a punch here lands.

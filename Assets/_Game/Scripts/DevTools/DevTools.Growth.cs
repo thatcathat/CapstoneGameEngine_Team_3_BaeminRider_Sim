@@ -23,10 +23,10 @@ namespace DeliveryRider
             if (GUILayout.Button("별 +10")) AddStars(run, 10);
             if (GUILayout.Button("특성 초기화")) { run.ClearGrowth(); status = "특성을 초기화했습니다."; }
             var rider = session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
-            if (rider != null && rider.Star != null && GUILayout.Button("스킬 충전·연료 채우기"))
+            if (rider != null && GUILayout.Button("스킬 충전 채우기"))
             {
-                rider.DevFillStar();
-                status = $"{GrowthTree.Info(rider.Star.Value).Name}: Q를 누르세요.";
+                rider.DevFillSkills();
+                status = "가진 스킬을 최대로 충전했습니다: 1 무적 질주 · 2 불도저 · 3 제트팩";
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();

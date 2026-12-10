@@ -16,7 +16,7 @@ namespace DeliveryRider
         private RiderMotor skillRider;
         private RectTransform skillRoot, skillCard, skillBar, skillBarFill, breakFreeCard;
         private Image skillCardFace, skillKey;
-        private TMP_Text skillName, skillState, breakFreeTitle;
+        private TMP_Text skillName, skillState, skillKeyLabel, breakFreeTitle;
         private readonly RectTransform[] fuelFills = new RectTransform[3];
         private RectTransform[] breakFreePips = System.Array.Empty<RectTransform>();
         private Image[] breakFreePipFaces = System.Array.Empty<Image>();
@@ -35,7 +35,9 @@ namespace DeliveryRider
             }
             // Like the situation HUD's cues: hidden under pause, settlement, the map or call screen and the held-up phone.
             bool covered = session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsOrderViewOpen || SceneController.IsLoading;
-            var star = skillRider.Star;
+            // The deepest skill the build has (Task 4 draws all three; this card shows one until then).
+            GrowthNode? star = null;
+            foreach (var skill in RiderMotor.Skills) if (skillRider.SkillMaxCharges(skill) > 0) star = skill;
             bool showStar = star != null && !covered, showBreak = skillRider.CanBreakFree && !covered;
             if (skillRoot == null)
             {
@@ -50,25 +52,23 @@ namespace DeliveryRider
 
         private void RefreshStarCard(GrowthNode star)
         {
-            var s = session.GrowthSettings;
             bool jetpack = star == GrowthNode.Jetpack;
-            bool active = jetpack ? skillRider.IsJetting : skillRider.IsStarActive;
-            bool ready = jetpack ? skillRider.JetFuelCells > 0.001f : skillRider.StarCharged;
+            bool active = skillRider.IsSkillActive(star);
+            int charges = skillRider.SkillCharges(star), key = GrowthTree.SkillKey(star);
+            bool ready = charges > 0 || jetpack && skillRider.JetChargeFuel01 > 0f;
             SetText(skillName, GrowthTree.Info(star).Name);
-            string state;
-            if (jetpack)
-                state = active ? "날아가는 중" : ready ? $"연료 {skillRider.JetFuelCells:0.0}/{s.JetFuelCells}칸 · Q 누르는 동안" : "날려지면 1칸 충전";
-            else
-                state = active ? $"{skillRider.StarSecondsLeft:0.0}초 남음" : ready ? "준비됨 · Q" : "음식을 받으면 충전";
+            SetText(skillKeyLabel, key.ToString());
+            string state = active ? $"{skillRider.SkillSecondsLeft(star):0.0}초 남음"
+                : ready ? $"준비됨 · {key} ({charges}/{skillRider.SkillMaxCharges(star)})" : "음식을 받으면 충전";
             SetText(skillState, state);
             skillCardFace.color = active ? CartoonUiStyle.Mint : CartoonUiStyle.Paper;
             skillKey.color = active || ready ? CartoonUiStyle.Yellow : CartoonUiStyle.SoftPaper;
             skillBar.gameObject.SetActive(!jetpack && active);
-            if (!jetpack && active) Fill(skillBarFill, skillRider.StarSecondsLeft / Mathf.Max(0.01f, session.Growth.SkillSeconds(star)));
+            if (!jetpack && active) Fill(skillBarFill, skillRider.SkillSecondsLeft(star) / Mathf.Max(0.01f, session.Growth.SkillSeconds(star)));
             for (int i = 0; i < fuelFills.Length; i++)
             {
-                fuelFills[i].parent.gameObject.SetActive(jetpack && i < s.JetFuelCells);
-                if (jetpack) Fill(fuelFills[i], skillRider.JetFuelCells - i);
+                fuelFills[i].parent.gameObject.SetActive(jetpack && i == 0);
+                if (jetpack && i == 0) Fill(fuelFills[i], skillRider.JetChargeFuel01);
             }
         }
 
@@ -107,10 +107,9 @@ namespace DeliveryRider
             TopLeft(key, 16f, 16f, 68f, 68f);
             skillKey = key.GetComponent<Image>();
             skillKey.raycastTarget = false;
-            var keyLabel = PanelText("Q", key, 40f, true);
-            keyLabel.alignment = TextAlignmentOptions.Center;
-            keyLabel.text = "Q";
-            Stretch(keyLabel.rectTransform);
+            skillKeyLabel = PanelText("Key", key, 40f, true);
+            skillKeyLabel.alignment = TextAlignmentOptions.Center;
+            Stretch(skillKeyLabel.rectTransform);
             skillName = PanelText("Name", skillCard, 24f, true);
             TopLeft(skillName.rectTransform, SkillTextLeft, 10f, SkillTextWidth, 34f);
             skillState = PanelText("State", skillCard, 17f, false);

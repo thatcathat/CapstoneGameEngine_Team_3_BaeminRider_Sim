@@ -131,9 +131,9 @@ namespace DeliveryRider
         // Velocity before the latest contacts were solved; a hit uses it rather than the already-pushed velocity.
         public Vector3 ContactVelocity => collisionVelocity;
         // Today's vehicle sets the top speed (walking keeps the tuned speed); 빠른 발, chickens, a UFO pull, the landing
-        // boost, the safe landing's stagger and the bulldozer scale it.
+        // boost, the safe landing's stagger, the bulldozer and 분노 가속 scale it.
         public float Speed => (vehicleSpeed > 0f ? vehicleSpeed : speed) * RunSpeedScale * (HasAttachedChickens ? chickenSpeedScale : 1f)
-            * (IsUfoPulling ? ufoPullSpeedScale : 1f) * LandingBoost * LandingStagger * StarSpeedScale;
+            * (IsUfoPulling ? ufoPullSpeedScale : 1f) * LandingBoost * LandingStagger * StarSpeedScale * AngerSpeedScale;
         // Running speed before vehicles, chickens and boosts (angry people chase at a share of it).
         public float BaseSpeed => speed;
         private bool inputBlocked;
@@ -269,7 +269,6 @@ namespace DeliveryRider
 
         private void ApplyContactCrash(Vector3 impulse, float recoverySeconds, UnityEngine.Object source)
         {
-            RefuelJet();
             physicalTumble = false;
             slipOwner = null;
             groundedForHazards = false;
@@ -309,20 +308,21 @@ namespace DeliveryRider
             monkeyEscape.AddBinding("<Keyboard>/d");
             monkeyEscape.performed += OnMonkeyEscapePress;
             recover = gameplay.AddAction("Recover", InputActionType.Button, "<Keyboard>/r");
-            // Q: the growth tree's ★ skill (growth plan v1, section 7).
-            CreateStarInput();
+            // 1·2·3: the growth tree's skills (무적 질주 · 불도저 · 제트팩).
+            CreateSkillInput();
         }
 
         private void OnEnable()
         {
             if (!inputBlocked) gameplay.Enable();
             UpdateCollisionMaterial();
-            if (session != null) session.OrderPickedUp += ChargeStar;
+            if (session != null) session.OrderPickedUp += ChargeSkills;
         }
 
         private void OnDisable()
         {
-            if (session != null) session.OrderPickedUp -= ChargeStar;
+            if (session != null) session.OrderPickedUp -= ChargeSkills;
+            EndBulldozer(true);
             gameplay.Disable();
             movement = Vector2.zero;
             chickenEscapePresses = monkeyEscapePresses = breakFreeTaps = 0;
@@ -365,7 +365,9 @@ namespace DeliveryRider
             movement = session.CanMove && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             airMovement = CanLook && !IsCarried ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             UpdateMoves();
-            UpdateStar();
+            UpdateSkills();
+            UpdateMoves2();
+            UpdateGiant();
             if (CanLook && recover.WasPressedThisFrame()) RestoreSafePosition();
             if (session.CanPickup) session.TryPickup();
             if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
@@ -405,8 +407,11 @@ namespace DeliveryRider
             // off at the first press.
             for (; grabPresses > 0 && CanBreakFree; grabPresses--) CountBreakFree();
             if (chickenPresses > 0 && HasAttachedChickens)
+            {
+                if (session.Growth.ChickenOneTap) GrowthCallouts.Show("뿌리침!");
                 chickenAttachedUntil = session.Growth.ChickenOneTap ? Time.time
                     : Mathf.Max(Time.time, chickenAttachedUntil - chickenPresses * ChickenEscapeSecondsPerPress);
+            }
             if (monkeyPresses > 0 && IsMonkeyCarried && monkeyOwner is MonkeyHazard monkey)
                 monkey.ShortenCarry(monkeyPresses * MonkeyEscapeSecondsPerPress);
             return chickenPresses > 0;
@@ -442,6 +447,8 @@ namespace DeliveryRider
                 if (!target.ReceivePunch(forward)) continue;
 
                 connected = true;
+                // 퇴치 수당 counts what is not a walker or the recipient.
+                session.TryPayKnock((UnityEngine.Object)target);
                 RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward);
                 if (target is BoxerCatHazard || target is RagdollBody proxy && proxy.Owner is BoxerCatHazard)
                     continue; // Keep the cat's existing hit/KO audio instead of layering a second hit.
@@ -466,6 +473,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             IsJetting = false;
+            TickAirTime();
             if (TickUfoCarry() || TickDinosaurCarry()) return;
             if (monkeyOwner != null && (Time.time >= monkeyUntil || session.IsMapOpen || session.IsSettled)) ClearMonkeyCarry();
             if (chickenSources.Count > 0 && Time.time >= chickenAttachedUntil) ClearChickenAttachments();
@@ -485,7 +493,7 @@ namespace DeliveryRider
             }
             KnockPedestriansAhead();
             TickBulldozer();
-            if (TickReaction()) { TickJet(true); return; }
+            if (TickReaction()) { TickJet(true); TickAirMoves(true, false); return; }
             if (TryReturnFromClosedZone()) return;
             if (TickJet(false)) return;
             var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up).normalized;
@@ -494,6 +502,8 @@ namespace DeliveryRider
             if (IsMonkeyCarried && session.CanMove) direction = monkeyDirection;
             var current = body.linearVelocity;
             bool jumping = jumpQueued && groundedForHazards && session.CanMove && !IsSlipping && !IsUfoPulling;
+            // Space in the air: 2단 점프 (RiderMotor.Moves2.cs).
+            bool airJump = jumpQueued && !jumping;
             jumpQueued = false;
             if (IsSlipping && session.CanMove && !IsMonkeyCarried)
             {
@@ -514,7 +524,8 @@ namespace DeliveryRider
                 collisionVelocity = body.linearVelocity;
                 return;
             }
-            float groundSpeedScale = groundedForHazards || IsMonkeyCarried ? WetMudHazard.SpeedScaleAt(body.position) : 1f;
+            // The bulldozer ignores mud.
+            float groundSpeedScale = !IsBulldozing && (groundedForHazards || IsMonkeyCarried) ? WetMudHazard.SpeedScaleAt(body.position) : 1f;
             float groundSpeed = Speed * groundSpeedScale;
             var horizontal = session.CanMove ? Vector3.MoveTowards(new Vector3(current.x, 0f, current.z), direction * groundSpeed,
                 acceleration * vehicleAccelerationScale * Time.fixedDeltaTime) : Vector3.zero;
@@ -554,6 +565,7 @@ namespace DeliveryRider
                 if (!correctedCurb && session.CanMove && SpawnAllowedHere) spawn = body.position;
             }
             else body.linearVelocity = new Vector3(horizontal.x, current.y, horizontal.z);
+            TickAirMoves(false, airJump);
             ApplyUfoPull();
             if (direction.sqrMagnitude > 0.01f)
                 body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.fixedDeltaTime));
@@ -575,6 +587,8 @@ namespace DeliveryRider
             {
                 var other = bodyHits[i].rigidbody;
                 if (other == null || other == body) continue;
+                // The bulldozer throws what it runs into without angering anyone.
+                if (IsBulldozing) { Bulldoze(other); continue; }
                 if (other.TryGetComponent<TrafficPedestrian>(out var person))
                 {
                     // A crowd slows the rider down, except while the ★ skill runs (speed stays as it is).

@@ -44,6 +44,8 @@ namespace DeliveryRider.Editor
         public string aborted;
         public int completed, onTime, late, accepted, callOpens, noCandidateFrames;
         public long money, moneyOnTime, moneyLate, livingCost, debtAdded, stars;
+        // 퇴치·체공·위험 수당 paid today (inside money).
+        public int bonusMoney;
         public int dogJumps, aheadPunches;
         // Growth build of the run (-growthStars / -growthPreset) and the tree actions the bot used.
         public string growthPreset = "", growthBuild = "", growthProblems = "", star = "";
@@ -73,7 +75,7 @@ namespace DeliveryRider.Editor
             string variant = $"plan={plan}{(jumpDogs ? " jumpDogs" : "")}{(fight ? " fight" : "")}{(realtime ? " realtime" : "")} ";
             double perCall = completed > 0 ? accidentSeconds / completed : accidentSeconds;
             return $"[Measure3] day{day} seed{seed} {variant}speed={riderSpeed:0.#}{(inlineRequested ? (inlineApplied ? " inline" : " inline(n/a)") : "")} settled={settled}{(aborted != null ? " aborted=" + aborted : "")} " +
-                   $"calls={completed} meanCall={MeanCallSeconds:0.0}s late={late}/{completed} stars={stars} money={money:N0} (onTime {moneyOnTime:N0}, late {moneyLate:N0}) " +
+                   $"calls={completed} meanCall={MeanCallSeconds:0.0}s late={late}/{completed} stars={stars} money={money:N0} (onTime {moneyOnTime:N0}, late {moneyLate:N0}, bonus {bonusMoney:N0}) " +
                    $"living={livingCost:N0} net={money - livingCost:N0} accidents={accidents} accidentSec={accidentSeconds:0.0} ({perCall:0.0}/call) slips={slips} carried={carries} dogJumps={dogJumps} " +
                    $"overtime={Overtime:0.0}s food={foodDrops} phone={phoneDrops} theft={thefts} dist={distance:0}m stuck={stuckEvents} R={safeRecoveries} " +
                    $"star={(star.Length > 0 ? star : "-")} starUses={starUses} breakFrees={breakFrees} build={growthBuild} points={growthPointsSpent}/{growthPointsTotal}{(growthProblems.Length > 0 ? " PROBLEMS=" + growthProblems : "")} " +
@@ -96,7 +98,7 @@ namespace DeliveryRider.Editor
             ["callLimits"] = Done.Select(c => (double)c.timeLimit).ToList(),
             ["meanCallSeconds"] = MeanCallSeconds,
             ["starsGained"] = stars,
-            ["money"] = money, ["moneyOnTime"] = moneyOnTime, ["moneyLate"] = moneyLate,
+            ["money"] = money, ["moneyOnTime"] = moneyOnTime, ["moneyLate"] = moneyLate, ["bonusMoney"] = bonusMoney,
             ["livingCost"] = livingCost, ["debtAdded"] = debtAdded, ["net"] = money - livingCost,
             ["accidents"] = accidents, ["accidentSeconds"] = accidentSeconds,
             ["slips"] = slips, ["slipSeconds"] = slipSeconds,

@@ -112,6 +112,8 @@ MonoBehaviour:
   giantBodyScale:
   - 3
   - 3.5
+  giantGrowSeconds: 0.25
+  giantCameraPullBack: 0.3
   bulldozerSpeedScale: 1.5
   bulldozerPersonSpeed: 14
   bulldozerPersonLift: 6
@@ -148,9 +150,6 @@ MonoBehaviour:
   jetClimbSpeed: 5
   jetForwardSpeed: 14
   jetAcceleration: 25
-  jetFuelCells: 3
-  jetCellSeconds: 1.5
-  jetStartCells: 1
   launchScale:
   - 1.2
   - 1.4
@@ -159,3 +158,4 @@ MonoBehaviour:
   riskPayPerAccident: 6400000096000000c8000000
   riskPayMaxAccidents: 3
   spinPunchRadius: 3
+  spinPunchHoldSeconds: 0.4

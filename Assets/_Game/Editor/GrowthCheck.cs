@@ -20,7 +20,9 @@ namespace DeliveryRider.Editor
         private const string PhaseTwoOnlyKey = "GrowthCheck.PhaseTwoOnly";
         private const string ScenePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private const string SettingsPath = "Assets/_Game/Settings/GrowthSettings.asset";
-        private const string TestSave = "growth_check_save.json", PlayerSave = "save.json";
+        // The save folder is shared by every copy of the project (ge-3min, ge-main …): each copy's check has its own file.
+        private static readonly string TestSave = "growth_check_save_" + new DirectoryInfo(Application.dataPath).Parent.Name + ".json";
+        private const string PlayerSave = "save.json";
         private static int passed, failed;
 
         // Entering Play reloads the domain; the session flag picks the run up again on the other side.

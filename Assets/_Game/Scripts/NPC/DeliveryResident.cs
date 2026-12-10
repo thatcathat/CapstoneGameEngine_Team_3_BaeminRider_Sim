@@ -166,12 +166,11 @@ namespace DeliveryRider
             return true;
         }
 
-        // ★ 불도저: thrown like a car hit, with the same anger roll as running into the recipient.
+        // 불도저: thrown like a car hit.
         public bool TryBulldozerKnock(Vector3 velocity)
         {
-            if (!TryVehicleHit(velocity)) return false;
-            if (anger != null && anger.CanProvoke) anger.Provoke(true);
-            return true;
+            // Thrown, not angered (growth tree v2: the bulldozer angers no one).
+            return TryVehicleHit(velocity);
         }
 
         private void OnCalmed()

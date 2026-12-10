@@ -35,10 +35,9 @@ namespace DeliveryRider.Editor
                 $"원본 값: 무적 {s.UnstoppableSeconds}초, 불도저 {s.BulldozerSeconds}초·×{s.BulldozerSpeedScale}·쿵 {s.BulldozerStompRadius}m·{s.BulldozerBodyScale}배, "
                 + $"폭주 {s.RampageSecondsPerKnock}초/최대 {s.RampageMaxSeconds}초, 제트팩 1번 {s.JetSeconds}초, 2회 {s.DoubleCharges}번, "
                 + $"수당 최대 {s.KnockPayMaxPerCall}·{s.AirPayMaxPerCall}원·사고 {s.RiskPayMaxAccidents}번, 분노 {s.AngerBoostSeconds}초, 회전 {s.SpinPunchRadius}m");
-            Check(s.JetFuelCells == 3 && Near(s.JetCellSeconds, 1.5f) && s.JetStartCells == 1 && Near(s.CarKnockSpeed, 12f) && Near(s.CarKnockLift, 7f)
-                && Near(s.CarKnockGuardSeconds, 0.5f) && Near(s.FistKnockSeconds, 3f),
-                $"지금 Q 제트팩 연료 {s.JetFuelCells}칸×{s.JetCellSeconds}초·시작 {s.JetStartCells}칸, 쳐낸 차 앞 {s.CarKnockSpeed}·위 {s.CarKnockLift} m/s(× 강펀치), "
-                + $"쳐낸 뒤 차 사고 무시 {s.CarKnockGuardSeconds}초, 쳐낸 원숭이·닭 {s.FistKnockSeconds}초");
+            Check(Near(s.CarKnockSpeed, 12f) && Near(s.CarKnockLift, 7f) && Near(s.CarKnockGuardSeconds, 0.5f) && Near(s.FistKnockSeconds, 3f),
+                $"쳐낸 차 앞 {s.CarKnockSpeed}·위 {s.CarKnockLift} m/s(× 강펀치), 쳐낸 뒤 차 사고 무시 {s.CarKnockGuardSeconds}초, 쳐낸 원숭이·닭 {s.FistKnockSeconds}초");
+            V2PlayLogic(s);
 
             var forward = new Vector3(0f, 0f, 12f);
             var backRight = Quaternion.AngleAxis(135f, Vector3.up) * Vector3.forward;

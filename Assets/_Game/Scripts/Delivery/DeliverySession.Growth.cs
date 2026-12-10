@@ -55,6 +55,7 @@ namespace DeliveryRider
             Growth.Bind(Progress);
             GrowthTree.BindForDevelopment(Progress, GrowthSettings);
             Progress.GrowthChanged += OnGrowthChanged;
+            OrderPickedUp += ResetCallPay;
             TodayVehicleTier = GrowthSettings.VehicleTier(Progress.Stars);
             var vehicle = GrowthSettings.VehicleAt(TodayVehicleTier);
             if (rider != null) rider.EquipVehicle(TodayVehicleTier, vehicle.name, vehicle.speed, vehicle.accelerationScale);
@@ -64,6 +65,7 @@ namespace DeliveryRider
         {
             if (Progress == null) return;
             Progress.GrowthChanged -= OnGrowthChanged;
+            OrderPickedUp -= ResetCallPay;
             GrowthTree.UnbindForDevelopment(Progress);
         }
 

@@ -60,6 +60,7 @@ namespace DeliveryRider
             groundedForHazards = false;
             nextTrafficHitAt = Mathf.Max(nextTrafficHitAt, Time.time + 1f);
             BreakFrees++;
+            GrowthCallouts.Show("뿌리침!");
             BrokeFree?.Invoke(owner);
             AudioManager.Instance?.PlaySFX("jump");
         }

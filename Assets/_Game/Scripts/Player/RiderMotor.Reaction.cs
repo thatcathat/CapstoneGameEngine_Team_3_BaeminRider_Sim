@@ -100,6 +100,9 @@ namespace DeliveryRider
             bool enteringAccident = trafficRecoveryActive &&
                 (ReactionState == RiderReactionState.Normal || ReactionState == RiderReactionState.Sliding);
             ReactionState = state;
+            // 분노 가속 · 위험 수당 count the accident (before the food can drop); 맷집 starts when it is over.
+            if (enteringAccident) OnAccidentStarted();
+            else if (state == RiderReactionState.Normal) OnAccidentEnded();
             if (enteringAccident && !GroundContactHazard.KeepsCarriedItems(accidentSource))
                 session.TryDropFoodOnAccident(body.position, groundMask);
             UpdateCollisionMaterial();
@@ -118,6 +121,8 @@ namespace DeliveryRider
             lastProgressPosition = body.position;
             floorBounces = 0;
             landedThisFlight = false;
+            // Each flight gets 2단 점프 and 활공 anew.
+            ResetAirMoves();
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;
             pendingStrength = 0f;

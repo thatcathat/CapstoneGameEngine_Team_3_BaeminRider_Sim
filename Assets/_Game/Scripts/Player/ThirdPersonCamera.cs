@@ -112,14 +112,15 @@ namespace DeliveryRider
             var rotation = Quaternion.Euler(pitch, yaw, 0f);
             ufoFraming = Mathf.MoveTowards(ufoFraming, motor.IsUfoCarried ? 1f : 0f, dt / Mathf.Max(0.1f, ufoFramingSeconds));
             float ufoBlend = Mathf.SmoothStep(0f, 1f, ufoFraming);
-            var desiredFocus = position + Vector3.up * (targetHeight + ufoBlend * flightDistanceIncrease);
+            // The bulldozer's giant body (growth tree) looks from higher and farther back.
+            var desiredFocus = position + Vector3.up * (targetHeight * (1f + motor.CameraLift) + ufoBlend * flightDistanceIncrease);
             focus = Vector3.SmoothDamp(focus, desiredFocus, ref focusVelocity, followSmoothTime, Mathf.Infinity, dt);
             // Keep the smoothed focus from lagging through a wall.
             var offset = focus - desiredFocus;
             focus = desiredFocus + offset.normalized * ClearDistance(desiredFocus, offset);
             if (IsBlocked(focus)) { focus = desiredFocus; focusVelocity = Vector3.zero; }
             float air = Mathf.Max(ufoBlend, motor.IsAccidentAirborne ? Mathf.Clamp01((position.y - groundHeight) / Mathf.Max(0.1f, flightHeightRange)) : 0f);
-            float desiredDistance = distance + air * flightDistanceIncrease;
+            float desiredDistance = distance * motor.CameraDistanceScale + air * flightDistanceIncrease;
             var back = rotation * Vector3.back;
             float safeDistance = ClearDistance(focus, back * desiredDistance);
             if (safeDistance < currentDistance) { currentDistance = safeDistance; distanceVelocity = 0f; }

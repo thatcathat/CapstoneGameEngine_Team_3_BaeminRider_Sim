@@ -113,6 +113,7 @@ namespace DeliveryRider
                 carCounterUntil = Time.time + s.CarKnockGuardSeconds;
                 if (session.Growth.HumanBowlingRank > 0) car.ContinueChain(launch, session.Growth.HumanBowlingRank, null);
                 CarsCountered++;
+                session.TryPayKnock(car);
                 AudioManager.Instance?.PlaySFX3D("vehicle_hit", car.transform.position);
             }
         }
@@ -124,11 +125,11 @@ namespace DeliveryRider
         {
             float radius = PunchRadius, floor = FistFloor, seconds = Tuning.FistKnockSeconds;
             foreach (var dog in FindObjectsByType<DogHazard>(FindObjectsSortMode.None))
-                if (dog.isActiveAndEnabled && FistTouches(dog, center, radius, floor) && dog.TryFistKnock()) AnimalsKnocked++;
+                if (dog.isActiveAndEnabled && FistTouches(dog, center, radius, floor) && dog.TryFistKnock()) { AnimalsKnocked++; session.TryPayKnock(dog); }
             foreach (var monkey in FindObjectsByType<MonkeyHazard>(FindObjectsSortMode.None))
-                if (monkey.isActiveAndEnabled && FistTouches(monkey, center, radius, floor) && monkey.TryFistKnock(seconds)) AnimalsKnocked++;
+                if (monkey.isActiveAndEnabled && FistTouches(monkey, center, radius, floor) && monkey.TryFistKnock(seconds)) { AnimalsKnocked++; session.TryPayKnock(monkey); }
             foreach (var flock in FindObjectsByType<ChaseFlockHazard>(FindObjectsSortMode.None))
-                if (flock.isActiveAndEnabled && FistTouches(flock, center, radius, floor) && flock.TryFistKnock(seconds)) AnimalsKnocked++;
+                if (flock.isActiveAndEnabled && FistTouches(flock, center, radius, floor) && flock.TryFistKnock(seconds)) { AnimalsKnocked++; session.TryPayKnock(flock); }
         }
 
         // Whether a drawn part of the animal comes within radius of the column from the fist centre down to floor.

@@ -31,6 +31,8 @@ namespace DeliveryRider
         private float getUpStarted, punchStarted = float.NegativeInfinity;
         private bool jumpActive, restartJump, fallbackGetUpOnBack, wasSampling, hasInline, skateVisibilitySet;
         public Transform PhoneGrip => phoneGrip;
+        // The model's root, its pivot at the feet: the bulldozer's giant body scales it (RiderMotor.Giant.cs).
+        public Transform ModelRoot => feetSpace;
 
         private void OnEnable()
         {
