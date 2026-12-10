@@ -68,8 +68,8 @@ namespace DeliveryRider
             if (session.CompletedCount > lastCompleted && session.LastResult != null)
             {
                 var result = session.LastResult;
-                if (enableSituationHud) DeliverySituation(result.Reward, result.WasLate);
-                else Notify(Tone.Money, $"배달 완료 +{result.Reward:N0}원", result.WasLate ? "늦어서 줄어든 보상이에요" : "정시 배달!");
+                if (enableSituationHud) DeliverySituation(result.Reward, result.WasLate, result.Stars);
+                else Notify(Tone.Money, $"배달 완료 +{result.Reward:N0}원 · 별 +{result.Stars}", result.WasLate ? "늦어서 줄어든 보상이에요" : "정시 배달!");
             }
             else if (order != null && order != lastOrder)
             {

@@ -86,7 +86,7 @@ namespace DeliveryRider
                 case DeliveryStage.Complete:
                     objective.text = "배달 완료!   ·   Tab  다음 콜 확인";
                     cardTitle.text = session.LastResult == null ? "배달 완료!" :
-                        $"배달 완료 · {(session.LastResult.WasLate ? "지각" : "정시")} +{session.LastResult.Reward:N0}원";
+                        $"배달 완료 · {(session.LastResult.WasLate ? "지각" : "정시")} +{session.LastResult.Reward:N0}원 · 별 +{session.LastResult.Stars}";
                     break;
                 case DeliveryStage.FoodDropped:
                     objective.text = "떨어진 음식에 닿아 회수하세요";

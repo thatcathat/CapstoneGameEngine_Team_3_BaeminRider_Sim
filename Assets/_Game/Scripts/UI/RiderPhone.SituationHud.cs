@@ -25,7 +25,7 @@ namespace DeliveryRider
         private (RectTransform Root, RectTransform Fill) chickenEscape, monkeyEscape;
         private const float EscapeHudBottom = 138f, EscapeHudStackGap = 96f;
         private Image directionPlate, objectiveClockPlate, dayIcon;
-        private TMP_Text objectiveTitle, objectiveDetail, objectiveClock, dayCaption, rewardAmount, rewardDetail;
+        private TMP_Text objectiveTitle, objectiveDetail, objectiveClock, dayCaption, rewardAmount, rewardDetail, rewardStars;
         private CanvasGroup rewardOpacity;
         private float rewardLeft;
         private DeliveryOrderOffer hudOrder;
@@ -112,7 +112,10 @@ namespace DeliveryRider
             rewardDetail = Label("Result", rewardRoot, 14f, Muted, false, TextAlignmentOptions.MidlineLeft);
             HudBox(rewardDetail.rectTransform, Vector2.zero, new Vector2(78f, 9f), new Vector2(148f, 26f));
             rewardAmount = Label("Payment", rewardRoot, 26f, Ink, true, TextAlignmentOptions.MidlineRight);
-            HudBox(rewardAmount.rectTransform, new Vector2(1f, 0.5f), new Vector2(-22f, 0f), new Vector2(192f, 46f));
+            HudBox(rewardAmount.rectTransform, new Vector2(1f, 1f), new Vector2(-22f, -6f), new Vector2(192f, 38f));
+            // Growth stars from this call, under the pay, so each delivery shows both rewards at once.
+            rewardStars = Label("Stars", rewardRoot, 18f, Ink, true, TextAlignmentOptions.MidlineRight);
+            HudBox(rewardStars.rectTransform, new Vector2(1f, 0f), new Vector2(-22f, 8f), new Vector2(192f, 26f));
             objectiveRoot.gameObject.SetActive(false);
             rewardRoot.gameObject.SetActive(false);
             BuildComicEffects();
@@ -188,10 +191,11 @@ namespace DeliveryRider
             cue.Fill.anchorMax = new Vector2(remaining, 1f);
         }
 
-        private void DeliverySituation(int reward, bool late)
+        private void DeliverySituation(int reward, bool late, int stars)
         {
             if (rewardAmount == null) return;
             rewardAmount.text = $"+{reward:N0}원";
+            rewardStars.text = stars > 0 ? $"별 +{stars}" : "";
             rewardDetail.text = late ? "지각 보상 지급" : "정시 배달!";
             rewardLeft = situationSeconds;
         }
