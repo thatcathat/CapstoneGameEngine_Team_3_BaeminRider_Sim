@@ -47,7 +47,7 @@ export function texture(path) {
 }
 // 게임 프리팹의 Alignment 배율(원본 cm × 배율). 배열이면 [x, y, z].
 const SCALE = {
-  Rider: 1.91, Npc1: 1.93, Npc2: 1.83, Npc3: 2.11, Npc4: 1.97, Npc5: 1.96, Muscle: 3.25, CatBoxer_Anim: 1.6, Cat: .86, Chicken: .749, Dino: 13.1, Dog: 1.36,
+  Rider: 1.91, Rider_Default: 1.986, Npc1: 1.93, Npc2: 1.83, Npc3: 2.11, Npc4: 1.97, Npc5: 1.96, Muscle: 3.25, CatBoxer_Anim: 1.6, Cat: .86, Chicken: .749, Dino: 13.1, Dog: 1.36,
   Duck: .623, Monkey: 1.45, Pigeon: 1.22, creeper: 6.54, Box: .6, Car_Npc1: [3.108, 3.363, 4.254], Car_Npc2: [3.108, 3.363, 4.254], Car_Truck: 6.5,
   Hydrant: 1, Manhole: 2.241, Refriger: 1, Shell: [.568, .746, .574], Sofa: 1, Tire: .966, Washing: 1,
 };

@@ -1189,5 +1189,64 @@
     "sm": 0.0
    }
   }
+ },
+ "Rider_Default": {
+  "path": "Assets/_Game/Art/Modeling/Character/Rider_Default.fbx",
+  "mats": {
+   "Body_Under": {
+    "tex": "Assets/_Game/Art/Modeling/Materials/Textures/Character/Pants_Rider.png",
+    "col": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "sm": 0.0
+   },
+   "Eyes": {
+    "tex": "Assets/_Game/Art/Modeling/Materials/Textures/Character/Eyes.png",
+    "col": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "sm": 0.0
+   },
+   "Hair": {
+    "tex": "Assets/_Game/Art/Modeling/Materials/Textures/Character/Hair_Rider.png",
+    "col": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "sm": 0.0
+   },
+   "Rider": {
+    "tex": "Assets/_Game/Art/Modeling/Materials/Textures/Character/Shirt_Rider.png",
+    "col": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "sm": 0.0
+   },
+   "Skin": {
+    "tex": null,
+    "col": [
+     0.965,
+     0.82,
+     0.651
+    ],
+    "sm": 0.12
+   },
+   "Wheel": {
+    "tex": "Assets/_Game/Art/Modeling/Materials/Textures/Character/Wheel.png",
+    "col": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "sm": 0.0
+   }
+  }
  }
 }

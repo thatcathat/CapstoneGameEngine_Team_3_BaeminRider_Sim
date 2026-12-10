@@ -140,6 +140,15 @@ namespace DeliveryRider
         public float BaseSpeed => speed;
         private bool inputBlocked;
 
+        internal void StartFrom(Vector3 position, Quaternion rotation)
+        {
+            spawn = position;
+            transform.SetPositionAndRotation(position, rotation);
+            body.position = position;
+            body.rotation = rotation;
+            body.linearVelocity = body.angularVelocity = Vector3.zero;
+        }
+
         // Developer tools take the keyboard and mouse while their panel is open; the world keeps running.
         public void SetInputBlocked(bool blocked)
         {

@@ -128,10 +128,12 @@ namespace DeliveryRider
             // sceneLoaded precedes Start. Those callbacks skip their synchronous spawn while loading.
             yield return null;
             view.SetProgress(0.55f);
+            OpeningCinematic opening = null;
             if (scene.name != "TitleScene")
             {
                 preparedSession = InScene<DeliverySession>(scene);
                 if (preparedSession == null) throw new InvalidOperationException("Game scene has no DeliverySession: " + scene.name);
+                opening = OpeningCinematic.Prepare(preparedSession);
                 var traffic = InScene<TrafficNetwork>(scene);
                 var people = InScene<PedestrianNetwork>(scene);
                 var hazards = InScene<HazardPlanner>(scene);
@@ -152,6 +154,7 @@ namespace DeliveryRider
             // Allow spawned actors' Start callbacks, camera and UI to prepare their first visible frame.
             yield return null;
             yield return null;
+            if (opening != null) { opening.Raise(); yield return null; }
             view.SetProgress(1f, true);
             yield return view.Fade(false);
         }

@@ -185,6 +185,13 @@ namespace DeliveryRider
             FillCandidates(); SelectedOrder = candidates.Count > 0 ? candidates[0] : null;
         }
         private void Start() { ApplyTimeScale(); Notify(); }
+
+        // Moves today's start point (the opening cinematic, behind the loading cover); the day still starts on leaving it.
+        public void StartFrom(Vector3 position, Quaternion rotation)
+        {
+            rider.StartFrom(position, rotation);
+            homePosition = position;
+        }
         private void Update()
         {
             if (SceneController.IsLoading) return;

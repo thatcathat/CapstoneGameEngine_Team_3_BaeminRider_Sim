@@ -68,6 +68,13 @@ namespace DeliveryRider
             return true;
         }
 
+        // Without E's sound and dust: the opening cinematic puts the vehicle away for the walk out of the door.
+        internal void SetVehicleOn(bool on)
+        {
+            VehicleOn = on;
+            ApplyVehicle();
+        }
+
         private void ApplyVehicle()
         {
             bool riding = VehicleTier > 0;
