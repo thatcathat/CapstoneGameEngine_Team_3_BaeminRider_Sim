@@ -15,12 +15,20 @@ namespace DeliveryRider
     // here are tree pixels from the tree's top-left corner, y down, unless they say window.
     public sealed partial class DeliveryDayHud
     {
-        private const float TooltipWidth = 340f, HeaderTipLeft = 400f, RefusalSeconds = 1.4f;
+        private const float RefusalSeconds = 1.4f;
         // A line not linked yet: solid (overlapping pieces stay even), between the frame's paper and the ink.
-        private static readonly Color LinkOff = new Color32(128, 138, 122, 255), RefusalInk = new Color32(120, 44, 30, 255);
-        private RectTransform growthTree, growthLinkLayer, growthTooltip, growthRefusal;
-        private TMP_Text growthDetail, growthRefusalText;
+        private static readonly Color LinkOff = new Color32(164, 172, 149, 255), RefusalInk = new Color32(120, 44, 30, 255);
+        private RectTransform growthTree, growthLinkLayer, growthRefusal;
+        private TMP_Text selectedTraitName, selectedTraitRank, growthDetail, growthCondition, growthRefusalText;
+        private Image traitDetailIcon, traitDetailPlate;
+        private GrowthIconSet traitDetailIcons;
+        private readonly HashSet<GrowthNode> inspectPath = new HashSet<GrowthNode>();
+        private Button investSelectedTrait;
+        private ScrollRect traitEffectScroll;
+        private TMP_Text traitEffectCue;
+        private GrowthNode selectedTrait = GrowthNode.FastFeet;
         private readonly TMP_Text[] rowCaptions = new TMP_Text[GrowthTree.RowCount];
+        private readonly GameObject[] rowLocks = new GameObject[GrowthTree.RowCount];
         private GrowthNodeView[] nodeViews;
         private readonly List<(GrowthNode parent, GrowthNode child, RectTransform link, Image[] segments)> growthLinks
             = new List<(GrowthNode, GrowthNode, RectTransform, Image[])>();
@@ -42,10 +50,21 @@ namespace DeliveryRider
             TopLeft(growthLinkLayer, 0f, 0f, GrowthTreeLayout.Width, GrowthTreeLayout.Height);
             for (int r = 0; r < GrowthTree.RowCount; r++)
             {
-                var caption = PanelText("RowLabel" + r, growthTree, 18f, true);
-                caption.fontSizeMin = 10f;
-                caption.lineSpacing = -6f;
-                TopLeft(caption.rectTransform, 8f, GrowthTreeLayout.RowY(r), GrowthTreeLayout.GridLeft - 12f, GrowthTreeLayout.NodeHeight);
+                float y = GrowthTreeLayout.RowY(r);
+                var caption = PanelText("RowLabel" + r, growthTree, 18f, false);
+                caption.fontSizeMin = 15f;
+                caption.lineSpacing = 1f;
+                caption.alignment = TextAlignmentOptions.TopLeft;
+                TopLeft(caption.rectTransform, 3f, y + 12f, GrowthTreeLayout.GridLeft - 5f, 61f);
+                if (r > 0)
+                {
+                    rowLocks[r] = PaperLock(growthTree, 44f, y + 10f, 14f, new Color32(111, 57, 47, 255), PrepInsetPaper);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var dash = Part("TierRule", growthTree, null, 4f + i * 15f, y - 6f, 9f, 2f, 0f);
+                        dash.color = CartoonUiStyle.Muted;
+                    }
+                }
                 rowCaptions[r] = caption;
             }
             var icons = GrowthIconSet.Load();
@@ -74,7 +93,7 @@ namespace DeliveryRider
             var icon = Part("Icon", rect, null, middle - 15f, 13f, 30f, 30f, 0f);
             icon.sprite = icons != null ? icons.For(node) : null;
             icon.preserveAspect = true;
-            var name = PanelText("Name", rect, 14f, false);
+            var name = PanelText("Name", rect, 17f, false);
             name.text = info.Name;
             name.fontSizeMin = 9f;
             name.alignment = TextAlignmentOptions.Center;
@@ -94,6 +113,10 @@ namespace DeliveryRider
                 key.text = GrowthTree.SkillKey(node).ToString();
                 Stretch(key.rectTransform);
             }
+            var ready = Part("InvestableMark", rect, null, 4f, 38f, 7f, 7f, 0f);
+            DispatchDisc(ready);
+            ready.color = DispatchInk;
+            ready.enabled = false;
             var view = obj.AddComponent<GrowthNodeView>();
             view.Bind(node, plate, icon, badge, name, rank);
             button.onClick.AddListener(() => SpendFromTree(view));
@@ -111,21 +134,28 @@ namespace DeliveryRider
             link.SetParent(growthLinkLayer, false);
             TopLeft(link, 0f, 0f, GrowthTreeLayout.Width, GrowthTreeLayout.Height);
             var points = GrowthTreeLayout.Route(parent, child);
-            var segments = new Image[points.Count - 1];
-            for (int i = 0; i < segments.Length; i++) segments[i] = Segment(link, points[i], points[i + 1]);
+            int pathCount = points.Count - 1;
+            var segments = new Image[pathCount + 2];
+            for (int i = 0; i < pathCount; i++) segments[i] = Segment(link, points[i], points[i + 1]);
+            Vector2 end = points[pathCount], approach = (end - points[pathCount - 1]).normalized;
+            Vector2 tip = end - approach * 3f, back = tip - approach * 7f;
+            Vector2 wing = Vector2.Perpendicular(approach) * 5.5f;
+            segments[pathCount] = Segment(link, back + wing, tip, 2.7f);
+            segments[pathCount + 1] = Segment(link, back - wing, tip, 2.7f);
             return (parent, child, link, segments);
         }
 
         // A piece LineWidth thick, half a width longer at each end so the corners close (the end under a card is hidden).
-        private static Image Segment(RectTransform link, Vector2 from, Vector2 to)
+        private static Image Segment(RectTransform link, Vector2 from, Vector2 to, float thickness = GrowthTreeLayout.LineWidth * .75f)
         {
             Vector2 a = new Vector2(from.x, -from.y), b = new Vector2(to.x, -to.y);
             var rect = new GameObject("Segment", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             rect.SetParent(link, false);
+            if (thickness < GrowthTreeLayout.LineWidth * .75f) rect.name = "ArrowWing";
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = (a + b) * 0.5f;
-            rect.sizeDelta = new Vector2((b - a).magnitude + GrowthTreeLayout.LineWidth, GrowthTreeLayout.LineWidth);
+            rect.sizeDelta = new Vector2((b - a).magnitude + thickness, thickness);
             rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
             var image = rect.GetComponent<Image>();
             image.raycastTarget = false;
@@ -147,7 +177,8 @@ namespace DeliveryRider
             for (int r = 0; r < GrowthTree.RowCount; r++)
             {
                 int missing = GrowthTree.PointsToUnlock(run, settings, r);
-                SetText(rowCaptions[r], missing == 0 ? $"{r + 1}줄" : $"{r + 1}줄\n<size=68%><color=#A8493A>윗줄\n{missing}포인트 더</color></size>");
+                SetText(rowCaptions[r], missing == 0 ? $"{r + 1}줄" : $"{r + 1}줄\n<color=#793E34><b>{missing}</b>점 필요</color>");
+                if (rowLocks[r] != null) rowLocks[r].SetActive(missing > 0);
             }
             foreach (var view in nodeViews)
             {
@@ -155,21 +186,15 @@ namespace DeliveryRider
                 int rank = run.GrowthRank(view.Node);
                 bool open = GrowthTree.RowUnlocked(run, settings, info.Row) && GrowthTree.ParentsSatisfied(run, view.Node);
                 view.Show(rank >= info.MaxRank ? GrowthNodeView.State.Full : rank > 0 ? GrowthNodeView.State.Taken
-                    : open ? GrowthNodeView.State.Open : GrowthNodeView.State.Locked, rank, info.MaxRank);
+                    : open ? GrowthNodeView.State.Open : GrowthNodeView.State.Locked, rank, info.MaxRank, session.CanSpendGrowth(view.Node));
             }
-            foreach (var (parent, child, link, segments) in growthLinks)
-            {
-                var info = GrowthTree.Info(child);
-                bool on = run.GrowthRank(parent) >= (info.ParentsNeedFull ? GrowthTree.Info(parent).MaxRank : 1);
-                foreach (var segment in segments) segment.color = on ? CartoonUiStyle.Ink : LinkOff;
-                // Shared bracket pieces: the linked ones draw last, on top.
-                if (on) link.SetAsLastSibling();
-            }
-            if (hoveredView != null) ShowNodeDetail(hoveredView);
+            RefreshTraitDetail(hoveredView != null ? hoveredView.Node : selectedTrait);
         }
 
         private void SpendFromTree(GrowthNodeView view)
         {
+            selectedTrait = view.Node;
+            RefreshTraitDetail(view.Node);
             string reason = GrowthTree.SpendRefusal(session.Progress, session.GrowthSettings, view.Node);
             if (reason == null && session.TrySpendGrowth(view.Node)) return;
             Refuse(view, reason ?? "지금은 못 찍어요");
@@ -177,6 +202,8 @@ namespace DeliveryRider
 
         private void RefundFromTree(GrowthNodeView view)
         {
+            selectedTrait = view.Node;
+            RefreshTraitDetail(view.Node);
             string reason = GrowthTree.RefundRefusal(session.Progress, session.GrowthSettings, view.Node);
             if (reason == null && session.IsSettled && GrowthTree.TryRefund(session.Progress, session.GrowthSettings, view.Node)) return;
             Refuse(view, reason ?? "지금은 못 내려요");
@@ -200,9 +227,10 @@ namespace DeliveryRider
         {
             float width = Mathf.Clamp(growthRefusalText.GetPreferredValues(growthRefusalText.text).x + 28f, 96f, 360f);
             var card = NodeInWindow(refusedNode);
-            float left = Mathf.Clamp(card.center.x - width * 0.5f, TreeLeft + 4f, TreeLeft + TreeWidth - width - 4f);
+            float left = Mathf.Clamp(card.center.x - width * 0.5f, TreeLeft + 4f, TreeLeft + TreeViewWidth - width - 4f);
             float top = card.y - TreeTop >= 40f ? card.y - 36f : card.yMax + 6f;
-            TopLeft(growthRefusal, left, top, width, 32f);
+            top = Mathf.Clamp(top, TreeTop + 4f, TreeTop + TreeViewHeight - 38f);
+            TopLeft(growthRefusal, left - PrepBodyLeft, top - PrepBodyTop, width, 32f);
         }
 
         private IEnumerator HideRefusal()
@@ -212,85 +240,129 @@ namespace DeliveryRider
             refusalTimer = null;
         }
 
-        // The node's name, rank and spec text, next to the card where it hides the fewest other cards (TooltipSpot).
         private void ShowNodeDetail(GrowthNodeView view)
         {
-            hoveredView = view;
             if (IsVehicleWindowOpen) return;
-            var node = view.Node;
-            var info = GrowthTree.Info(node);
-            int rank = session.Progress.GrowthRank(node);
-            string key = info.Kind == GrowthNodeKind.Skill ? $"   ·   {GrowthTree.SkillKey(node)}번 키" : "";
-            string text = $"<size=124%><b>{info.Name}</b></size>   {rank}/{info.MaxRank}{key}\n"
-                + GrowthTree.Describe(node, session.GrowthSettings, session.GrowthBases, rank);
-            growthDetail.text = text;
-            var spot = TooltipSpot(node, width => Mathf.Ceil(growthDetail.GetPreferredValues(text, width - 28f, 0f).y) + 2f + 24f);
-            TopLeft(growthDetail.rectTransform, 14f, 12f, spot.width - 28f, spot.height - 24f);
-            TopLeft(growthTooltip, spot.x, spot.y, spot.width, spot.height);
-            growthTooltip.gameObject.SetActive(true);
-            growthTooltip.SetAsLastSibling();
+            hoveredView = view;
+            RefreshTraitDetail(view.Node);
         }
-
-        // Window pixels (y down) for the text box, sized by heightFor(width): beside the card on either side, above or
-        // below it slid along its edges, or wide in the header's empty right half above the tree (the title and the
-        // star/vehicle lines are on the left) when the text fits there whole. Kept inside the window and clear of the
-        // bottom buttons. The spot that covers the least of the cards the frame shows now (scrolled) wins, so a spine
-        // card's text no longer hides its neighbours; ties keep the earlier spot (beside, on the side with more room).
-        // A spot over the hovered card is never used.
-        private Rect TooltipSpot(GrowthNode hovered, System.Func<float, float> heightFor)
-        {
-            const float gap = 12f, edge = 8f, buttonsTop = CardHeight - 18f - 56f;
-            float width = TooltipWidth, height = heightFor(width);
-            float headerWidth = CardWidth - HeaderTipLeft - 20f, headerHeight = heightFor(headerWidth);
-            var card = NodeInWindow(hovered);
-            bool rightFirst = card.center.x < TreeLeft + TreeWidth * 0.5f;
-            float near = rightFirst ? card.xMax + gap : card.x - gap - width, far = rightFirst ? card.x - gap - width : card.xMax + gap;
-            float below = card.yMax + gap, above = card.y - gap - height, middle = card.center.x - width * 0.5f;
-            var spots = new[]
-            {
-                new Vector2(near, card.y), new Vector2(near, card.yMax - height), new Vector2(far, card.y), new Vector2(far, card.yMax - height),
-                new Vector2(middle, below), new Vector2(card.x, below), new Vector2(card.xMax - width, below),
-                new Vector2(middle, above), new Vector2(card.x, above), new Vector2(card.xMax - width, above),
-            };
-            var rects = new System.Collections.Generic.List<Rect>();
-            foreach (var spot in spots)
-                rects.Add(new Rect(Mathf.Clamp(spot.x, edge, CardWidth - width - edge), Mathf.Clamp(spot.y, edge, buttonsTop - gap - height), width, height));
-            if (edge + headerHeight <= TreeTop + GrowthTreeLayout.RowTop - 4f) rects.Add(new Rect(HeaderTipLeft, edge, headerWidth, headerHeight));
-            var best = Rect.zero;
-            float bestCover = float.MaxValue;
-            foreach (var rect in rects)
-            {
-                if (rect.Overlaps(card)) continue;
-                float cover = 0f;
-                foreach (GrowthNode other in System.Enum.GetValues(typeof(GrowthNode)))
-                    if (other != hovered) cover += OverlapArea(rect, VisibleInWindow(other));
-                if (cover < bestCover - 0.5f) { bestCover = cover; best = rect; }
-            }
-            if (bestCover == float.MaxValue) best = new Rect(Mathf.Clamp(near, edge, CardWidth - width - edge), edge, width, height);
-            return best;
-        }
-
-        private static float OverlapArea(Rect a, Rect b)
-            => Mathf.Max(0f, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.x, b.x)) * Mathf.Max(0f, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.y, b.y));
 
         private void HideNodeDetail(GrowthNodeView view)
         {
             if (hoveredView != view) return;
             hoveredView = null;
-            growthTooltip.gameObject.SetActive(false);
+            RefreshTraitDetail(selectedTrait);
+        }
+
+        private void HighlightTraitPath(GrowthNode displayed)
+        {
+            inspectPath.Clear();
+            Visit(displayed);
+            foreach (var view in nodeViews) view.SetInspectFocus(view.Node == displayed);
+            foreach (var (parent, child, link, segments) in growthLinks)
+            {
+                bool onPath = inspectPath.Contains(child) && inspectPath.Contains(parent);
+                bool fulfilled = session.Progress.GrowthRank(parent) >= (GrowthTree.Info(child).ParentsNeedFull ? GrowthTree.Info(parent).MaxRank : 1);
+                Color ink = onPath ? (fulfilled ? DispatchInk : new Color32(63, 130, 111, 255))
+                    : fulfilled ? new Color32(106, 126, 110, 255) : LinkOff;
+                foreach (var segment in segments) segment.color = ink;
+                if (onPath) link.SetAsLastSibling();
+            }
+
+            void Visit(GrowthNode node)
+            {
+                if (!inspectPath.Add(node)) return;
+                foreach (var parent in GrowthTree.Info(node).Parents) Visit(parent);
+            }
+        }
+
+        private void RefreshTraitDetail(GrowthNode node)
+        {
+            if (investSelectedTrait == null || session.Progress == null) return;
+            HighlightTraitPath(node);
+            var info = GrowthTree.Info(node);
+            int rank = session.Progress.GrowthRank(node);
+            var settings = session.GrowthSettings;
+            bool canSpend = session.CanSpendGrowth(node);
+            string key = info.Kind == GrowthNodeKind.Skill ? $" · {GrowthTree.SkillKey(node)}번 키" : "";
+            SetText(selectedTraitName, info.Name);
+            traitDetailIcon.sprite = traitDetailIcons != null ? traitDetailIcons.For(node) : null;
+            traitDetailPlate.color = GrowthNodeView.ThemeColor(info.Theme);
+            SetText(selectedTraitRank, $"{rank} / {info.MaxRank}{key}");
+            string reason = GrowthTree.SpendRefusal(session.Progress, settings, node);
+            string description = GrowthTree.Describe(node, settings, session.GrowthBases, rank, verticalRanks: true)
+                .Replace(" / ", "\n\n").TrimEnd();
+            if (growthDetail.text != description)
+            {
+                SetText(growthDetail, description);
+                var box = growthDetail.rectTransform;
+                float height = growthDetail.GetPreferredValues(description, box.rect.width, 0f).y + 4f;
+                float visible = traitEffectScroll.viewport.rect.height;
+                box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(visible, height));
+                traitEffectScroll.vertical = height > visible;
+                traitEffectCue.gameObject.SetActive(traitEffectScroll.vertical);
+                traitEffectScroll.StopMovement();
+                box.anchoredPosition = Vector2.zero;
+            }
+            var parents = new List<string>(info.Parents.Length);
+            foreach (var parent in info.Parents) parents.Add(GrowthTree.Info(parent).Name);
+            string prerequisites = parents.Count == 0 ? "선행 특성 없음" :
+                "선행: " + string.Join(" · ", parents) + (info.ParentsNeedFull ? " (최대 단계)" : "");
+            SetText(growthCondition, prerequisites + (string.IsNullOrEmpty(reason) ? "" : $"\n{reason}"));
+            investSelectedTrait.interactable = canSpend;
+            DispatchAction(investSelectedTrait, canSpend, canSpend ? DispatchMint : CartoonUiStyle.Muted);
+            SetLabel(investSelectedTrait, canSpend ? "1포인트 투자" : rank >= info.MaxRank ? "최대 단계" : "지금 투자할 수 없어요");
         }
 
         private void BuildGrowthPopups(Image look)
         {
-            growthTooltip = Panel("Tooltip", growthWindow, CartoonUiStyle.Paper, look, true);
-            growthTooltip.GetComponent<Image>().raycastTarget = false;
-            growthDetail = PanelText("Detail", growthTooltip, 17f, false);
+            var detail = Panel("TraitDetail", growthTreePage, Color.clear, null, false);
+            detail.GetComponent<Image>().raycastTarget = false;
+            LedgerRule(growthTreePage, 898f, 7f, 1f, PrepBodyHeight - 14f);
+            TopLeft(detail, 907f, 0f, 269f, PrepBodyHeight);
+            var caption = PrepText("Selected", detail, 13f, false, 12f, 10f, 248f, 25f);
+            caption.text = "선택한 특성";
+            caption.color = CartoonUiStyle.Muted;
+            traitDetailIcons = GrowthIconSet.Load();
+            traitDetailPlate = Part("TraitStamp", detail, look, 12f, 42f, 53f, 53f, 10f);
+            traitDetailIcon = Part("Icon", traitDetailPlate.transform, null, 8f, 8f, 37f, 37f, 0f);
+            traitDetailIcon.preserveAspect = true;
+            selectedTraitName = PrepText("Name", detail, 23f, true, 78f, 39f, 181f, 37f);
+            selectedTraitRank = PrepText("Rank", detail, 16f, true, 78f, 75f, 181f, 28f);
+            LedgerRule(detail, 12f, 108f, 245f);
+            var effectTitle = PrepText("EffectHeading", detail, 14f, false, 12f, 113f, 245f, 22f);
+            effectTitle.text = "특성 효과";
+            effectTitle.color = CartoonUiStyle.Muted;
+            var effect = new GameObject("Effects", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            effect.transform.SetParent(detail, false);
+            var effectRect = (RectTransform)effect.transform;
+            TopLeft(effectRect, 12f, 142f, 245f, 151f);
+            effect.GetComponent<Image>().color = Color.clear;
+            traitEffectScroll = effect.GetComponent<ScrollRect>();
+            traitEffectScroll.viewport = effectRect;
+            traitEffectScroll.horizontal = false;
+            traitEffectScroll.movementType = ScrollRect.MovementType.Clamped;
+            traitEffectScroll.scrollSensitivity = 5f;
+            growthDetail = PrepText("Description", effectRect, 16f, false, 0f, 0f, 241f, 151f);
+            traitEffectScroll.content = growthDetail.rectTransform;
             growthDetail.enableAutoSizing = false;
             growthDetail.textWrappingMode = TextWrappingModes.Normal;
             growthDetail.alignment = TextAlignmentOptions.TopLeft;
-            growthDetail.lineSpacing = 4f;
-            growthTooltip.gameObject.SetActive(false);
-            growthRefusal = Panel("GrowthRefusal", growthWindow, CartoonUiStyle.Coral, look, true);
+            growthDetail.lineSpacing = 2f;
+            traitEffectCue = PrepText("EffectScrollCue", detail, 13f, false, 12f, 296f, 245f, 18f);
+            traitEffectCue.text = "휠로 설명 더 보기";
+            traitEffectCue.color = CartoonUiStyle.Muted;
+            traitEffectCue.gameObject.SetActive(false);
+            var separator = Part("ConditionRule", detail, null, 12f, 319f, 245f, 1f, 0f);
+            separator.color = new Color32(188, 188, 172, 255);
+            growthCondition = PrepText("Condition", detail, 14f, false, 12f, 326f, 245f, 42f);
+            growthCondition.color = CartoonUiStyle.Muted;
+            growthCondition.alignment = TextAlignmentOptions.TopLeft;
+            growthCondition.textWrappingMode = TextWrappingModes.Normal;
+            investSelectedTrait = PrepButton("InvestSelectedTrait", detail, look, 12f, 377f, 245f, 35f, "1포인트 투자");
+            LedgerRule(detail, 12f, 369f, 245f);
+            investSelectedTrait.onClick.AddListener(() => SpendFromTree(nodeViews[(int)selectedTrait]));
+            growthRefusal = Panel("GrowthRefusal", growthTreePage, CartoonUiStyle.Coral, look, true);
             growthRefusal.GetComponent<Image>().raycastTarget = false;
             growthRefusalText = PanelText("Reason", growthRefusal, 17f, false);
             growthRefusalText.fontStyle = FontStyles.Bold;
@@ -304,7 +376,6 @@ namespace DeliveryRider
         private void HideGrowthPopups()
         {
             hoveredView = null;
-            if (growthTooltip != null) growthTooltip.gameObject.SetActive(false);
             if (growthRefusal != null) growthRefusal.gameObject.SetActive(false);
         }
     }

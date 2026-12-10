@@ -53,10 +53,10 @@ namespace DeliveryRider
         private bool landed;
 
         // As the day settles. False when there is nothing to play it with: the settlement then opens at once.
-        public static bool Begin(DeliverySession session)
+        public static bool Begin(DeliverySession session, bool playOnDevelopmentSave = false)
         {
-            // The editor's automatic checks (they play on their own save file) expect the settlement right away.
-            if (RunProgress.SaveFileName != "save.json" || session.Player == null || Camera.main == null) return false;
+            // Automatic checks still bypass the sequence on their own saves unless the dev shortcut explicitly asks for it.
+            if ((!playOnDevelopmentSave && RunProgress.SaveFileName != "save.json") || session.Player == null || Camera.main == null) return false;
             var hud = FindFirstObjectByType<DeliveryDayHud>();
             if (hud == null || hud.SettlementCanvas == null) return false;
             var ending = new GameObject("Ending cinematic").AddComponent<EndingCinematic>();

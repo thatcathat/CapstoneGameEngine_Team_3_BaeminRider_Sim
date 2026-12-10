@@ -10,12 +10,24 @@ namespace DeliveryRider
     {
         // Pixels on the receipt's own layout, shared with the flying paper (ReceiptSheet).
         public const int Teeth = 48;
+        internal const float DesignWidth = 760f;
         public const float Edge = 4f, ToothHeight = 10f, Body = Edge + ToothHeight;
         private const float Border = 2.5f, Feather = 1f;
         // Serialized, so that a copy of the receipt (the flying paper's print) keeps its rules.
         [SerializeField] private float[] rules = System.Array.Empty<float>();
         [SerializeField] private float ruleSide;
         [SerializeField] private bool showRules = true;
+
+        private float patternScale = 1f;
+        public float PatternScale
+        {
+            set
+            {
+                if (Mathf.Approximately(patternScale, value)) return;
+                patternScale = value;
+                SetVerticesDirty();
+            }
+        }
 
         // Distances of the dashed rules from the top.
         public float[] Rules { set { rules = value; SetVerticesDirty(); } }
@@ -26,14 +38,18 @@ namespace DeliveryRider
         {
             mesh.Clear();
             var area = rectTransform.rect;
-            float left = area.xMin + Edge, right = area.xMax - Edge, top = area.yMax - Body, bottom = area.yMin + Body;
-            float step = (right - left) / Teeth;
+            float left = area.xMin + Edge * patternScale, right = area.xMax - Edge * patternScale;
+            float top = area.yMax - Body * patternScale, bottom = area.yMin + Body * patternScale;
+            float tooth = ToothHeight * patternScale;
+            float pitch = (DesignWidth - 2f * Edge) / Teeth * patternScale;
+            int teeth = Mathf.Max(1, Mathf.RoundToInt((right - left) / pitch));
+            float step = (right - left) / teeth;
             Quad(mesh, new Vector2(left, bottom), new Vector2(left, top), new Vector2(right, top), new Vector2(right, bottom), color);
-            for (int i = 0; i < Teeth; i++)
+            for (int i = 0; i < teeth; i++)
             {
                 float x = left + i * step;
-                Tooth(mesh, new Vector2(x, top), new Vector2(x + step, top), ToothHeight);
-                Tooth(mesh, new Vector2(x, bottom), new Vector2(x + step, bottom), -ToothHeight);
+                Tooth(mesh, new Vector2(x, top), new Vector2(x + step, top), tooth);
+                Tooth(mesh, new Vector2(x, bottom), new Vector2(x + step, bottom), -tooth);
             }
             Line(mesh, new Vector2(left, bottom), new Vector2(left, top));
             Line(mesh, new Vector2(right, bottom), new Vector2(right, top));
@@ -61,11 +77,11 @@ namespace DeliveryRider
         }
 
         // An ink line with soft sides: the overlay canvas has no antialiasing of its own.
-        private static void Line(VertexHelper mesh, Vector2 from, Vector2 to)
+        private void Line(VertexHelper mesh, Vector2 from, Vector2 to)
         {
             var across = Vector2.Perpendicular((to - from).normalized);
             Color ink = CartoonUiStyle.Ink, clear = new Color(ink.r, ink.g, ink.b, 0f);
-            float inner = (Border - Feather) * 0.5f, outer = (Border + Feather) * 0.5f;
+            float inner = (Border - Feather) * 0.5f * patternScale, outer = (Border + Feather) * 0.5f * patternScale;
             int first = mesh.currentVertCount;
             for (int i = 0; i < 4; i++)
             {

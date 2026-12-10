@@ -5,17 +5,26 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
-    // The growth tree window, opened from the settlement receipt. Title, stars and points,
-    // the tree (DeliveryDayHud.GrowthNodes.cs) and the buttons: free reset, back to the settlement, the vehicle window
-    // (DeliveryDayHud.Vehicle.cs) and the next day. Built at runtime in the HUD's paper/ink/mint/yellow look.
+    // The receipt stays intact; the next-day controls share one paper surface with two interchangeable bodies.
     public sealed partial class DeliveryDayHud
     {
-        // On the settlement canvas (1280×720 reference) the window keeps scale 1 at 1920×1080.
         private const float CardWidth = 1240f, CardHeight = 690f;
-        private RectTransform growthWindow;
-        private TMP_Text growthTitle, growthStatus;
-        private Button growthReset, growthNextDay, growthVehicle;
-        // The settlement parts hidden behind the open tree window, with the CanvasGroup values to give back.
+        private const float PrepBodyLeft = 32f, PrepBodyTop = 154f, PrepBodyWidth = 1176f, PrepBodyHeight = 428f;
+        private const float PrepTabSeconds = .23f, PrepTabTravel = 18f;
+        private static readonly Color PrepMutedPaper = new Color32(233, 233, 225, 255);
+        private static readonly Color PrepInsetPaper = new Color32(249, 241, 216, 255);
+        private static readonly Color QuietRule = new Color32(188, 184, 162, 255);
+        private static readonly Color DispatchInk = new Color32(30, 97, 78, 255);
+        private static readonly Color DispatchMint = new Color32(102, 210, 177, 255);
+        private static Sprite dispatchArrow, dispatchDisc, departureTicket;
+        private RectTransform growthWindow, growthTreePage;
+        private TMP_Text growthDay, growthStars, growthPoints, growthTomorrow;
+        private Button growthReset, growthNextDay, growthVehicle, growthTreeTab;
+        private CanvasGroup prepVisibleBody;
+        private RectTransform prepBodyViewport, prepTabIndicator;
+        private TornPaper preparationPaper;
+        private float prepFadeStart, prepDirection, prepIndicatorFrom, prepIndicatorTo;
+        private bool vehicleTab;
         private readonly List<(CanvasGroup group, float alpha, bool raycasts, bool interactable)> coveredSettlement
             = new List<(CanvasGroup, float, bool, bool)>();
 
@@ -35,27 +44,30 @@ namespace DeliveryRider
 
         private void OpenGrowthWindow()
         {
-            if (!session.IsSettled || session.Progress.IsEnded) return;
-            if (growthWindow == null) BuildGrowthWindow();
+            if (!session.IsSettled || session.IsEnding || session.Progress.IsEnded) return;
+            bool first = growthWindow == null;
+            if (first) BuildGrowthWindow();
             growthWindow.gameObject.SetActive(true);
             growthWindow.SetAsLastSibling();
             CoverSettlement(true);
             FitGrowthWindow();
-            RefreshGrowthWindow();
-            ScrollTreeToTop();
+            SetPreparationTab(vehicleTab, false);
+            if (first) ScrollTreeToTop();
+            if (UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject((vehicleTab ? growthVehicle : growthTreeTab).gameObject);
         }
 
         private void CloseGrowthWindow()
         {
-            CloseVehicleWindow();
+            bool wasOpen = IsGrowthWindowOpen;
             HideGrowthPopups();
             if (growthWindow != null) growthWindow.gameObject.SetActive(false);
             CoverSettlement(false);
+            if (wasOpen && settlementPanel.activeInHierarchy && buyInline != null && buyInline.gameObject.activeInHierarchy
+                && UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(buyInline.gameObject);
         }
 
-        // The tree window is smaller than the settlement card, which would show past its sides: while the window is
-        // open every other part of the settlement panel is made invisible and unclickable (CanvasGroup, so the
-        // settlement's own SetActive calls are untouched), and 「정산 보기」 gives the values back.
         private void CoverSettlement(bool cover)
         {
             if (!cover)
@@ -82,62 +94,178 @@ namespace DeliveryRider
         {
             var run = session.Progress;
             var settings = session.GrowthSettings;
-            growthTitle.text = $"{run.Day}일차 정산 끝 · 특성";
-            // One star is one point, so the stars left to the next point are always 1: only the maximum is worth a word.
-            string line = $"별 {run.Stars:N0}개 (+{session.StarsToday})   ·   포인트 {GrowthTree.RemainingPoints(run, settings)}개 남음"
-                + (GrowthTree.StarsToNextPoint(run.Stars, settings) > 0 ? "" : "   ·   포인트 최대");
-            growthStatus.text = line + "\n" + VehicleLine(run, settings);
-            RefreshGrowthNodes(run, settings);
+            SetText(growthDay, $"배달 일지  /  {run.Day}일차 정산");
+            SetText(growthStars, $"누적 별 {run.Stars:N0}개 · 오늘 +{session.StarsToday:N0}개");
+            SetText(growthPoints, $"남은 특성 포인트 {GrowthTree.RemainingPoints(run, settings):N0}개");
+            int tomorrow = session.TomorrowVehicleTier;
+            SetText(growthTomorrow, tomorrow == 0 ? "내일 출발 · 도보" : $"내일 출발 · {session.VehicleName(tomorrow)}");
+            if (!vehicleTab) RefreshGrowthNodes(run, settings);
             growthReset.interactable = GrowthTree.SpentPoints(run) > 0;
-            SetLabel(growthNextDay, $"다음 날 시작  ({run.Day + 1}일차)");
+            growthReset.image.color = growthReset.interactable ? new Color32(234, 228, 203, 255) : new Color32(241, 237, 222, 255);
+            growthReset.GetComponentInChildren<TMP_Text>().color = growthReset.interactable ? CartoonUiStyle.Ink : CartoonUiStyle.Muted;
+            SetLabel(growthNextDay, $"다음 날 시작 · {run.Day + 1}일차");
             RefreshVehicleWindow();
         }
 
-        // The settlement canvas is laid out at 1280×720 (by width and height): shrink the card to fit with a margin,
-        // never grow it.
         private void FitGrowthWindow()
         {
             var area = ((RectTransform)growthWindow.parent).rect;
             float fit = Mathf.Min(1f, (area.height - 24f) / CardHeight, (area.width - 24f) / CardWidth);
-            growthWindow.localScale = Vector3.one * Mathf.Max(0.1f, fit);
+            fit = Mathf.Max(0.1f, fit);
+            growthWindow.localScale = Vector3.one * fit;
+            preparationPaper.PatternScale = Mathf.Max(0.1f, ReceiptFit(area.width, area.height)) / fit;
+            if (prepVisibleBody != null && prepVisibleBody.alpha < 1f)
+                UpdatePreparationTransition((Time.unscaledTime - prepFadeStart) / PrepTabSeconds);
         }
 
-        // Tomorrow's vehicle is the equipped one (탈것 창); a vehicle just unlocked is put on by itself and shows as new.
-        private string VehicleLine(RunProgress run, GrowthSettings settings)
+        private void UpdatePreparationTransition(float time)
         {
-            int today = session.TodayVehicleTier, tomorrow = session.TomorrowVehicleTier, unlocked = session.UnlockedVehicleTier;
-            string text = tomorrow != today
-                ? $"새 탈것: {session.VehicleName(tomorrow)} (내일부터 {session.VehicleSpeed(tomorrow):0.#}m/s)"
-                : $"탈것: {session.VehicleName(today)} ({session.VehicleSpeed(today):0.#}m/s)";
-            if (unlocked + 1 >= settings.Vehicles.Count) return text + "   ·   마지막 탈것";
-            var next = settings.VehicleAt(unlocked + 1);
-            return text + $"   ·   {next.name}까지 별 {next.stars - run.Stars:N0}개";
+            float t = Mathf.Clamp01(time);
+            float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+            prepVisibleBody.alpha = eased;
+            ((RectTransform)prepVisibleBody.transform).anchoredPosition = new Vector2(5f + prepDirection * PrepTabTravel * (1f - eased), -5f);
+
+            var marker = prepTabIndicator.anchoredPosition;
+            marker.x = Mathf.Lerp(prepIndicatorFrom, prepIndicatorTo, eased);
+            prepTabIndicator.anchoredPosition = marker;
+        }
+
+        private void SetPreparationTab(bool showVehicles, bool animate)
+        {
+            bool changed = vehicleTab != showVehicles;
+            if (changed || !animate) HideGrowthPopups();
+            if (growthScroll != null) growthScroll.StopMovement();
+            vehicleTab = showVehicles;
+            growthTreePage.gameObject.SetActive(!showVehicles);
+            growthVehicleWindow.gameObject.SetActive(showVehicles);
+            growthTreeTab.GetComponentInChildren<TMP_Text>().color = showVehicles ? CartoonUiStyle.Muted : DispatchInk;
+            growthVehicle.GetComponentInChildren<TMP_Text>().color = showVehicles ? DispatchInk : CartoonUiStyle.Muted;
+            prepVisibleBody = (showVehicles ? growthVehicleWindow : growthTreePage).GetComponent<CanvasGroup>();
+            prepDirection = showVehicles ? 1f : -1f;
+            prepIndicatorFrom = prepTabIndicator.anchoredPosition.x;
+            prepIndicatorTo = showVehicles ? 201f : 38f;
+            growthTomorrow.gameObject.SetActive(showVehicles);
+            prepFadeStart = Time.unscaledTime;
+            UpdatePreparationTransition(animate && changed && Application.isPlaying ? 0f : 1f);
+            if (showVehicles) OpenVehiclePreview();
+            RefreshGrowthWindow();
         }
 
         private void BuildGrowthWindow()
         {
             var look = CardLook();
-            growthWindow = Panel("GrowthTreeWindow", settlementPanel.transform, CartoonUiStyle.Paper, look, true);
-            CartoonUiStyle.Box(growthWindow, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(CardWidth, CardHeight));
-            growthTitle = PanelText("Title", growthWindow, 36f, true);
-            TopLeft(growthTitle.rectTransform, 28f, 14f, 640f, 48f);
-            var hint = PanelText("Hint", growthWindow, 17f, false);
-            hint.color = CartoonUiStyle.Muted;
-            hint.alignment = TextAlignmentOptions.MidlineRight;
-            hint.text = "왼쪽 클릭 찍기  ·  오른쪽 클릭 한 단계 취소  ·  마우스를 올리면 설명  ·  휠로 아래 줄";
-            TopLeft(hint.rectTransform, 680f, 22f, 532f, 30f);
-            growthStatus = PanelText("Status", growthWindow, 19f, false);
-            TopLeft(growthStatus.rectTransform, 28f, 62f, 1184f, 54f);
+            growthWindow = Panel("GrowthTreeWindow", settlementPanel.transform, Color.clear, null, false);
+            var hitPlate = growthWindow.GetComponent<Image>();
+            foreach (var outline in growthWindow.GetComponents<Outline>()) outline.enabled = false;
+            hitPlate.raycastTarget = true;
+            CartoonUiStyle.Box(growthWindow, new Vector2(.5f, .5f), Vector2.zero, new Vector2(CardWidth, CardHeight));
+            preparationPaper = new GameObject("PreparationPaper", typeof(RectTransform), typeof(TornPaper)).GetComponent<TornPaper>();
+            preparationPaper.transform.SetParent(growthWindow, false);
+            Stretch(preparationPaper.rectTransform);
+            preparationPaper.color = CartoonUiStyle.Paper;
+            preparationPaper.raycastTarget = false;
+            preparationPaper.Rules = new[] { 94f, 599f };
+            preparationPaper.RuleSide = PrepBodyLeft;
+            prepBodyViewport = new GameObject("PreparationBody", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            prepBodyViewport.SetParent(growthWindow, false);
+            TopLeft(prepBodyViewport, PrepBodyLeft - 5f, PrepBodyTop - 5f, PrepBodyWidth + 10f, PrepBodyHeight + 12f);
+
+            growthDay = PrepText("Day", growthWindow, 13f, false, 28f, 18f, 360f, 22f);
+            growthDay.color = CartoonUiStyle.Muted;
+            var title = PrepText("Title", growthWindow, 29f, true, 28f, 40f, 535f, 44f);
+            title.text = "내일의 배달 준비";
+            growthStars = PrepSummary("CumulativeStars", "탈것 해금 기준 · 차감 없음", 630f, 305f);
+            growthPoints = PrepSummary("TraitPoints", "특성 강화에 사용", 945f, 267f);
+
+            growthTreeTab = PrepButton("GrowthTraitTab", growthWindow, look, 32f, 103f, 150f, 32f, "특성 트리");
+            growthVehicle = PrepButton("GrowthVehicleButton", growthWindow, look, 202f, 103f, 150f, 32f, "탈것");
+            DispatchLink(growthTreeTab);
+            DispatchLink(growthVehicle);
+            SetDispatchLabel(growthTreeTab, 8f, 8f, TextAlignmentOptions.Center);
+            SetDispatchLabel(growthVehicle, 8f, 8f, TextAlignmentOptions.Center);
+            growthTreeTab.onClick.AddListener(() => SetPreparationTab(false, true));
+            growthVehicle.onClick.AddListener(() => SetPreparationTab(true, true));
+            growthTomorrow = PrepText("TomorrowVehicle", growthWindow, 16f, false, 867f, 103f, 341f, 32f);
+            growthTomorrow.alignment = TextAlignmentOptions.MidlineRight;
+            growthTomorrow.color = CartoonUiStyle.Muted;
+            var tabLine = Part("TabRule", growthWindow, null, PrepBodyLeft, 144f, PrepBodyWidth, 1f, 0f);
+            tabLine.color = new Color32(172, 174, 157, 255);
+            var marker = Part("ActiveTabIndicator", growthWindow, null, 38f, 140f, 136f, 5f, 0f);
+            marker.color = DispatchInk;
+            prepTabIndicator = marker.rectTransform;
+
+            growthTreePage = PrepBody("GrowthTraitPage");
             BuildGrowthTree(look);
-            growthReset = BottomButton("GrowthReset", 20f, 250f, "초기화(무료)", CartoonUiStyle.Paper, look);
+            var hint = PrepText("TraitControls", growthTreePage, 14f, false, 0f, 0f, 460f, 16f);
+            hint.text = "왼쪽 클릭 투자 · 오른쪽 클릭 취소";
+            hint.color = CartoonUiStyle.Muted;
+            var legend = PrepText("TreeLegend", growthTreePage, 14f, false, 0f, 18f, 655f, 16f);
+            legend.text = "민트 테두리: 선택 · 녹색 점: 투자 가능 · 회색: 잠김 · 노란 열: 1~3번 키";
+            legend.color = CartoonUiStyle.Muted;
+            var resetNote = PrepText("ResetNote", growthTreePage, 13f, false, 473f, 0f, 265f, 16f);
+            resetNote.text = "특성만 초기화 · 별과 탈것은 유지";
+            resetNote.color = CartoonUiStyle.Muted;
+            resetNote.alignment = TextAlignmentOptions.MidlineRight;
+            growthReset = PrepButton("GrowthReset", growthTreePage, look, 750f, 0f, 140f, 29f, "초기화(무료)");
+            Round(growthReset.image, look, 2f);
+            Unframe(growthReset.image);
+            var resetBorder = growthReset.GetComponent<Outline>();
+            resetBorder.enabled = true;
+            resetBorder.effectDistance = Vector2.one * 1.1f;
+            resetBorder.effectColor = new Color32(150, 127, 106, 255);
+            var resetColors = growthReset.colors;
+            resetColors.highlightedColor = new Color(.93f, .93f, .83f);
+            resetColors.selectedColor = new Color(.93f, .93f, .83f);
+            resetColors.pressedColor = new Color(.86f, .86f, .72f);
+            growthReset.colors = resetColors;
+            SetDispatchLabel(growthReset, 8f, 8f, TextAlignmentOptions.Center);
+            growthReset.GetComponentInChildren<TMP_Text>().fontSizeMax = 15f;
             growthReset.onClick.AddListener(() => session.TryResetGrowth());
-            var back = BottomButton("GrowthBackToSettlement", 282f, 250f, "정산 보기", CartoonUiStyle.Paper, look);
-            back.onClick.AddListener(CloseGrowthWindow);
-            growthVehicle = BottomButton("GrowthVehicleButton", 544f, 250f, "탈것", CartoonUiStyle.Paper, look);
-            growthVehicle.onClick.AddListener(ToggleVehicleWindow);
-            growthNextDay = BottomButton("GrowthNextDay", 806f, 414f, "다음 날 시작", CartoonUiStyle.Mint, look);
-            growthNextDay.onClick.AddListener(session.ContinueToNextDay);
             BuildGrowthPopups(look);
+            BuildVehicleWindow();
+
+            var back = BottomButton("GrowthBackToSettlement", 32f, 256f, "정산으로 돌아가기", CartoonUiStyle.Paper, look);
+            back.onClick.AddListener(CloseGrowthWindow);
+            growthNextDay = BottomButton("GrowthNextDay", 932f, 276f, "다음 날 시작", CartoonUiStyle.Mint, look);
+            growthNextDay.onClick.AddListener(session.ContinueToNextDay);
+        }
+
+        private RectTransform PrepBody(string name)
+        {
+            var body = new GameObject(name, typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            body.SetParent(prepBodyViewport, false);
+            TopLeft(body, 0f, 0f, PrepBodyWidth, PrepBodyHeight);
+            body.anchoredPosition = new Vector2(5f, -5f);
+            return body;
+        }
+
+        private TMP_Text PrepText(string name, Transform parent, float size, bool display, float x, float y, float w, float h)
+        {
+            var text = PanelText(name, parent, size, display);
+            TopLeft(text.rectTransform, x, y, w, h);
+            return text;
+        }
+
+        private TMP_Text PrepSummary(string name, string description, float x, float w)
+        {
+            var card = Panel(name, growthWindow, Color.clear, null, false);
+            TopLeft(card, x, 21f, w, 58f);
+            card.GetComponent<Image>().raycastTarget = false;
+            Color ink = name == "CumulativeStars" ? new Color32(199, 142, 47, 255) : DispatchInk;
+            Part("LedgerMark", card, null, 0f, 8f, 4f, 40f, 0f).color = ink;
+            var caption = PrepText("Caption", card, 13f, false, 15f, 5f, w - 22f, 17f);
+            caption.text = description;
+            caption.color = CartoonUiStyle.Muted;
+            return PrepText("Value", card, 19f, true, 15f, 23f, w - 22f, 27f);
+        }
+
+        private Button PrepButton(string name, Transform parent, Image look, float x, float y, float w, float h, string label)
+        {
+            var button = PanelButton(name, parent, look);
+            TopLeft((RectTransform)button.transform, x, y, w, h);
+            SetLabel(button, label);
+            CartoonUiStyle.Display(button.GetComponentInChildren<TMP_Text>());
+            return button;
         }
 
         private Image CardLook()
@@ -149,9 +277,42 @@ namespace DeliveryRider
         private Button BottomButton(string name, float left, float width, string label, Color color, Image look)
         {
             var button = PanelButton(name, growthWindow, look);
-            ((Image)button.targetGraphic).color = color;
-            CartoonUiStyle.Box((RectTransform)button.transform, Vector2.zero, new Vector2(left, 18f), new Vector2(width, 56f));
+            bool primary = color == CartoonUiStyle.Mint;
+            if (primary)
+            {
+                button.image.sprite = departureTicket != null ? departureTicket : departureTicket = CreateDepartureTicket();
+                button.image.type = Image.Type.Simple;
+                button.image.color = DispatchMint;
+                var frame = button.GetComponent<Outline>();
+                frame.effectColor = DispatchInk;
+                frame.effectDistance = Vector2.one * 1.45f;
+                foreach (var effect in button.GetComponents<Shadow>())
+                    if (effect.GetType() == typeof(Shadow))
+                    {
+                        effect.effectColor = DispatchInk;
+                        effect.effectDistance = new Vector2(0f, -2.5f);
+                    }
+                var colors = button.colors;
+                colors.highlightedColor = new Color(.93f, 1f, .94f);
+                colors.selectedColor = new Color(.93f, 1f, .94f);
+                colors.pressedColor = new Color(.83f, .94f, .87f);
+                button.colors = colors;
+                SetDispatchLabel(button, 15f, 56f, TextAlignmentOptions.Center);
+                var stub = Part("DepartureStub", button.transform, null, width - 48f, 0f, 43f, 48f, 0f);
+                stub.color = Color.clear;
+                for (int i = 0; i < 6; i++)
+                    Part("Perforation", stub.transform, null, 0f, 5f + i * 7f, 1.4f, 3.5f, 0f).color = DispatchInk;
+                DrawArrow(stub.transform, 11f, 24f, 18f, false, CartoonUiStyle.Ink);
+            }
+            else
+            {
+                DispatchLink(button);
+                SetDispatchLabel(button, 35f, 8f, TextAlignmentOptions.MidlineLeft);
+                DrawArrow(button.transform, 1f, 24f, 24f, true, CartoonUiStyle.Ink);
+            }
+            CartoonUiStyle.Box((RectTransform)button.transform, Vector2.zero, new Vector2(left, 29f), new Vector2(width, 48f));
             SetLabel(button, label);
+            CartoonUiStyle.Display(button.GetComponentInChildren<TMP_Text>());
             return button;
         }
 
@@ -189,6 +350,9 @@ namespace DeliveryRider
             var button = obj.GetComponent<Button>();
             button.targetGraphic = image;
             CartoonUiStyle.Button(button);
+            var colors = button.colors;
+            colors.disabledColor = Color.white;
+            button.colors = colors;
             var text = PanelText("Label", obj.transform, 19f, false);
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.Normal;
@@ -196,6 +360,144 @@ namespace DeliveryRider
             rect.anchorMin = new Vector2(0.04f, 0.06f); rect.anchorMax = new Vector2(0.96f, 0.94f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             return button;
+        }
+
+        private static void Unframe(Image image)
+        {
+            foreach (var effect in image.GetComponents<Shadow>()) effect.enabled = false;
+        }
+
+        private static void DispatchLink(Button button)
+        {
+            Unframe(button.image);
+            button.image.color = Color.clear; // Keep the full hit area, but draw only ink.
+            button.targetGraphic = button.GetComponentInChildren<TMP_Text>(true);
+            var colors = button.colors;
+            colors.highlightedColor = new Color(.49f, .90f, .76f);
+            colors.selectedColor = new Color(.61f, .93f, .81f);
+            colors.pressedColor = new Color(.40f, .72f, .58f);
+            button.colors = colors;
+        }
+
+        private static void SetDispatchLabel(Button button, float left, float right, TextAlignmentOptions alignment)
+        {
+            var text = button.GetComponentInChildren<TMP_Text>(true);
+            text.alignment = alignment;
+            var rect = text.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(left, 0f);
+            rect.offsetMax = new Vector2(-right, 0f);
+        }
+
+        private static void DispatchAction(Button button, bool actionable, Color fill)
+        {
+            var face = button.image;
+            Unframe(face);
+            face.sprite = dispatchArrow != null ? dispatchArrow : dispatchArrow = CreateDispatchSprite(true);
+            face.type = Image.Type.Simple;
+            face.color = actionable ? fill : Color.clear;
+            var outline = face.GetComponent<Outline>();
+            if (outline != null)
+            {
+                outline.enabled = actionable;
+                outline.effectDistance = new Vector2(1.2f, 1.2f);
+                outline.effectColor = DispatchInk;
+            }
+            foreach (var effect in face.GetComponents<Shadow>())
+                if (effect.GetType() == typeof(Shadow))
+                {
+                    effect.enabled = actionable;
+                    effect.effectColor = DispatchInk;
+                    effect.effectDistance = new Vector2(0f, -3f);
+                }
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            label.color = actionable ? CartoonUiStyle.Ink : fill;
+        }
+
+        // A tear-off departure ticket: both side notches cut through the material, not the label or click target.
+        private static Sprite CreateDepartureTicket()
+        {
+            const int w = 276, h = 48;
+            var pixels = new Color32[w * h];
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = "Departure ticket", hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            };
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float a = x + .5f, b = y + .5f;
+                float side = Mathf.Min(a, w - a);
+                float notch = new Vector2(side, b - h * .5f).magnitude - 6.5f;
+                float corner = side + Mathf.Min(b, h - b) - 3.8f;
+                pixels[y * w + x] = new Color32(255, 255, 255,
+                    (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(Mathf.Min(notch, corner) + .5f)));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            var sprite = Sprite.Create(tex, new Rect(0f, 0f, w, h), Vector2.one * .5f);
+            sprite.name = tex.name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            return sprite;
+        }
+
+        private static void DispatchDisc(Image image)
+        {
+            image.sprite = dispatchDisc != null ? dispatchDisc : dispatchDisc = CreateDispatchSprite(false);
+            image.type = Image.Type.Simple;
+        }
+
+        private static Sprite CreateDispatchSprite(bool arrow)
+        {
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                name = arrow ? "Dispatch directional label" : "Dispatch ink spot",
+                hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + .5f) / n, v = (y + .5f) / n;
+                float edge = arrow ? Mathf.Min(u - .012f, .996f - .35f * Mathf.Abs(v - .5f) - u)
+                    : .493f - new Vector2(u - .5f, v - .5f).magnitude;
+                byte alpha = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(n * edge + .5f));
+                pixels[y * n + x] = new Color32(255, 255, 255, alpha);
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            var sprite = Sprite.Create(tex, new Rect(0f, 0f, n, n), Vector2.one * .5f);
+            sprite.name = tex.name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            return sprite;
+        }
+
+        private static void DrawArrow(Transform parent, float x, float y, float length, bool left, Color color)
+        {
+            float a = left ? x + length : x, b = left ? x : x + length;
+            float wing = (b - a) * .44f;
+            Segment((RectTransform)parent, new Vector2(a, y), new Vector2(b, y), 2.2f).color = color;
+            Segment((RectTransform)parent, new Vector2(b - wing, y - 5f), new Vector2(b, y), 2.2f).color = color;
+            Segment((RectTransform)parent, new Vector2(b - wing, y + 5f), new Vector2(b, y), 2.2f).color = color;
+        }
+
+        private static void LedgerRule(Transform parent, float x, float y, float w, float h = 1f)
+            => Part("LedgerRule", parent, null, x, y, w, h, 0f).color = QuietRule;
+
+        private static GameObject PaperLock(Transform parent, float x, float y, float size, Color ink, Color paper)
+        {
+            var holder = Part("Lock", parent, null, x, y, size, size, 0f);
+            holder.color = Color.clear;
+            var handle = Part("Shackle", holder.transform, null, size * .22f, 0f, size * .56f, size * .64f, 0f);
+            handle.color = ink;
+            var hole = Part("ShackleHole", handle.transform, null, size * .15f, size * .14f, size * .26f, size * .47f, 0f);
+            hole.color = paper;
+            var body = Part("LockBody", holder.transform, null, 0f, size * .48f, size, size * .52f, 0f);
+            body.color = ink;
+            return holder.gameObject;
         }
 
         private static void CopyLook(Image image, Image look)

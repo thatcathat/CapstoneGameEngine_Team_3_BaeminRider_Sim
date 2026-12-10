@@ -37,12 +37,17 @@ namespace DeliveryRider
         private Pose pose;
         private Vector3 warmth = Vector3.one;
         private float focal;
+        private Vector2 printSize = new Vector2(Width, Height);
 
         public override Texture mainTexture => printed != null ? printed : s_WhiteTexture;
 
-        public void SetPrint(Texture texture, Color light)
+        public void SetPrint(Texture texture, Color light) => SetPrint(texture, light, new Vector2(Width, Height));
+
+        public void SetPrint(Texture texture, Color light, Vector2 size)
         {
+            printSize = size;
             printed = texture;
+            SetVerticesDirty();
             warmth = new Vector3(light.r, light.g, light.b);
             SetMaterialDirty();
         }
@@ -66,8 +71,8 @@ namespace DeliveryRider
             foreach (int cell in order) AddCell(mesh, cell % Columns, cell / Columns);
         }
 
-        private static float S(int row) => (0.5f - TornPaper.Body / Height) * (1f - 2f * row / Rows);
-        private static float U(int column) => (Width - 2f * TornPaper.Edge) / Height * (column / (float)Columns - 0.5f);
+        private float S(int row) => (0.5f - TornPaper.Body / printSize.y) * (1f - 2f * row / Rows);
+        private float U(int column) => (printSize.x - 2f * TornPaper.Edge) / printSize.y * (column / (float)Columns - 0.5f);
 
         // The angle along the sheet is summed from the middle outward, so its length never changes.
         private void Bend()
@@ -141,7 +146,7 @@ namespace DeliveryRider
         // The torn edge, carried on in the direction the sheet ends in.
         private void AddTeeth(VertexHelper mesh, int left, int right, int leftIn, int rightIn, int row, int column, bool front, float way)
         {
-            float length = TornPaper.ToothHeight / Height / (S(0) - S(1));
+            float length = TornPaper.ToothHeight / printSize.y / (S(0) - S(1));
             var shade = Shade(left, front);
             for (int i = 0; i < 2; i++)
             {
@@ -150,18 +155,18 @@ namespace DeliveryRider
                 var tip = root + (root - Vector2.Lerp(seen[leftIn], seen[rightIn], middle)) * length;
                 int first = mesh.currentVertCount;
                 Add(mesh, Vector2.Lerp(seen[left], seen[right], from), row, column + from, shade, front, 0f);
-                Add(mesh, tip, row, column + middle, shade, front, way * TornPaper.ToothHeight / Height);
+                Add(mesh, tip, row, column + middle, shade, front, way * TornPaper.ToothHeight / printSize.y);
                 Add(mesh, Vector2.Lerp(seen[left], seen[right], from + 0.5f), row, column + from + 0.5f, shade, front, 0f);
                 mesh.AddTriangle(first, first + 1, first + 2);
             }
         }
 
-        private static void Add(VertexHelper mesh, Vector2 at, int row, float column, Color shade, bool front, float beyond)
+        private void Add(VertexHelper mesh, Vector2 at, int row, float column, Color shade, bool front, float beyond)
         {
             float v = 0.5f + S(row) + beyond;
-            float u = 0.5f + (Width - 2f * TornPaper.Edge) / Width * (column / Columns - 0.5f);
+            float u = 0.5f + (printSize.x - 2f * TornPaper.Edge) / printSize.x * (column / Columns - 0.5f);
             // The back has nothing printed on it: it takes the blank strip beside the text.
-            mesh.AddVert(at, shade, front ? new Vector4(u, v) : new Vector4(22f / Width, Mathf.Clamp(v, 0.04f, 0.96f)));
+            mesh.AddVert(at, shade, front ? new Vector4(u, v) : new Vector4(22f / printSize.x, Mathf.Clamp(v, 0.04f, 0.96f)));
         }
 
         private Color Shade(int at, bool front)

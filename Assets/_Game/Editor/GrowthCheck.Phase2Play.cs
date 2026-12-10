@@ -748,7 +748,7 @@ namespace DeliveryRider.Editor
             ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
             yield return null;
             yield return null;
-            var detail = GameObject.Find("GrowthTreeWindow").transform.Find("Tooltip/Detail")?.GetComponent<TMPro.TMP_Text>();
+            var detail = GameObject.Find("GrowthTreeWindow").transform.Find("PreparationBody/GrowthTraitPage/TraitDetail/Effects/Description")?.GetComponent<TMPro.TMP_Text>();
             yield return Capture("growth_tree_window.png");
             Check(shotSaved && detail != null && StripTags(detail.text).Contains("15m"), $"특성 창 캡처(스킬 셋 빌드 {GrowthTree.SpentPoints(session.Progress)}포인트, 공중 배달에 마우스): {shotPath}");
             var card = GameObject.Find("GrowthTreeWindow").transform.parent.Find("Card");

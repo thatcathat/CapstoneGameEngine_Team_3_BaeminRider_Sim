@@ -137,9 +137,9 @@ namespace DeliveryRider.Editor
             Check(session.IsSettled && hud != null && !hud.IsGrowthWindowOpen && Click("BuyInline"), $"{expectDay}일차 정산 영수증 → 「특성 트리 · 탈것」 클릭");
             var window = GameObject.Find("GrowthTreeWindow");
             Check(hud != null && hud.IsGrowthWindowOpen && window != null, "특성 창이 열림");
-            string status = window != null ? window.transform.Find("Status").GetComponent<TMP_Text>().text.Replace("\n", " / ") : "";
+            string status = window != null ? AllText(window) : "";
             int points = GrowthTree.RemainingPoints(run, settings);
-            Check(status.Contains($"포인트 {points}개 남음") && status.Contains($"새 탈것: {VehicleAtStart[index + 1]} (내일부터 {SpeedAtStart[index + 1]:0.#}m/s)"),
+            Check(status.Contains($"남은 특성 포인트 {points}개") && !status.Contains("내일 출발"),
                 "특성 창 위쪽: " + status);
             if (index == 0)
             {
@@ -148,7 +148,7 @@ namespace DeliveryRider.Editor
                 Click("GrowthNode_QuickGetUp");
                 Click("GrowthNode_SafeLanding");
                 Check(run.GrowthRank(GrowthNode.SafeLanding) == 0, "잠긴 2줄(안전 착지) 버튼은 눌러도 안 찍힘 (1줄 2포인트)");
-                var detail = window.transform.Find("Tooltip/Detail")?.GetComponent<TMP_Text>();
+                var detail = window.transform.Find("PreparationBody/GrowthTraitPage/TraitDetail/Effects/Description")?.GetComponent<TMP_Text>();
                 ExecuteEvents.Execute(GameObject.Find("GrowthNode_PhoneGuard"), new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
                 Check(detail != null && detail.text.Contains("10%") && detail.text.Contains("2%"), "마우스를 올리면 단계별 효과: " + (detail != null ? StripTags(detail.text) : "설명 창 없음"));
                 Check(Click("GrowthReset") && GrowthTree.SpentPoints(run) == 0, "「초기화(무료)」 클릭 → 쓴 포인트 0");

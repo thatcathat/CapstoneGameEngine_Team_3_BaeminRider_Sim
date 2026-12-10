@@ -14,10 +14,10 @@ namespace DeliveryRider
     {
         public enum State { Locked, Open, Taken, Full }
 
-        private static readonly Color LockedCard = new Color32(214, 214, 205, 255), LockedPart = new Color32(194, 195, 186, 255);
-        private static readonly Color FadedInk = new Color32(38, 53, 49, 110);
+        private static readonly Color LockedCard = new Color32(230, 229, 219, 255), LockedPart = new Color32(212, 215, 202, 255);
+        private static readonly Color FadedInk = new Color32(65, 79, 72, 180), LockedInk = new Color32(61, 75, 66, 255);
         private const float ShakeSeconds = 0.32f, ShakeDistance = 7f, ShakeTurns = 2.5f;
-        private Image card, plate, icon, badge;
+        private Image card, plate, icon, badge, readyMark;
         private TMP_Text label, rank;
         private Outline outline;
         private Shadow shadow;
@@ -45,6 +45,7 @@ namespace DeliveryRider
             plate = plateImage;
             icon = iconImage;
             badge = badgeImage;
+            readyMark = transform.Find("InvestableMark").GetComponent<Image>();
             label = name;
             rank = rankText;
             outline = GetComponent<Outline>();
@@ -54,25 +55,29 @@ namespace DeliveryRider
 
         // Locked: grey and faded. Open (can be taken): paper card, colour plate. Taken: colour card. Full: colour card,
         // ink rank badge and a thicker border.
-        public void Show(State state, int rankValue, int maxRank)
+        public void Show(State state, int rankValue, int maxRank, bool canInvest = false)
         {
             Current = state;
+            readyMark.enabled = canInvest;
             var theme = ThemeColor(GrowthTree.Info(Node).Theme);
             bool locked = state == State.Locked, taken = state >= State.Taken;
             card.color = locked ? LockedCard : taken ? theme : CartoonUiStyle.Paper;
             plate.color = locked ? LockedPart : taken ? CartoonUiStyle.Paper : theme;
             badge.color = locked ? LockedPart : state == State.Full ? CartoonUiStyle.Ink : state == State.Taken ? CartoonUiStyle.Paper : CartoonUiStyle.SoftPaper;
-            icon.color = new Color(1f, 1f, 1f, locked ? 0.35f : 1f);
-            label.color = locked ? CartoonUiStyle.Muted : CartoonUiStyle.Ink;
-            rank.color = state == State.Full ? CartoonUiStyle.Paper : locked ? CartoonUiStyle.Muted : CartoonUiStyle.Ink;
+            icon.color = new Color(1f, 1f, 1f, locked ? 0.84f : 1f);
+            label.color = locked ? LockedInk : CartoonUiStyle.Ink;
+            rank.color = state == State.Full ? CartoonUiStyle.Paper : locked ? LockedInk : CartoonUiStyle.Ink;
             string text = $"{rankValue}/{maxRank}";
             if (rank.text != text) rank.text = text;
-            if (outline != null)
-            {
-                outline.effectColor = locked ? FadedInk : CartoonUiStyle.Ink;
-                outline.effectDistance = Vector2.one * (state == State.Full ? 3.2f : 2f);
-            }
             if (shadow != null) shadow.enabled = !locked;
+        }
+
+        public void SetInspectFocus(bool selected)
+        {
+            if (outline == null) return;
+            outline.effectColor = selected ? new Color32(26, 125, 99, 255)
+                : Current == State.Locked ? FadedInk : CartoonUiStyle.Ink;
+            outline.effectDistance = Vector2.one * (selected ? 3.8f : Current == State.Full ? 2.9f : 1.75f);
         }
 
         // A short side-to-side shake for a refused click.

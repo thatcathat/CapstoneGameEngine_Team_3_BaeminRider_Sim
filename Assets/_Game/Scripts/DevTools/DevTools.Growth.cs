@@ -39,15 +39,24 @@ namespace DeliveryRider
             GUILayout.EndHorizontal();
             GUILayout.Label("예: phone=3,food=3,getup=3,reach=3,landing=1,escape=1,unstoppable=1 (규칙을 어겨도 넣고 문제를 알려 줍니다)", note);
             GUILayout.Label("칸 키는 특성 창 칸 순서: 1줄 phone food getup feet jump reach power air · 스킬 unstoppable bulldozer jetpack", note);
-            GUI.enabled = !session.IsSettled && !run.IsEnded;
-            if (GUILayout.Button("지금 하루 끝내기 (정산·특성 창)"))
+        }
+
+        private void DrawSettlementShortcut()
+        {
+            bool previous = GUI.enabled;
+            var run = session != null ? session.Progress : null;
+            GUI.enabled = previous && run != null && !run.IsEnded && !session.IsSettled && !session.IsOpening;
+            bool clicked = GUILayout.Button("즉시 정산 열기 (시험)");
+            GUI.enabled = previous;
+            if (!clicked) return;
+            if (!session.DevOpenSettlementNow())
             {
-                status = session.DevCloseDayNow() ? "하루를 끝냈습니다." : "지금은 끝낼 수 없습니다.";
-                SetOpen(false);
-                GUI.enabled = true;
-                GUIUtility.ExitGUI();
+                status = "지금은 정산을 열 수 없습니다.";
+                return;
             }
-            GUI.enabled = true;
+            status = session.IsEnding ? "마감 시각으로 이동해 하루 종료 연출을 시작했습니다." : "마감 시각으로 이동해 정산을 열었습니다.";
+            SetOpen(false);
+            GUIUtility.ExitGUI();
         }
 
         // Star row under the title on every tab, so testers get points without scrolling the results tab.

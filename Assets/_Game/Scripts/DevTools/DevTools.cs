@@ -486,6 +486,7 @@ namespace DeliveryRider
                 typing.Clear();
                 GUIUtility.ExitGUI();
             }
+            if (tab == 0) DrawSettlementShortcut();
             if (tab == 2) DrawVisualReviewHazards();
             else
             {

@@ -117,6 +117,15 @@ namespace DeliveryRider
             else Apply(session.HasDayStarted ? (float)session.DayProgress : 0f, duskElapsed / Mathf.Max(1f, settings.DuskSeconds));
         }
 
+        internal void DevSnapToClosing()
+        {
+            Preview = null;
+            PreviewSpeed = 0f;
+            duskElapsed = 0f;
+            // Apply before the sequence chooses which way to turn toward the sun.
+            if (isActiveAndEnabled && sun != null && settings != null) Apply(1f, 0f);
+        }
+
         public void Apply(float day, float dusk)
         {
             ShownDay = Mathf.Clamp01(day);

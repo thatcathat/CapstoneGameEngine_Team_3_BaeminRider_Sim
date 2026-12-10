@@ -194,7 +194,10 @@ namespace DeliveryRider.Editor
             if (!dayHud.IsVehicleWindowOpen) Click("GrowthVehicleButton");
             yield return null;
             var panel = GameObject.Find("GrowthVehicleWindow");
-            bool clicked = ClickOn(GameObject.Find("VehicleEquip1"), PointerEventData.InputButton.Left);
+            int beforePreview = session.EquippedVehicleTier;
+            bool selected = ClickOn(GameObject.Find("Vehicle1"), PointerEventData.InputButton.Left);
+            Check(selected && session.EquippedVehicleTier == beforePreview, "탈것 카드를 클릭해도 장착은 바뀌지 않음");
+            bool clicked = ClickOn(GameObject.Find("EquipSelectedVehicle"), PointerEventData.InputButton.Left);
             yield return null;
             yield return null;
             float feet = session.Growth.RunSpeedScale;
@@ -202,7 +205,7 @@ namespace DeliveryRider.Editor
             bool inline = session.EquippedVehicleTier == 1 && session.Progress.VehicleEquipped == 1 && session.TodayVehicleTier == 1
                 && rider.EquippedTier == 1 && rider.VehicleOn && rider.HasInline && Near(rider.Speed, session.VehicleSpeed(1) * feet, 0.01f);
             yield return Capture("vehicle_equip.png");
-            Check(clicked && inline && text.Contains("지금 장착: 인라인") && text.Contains("장착 중") && shotSaved,
+            Check(clicked && inline && text.Contains("내일은 인라인으로 출발해요") && text.Contains("장착 중") && shotSaved,
                 $"탈것 창 「장착」(인라인): 바로 장착·적용, 라이더 {rider.VehicleName} {rider.Speed:0.#}m/s; 캡처 {shotPath}; 창: {text}");
 
             // Never the player's save: the check's own file, put back as it was.
@@ -216,21 +219,23 @@ namespace DeliveryRider.Editor
             GrowthTree.DevSetStars(20);
             yield return null;
             yield return null;
-            var locked = GameObject.Find("VehicleEquip2");
+            ClickOn(GameObject.Find("Vehicle2"), PointerEventData.InputButton.Left);
+            var locked = GameObject.Find("EquipSelectedVehicle")?.GetComponent<UnityEngine.UI.Button>();
             text = AllText(panel).Replace("\n", " / ");
-            Check((locked == null || !locked.activeInHierarchy) && text.Contains("잠김") && session.EquippedVehicleTier == 1 && !session.TryEquipVehicle(3),
+            Check(locked != null && !locked.interactable && text.Contains("별 15개 더 필요") && session.EquippedVehicleTier == 1 && !session.TryEquipVehicle(3),
                 $"별 20개: 자전거·오토바이는 잠김(장착 단추 없음, 장착 거절): {text}");
 
             GrowthTree.DevSetStars(60);
             yield return null;
-            clicked = ClickOn(GameObject.Find("VehicleEquip3"), PointerEventData.InputButton.Left);
+            ClickOn(GameObject.Find("Vehicle3"), PointerEventData.InputButton.Left);
+            clicked = ClickOn(GameObject.Find("EquipSelectedVehicle"), PointerEventData.InputButton.Left);
             yield return null;
             Check(clicked && session.EquippedVehicleTier == 3 && rider.EquippedTier == 3 && Near(rider.Speed, session.VehicleSpeed(3) * feet, 0.01f),
                 $"다시 「장착」(오토바이): {rider.VehicleName} {rider.Speed:0.#}m/s");
             GrowthTree.DevSetStars(stars);
             if (was > 0) session.TryEquipVehicle(was);
             yield return null;
-            Click("GrowthVehicleButton");
+            Click("GrowthTraitTab");
         }
     }
 }

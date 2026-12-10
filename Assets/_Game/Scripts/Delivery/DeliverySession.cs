@@ -340,19 +340,19 @@ namespace DeliveryRider
             Notify();
         }
 
-        private void EnterSettlement()
+        private void EnterSettlement(bool developerShortcut = false)
         {
             if (IsSettled) return;
-            if (!HasPhone) { DayPhase = WorkDayPhase.Overtime; return; }
+            if (!developerShortcut && !HasPhone) { DayPhase = WorkDayPhase.Overtime; return; }
             DayPhase = WorkDayPhase.Settlement;
-            SettlementElapsedSeconds = HasDayStarted ? Time.timeAsDouble - dayStartedAt : 0d;
+            SettlementElapsedSeconds = developerShortcut ? dayDuration : HasDayStarted ? Time.timeAsDouble - dayStartedAt : 0d;
             Progress.CloseDay(Cash, CompletedCount, economy != null ? economy.LivingCost : 0);
             IsPaused = false;
             IsCallOpen = false;
             mapOpen = false;
             candidates.Clear();
             SelectedOrder = null;
-            IsEnding = EndingCinematic.Begin(this);
+            IsEnding = EndingCinematic.Begin(this, playOnDevelopmentSave: developerShortcut);
             ApplyTimeScale();
         }
 

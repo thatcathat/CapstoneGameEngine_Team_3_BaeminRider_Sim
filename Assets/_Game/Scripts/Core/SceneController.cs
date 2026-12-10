@@ -69,7 +69,12 @@ namespace DeliveryRider
             requestedScene = scene.name;
             if (!loading) BeginLoading(scene.name, true);
             transitionRunning = true;
-            StartCoroutine(Guard(PrepareScene(scene)));
+            StartCoroutine(Guard(PresentLoadedScene(scene)));
+        }
+        private IEnumerator PresentLoadedScene(Scene scene)
+        {
+            yield return view.Present();
+            yield return PrepareScene(scene);
         }
         private void UpdateCurrentScene(string name)
         {
@@ -105,15 +110,11 @@ namespace DeliveryRider
             bool game = destination != "TitleScene";
             string place = destination == "FourDistrictPrototype_MyeongjiExpanded" ? "명지대 확장 구역"
                 : destination == "FourDistrictPrototype_Myeongji" ? "명지대 앞" : "연습 골목";
-            view.Show(game ? $"{(Progress != null ? Progress.Day : 1)}일차, 배달 준비 중" : immediate ? "오늘도 무사 배달!" : "우리 동네로 돌아가는 중",
-                game ? place : "오늘도 무사 배달!", immediate);
+            view.Show(game ? place : "오늘도 배달!", game, immediate);
         }
         private IEnumerator LoadScene(string destination)
         {
-            yield return view.Fade(true);
-            view.SetStage(destination == "TitleScene" ? "타이틀을 준비하고 있어요" : "동네를 준비하고 있어요");
-            // Present the cover before asset loading and scene activation run on the main thread.
-            yield return null;
+            yield return view.Present();
             var operation = SceneManager.LoadSceneAsync(destination);
             if (operation == null) throw new InvalidOperationException("Could not load " + destination);
             while (!operation.isDone)
@@ -133,30 +134,30 @@ namespace DeliveryRider
             {
                 preparedSession = InScene<DeliverySession>(scene);
                 if (preparedSession == null) throw new InvalidOperationException("Game scene has no DeliverySession: " + scene.name);
+                var run = preparedSession.Progress;
+                view.SetShiftDetails(run.Day, preparedSession.TodayVehicleTier == 0 ? "도보" : preparedSession.VehicleName(preparedSession.TodayVehicleTier), run.Cash, run.Stars);
                 opening = OpeningCinematic.Prepare(preparedSession);
                 var traffic = InScene<TrafficNetwork>(scene);
                 var people = InScene<PedestrianNetwork>(scene);
                 var hazards = InScene<HazardPlanner>(scene);
-                view.SetStage("거리의 차량을 준비하고 있어요"); yield return null;
+                yield return null;
                 if (traffic != null && traffic.isActiveAndEnabled)
                     yield return traffic.PrepareForScene(p => view.SetProgress(0.55f + p * 0.15f));
                 view.SetProgress(0.70f);
-                view.SetStage("이웃들이 나올 준비를 하고 있어요"); yield return null;
+                yield return null;
                 if (people != null && people.isActiveAndEnabled)
                     yield return people.PrepareForScene(p => view.SetProgress(0.70f + p * 0.15f));
                 view.SetProgress(0.85f);
-                view.SetStage("오늘의 거리 풍경을 준비하고 있어요"); yield return null;
+                yield return null;
                 if (hazards != null && hazards.isActiveAndEnabled)
                     yield return hazards.PrepareForScene(p => view.SetProgress(0.85f + p * 0.13f));
             }
             view.SetProgress(0.98f);
-            view.SetStage("준비가 끝났어요");
             // Allow spawned actors' Start callbacks, camera and UI to prepare their first visible frame.
             yield return null;
             yield return null;
             if (opening != null) { opening.Raise(); yield return null; }
-            view.SetProgress(1f, true);
-            yield return view.Fade(false);
+            yield return view.Finish();
         }
         private static T InScene<T>(Scene scene) where T : Component
         {

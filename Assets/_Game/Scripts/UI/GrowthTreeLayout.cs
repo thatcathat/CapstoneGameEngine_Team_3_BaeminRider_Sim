@@ -12,10 +12,10 @@ namespace DeliveryRider
     {
         public const int Columns = 13, Spine = 6;
         public const float Width = 1200f, GridLeft = 72f, GridRight = 72f;
-        public const float RowTop = 14f, NodeWidth = 66f, NodeHeight = 76f, RowGap = 34f, RowPitch = NodeHeight + RowGap;
+        public const float RowTop = 14f, NodeWidth = 66f, NodeHeight = 76f, RowGap = 24f, RowPitch = NodeHeight + RowGap;
         // Lines: thickness, and how far into the gap under a row a skill's bracket (BracketDrop) and a line that changes
         // column on its way down (BusDrop) run. Never the same height, so the two never read as one line.
-        public const float LineWidth = 8f, BracketDrop = 10f, BusDrop = 22f, BottomMargin = 28f;
+        public const float LineWidth = 8f, BracketDrop = 8f, BusDrop = 16f, BottomMargin = 28f;
 
         private static readonly int[] ColumnOf =
         {

@@ -145,6 +145,22 @@ namespace DeliveryRider
             return true;
         }
 
+        // The shortcut skips an unfinished order, but plays the ordinary close-of-day sequence.
+        public bool DevOpenSettlementNow()
+        {
+            if (IsSettled || IsOpening || Progress == null || Progress.IsEnded || SceneController.IsLoading) return false;
+            ActiveOrder = null;
+            orderViewOpen = false;
+            HasPickedUp = false;
+            Stage = DeliveryStage.Complete;
+            HasDayStarted = true;
+            dayStartedAt = Time.timeAsDouble - dayDuration;
+            if (Application.isPlaying) FindFirstObjectByType<DaySky>()?.DevSnapToClosing();
+            EnterSettlement(developerShortcut: true);
+            Notify();
+            return IsSettled;
+        }
+
         // Developer tools and checks: end today's clock now. With no order open the day settles at once; a carried order still finishes first, as at a normal closing.
         public bool DevCloseDayNow()
         {

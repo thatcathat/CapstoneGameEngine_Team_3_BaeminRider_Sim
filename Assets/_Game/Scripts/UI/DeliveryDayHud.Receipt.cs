@@ -11,7 +11,7 @@ namespace DeliveryRider
     public sealed partial class DeliveryDayHud
     {
         // The receipt on a screen 1080 pixels high.
-        public const float ReceiptWidth = 760f, ReceiptHeight = 990f;
+        public const float ReceiptWidth = TornPaper.DesignWidth, ReceiptHeight = 990f;
         private const float ReceiptSide = 46f, ReceiptInner = ReceiptWidth - 2f * ReceiptSide;
         private static readonly Color32 LateInk = new Color32(170, 40, 40, 255);
         private TornPaper receiptPaper;

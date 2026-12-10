@@ -3,17 +3,19 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
-    // The tree's frame in the growth window (사용자 12/10: "너무 타이트하고, 라인들이 잘 안보이는 … 스크롤하는형태로"). The rows
-    // are spaced out more than the frame is tall, so the tree scrolls up and down inside it: mouse wheel, dragging the
-    // tree, or the bar on the right. The row captions are part of the tree and scroll with their rows. Window pixels
-    // (y down) for a node take the scroll into account, so the hover text and the refusal sit by the card wherever it is.
+    // The full tree fits the preparation body; the clipped viewport can scroll if future rows extend it.
     public sealed partial class DeliveryDayHud
     {
         // The frame in window pixels (the vehicle window covers the same place).
-        private const float TreeLeft = 20f, TreeTop = 122f, TreeWidth = GrowthTreeLayout.Width, TreeHeight = 480f;
+        private const float TreeToolbar = 42f, TreeWidth = 890f, TreeHeight = PrepBodyHeight - TreeToolbar;
+        private const float TreeViewportLeft = 9f, TreeViewportTop = 7f, TreeViewportRight = 27f, TreeViewportBottom = 7f;
+        private const float TreeLeft = PrepBodyLeft + TreeViewportLeft, TreeTop = PrepBodyTop + TreeToolbar + TreeViewportTop;
+        private const float TreeViewWidth = TreeWidth - TreeViewportLeft - TreeViewportRight;
+        private const float TreeViewHeight = TreeHeight - TreeViewportTop - TreeViewportBottom;
+        private const float TreeScale = TreeViewWidth / GrowthTreeLayout.Width;
         // InputSystemUIInputModule sends 6 per wheel tick here (its scrollDeltaPerTick): about 40 px a tick.
-        private const float ScrollSensitivity = 7f, ScrollBarWidth = 10f, ScrollBarInset = 12f;
-        private static readonly Color ScrollTrack = new Color32(221, 223, 199, 255);
+        private const float ScrollSensitivity = 7f, ScrollBarWidth = 8f, ScrollBarInset = 8f;
+        private static readonly Color ScrollTrack = new Color32(232, 223, 199, 255);
         private ScrollRect growthScroll;
 
         public float GrowthTreeScroll01 => growthScroll != null ? growthScroll.verticalNormalizedPosition : 1f;
@@ -21,28 +23,31 @@ namespace DeliveryRider
         // The frame "Tree" with its scrolling content, which is returned: everything of the tree goes in it.
         private RectTransform BuildTreeScroll(Image look)
         {
-            var frame = Panel("Tree", growthWindow, CartoonUiStyle.SoftPaper, look, false);
-            TopLeft(frame, TreeLeft, TreeTop, TreeWidth, TreeHeight);
+            var frame = Panel("Tree", growthTreePage, PrepInsetPaper, look, false);
+            Unframe(frame.GetComponent<Image>());
+            TopLeft(frame, 0f, TreeToolbar, TreeWidth, TreeHeight);
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             viewport.SetParent(frame, false);
-            Stretch(viewport);
+            TopLeft(viewport, TreeViewportLeft, TreeViewportTop, TreeViewWidth, TreeViewHeight);
             var content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
             content.SetParent(viewport, false);
             content.anchorMin = new Vector2(0f, 1f);
-            content.anchorMax = Vector2.one;
-            content.pivot = new Vector2(0.5f, 1f);
+            content.anchorMax = new Vector2(0f, 1f);
+            content.pivot = new Vector2(0f, 1f);
             content.anchoredPosition = Vector2.zero;
-            content.sizeDelta = new Vector2(0f, GrowthTreeLayout.Height);
+            content.sizeDelta = new Vector2(GrowthTreeLayout.Width, GrowthTreeLayout.Height);
+            content.localScale = Vector3.one * TreeScale;
             growthScroll = frame.gameObject.AddComponent<ScrollRect>();
             growthScroll.viewport = viewport;
             growthScroll.content = content;
             growthScroll.horizontal = false;
-            growthScroll.vertical = true;
+            bool overflows = GrowthTreeLayout.Height * TreeScale > TreeViewHeight;
+            growthScroll.vertical = overflows;
             growthScroll.movementType = ScrollRect.MovementType.Clamped;
             growthScroll.scrollSensitivity = ScrollSensitivity;
-            growthScroll.verticalScrollbar = BuildScrollBar(frame, look);
-            growthScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            if (overflows) growthScroll.verticalScrollbar = BuildScrollBar(frame, look);
             growthScroll.onValueChanged.AddListener(_ => OnTreeScrolled());
+            OnTreeScrolled();
             return content;
         }
 
@@ -57,7 +62,7 @@ namespace DeliveryRider
             area.SetParent(track.transform, false);
             Stretch(area);
             var handle = Part("Handle", area, look, 0f, 0f, 0f, 0f, ScrollBarWidth * 0.5f);
-            handle.color = CartoonUiStyle.Ink;
+            handle.color = new Color32(113, 125, 105, 255);
             handle.raycastTarget = true;
             Stretch(handle.rectTransform);
             var bar = track.gameObject.AddComponent<Scrollbar>();
@@ -73,6 +78,7 @@ namespace DeliveryRider
             if (growthScroll == null) return;
             growthScroll.StopMovement();
             growthScroll.verticalNormalizedPosition = 1f;
+            OnTreeScrolled();
         }
 
         // The hover text and a refusal note follow their card; a note whose card left the frame goes.
@@ -83,7 +89,6 @@ namespace DeliveryRider
                 if (VisibleInWindow(refusedNode).width > 0f) PlaceRefusal();
                 else growthRefusal.gameObject.SetActive(false);
             }
-            if (hoveredView != null && growthTooltip != null && growthTooltip.gameObject.activeSelf) ShowNodeDetail(hoveredView);
         }
 
         // A node's card in window pixels (y down) where it is drawn now; it may lie partly outside the frame.
@@ -91,7 +96,8 @@ namespace DeliveryRider
         {
             var box = GrowthTreeLayout.NodeBox(node);
             float scroll = growthTree != null ? growthTree.anchoredPosition.y : 0f;
-            return new Rect(TreeLeft + box.x, TreeTop + box.y - scroll, box.width, box.height);
+            return new Rect(TreeLeft + box.x * TreeScale, TreeTop + box.y * TreeScale - scroll,
+                box.width * TreeScale, box.height * TreeScale);
         }
 
         // The part of a card the frame shows (zero size when it is scrolled out of sight).
@@ -99,7 +105,7 @@ namespace DeliveryRider
         {
             var card = NodeInWindow(node);
             float x = Mathf.Max(card.x, TreeLeft), y = Mathf.Max(card.y, TreeTop);
-            float right = Mathf.Min(card.xMax, TreeLeft + TreeWidth), bottom = Mathf.Min(card.yMax, TreeTop + TreeHeight);
+            float right = Mathf.Min(card.xMax, TreeLeft + TreeViewWidth), bottom = Mathf.Min(card.yMax, TreeTop + TreeViewHeight);
             return right > x && bottom > y ? Rect.MinMaxRect(x, y, right, bottom) : Rect.zero;
         }
     }

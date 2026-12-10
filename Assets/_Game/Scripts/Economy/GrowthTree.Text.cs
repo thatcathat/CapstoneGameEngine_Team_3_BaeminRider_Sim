@@ -17,9 +17,11 @@ namespace DeliveryRider
         private const string Current = "<b><color=#1E7F6B>", CurrentEnd = "</color></b>";
 
         // The spec's 「하는 일」 line for the hover text, with every rank's number and the current one marked.
-        public static string Describe(GrowthNode node, GrowthSettings s, GrowthBases bases, int rank)
+        public static string Describe(GrowthNode node, GrowthSettings s, GrowthBases bases, int rank, bool verticalRanks = false)
         {
             bool on = rank > 0;
+            string Steps(float zero, IReadOnlyList<float> values, int current, Func<float, string> format)
+                => RankSteps(zero, values, current, format, verticalRanks);
             switch (node)
             {
                 case GrowthNode.PhoneGuard: return "사고 때 폰 떨굼 " + Steps(bases.PhoneDrop, s.PhoneDropChance, rank, Percent);
@@ -98,10 +100,14 @@ namespace DeliveryRider
             }
         }
 
-        private static string Steps(float rankZero, IReadOnlyList<float> byRank, int rank, Func<float, string> format)
+        private static string RankSteps(float rankZero, IReadOnlyList<float> byRank, int rank, Func<float, string> format, bool vertical)
         {
-            var text = new StringBuilder(Mark(format(rankZero), rank == 0));
-            for (int i = 0; i < byRank.Count; i++) text.Append(" → ").Append(Mark(format(byRank[i]), rank == i + 1));
+            var text = new StringBuilder();
+            if (vertical) text.Append("\n기본<pos=42%>");
+            text.Append(Mark(format(rankZero), rank == 0));
+            for (int i = 0; i < byRank.Count; i++)
+                text.Append(vertical ? $"\n{i + 1}단계<pos=42%>" : " → ").Append(Mark(format(byRank[i]), rank == i + 1));
+            if (vertical) text.Append('\n');
             return text.ToString();
         }
 

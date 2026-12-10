@@ -73,7 +73,7 @@ namespace DeliveryRider
             RefreshVehicleKey();
             RefreshReceipt();
             // The window follows a resized screen while it is open.
-            if (IsGrowthWindowOpen) FitGrowthWindow();
+            if (IsGrowthWindowOpen) { FitGrowthWindow(); AnimateVehicleNewTag(); }
         }
 
         private void Refresh()
