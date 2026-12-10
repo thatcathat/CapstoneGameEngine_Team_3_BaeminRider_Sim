@@ -126,7 +126,7 @@ namespace DeliveryRider
         private Vector3 spawn;
         public Vector2 Look => session.CanMove ? look.ReadValue<Vector2>() : Vector2.zero;
         public bool CanLook => session != null && !session.IsPaused && !session.IsMapOpen && !session.IsSettled;
-        public bool CameraFrozen => session == null || session.IsPaused || session.IsCallOpen || session.IsSettled;
+        public bool CameraFrozen => session == null || session.IsStreetPaused || session.IsCallOpen || session.IsSettled;
         public Vector2 CameraLook => CanLook ? look.ReadValue<Vector2>() : Vector2.zero;
         public float HorizontalSpeed => body == null ? 0f : Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude;
         public Vector3 Velocity => body == null ? Vector3.zero : body.linearVelocity;

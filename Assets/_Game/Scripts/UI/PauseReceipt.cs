@@ -119,7 +119,7 @@ namespace DeliveryRider
         private void Update()
         {
             if (session == null) return;
-            bool paused = session.IsPaused && !SceneController.IsLoading && !session.IsSettled;
+            bool paused = session.IsStreetPaused && !SceneController.IsLoading && !session.IsSettled;
             if (paused && !wasPaused) { confirmingQuit = false; Rebuild(); }
             wasPaused = paused;
 

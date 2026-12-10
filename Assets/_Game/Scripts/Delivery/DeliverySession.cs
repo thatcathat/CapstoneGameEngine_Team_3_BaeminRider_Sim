@@ -67,7 +67,11 @@ namespace DeliveryRider
         public DeliveryStage Stage { get; private set; }
         private bool paused;
         // Loading is a shared pause reason, so existing hazards and timers also stay suspended.
-        public bool IsPaused { get => paused || SceneController.IsLoading; private set => paused = value; }
+        public bool IsPaused { get => IsStreetPaused || IsOpening; private set => paused = value; }
+        // The opening cinematic holds the day back the same way loading does: no clock, events, calls or input. Only the
+        // street (cars, walkers, signals) and the camera keep going; they ask IsStreetPaused.
+        public bool IsOpening { get; private set; }
+        public bool IsStreetPaused => paused || SceneController.IsLoading;
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
@@ -186,15 +190,26 @@ namespace DeliveryRider
         }
         private void Start() { ApplyTimeScale(); Notify(); }
 
-        // Moves today's start point (the opening cinematic, behind the loading cover); the day still starts on leaving it.
-        public void StartFrom(Vector3 position, Quaternion rotation)
+        // The opening cinematic, behind the loading cover: holds the day back and moves today's start point. The day
+        // still starts on leaving that point.
+        public void BeginOpening(Vector3 position, Quaternion rotation)
         {
+            IsOpening = true;
             rider.StartFrom(position, rotation);
             homePosition = position;
         }
+
+        public void EndOpening()
+        {
+            if (!IsOpening) return;
+            IsOpening = false;
+            ApplyTimeScale();
+            Notify();
+        }
+
         private void Update()
         {
-            if (SceneController.IsLoading) return;
+            if (SceneController.IsLoading || IsOpening) return;
             if (!HasDayStarted && (player.position - homePosition).sqrMagnitude >= homeLeaveDistance * homeLeaveDistance) StartDay();
             RefreshDayPhase();
             if (IsRecoveringFood && awaitingThief && (recoveryTarget == null || !recoveryTarget.gameObject.activeInHierarchy))
@@ -302,7 +317,7 @@ namespace DeliveryRider
 
         private void StartDay()
         {
-            if (SceneController.IsLoading) return;
+            if (SceneController.IsLoading || IsOpening) return;
             HasDayStarted = true;
             dayStartedAt = Time.timeAsDouble;
             Notify();
@@ -511,7 +526,7 @@ namespace DeliveryRider
         public void TogglePause()
         {
             RefreshDayPhase();
-            if (IsSettled) return;
+            if (IsSettled || IsOpening) return;
             IsPaused = !IsPaused;
             IsPauseSettingsOpen = false;
             ApplyTimeScale();
@@ -602,7 +617,7 @@ namespace DeliveryRider
             else TogglePause();
         }
 
-        private void ApplyTimeScale() => Time.timeScale = IsPaused || IsCallOpen || IsSettled ? 0f : 1f;
+        private void ApplyTimeScale() => Time.timeScale = IsStreetPaused || IsCallOpen || IsSettled ? 0f : 1f;
         public void ResumeAfterLoading() { ApplyTimeScale(); Notify(); }
 
 
@@ -646,7 +661,7 @@ namespace DeliveryRider
         private void Notify()
         {
             foodBag.SetActive(Stage == DeliveryStage.Carrying);
-            bool canLook = !IsPaused && !IsMapOpen && !IsSettled;
+            bool canLook = !IsStreetPaused && !IsMapOpen && !IsSettled;
             Cursor.lockState = canLook ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !canLook;
             Changed?.Invoke();

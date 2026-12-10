@@ -8,7 +8,8 @@ namespace DeliveryRider
 {
     // The day's opening (user-approved HTML 「문 앞 정면에서」): the rider walks out of the house door while the camera
     // turns once around them and settles into the game camera. Presentation only. The real rider already stands at the
-    // end of the walk, hidden, with the input off; a copy of the rider's model does the walking. Everything made here is
+    // end of the walk, hidden, with the input off and the day held back
+    // (DeliverySession.IsOpening: no clock or events); a copy of the rider's model does the walking. Everything made here is
     // removed at the end, and the house is shown as it was. Any key or a click skips it; a hit on the rider ends it.
     // Scenes without this house (or with another start point) simply start as before.
     [DefaultExecutionOrder(5)] // Right after ThirdPersonCamera, whose view it replaces until the hand-over.
@@ -82,7 +83,7 @@ namespace DeliveryRider
             rider.SetInputBlocked(true);
             rider.SetVehicleOn(false);
             opening.startPoint = opening.path[opening.path.Length - 1] + Vector3.up * session.Player.position.y;
-            session.StartFrom(opening.startPoint, Quaternion.identity);
+            session.BeginOpening(opening.startPoint, Quaternion.identity);
             return opening;
         }
 
@@ -135,6 +136,7 @@ namespace DeliveryRider
             for (int i = transform.childCount - 1; i >= 0; i--)
                 if (cover == null || transform.GetChild(i) != cover.transform.parent) Destroy(transform.GetChild(i).gameObject);
             SetBars(0f);
+            if (session != null) session.EndOpening();
             if (rider == null) return;
             rider.SetInputBlocked(false);
             // Getting on today's vehicle looks and sounds like pressing E.

@@ -68,7 +68,7 @@ namespace DeliveryRider
 
         private void Refresh()
         {
-            pausePanel.SetActive(session.IsPaused && !SceneController.IsLoading && !pauseOnReceipt);
+            pausePanel.SetActive(session.IsStreetPaused && !SceneController.IsLoading && !pauseOnReceipt);
             orderCard.SetActive(!session.IsPaused && session.IsMapOpen && !(callsOnPhone && session.IsCallOpen) && !mapOnPhone);
             string orderTitle = session.ActiveOrder == null ? null : $"진행 중 주문 #{session.ActiveOrder.Number:000}";
             switch (session.Stage)

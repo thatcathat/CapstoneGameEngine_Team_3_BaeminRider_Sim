@@ -51,7 +51,7 @@ namespace DeliveryRider
 
         private void Update()
         {
-            if (session != null && (session.IsPaused || session.IsSettled)) return;
+            if (session != null && (session.IsStreetPaused || session.IsSettled)) return;
             if (phase == Phase.Clearing && CrossingOccupied()) { elapsed = 0f; return; }
             elapsed += Time.deltaTime;
             float duration = phase == Phase.Drive ? driveSeconds : phase == Phase.Amber ? amberSeconds : phase == Phase.Walk ? walkSeconds : clearanceSeconds;

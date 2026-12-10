@@ -135,7 +135,7 @@ namespace DeliveryRider
             if (PoliceStep()) return;
             if (network == null || PathIndex < 0) return;
             var session = network.Session;
-            if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
+            if (session != null && (session.IsStreetPaused || session.IsSettled)) { speed = 0f; return; }
             if (UpdateEvacuation(Time.fixedDeltaTime)) return;
             var currentPath = network.Path(PathIndex);
             // Keep junction reservations, lane changes and evacuation at their original rate.
