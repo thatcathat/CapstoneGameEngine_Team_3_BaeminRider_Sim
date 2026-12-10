@@ -197,13 +197,14 @@ namespace DeliveryRider
             Place(note.iconBox.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, -30f), new Vector2(78f, 30f));
             note.icon = Label("Glyph", note.iconBox.rectTransform, 24f, Ink, true, TextAlignmentOptions.Center);
             Stretch(note.icon.rectTransform, 0f);
-            var source = Label("Source", card.rectTransform, 14f, Muted, false, TextAlignmentOptions.TopLeft);
-            source.text = AppName + " · 지금";
-            Place(source.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(94f, -34f), new Vector2(-18f, -8f));
+            note.source = Label("Source", card.rectTransform, 14f, Muted, false, TextAlignmentOptions.TopLeft);
+            note.source.text = AppName + " · 지금";
+            Place(note.source.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(94f, -34f), new Vector2(-18f, -8f));
             note.title = Label("Title", card.rectTransform, 19f, Ink, true, TextAlignmentOptions.TopLeft);
             Place(note.title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(94f, -64f), new Vector2(-18f, -32f));
             note.body = Label("Body", card.rectTransform, 15f, Muted, false, TextAlignmentOptions.TopLeft);
             Place(note.body.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(94f, -88f), new Vector2(-18f, -62f));
+            BuildCartoonNote(note);
             note.root.gameObject.SetActive(false);
             return note;
         }

@@ -90,6 +90,7 @@ namespace DeliveryRider
         {
             DestroyHeld();
             DestroyTailSprite();
+            DestroyCartoonNoteAssets();
             if (worldCamera != null && phoneCamera != null)
                 worldCamera.GetUniversalAdditionalCameraData().cameraStack.Remove(phoneCamera);
         }

@@ -42,6 +42,8 @@ namespace DeliveryRider
         private DeliveryMapLines lines;
         private TMP_Text context, zoomCaption, tooltip, callMapSizeCaption;
         private Image tooltipPlate;
+        private RectTransform tooltipTail;
+        private Sprite tooltipTailSprite, tooltipGlossSprite;
         private DeliveryMapRoute roads;
         private MeteorStrikeEvent meteor;
         private bool meteorLookup;
@@ -91,7 +93,10 @@ namespace DeliveryRider
 
             tooltipPlate = Plate("SelectedPlace", viewport, CartoonUiStyle.Paper);
             tooltipPlate.rectTransform.sizeDelta = new Vector2(116f, 28f);
+            if (screen == Screen.Landscape && gameObject.scene.path == DestinationGuide.ExpandedScenePath)
+                StyleTooltip();
             tooltip = Text("Place", tooltipPlate.transform, 13f, TextAlignmentOptions.Center);
+            if (tooltipTail != null) tooltip.fontStyle = FontStyles.Bold;
             Stretch(tooltip.rectTransform, 5f);
             tooltipPlate.gameObject.SetActive(false);
             context = Text("Context", transform, screen == Screen.Landscape ? 13f : 11f, TextAlignmentOptions.MidlineLeft);
@@ -478,6 +483,25 @@ namespace DeliveryRider
             lastViewport = viewport.rect.size;
         }
 
+        private void StyleTooltip()
+        {
+            CartoonUiStyle.Frame(tooltipPlate, false, 2f);
+            tooltipTailSprite = DestinationGuide.MakeJoinedTailGlyph();
+            tooltipTail = Rect("Tail", tooltipPlate.transform);
+            tooltipTail.pivot = new Vector2(0.5f, 1f);
+            tooltipTail.sizeDelta = new Vector2(20f, 14f);
+            var tailImage = tooltipTail.gameObject.AddComponent<Image>();
+            tailImage.sprite = tooltipTailSprite;
+            tailImage.raycastTarget = false;
+
+            tooltipGlossSprite = DestinationGuide.MakeGlossGlyph();
+            var gloss = Rect("Gloss", tooltipPlate.transform).gameObject.AddComponent<Image>();
+            Box(gloss.rectTransform, new Vector2(0f, 1f), new Vector2(10f, -9f), new Vector2(14f, 14f));
+            gloss.sprite = tooltipGlossSprite;
+            gloss.color = new Color(1f, 1f, 1f, 0.75f);
+            gloss.raycastTarget = false;
+        }
+
         private void ShowTooltip()
         {
             bool show = selected != null && selected.root.gameObject.activeSelf && screen == Screen.Landscape;
@@ -489,7 +513,8 @@ namespace DeliveryRider
             Vector2 best = selected.displayed + offsets[0]; float score = float.PositiveInfinity;
             foreach (var offset in offsets)
             {
-                var half = viewport.rect.size * 0.5f - size * 0.5f - Vector2.one * 7f;
+                float margin = tooltipTail != null ? 14f : 7f;
+                var half = viewport.rect.size * 0.5f - size * 0.5f - Vector2.one * margin;
                 var at = selected.displayed + offset;
                 at.x = Mathf.Clamp(at.x, -half.x, half.x); at.y = Mathf.Clamp(at.y, -half.y + 24f, half.y - 28f);
                 var box = new Rect(at - size * 0.5f, size); float overlap = 0f;
@@ -497,6 +522,16 @@ namespace DeliveryRider
                 if (overlap < score) { score = overlap; best = at; }
             }
             tooltipPlate.rectTransform.anchoredPosition = best;
+            if (tooltipTail != null)
+            {
+                Vector2 direction = selected.displayed - best;
+                bool vertical = Mathf.Abs(direction.y) / size.y >= Mathf.Abs(direction.x) / size.x;
+                float sign = Mathf.Sign(vertical ? direction.y : direction.x);
+                tooltipTail.anchoredPosition = vertical
+                    ? new Vector2(Mathf.Clamp(direction.x, -size.x * 0.5f + 16f, size.x * 0.5f - 16f), sign * (size.y * 0.5f - 2f))
+                    : new Vector2(sign * (size.x * 0.5f - 2f), 0f);
+                tooltipTail.localRotation = Quaternion.Euler(0f, 0f, vertical ? (sign > 0f ? 180f : 0f) : sign * 90f);
+            }
         }
 
         private void RefreshMask()
@@ -542,7 +577,12 @@ namespace DeliveryRider
         }
         private void OnRectTransformDimensionsChange() { if (viewport != null && lastViewport != viewport.rect.size) Redraw(); }
         private void OnDisable() { wasVisible = false; }
-        private void OnDestroy() { if (zoneMask != null) Destroy(zoneMask); }
+        private void OnDestroy()
+        {
+            if (zoneMask != null) Destroy(zoneMask);
+            if (tooltipTailSprite != null) { Destroy(tooltipTailSprite.texture); Destroy(tooltipTailSprite); }
+            if (tooltipGlossSprite != null) { Destroy(tooltipGlossSprite.texture); Destroy(tooltipGlossSprite); }
+        }
 
         private RectTransform Rect(string name, Transform parent)
         {

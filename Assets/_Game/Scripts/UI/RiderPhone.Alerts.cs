@@ -111,10 +111,10 @@ namespace DeliveryRider
             int day = session.Progress != null ? session.Progress.Day : 1;
             if (session.ZoneMap == null || session.OpenZones == null || session.OpenZones.Count == 0)
             {
-                Notify(Tone.Done, $"{day}일차 시작!", "오늘도 안전 배달!");
+                Notify(Tone.DayStart, $"{day}일차 시작!", "오늘도 안전 배달!");
                 return;
             }
-            Notify(Tone.Done, $"{day}일차 시작!", "오늘 열린 구역 " + string.Join("·", session.OpenZones));
+            Notify(Tone.DayStart, $"{day}일차 시작!", "오늘 열린 구역 " + string.Join("·", session.OpenZones));
             var economy = session.Economy;
             if (economy == null || day <= 1) return;
             var yesterday = economy.ZonesForDay(day - 1);
@@ -153,7 +153,7 @@ namespace DeliveryRider
         private void Accident(string cause)
         {
             if (cause == "theft" || cause == "pigeonflock" || cause == "police") return; // their own notices (police: WASTED) say it better
-            if (cause == DeliveryRobotHazard.Type) { if (rider != null && rider.IsMonkeyCarried) Notify(Tone.Warn, "로봇에게 끌려갔어요!", "빨간 선이 뜨면 옆으로 피하세요."); return; }
+            if (cause == DeliveryRobotHazard.Type) { if (rider != null && rider.IsMonkeyCarried) Notify(Tone.Robot, "로봇에게 끌려갔어요!", "빨간 선이 뜨면 옆으로 피하세요."); return; }
             if (cause == "ufo") { Notify(Tone.Warn, "UFO에 붙잡혔어요!", "다른 도로로 옮겨져요. 불빛을 피하세요."); return; }
             if (cause == "creeper") { Notify(Tone.Warn, "크리퍼가 폭발했어요!", "접촉하면 잠깐 뒤 폭발해요."); return; }
             if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }

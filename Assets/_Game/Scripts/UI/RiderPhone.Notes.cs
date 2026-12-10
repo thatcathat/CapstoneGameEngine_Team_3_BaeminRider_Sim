@@ -29,7 +29,7 @@ namespace DeliveryRider
 
         private const float NoteWidth = 434f, NoteHeight = 108f;
 
-        private enum Tone { Call, Done, Warn, Money }
+        private enum Tone { Call, Done, Warn, Money, DayStart, Assignment, Robot }
         private static readonly Color DoneFill = CartoonUiStyle.Mint;
         private static readonly Color MoneyFill = CartoonUiStyle.Yellow;
 
@@ -38,8 +38,12 @@ namespace DeliveryRider
             public RectTransform root, tail;
             public CanvasGroup group;
             public Image card, iconBox, tailImage;
-            public TMP_Text icon, title, body;
-            public bool isCall, isNew;
+            public TMP_Text icon, source, title, body;
+            public bool isCall, isNew, isDayStart, isAssignment, isRobot;
+            public Image joinedTail, gloss, sun, callPhone, robot;
+            public Outline outline;
+            public Shadow shadow;
+            public float buzzElapsed;
             public float hideAt, x, xVelocity, y, yVelocity, scale, scaleVelocity, leaveY, corner = -1f;
             // Its own nudge off the bubble spot and its tilt, picked when it comes.
             public Vector2 nudge;
@@ -73,7 +77,7 @@ namespace DeliveryRider
             }
             else if (order != null && order != lastOrder)
             {
-                Notify(Tone.Done, "배차 완료", $"{order.RestaurantName}에서 음식을 받으세요");
+                Notify(Tone.Assignment, "배차 완료", $"{order.RestaurantName}에서 음식을 받으세요");
                 warnedLate = notedLate = false;
             }
             else if (!enableSituationHud && order != null && stage != lastStage)
@@ -129,6 +133,159 @@ namespace DeliveryRider
             if (callWaiting && !callShown) Push(Tone.Call, "새 콜을 받을 수 있어요", "Tab 을 눌러 콜 확인", true);
         }
 
+        private Sprite noticeTailSprite, noticeGlossSprite, noticeSunSprite, noticePhoneSprite, noticeRobotSprite;
+        private const float CallBuzzSeconds = 0.48f, CallBuzzPeriod = 1.4f;
+
+        private void BuildCartoonNote(NoteCard note)
+        {
+            if (gameObject.scene.path != DestinationGuide.ExpandedScenePath) return;
+
+            if (noticeTailSprite == null)
+            {
+                noticeTailSprite = DestinationGuide.MakeJoinedTailGlyph(ScreenColor);
+                noticeGlossSprite = DestinationGuide.MakeGlossGlyph();
+                noticeSunSprite = MakeNoticeIcon("DayStartSun", SunIconPixel);
+                noticePhoneSprite = MakeCallPhoneIcon();
+                noticeRobotSprite = MakeNoticeIcon("RobotWarning", RobotIconPixel);
+            }
+
+            note.outline = note.card.GetComponent<Outline>();
+            foreach (var effect in note.card.GetComponents<Shadow>())
+                if (effect.GetType() == typeof(Shadow)) note.shadow = effect;
+
+            note.joinedTail = NoteDecoration("JoinedTail", note.root, noticeTailSprite);
+            note.joinedTail.rectTransform.anchorMin = note.joinedTail.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            note.joinedTail.rectTransform.pivot = new Vector2(0.5f, 1f);
+            note.joinedTail.rectTransform.sizeDelta = new Vector2(46f, 30f);
+            note.gloss = NoteDecoration("Gloss", note.card.rectTransform, noticeGlossSprite);
+            Place(note.gloss.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(15f, -40f), new Vector2(47f, -8f));
+            note.gloss.color = new Color(1f, 1f, 1f, 0.72f);
+            note.sun = NoteDecoration("Sun", note.iconBox.rectTransform, noticeSunSprite);
+            Stretch(note.sun.rectTransform, 8f);
+            note.sun.preserveAspect = true;
+            note.callPhone = NoteDecoration("CallPhone", note.iconBox.rectTransform, noticePhoneSprite);
+            Stretch(note.callPhone.rectTransform, 8f);
+            note.callPhone.preserveAspect = true;
+            note.robot = NoteDecoration("Robot", note.iconBox.rectTransform, noticeRobotSprite);
+            Stretch(note.robot.rectTransform, 8f);
+            note.robot.preserveAspect = true;
+            note.outline.effectDistance = Vector2.one * 4f;
+            if (note.shadow != null) note.shadow.enabled = false;
+            note.tailImage.enabled = false;
+            note.title.fontSize = 23f;
+            note.source.alignment = note.title.alignment = note.body.alignment = TextAlignmentOptions.Center;
+            var top = new Vector2(0f, 1f);
+            Place(note.source.rectTransform, top, Vector2.one, new Vector2(94f, -35f), new Vector2(-16f, -12f));
+            Place(note.title.rectTransform, top, Vector2.one, new Vector2(94f, -72f), new Vector2(-16f, -35f));
+            Place(note.body.rectTransform, top, Vector2.one, new Vector2(94f, -97f), new Vector2(-16f, -72f));
+            UpdateCartoonNote(note, 0f, 0f);
+        }
+
+        private Image NoteDecoration(string name, Transform parent, Sprite sprite)
+        {
+            var image = Rect(name, parent).gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private void UpdateCartoonNote(NoteCard note, float bubble, float dt)
+        {
+            if (note.joinedTail == null) return;
+
+            note.joinedTail.enabled = bubble > 0.5f;
+            note.joinedTail.rectTransform.anchoredPosition = new Vector2(note.tail.anchoredPosition.x, 5f);
+            bool showPhone = note.isCall || note.isAssignment;
+            note.icon.enabled = !showPhone && !note.isDayStart && !note.isRobot;
+            note.robot.enabled = note.isRobot;
+            note.sun.enabled = note.isDayStart;
+            note.callPhone.enabled = showPhone;
+
+            float angle = 0f;
+            if (note.isCall)
+            {
+                note.buzzElapsed = Mathf.Repeat(note.buzzElapsed + dt, CallBuzzPeriod);
+                if (note.buzzElapsed < CallBuzzSeconds)
+                {
+                    float progress = note.buzzElapsed / CallBuzzSeconds;
+                    angle = Mathf.Sin(progress * 6f * Mathf.PI) * (1f - progress) * 17f;
+                }
+            }
+            note.callPhone.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        internal static Sprite MakeCallPhoneIcon() => MakeNoticeIcon("CallNoticePhone", PhoneIconPixel);
+
+        private static Sprite MakeNoticeIcon(string name, System.Func<Vector2, Color> drawPixel)
+        {
+            const int size = 48;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = name,
+                hideFlags = HideFlags.DontSave,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var point = new Vector2(x + 0.5f, y + 0.5f) - Vector2.one * (size * 0.5f);
+                pixels[y * size + x] = drawPixel(point);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), Vector2.one * 0.5f, size);
+        }
+
+        private static Color PhoneIconPixel(Vector2 point)
+        {
+            var corner = new Vector2(Mathf.Abs(point.x) - 9f, Mathf.Abs(point.y) - 15f);
+            float edge = Vector2.Max(corner, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(corner.x, corner.y), 0f) - 4f;
+            float screen = Mathf.Clamp01(0.5f + Mathf.Min(9f - Mathf.Abs(point.x), 12f - Mathf.Abs(point.y - 2f)));
+            float button = Mathf.Clamp01(2f - Vector2.Distance(point, new Vector2(0f, -14f)));
+            var color = Color.Lerp(Ink, ScreenColor, Mathf.Max(screen, button));
+            color.a = Mathf.Clamp01(0.5f - edge);
+            return color;
+        }
+
+        private static Color SunIconPixel(Vector2 point)
+        {
+            float angle = Mathf.Atan2(point.y, point.x);
+            float rayAngle = Mathf.Round(angle / (Mathf.PI / 4f)) * (Mathf.PI / 4f);
+            var ray = new Vector2(Mathf.Cos(rayAngle), Mathf.Sin(rayAngle));
+            float rayDistance = SegmentDistance(point, ray * 14f, ray * 19f);
+            float alpha = Mathf.Max(Mathf.Clamp01(11.5f - point.magnitude), Mathf.Clamp01(2f - rayDistance));
+            var color = Color.Lerp(Ink, CartoonUiStyle.Yellow, Mathf.Clamp01(8.5f - point.magnitude));
+            color.a = alpha;
+            return color;
+        }
+
+        private static Color RobotIconPixel(Vector2 point)
+        {
+            var head = new Vector2(point.x, point.y + 2f);
+            var corner = new Vector2(Mathf.Abs(head.x) - 11f, Mathf.Abs(head.y) - 8f);
+            float edge = Vector2.Max(corner, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(corner.x, corner.y), 0f) - 4f;
+            float ears = Vector2.Distance(new Vector2(Mathf.Abs(head.x), head.y), new Vector2(15f, 0f)) - 4f;
+            float antenna = Mathf.Max(Mathf.Abs(point.x) - 1.5f, Mathf.Max(9f - point.y, point.y - 17f));
+            float tip = Vector2.Distance(point, new Vector2(0f, 18f)) - 3f;
+            float eyes = Mathf.Clamp01(3f - Vector2.Distance(new Vector2(Mathf.Abs(head.x), head.y), new Vector2(5.5f, 2f)));
+            float mouth = Mathf.Clamp01(0.5f + Mathf.Min(5f - Mathf.Abs(head.x), 1.25f - Mathf.Abs(head.y + 5f)));
+            var color = Color.Lerp(Ink, ScreenColor, Mathf.Max(eyes, mouth));
+            color.a = Mathf.Clamp01(0.5f - Mathf.Min(Mathf.Min(edge, ears), Mathf.Min(antenna, tip)));
+            return color;
+        }
+
+        private void DestroyCartoonNoteAssets()
+        {
+            foreach (var sprite in new[] { noticeTailSprite, noticeGlossSprite, noticeSunSprite, noticePhoneSprite, noticeRobotSprite })
+            {
+                if (sprite == null) continue;
+                Destroy(sprite.texture);
+                Destroy(sprite);
+            }
+        }
+
         private void Notify(Tone tone, string head, string body) => Push(tone, head, body, false);
 
         // seconds: a one-off lifetime for notices that must outlast the usual noteSeconds (0 keeps noteSeconds).
@@ -148,11 +305,16 @@ namespace DeliveryRider
             (note.iconBox.color, note.icon.text) = tone switch
             {
                 Tone.Call => (Mint, "콜"),
-                Tone.Done => (DoneFill, "OK"),
-                Tone.Warn => (Orange, "!"),
+                Tone.Done or Tone.DayStart or Tone.Assignment => (DoneFill, "OK"),
+                Tone.Warn or Tone.Robot => (Orange, "!"),
                 _ => (MoneyFill, "₩"),
             };
             note.isCall = isCall;
+            note.isDayStart = tone == Tone.DayStart;
+            note.isAssignment = tone == Tone.Assignment;
+            note.isRobot = tone == Tone.Robot;
+            note.buzzElapsed = 0f;
+            UpdateCartoonNote(note, 0f, 0f);
             note.hideAt = Time.unscaledTime + (seconds > 0f ? seconds : noteSeconds);
             // Pops up where it first stands and overshoots a little (LayoutNotes places it); the newest draws in front.
             note.isNew = true;
@@ -204,7 +366,7 @@ namespace DeliveryRider
                 NoteSpring(ref note.scale, ref note.scaleVelocity, Mathf.LerpUnclamped(bubbleScale, 1f, o), dt);
                 note.group.alpha = Mathf.MoveTowards(note.group.alpha, 1f, dt * 6f);
                 PlaceNote(note, note.tilt * inHand);
-                ShapeNote(note, inHand, hand - head);
+                ShapeNote(note, inHand, hand - head, dt);
             }
             for (int i = noteFading.Count - 1; i >= 0; i--)
             {
@@ -214,6 +376,8 @@ namespace DeliveryRider
                 NoteSpring(ref note.scale, ref note.scaleVelocity, note.scale > 0.95f ? 0.9f : note.scale * 0.95f, dt);
                 note.group.alpha = Mathf.MoveTowards(note.group.alpha, 0f, dt * 5f);
                 PlaceNote(note, note.tilt * (1f - outAmount));
+                if (note.joinedTail != null)
+                    ShapeNote(note, inHand, hand - head, dt);
                 if (note.group.alpha > 0f) continue;
                 note.root.gameObject.SetActive(false);
                 noteFading.RemoveAt(i);
@@ -235,7 +399,7 @@ namespace DeliveryRider
 
         // As a bubble (bubble 1): rounder, with its tail out toward the phone hand; as a card: square-ish, no tail.
         // toHand is from the head (the layer's origin) to the hand.
-        private void ShapeNote(NoteCard note, float bubble, Vector2 toHand)
+        private void ShapeNote(NoteCard note, float bubble, Vector2 toHand, float dt)
         {
             float corner = Mathf.Lerp(24f, NoteHeight / 2f, bubble);
             if (Mathf.Abs(corner - note.corner) > 0.5f)
@@ -247,11 +411,16 @@ namespace DeliveryRider
             var tint = note.tailImage.color;
             tint.a = bubble;
             note.tailImage.color = tint;
-            if (bubble <= 0.01f) return;
+            if (bubble <= 0.01f)
+            {
+                UpdateCartoonNote(note, bubble, dt);
+                return;
+            }
             // From the card's centre to the hand, in the card's own (scaled, tilted) space.
             var centre = new Vector2(note.x, note.y + NoteHeight * note.scale / 2f);
             var inCard = Quaternion.Euler(0f, 0f, -note.tilt) * ((toHand - centre) / Mathf.Max(0.01f, note.scale));
             AimTail(note.tail, inCard);
+            UpdateCartoonNote(note, bubble, dt);
         }
     }
 }

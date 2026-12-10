@@ -18,7 +18,8 @@ namespace DeliveryRider
         private RectTransform canvasRect, marker, arrow;
         private CanvasGroup visibility;
         private TMP_Text distance;
-        private Sprite triangle;
+        private Sprite triangle, joinedTailSprite, glossSprite, phoneSprite;
+        private Image joinedTail;
         private int previousMeters = -1;
 
         private void Awake()
@@ -71,8 +72,16 @@ namespace DeliveryRider
                 arrow.anchoredPosition = direction * EdgeScale(CardSize * 0.5f + Vector2.one * 18f);
                 arrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 90f);
             }
+            if (joinedTail != null)
+            {
+                joinedTail.enabled = onScreen;
+                arrow.gameObject.SetActive(!onScreen);
+            }
             int meters = Mathf.CeilToInt(Vector3.Distance(session.Player.position, position));
-            if (meters != previousMeters) { distance.text = $"핸드폰 {meters}m"; previousMeters = meters; }
+            if (meters == previousMeters) return;
+            if (joinedTail != null) distance.SetText("{0}m", meters);
+            else distance.text = $"핸드폰 {meters}m";
+            previousMeters = meters;
         }
 
         private void Build()
@@ -87,20 +96,84 @@ namespace DeliveryRider
             visibility = canvasRect.gameObject.AddComponent<CanvasGroup>();
             visibility.alpha = 0f; visibility.interactable = visibility.blocksRaycasts = false;
             marker = Rect("PhoneLocation", canvasRect, Vector2.zero, CardSize);
-            var card = Panel(marker, CartoonUiStyle.Yellow); CartoonUiStyle.Frame(card);
-            var icon = Rect("PhoneIcon", marker, new Vector2(-83f, 0f), new Vector2(24f, 38f));
-            Panel(icon, CartoonUiStyle.Ink);
-            Panel(Rect("Screen", icon, new Vector2(0f, 2f), new Vector2(16f, 25f)), CartoonUiStyle.Mint);
-            Panel(Rect("Home", icon, new Vector2(0f, -14f), new Vector2(7f, 2f)), CartoonUiStyle.Yellow);
-            distance = Rect("PhoneDistance", marker, new Vector2(23f, 0f), new Vector2(164f, 46f)).gameObject.AddComponent<TextMeshProUGUI>();
-            distance.font = font; distance.fontSize = 24f; distance.fontStyle = FontStyles.Bold;
-            distance.color = CartoonUiStyle.Ink; distance.alignment = TextAlignmentOptions.Midline;
-            distance.raycastTarget = false; distance.text = "핸드폰";
+            var card = Panel(marker, CartoonUiStyle.Yellow);
+            if (gameObject.scene.path == DestinationGuide.ExpandedScenePath)
+            {
+                card.pixelsPerUnitMultiplier = 48f / 14f;
+                CartoonUiStyle.Frame(card, false, 3.5f);
+                BuildCartoonCard();
+            }
+            else
+            {
+                CartoonUiStyle.Frame(card);
+                var icon = Rect("PhoneIcon", marker, new Vector2(-83f, 0f), new Vector2(24f, 38f));
+                Panel(icon, CartoonUiStyle.Ink);
+                Panel(Rect("Screen", icon, new Vector2(0f, 2f), new Vector2(16f, 25f)), CartoonUiStyle.Mint);
+                Panel(Rect("Home", icon, new Vector2(0f, -14f), new Vector2(7f, 2f)), CartoonUiStyle.Yellow);
+                distance = Label("PhoneDistance", new Vector2(23f, 0f), new Vector2(164f, 46f), 24f);
+                distance.text = "핸드폰";
+            }
             arrow = Rect("Direction", marker, new Vector2(0f, -44f), new Vector2(28f, 20f));
             var arrowImage = arrow.gameObject.AddComponent<Image>();
             triangle = Triangle(); arrowImage.sprite = triangle;
             arrowImage.color = CartoonUiStyle.Yellow; arrowImage.raycastTarget = false;
             CartoonUiStyle.Frame(arrowImage, false, 2f);
+        }
+
+        private void BuildCartoonCard()
+        {
+            joinedTailSprite = DestinationGuide.MakeJoinedTailGlyph(CartoonUiStyle.Yellow);
+            glossSprite = DestinationGuide.MakeGlossGlyph();
+            phoneSprite = RiderPhone.MakeCallPhoneIcon();
+            joinedTail = Decoration(Rect("JoinedTail", marker, Vector2.zero, new Vector2(34f, 24f)), joinedTailSprite);
+            joinedTail.rectTransform.pivot = new Vector2(0.5f, 1f);
+            joinedTail.rectTransform.anchoredPosition = new Vector2(0f, -25f);
+            AddGloss(marker, new Vector2(-94f, 16f), 21f, 0.76f);
+
+            var badge = Panel(Rect("PhoneBadge", marker, new Vector2(-81f, 0f), new Vector2(39f, 39f)), CartoonUiStyle.Mint);
+            badge.pixelsPerUnitMultiplier = 48f / 19.5f;
+            CartoonUiStyle.Frame(badge, false, 2f);
+            AddGloss(badge.rectTransform, new Vector2(-10f, 9f), 17f, 0.8f);
+            Decoration(Rect("PhoneIcon", badge.rectTransform, Vector2.zero, new Vector2(29f, 29f)), phoneSprite);
+
+            var title = Label("PhoneLabel", new Vector2(-13f, 0f), new Vector2(84f, 39f), 19f);
+            title.text = "핸드폰";
+            var capsule = Panel(Rect("DistanceCapsule", marker, new Vector2(68f, 0f), new Vector2(65f, 30f)),
+                new Color32(248, 230, 188, 255));
+            capsule.pixelsPerUnitMultiplier = 48f / 15f;
+            AddGloss(capsule.rectTransform, new Vector2(-22f, 5f), 15f, 0.75f);
+            distance = Label("PhoneDistance", new Vector2(68f, 0f), new Vector2(61f, 30f), 19f);
+            distance.color = new Color32(22, 18, 14, 255);
+            distance.textWrappingMode = TextWrappingModes.NoWrap;
+            distance.enableAutoSizing = true;
+            distance.fontSizeMin = 10f;
+            distance.fontSizeMax = 19f;
+        }
+
+        private TMP_Text Label(string name, Vector2 position, Vector2 size, float fontSize)
+        {
+            var label = Rect(name, marker, position, size).gameObject.AddComponent<TextMeshProUGUI>();
+            label.font = font;
+            label.fontSize = fontSize;
+            label.fontStyle = FontStyles.Bold;
+            label.color = CartoonUiStyle.Ink;
+            label.alignment = TextAlignmentOptions.Midline;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        private void AddGloss(RectTransform parent, Vector2 position, float size, float opacity)
+        {
+            var gloss = Decoration(Rect("Gloss", parent, position, Vector2.one * size), glossSprite);
+            gloss.color = new Color(1f, 1f, 1f, opacity);
+        }
+
+        private static Image Decoration(RectTransform rect, Sprite sprite)
+        {
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
         }
 
         private Image Panel(RectTransform rect, Color color)
@@ -126,6 +199,14 @@ namespace DeliveryRider
             return Sprite.Create(texture, new Rect(0f, 0f, width, height), Vector2.one * 0.5f, 100f);
         }
         private void OnDisable() { if (visibility != null) visibility.alpha = 0f; }
-        private void OnDestroy() { if (triangle != null) { Destroy(triangle.texture); Destroy(triangle); } }
+        private void OnDestroy()
+        {
+            foreach (var sprite in new[] { triangle, joinedTailSprite, glossSprite, phoneSprite })
+            {
+                if (sprite == null) continue;
+                Destroy(sprite.texture);
+                Destroy(sprite);
+            }
+        }
     }
 }

@@ -5,7 +5,7 @@ using UnityEngine.TextCore;
 namespace DeliveryRider
 {
     // 경찰 단속's arrival on the phone (a timed event like the dinosaur): 「🚨 경찰 단속 중」. The game's fonts have no 🚨,
-    // so the title gets a small runtime sprite asset with a drawn siren for that one character.
+    // so the notification uses a small runtime sprite for the siren.
     public sealed partial class RiderPhone
     {
         private const int Siren = 0x1F6A8;
@@ -15,9 +15,19 @@ namespace DeliveryRider
         {
             var note = Push(Tone.Warn, head, body, false);
             if (note == null) return;
-            // The siren character is drawn from the sprite (a tag, so no font is asked for it).
-            note.title.spriteAsset = SirenSprite();
-            note.title.text = head.Replace(char.ConvertFromUtf32(Siren), "<sprite index=0>");
+            var siren = SirenSprite();
+            string sirenCharacter = char.ConvertFromUtf32(Siren);
+            if (note.joinedTail != null)
+            {
+                note.icon.spriteAsset = siren;
+                note.icon.text = "<sprite index=0>";
+                note.title.text = head.Replace(sirenCharacter, "").TrimStart();
+                return;
+            }
+
+            // Other scenes keep the siren inline with the title.
+            note.title.spriteAsset = siren;
+            note.title.text = head.Replace(sirenCharacter, "<sprite index=0>");
         }
 
         private static TMP_SpriteAsset SirenSprite()

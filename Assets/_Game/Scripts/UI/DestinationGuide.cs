@@ -31,6 +31,7 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float topClearance = 108f;
         [SerializeField, Min(0f)] private float feedbackSeconds = 1.1f;
 
+        internal const string ExpandedScenePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private enum CardRange { Compact, Named, Action, Feedback }
         private RectTransform canvasRect, marker, tail, iconRect;
         private Canvas canvas;
@@ -38,7 +39,11 @@ namespace DeliveryRider
         private Image card, badge, icon, footer;
         private TMP_Text title, detail, metres, action, keys;
         private RectTransform keyBadge;
-        private Sprite personGlyph, tailGlyph;
+        private Sprite personGlyph, tailGlyph, joinedTailSprite, glossSprite;
+        private Image joinedTail, paperGloss, badgeGloss, badgeShade, distanceCapsule;
+        private Outline paperOutline;
+        private Shadow paperShadow;
+        private Material distanceMaterial, boldDistanceMaterial;
         private Transform previousTarget;
         private Collider targetCollider;
         private DeliveryStage previousStage, contentStage;
@@ -221,6 +226,7 @@ namespace DeliveryRider
             metres.gameObject.SetActive(!done);
             // Keep the role and the distance in separate boxes; long customer names use an ellipsis.
             if (!compact && !done) detail.rectTransform.sizeDelta = new Vector2(164f, 30f);
+            ApplyCartoonFinish(range, compact);
             footer.gameObject.SetActive(near);
             if (near) At(footer.rectTransform, 2f, 83f, 326f, 47f);
         }
@@ -246,6 +252,7 @@ namespace DeliveryRider
             marker.anchoredPosition = new Vector2(Mathf.Clamp(projected.x, minX, Mathf.Max(minX, maxX)), Mathf.Clamp(projected.y + 12f, minY, maxY));
             float tip = (projected.x - marker.anchoredPosition.x) / scale;
             tail.anchoredPosition = new Vector2(Mathf.Clamp(tip, -marker.sizeDelta.x * 0.5f + 24f, marker.sizeDelta.x * 0.5f - 24f), 1f);
+            if (joinedTail != null) joinedTail.rectTransform.anchoredPosition = tail.anchoredPosition + Vector2.up * 3f;
             visibility.alpha = 1f;
         }
 
@@ -279,9 +286,29 @@ namespace DeliveryRider
             card.rectTransform.anchorMin = Vector2.zero; card.rectTransform.anchorMax = Vector2.one;
             card.rectTransform.offsetMin = card.rectTransform.offsetMax = Vector2.zero;
             CartoonUiStyle.Frame(card);
+            bool useCartoonFinish = gameObject.scene.path == ExpandedScenePath;
+            if (useCartoonFinish)
+            {
+                joinedTailSprite = MakeJoinedTailGlyph();
+                glossSprite = MakeGlossGlyph();
+                paperOutline = card.GetComponent<Outline>();
+                foreach (var effect in card.GetComponents<Shadow>())
+                    if (effect.GetType() == typeof(Shadow)) paperShadow = effect;
+                joinedTail = Decoration("JoinedTail", marker, joinedTailSprite);
+                var rect = joinedTail.rectTransform;
+                rect.anchorMin = rect.anchorMax = tail.anchorMin;
+                rect.pivot = tail.pivot;
+                rect.sizeDelta = new Vector2(34f, 24f);
+                paperGloss = Gloss("PaperGloss", card.transform, 10f, 4f, 24f, 0.72f);
+            }
             badge = Panel("IconBadge", marker, CartoonUiStyle.Mint, 13f);
             iconRect = badge.rectTransform;
             CartoonUiStyle.Frame(badge, false, 2f);
+            if (useCartoonFinish)
+            {
+                badgeGloss = Gloss("BadgeGloss", iconRect, 4f, 3f, 19f, 0.85f);
+                badgeShade = BottomShade(iconRect, 9f, 4f, 5f, 0.12f);
+            }
             var iconAt = Rect("Icon", iconRect);
             iconAt.anchorMin = Vector2.zero; iconAt.anchorMax = Vector2.one;
             iconAt.offsetMin = new Vector2(10f, 10f); iconAt.offsetMax = new Vector2(-10f, -10f);
@@ -290,7 +317,22 @@ namespace DeliveryRider
             title = Label("Target", marker, 26f, CartoonUiStyle.Ink, true);
             title.enableAutoSizing = true;
             detail = Label("Role", marker, 17f, CartoonUiStyle.Muted, false);
+            if (useCartoonFinish)
+            {
+                distanceCapsule = Panel("DistanceCapsule", marker, new Color32(248, 230, 188, 255), 15f);
+                Gloss("DistanceGloss", distanceCapsule.transform, 3f, 2f, 15f, 0.8f);
+                BottomShade(distanceCapsule.transform, 8f, 3f, 4f, 0.1f);
+            }
             metres = Label("Distance", marker, 17f, CartoonUiStyle.Ink, false);
+            if (useCartoonFinish)
+            {
+                distanceMaterial = metres.fontSharedMaterial;
+                if (distanceMaterial != null && distanceMaterial.HasProperty("_FaceDilate"))
+                {
+                    boldDistanceMaterial = new Material(distanceMaterial) { hideFlags = HideFlags.DontSave };
+                    boldDistanceMaterial.SetFloat("_FaceDilate", 0.14f);
+                }
+            }
             metres.alignment = TextAlignmentOptions.MidlineRight;
             footer = Panel("Action", marker, CartoonUiStyle.Mint, 12f);
             var rule = Panel("Divider", footer.transform, CartoonUiStyle.Ink, 1f);
@@ -306,6 +348,122 @@ namespace DeliveryRider
             action = Label("ActionLabel", footer.transform, 21f, CartoonUiStyle.Ink, true);
             action.alignment = TextAlignmentOptions.Midline;
             Arrange(CardRange.Named);
+        }
+
+        private void ApplyCartoonFinish(CardRange range, bool compact)
+        {
+            if (distanceCapsule == null) return;
+            bool show = range != CardRange.Feedback && session != null
+                && session.Stage is DeliveryStage.Pickup or DeliveryStage.Carrying or DeliveryStage.FoodDropped or DeliveryStage.FoodLost;
+            tail.gameObject.SetActive(!show);
+            joinedTail.enabled = paperGloss.enabled = badgeGloss.enabled = badgeShade.enabled = show;
+            distanceCapsule.gameObject.SetActive(show);
+            paperOutline.effectDistance = Vector2.one * (show ? 3.5f : 2.5f);
+            if (paperShadow != null) paperShadow.enabled = !show;
+            metres.alignment = show ? TextAlignmentOptions.Midline : TextAlignmentOptions.MidlineRight;
+            metres.fontStyle = show ? FontStyles.Bold : FontStyles.Normal;
+            metres.color = show ? new Color32(22, 18, 14, 255) : CartoonUiStyle.Ink;
+            if (boldDistanceMaterial != null)
+                metres.fontSharedMaterial = show ? boldDistanceMaterial : distanceMaterial;
+            metres.enableAutoSizing = show;
+            metres.overflowMode = show ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
+            if (!show) return;
+
+            float x = compact ? 165f : 247f, y = compact ? 14f : 46f, width = compact ? 65f : 67f;
+            const float height = 30f;
+            At(distanceCapsule.rectTransform, x, y, width, height);
+            if (compact) title.rectTransform.sizeDelta = new Vector2(103f, 41f);
+            metres.fontSizeMin = 10f;
+            metres.fontSize = metres.fontSizeMax = compact ? 19f : 18f;
+            At(metres.rectTransform, x + 2f, y, width - 4f, height);
+        }
+
+        private static Image Decoration(string name, Transform parent, Sprite sprite)
+        {
+            var image = Rect(name, parent).gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private Image Gloss(string name, Transform parent, float x, float y, float size, float opacity)
+        {
+            var image = Decoration(name, parent, glossSprite);
+            At(image.rectTransform, x, y, size, size);
+            image.color = new Color(1f, 1f, 1f, opacity);
+            return image;
+        }
+
+        private Image BottomShade(Transform parent, float inset, float bottom, float height, float opacity)
+        {
+            var image = Panel("BottomShade", parent, new Color(0.44f, 0.32f, 0.16f, opacity), height * 0.5f);
+            var rect = image.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.right;
+            rect.offsetMin = new Vector2(inset, bottom);
+            rect.offsetMax = new Vector2(-inset, bottom + height);
+            return image;
+        }
+
+        internal static Sprite MakeJoinedTailGlyph(Color? fillColor = null)
+        {
+            Color paper = fillColor ?? CartoonUiStyle.Paper;
+            const int scale = 3, width = 34 * scale, height = 24 * scale;
+            const float stroke = 3.5f, join = 4f, tip = 16f, halfWidth = 12f;
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "JoinedCardTail", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[width * height];
+            var start = new Vector2(halfWidth, 0f);
+            var side = new Vector2(-halfWidth, tip);
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                var point = new Vector2(Mathf.Abs((x + 0.5f) / scale - 17f), (height - y - 0.5f) / scale - join);
+                if (point.y < 0f)
+                {
+                    // Let the paper continue into the card without closing the border across the join.
+                    var cap = paper;
+                    cap.a = Mathf.Clamp01(0.5f + (halfWidth - point.x) * scale);
+                    pixels[y * width + x] = cap;
+                    continue;
+                }
+                float along = Mathf.Clamp01(Vector2.Dot(point - start, side) / side.sqrMagnitude);
+                float edgeDistance = Vector2.Distance(point, start + side * along);
+                bool inside = point.x <= halfWidth * (1f - point.y / tip);
+                float fill = Mathf.Clamp01(0.5f + (inside ? edgeDistance : -edgeDistance) * scale);
+                var color = Color.Lerp(CartoonUiStyle.Ink, paper, fill);
+                color.a = inside ? 1f : Mathf.Clamp01((stroke - edgeDistance) * scale + 0.5f);
+                pixels[y * width + x] = color;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 1f), scale);
+        }
+
+        internal static Sprite MakeGlossGlyph()
+        {
+            const int size = 32;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "CardGloss", hideFlags = HideFlags.DontSave
+            };
+            var pixels = new Color32[size * size];
+            var center = new Vector2(16f, 15f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var point = new Vector2(x + 0.5f, y + 0.5f) - center;
+                float angle = Mathf.Repeat(Mathf.Atan2(point.y, point.x) * Mathf.Rad2Deg, 360f);
+                angle = Mathf.Clamp(angle, 107f, 158f) * Mathf.Deg2Rad;
+                var arc = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 11f;
+                float alpha = Mathf.Clamp01(2.35f - Vector2.Distance(point, arc));
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), Vector2.one * 0.5f, size);
         }
 
         private Image Panel(string name, Transform parent, Color color, float radius)
@@ -391,6 +549,9 @@ namespace DeliveryRider
             if (canvasRect != null) Destroy(canvasRect.gameObject);
             if (personGlyph != null) { Destroy(personGlyph.texture); Destroy(personGlyph); }
             if (tailGlyph != null) { Destroy(tailGlyph.texture); Destroy(tailGlyph); }
+            if (joinedTailSprite != null) { Destroy(joinedTailSprite.texture); Destroy(joinedTailSprite); }
+            if (glossSprite != null) { Destroy(glossSprite.texture); Destroy(glossSprite); }
+            if (boldDistanceMaterial != null) Destroy(boldDistanceMaterial);
         }
     }
 }
