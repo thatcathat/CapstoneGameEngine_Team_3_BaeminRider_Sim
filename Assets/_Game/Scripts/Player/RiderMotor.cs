@@ -425,7 +425,7 @@ namespace DeliveryRider
                 if (!target.ReceivePunch(forward)) continue;
 
                 connected = true;
-                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward);
+                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward, target as Component);
                 if (target is BoxerCatHazard || target is RagdollBody proxy && proxy.Owner is BoxerCatHazard)
                     continue; // Keep the cat's existing hit/KO audio instead of layering a second hit.
                 float distance = (contact - fistOrigin).sqrMagnitude;

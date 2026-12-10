@@ -16,7 +16,7 @@ namespace DeliveryRider
         {
             Puff, Rubble, Cube, Drop, Disc, Paper,
             Soft, Glow, Ring, Burst, Heart, Sparkle, Puddle, Streak, Spark, Beam,
-            Feather, Alarm, Star, Tread
+            Feather, Alarm, Star, Tread, Halo
         }
         // Size and fade over a particle's life. Once is drawn for a single frame by a caller that repeats it.
         internal enum Life { Steady, Puff, Rubble, Drop, Flash, Shock, Ripple, Heart, Twinkle, Spark, Wind, Fade, Once }
@@ -100,7 +100,7 @@ namespace DeliveryRider
                 return;
             }
 
-            batches = new Batch[(int)Look.Tread + 1];
+            batches = new Batch[(int)Look.Halo + 1];
             AddMesh(Look.Puff, BuildPuff(), meshShader, 960, 0f);
             AddMesh(Look.Rubble, BuildSphere(0, true), meshShader, 160, 0f);
             AddMesh(Look.Cube, BuildCube(), meshShader, 192, 0f);
@@ -123,6 +123,7 @@ namespace DeliveryRider
             AddSprite(Look.Alarm, quad, spriteShader, Draw(128, AlarmPixel), 16, false, 0f);
             AddSprite(Look.Star, quad, spriteShader, Draw(128, StarPixel), 48, false, 0f);
             AddSprite(Look.Tread, quad, spriteShader, Draw(64, TreadPixel), 64, false, 1f);
+            AddSprite(Look.Halo, quad, spriteShader, Draw(128, RingPixel), 16, true, 0f);
             AddSprite(Look.Beam, BuildTube(32, 1, 1.25f, .35f, 5.5f, false), spriteShader, streak, 4, true, 0f);
 
             waterMesh = BuildTube(24, 36, 1f, 1f, 1f, false);

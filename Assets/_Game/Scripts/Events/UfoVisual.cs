@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    public sealed class UfoVisual : MonoBehaviour
+    public sealed partial class UfoVisual : MonoBehaviour
     {
         [SerializeField] private Transform saucer, ring, beam, footprint;
         [SerializeField] private Renderer beamRenderer, footprintRenderer;
@@ -17,13 +17,20 @@ namespace DeliveryRider
             properties = new MaterialPropertyBlock();
             var audio = Resources.Load<GameAudioSettings>(AudioManager.SettingsResource);
             if (pullAudio != null && audio != null) pullAudio.outputAudioMixerGroup = audio.SfxOutput;
+            PrepareEffects();
         }
         private void OnDisable()
         {
             pullAmount = 0f; audioPaused = false;
             if (pullAudio != null) pullAudio.Stop();
+            ResetEffects();
         }
         private void LateUpdate()
+        {
+            ShowEffects();
+            PlayPull();
+        }
+        private void PlayPull()
         {
             if (pullAudio == null) return;
             var audio = AudioManager.Instance;
@@ -52,8 +59,10 @@ namespace DeliveryRider
             pullAmount = Mathf.Clamp01(capture);
             if (pullAudio != null) pullAudio.transform.position = floor + Vector3.up * 0.6f;
             properties.SetFloat(Strength, light * (1f + pullAmount * 0.7f));
-            properties.SetFloat(Capture, pullAmount);
+            // With the rings the beam keeps its mint colour instead of washing out to white.
+            properties.SetFloat(Capture, pullAmount * (fx != null ? 0.4f : 1f));
             beamRenderer.SetPropertyBlock(properties); footprintRenderer.SetPropertyBlock(properties);
+            Follow(floor, radius);
         }
     }
 }

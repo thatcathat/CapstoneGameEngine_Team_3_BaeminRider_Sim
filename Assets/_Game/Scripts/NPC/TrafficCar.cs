@@ -93,6 +93,7 @@ namespace DeliveryRider
                 if (source != null)
                 {
                     var instance = Instantiate(source, transform, false);
+                    bodywork = instance.transform;
                     var painted = new List<Renderer>(2);
                     foreach (var part in instance.GetComponentsInChildren<Renderer>())
                         if (part.name == "Body" || part.name == "SideMirror") painted.Add(part);
@@ -295,7 +296,10 @@ namespace DeliveryRider
             if (!TryBounce(rider, collision, speed, out var launch)) return;
             if (network != null && network.Session != null) network.Session.CloseMapForAccident();
             if (rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this))
+            {
                 RiderIncidentVfx.PlayVehicleHit(rider, collision, launch);
+                Jolt();
+            }
         }
 
         // Walking people are kinematic like the car, so no collision event would ever tell it about them: every step the

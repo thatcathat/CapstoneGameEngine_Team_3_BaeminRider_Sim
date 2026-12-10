@@ -37,7 +37,7 @@ export function creeperNow(c) {
 export function ufoNow(c) {
   const g = new THREE.Group(); c.group.add(g); const hull = std(.23, .31, .38, { roughness: .35, metalness: .4 }), dome = std(.17, .8, .66, { emissive: C(.1, .5, .4), roughness: .2 }), lamp = std(.6, 1, .8, { emissive: C(.5, 1, .7), emissiveIntensity: 1.4 });
   prim(g, SPHERE, hull, V(), V(6, .85, 6)); prim(g, SPHERE, dome, V(0, .45, 0), V(2.7, 1.6, 2.7)); prim(g, CYL, dome, V(0, -.45, 0), V(1.1, .1, 1.1));
-  const ring = new THREE.Group(); g.add(ring); for (let i = 0; i < 10; i++) prim(ring, SPHERE, lamp, radial(i, 10).multiplyScalar(2.65).add(V(0, .05, 0)), V(.32, .32, .32));
+  const ring = new THREE.Group(), lamps = []; g.add(ring); for (let i = 0; i < 10; i++) lamps[i] = prim(ring, SPHERE, lamp, radial(i, 10).multiplyScalar(2.65).add(V(0, .05, 0)), V(.32, .32, .32));
   const beamMat = foot => new THREE.ShaderMaterial({
     uniforms: { t: { value: 0 }, k: { value: 0 }, s: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: `#include <common>
@@ -53,6 +53,7 @@ export function ufoNow(c) {
   const bg = new THREE.CylinderGeometry(.35, 1, 1, 40, 12, true); bg.translate(0, .5, 0); const fg = new THREE.PlaneGeometry(2, 2); fg.rotateX(-Math.PI / 2);
   const beam = new THREE.Mesh(bg, beamMat(false)), foot = new THREE.Mesh(fg, beamMat(true)); beam.frustumCulled = foot.frustumCulled = false; c.group.add(beam, foot);
   let ph = 0, t0 = 0, cap = 0; const pos = V(3, 22, 12), floor = V(3, 0, 12); c.focus = floor; const r = c.rider;
+  c.look = { g, beam, foot, pos, floor, lamps, ph: () => ph, cap: () => cap, t0: () => t0 };
   return (dt, t) => {
     let light = 1; ring.rotation.y = t * .96;
     if (ph === 0) { const k = clamp(t); pos.y = 22 + 15 * (1 - k); light = k; if (t > 1) ph = 1; }
@@ -113,7 +114,7 @@ export function meteorNow(c) {
   const deb = new Particles(c, { mode: 'mesh', gravity: 1.2, cap: 80, roughness: .9, geo: new THREE.DodecahedronGeometry(.5), size: curve([[0, 1], [.85, 1], [1, 0]]) }), ember = new Particles(c, { mode: 'stretch', gravity: .5, cap: 120 });
   const flash = prim(c.group, SPHERE, new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true })); flash.visible = flash.castShadow = false;
   const crater = new THREE.Group(); crater.visible = false; crater.position.copy(at); c.group.add(crater); const bowl = prim(crater, new THREE.CircleGeometry(10, 48), std(.2, .17, .15)); bowl.rotation.x = -Math.PI / 2; bowl.position.y = .05; const rim = prim(crater, new THREE.TorusGeometry(9.6, .5, 6, 48), std(.36, .31, .27)); rim.rotation.x = -Math.PI / 2; rim.scale.z = .7;
-  let boom = -1, nt = 0;
+  let boom = -1, nt = 0; c.look = { at, boom: () => boom };
   return (dt, t) => {
     const r = c.rider, k = clamp(t / 6); r.target = r.p.z > 0 ? V() : V(0, 0, 5);
     if (boom < 0) {
@@ -133,7 +134,7 @@ export function meteorNow(c) {
 /* ===== 차량 충돌 ===== */
 export function carNow(c) {
   const car = new Actor(c, 'Car_Npc1'), long = Math.max(car.size.x, car.size.z); if (car.size.x > car.size.z) car.holder.rotation.y = Math.PI / 2; car.p.set(0, 0, 22); car.face(V(0, 0, -1)); c.focus = V(0, 0, 2);
-  const f = vehicleFlecks(c); let v = 9, hit = false;
+  const f = vehicleFlecks(c); let v = 9, hit = false; c.look = { car, hit: () => hit, v: () => v };
   return dt => {
     const r = c.rider; car.p.z -= v * dt; if (hit) { v = Math.max(0, v - 14 * dt); return; }
     if (car.p.z - r.p.z < long / 2 + .4) { hit = true; const d = V(1.5, 0, -9); f(V(r.p.x, .9, r.p.z + .3), d); r.crash(d.add(V(0, 9, 0))); }
@@ -170,7 +171,7 @@ export function punchNow(c) {
     const o = p.clone().add(V(0, .16, 0)).addScaledVector(d, -.09), side = V(d.z, 0, -d.x), cream = [255, 239, 195, 255]; rings.emit(o, V(), .3, 1.55, [255, 191, 103, 225]); stars.emit(o, V(0, .4, 0), .28, 1.02, cream);
     for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, q = side.clone().multiplyScalar(Math.cos(a)).add(V(0, Math.sin(a), 0)); stars.emit(o.clone().addScaledVector(q, .32), q.multiplyScalar(i % 2 ? 2.3 : 2.9), i % 2 ? .29 : .23, i % 2 ? .23 : .28, i % 2 ? cream : [255, 176, 78, 255]); }
   };
-  const n = new Actor(c, 'Npc3', { clip: 'Idle_Npc3' }); n.p.set(0, 0, 1); n.face(V(0, 0, -1)); c.focus = V(0, .2, .5); let v;
+  const n = new Actor(c, 'Npc3', { clip: 'Idle_Npc3' }); n.p.set(0, 0, 1); n.face(V(0, 0, -1)); c.focus = V(0, .2, .5); let v; c.look = { n, v: () => v };
   return (dt, t) => {
     const r = c.rider; r.target = r.p.z > -.9 ? V() : V(0, 0, 7); if (!v && t > 1.9) { fx(V(0, 1.05, .7), V(0, 0, 1)); v = V(0, 5, 8); }
     if (v) { v.y -= 9.81 * dt; n.p.addScaledVector(v, dt); n.body.rotation.x = Math.max(-Math.PI / 2, n.body.rotation.x - 5 * dt); if (n.p.y < 0) { n.p.y = 0; v.multiplyScalar(.6); v.y = 0; } }

@@ -120,10 +120,10 @@ export function shellsNow(c) {
 
 /* ===== 전단지 ===== */
 export function flyerNow(c) {
-  const src = 'Assets/_Game/Art/UI/FlyerPrototype.png', x0 = 1.28, orange = std(.93, .45, .16); c.focus = V(0, .2, 0);
-  for (const s of [-1, 1]) { const p = prim(c.group, CUBE, orange, V(x0, .73, s * .22), V(1.02, 1.36, .055)); p.rotation.x = s * -.297; const q = prim(p, new THREE.PlaneGeometry(.86, .9), new THREE.MeshStandardMaterial({ map: texture(src) }), V(0, 0, s * .56)); if (s < 0) q.rotation.y = Math.PI; }
+  const src = 'Assets/_Game/Art/UI/FlyerPrototype.png', x0 = 1.28, orange = std(.93, .45, .16); c.focus = V(0, .2, 0); const stand = [];
+  for (const s of [-1, 1]) { const p = prim(c.group, CUBE, orange, V(x0, .73, s * .22), V(1.02, 1.36, .055)); p.rotation.x = s * -.297; stand.push(p); const q = prim(p, new THREE.PlaneGeometry(.86, .9), new THREE.MeshStandardMaterial({ map: texture(src) }), V(0, 0, s * .56)); if (s < 0) q.rotation.y = Math.PI; }
   const papers = [0, 1, 2].map(i => { const m = prim(c.group, new THREE.PlaneGeometry(.62, .78), new THREE.MeshStandardMaterial({ map: texture(src), side: THREE.DoubleSide, transparent: true })); m.scale.setScalar(1 - .06 * i); m.visible = false; return m; });
-  let on = -1, cover = -1, el;
+  let on = -1, cover = -1, el; c.look = { stand, x: x0, on: () => on, cover: () => cover, el: () => el };
   return (dt, t) => {
     const r = c.rider; if (on < 0 && r.p.z > -5.5) on = t; if (on < 0) return; const e = t - on;
     papers.forEach((m, i) => {
@@ -162,6 +162,6 @@ export function dancer(c, p, colour, seed) {
   return { g, pose, seg, arms, mat: m };
 }
 export function dancerNow(c) {
-  const ds = [dancer(c, V(1.3, 0, 4), [.9, .1, .08], 3), dancer(c, V(-5, 0, 11), [1, .82, .05], 11), dancer(c, V(5, 0, 14), [.1, .35, .95], 17)]; ds.forEach(d => d.g.rotation.y = Math.PI); c.focus = V(1.3, .8, 4); let hit = false;
+  const ds = [dancer(c, V(1.3, 0, 4), [.9, .1, .08], 3), dancer(c, V(-5, 0, 11), [1, .82, .05], 11), dancer(c, V(5, 0, 14), [.1, .35, .95], 17)]; ds.forEach(d => d.g.rotation.y = Math.PI); c.focus = V(1.3, .8, 4); let hit = false; c.look = { ds, hit: () => hit };
   return (dt, t) => { ds.forEach(d => d.pose(t)); const r = c.rider; if (!hit && r.p.z > 3) { hit = true; r.crash(flat(r.p).sub(V(1.3, 0, 4)).normalize().multiplyScalar(8).add(V(0, 6.5, 0))); } };
 }

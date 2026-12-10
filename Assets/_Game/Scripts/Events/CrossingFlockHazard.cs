@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Ducks emerge from a nearby building and join the crossing at the kerb.
-    public sealed class CrossingFlockHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class CrossingFlockHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => phase == Phase.Crossing || jumpVelocity != 0f || jumpHeight > 0f;
@@ -74,6 +74,7 @@ namespace DeliveryRider
                 var model = birds[i].GetComponentInChildren<AnimalModelVisual>(true);
                 if (model != null) model.SetPhase(i * 0.137f);
             }
+            PrepareVisual();
             slot = GetComponent<HazardSlot>();
             if (!FindEntrance()) { HideBirds(); enabled = false; return; }
             HideBirds();
@@ -248,7 +249,11 @@ namespace DeliveryRider
                 var push = Vector3.ProjectOnPlane(offset, Vector3.up).normalized;
                 if (push.sqrMagnitude < 0.01f) push = -transform.forward;
                 contactConsumed = rider.TryHazardCrash(this, push * bounceImpulse + Vector3.up * bounceLift, recoverySeconds, allowJumpRecontact: true);
-                if (contactConsumed) AudioManager.Instance?.PlaySFX("duck_hit");
+                if (contactConsumed)
+                {
+                    AudioManager.Instance?.PlaySFX("duck_hit");
+                    ShowHit(birds[i]);
+                }
             }
             if (!anyContact) contactConsumed = false;
             if (distances[distances.Length - 1] > length) Finish();

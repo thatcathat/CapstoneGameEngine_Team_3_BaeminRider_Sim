@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Unattached birds expire after activation; attached birds use the rider's independent effect timer.
-    public sealed class ChaseFlockHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class ChaseFlockHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => phase == Phase.Chasing;
@@ -70,6 +70,7 @@ namespace DeliveryRider
                 if (models[i] != null) models[i].SetPhase(i * 0.137f);
                 fades[i] = new AnimalModelFade(birds[i]);
             }
+            PrepareVisual();
         }
 
         private void OnEnable()
@@ -213,6 +214,12 @@ namespace DeliveryRider
         }
 
         private void LateUpdate()
+        {
+            PlaceAttachedBirds();
+            ShowBirds();
+        }
+
+        private void PlaceAttachedBirds()
         {
             if (!hasAttachedBirds || playerShape == null) return;
             var head = playerShape.bounds.center + Vector3.up * (playerShape.bounds.extents.y + 0.03f);
