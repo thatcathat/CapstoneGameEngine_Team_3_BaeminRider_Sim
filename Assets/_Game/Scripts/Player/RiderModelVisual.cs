@@ -13,21 +13,28 @@ namespace DeliveryRider
         [SerializeField] private Transform feetSpace;
         [SerializeField] private Transform phoneGrip;
         [SerializeField] private Renderer[] skateParts;
+        [SerializeField] private Transform inlineAlignment;
+        [SerializeField] private Vector3 inlineRestPosition;
+        [SerializeField] private AnimationCurve inlineStandLift, inlineGlideLift;
+        [SerializeField, Range(0f, 1f)] private float punchContactPhase = .35f;
 
-        private const int Idle = 0, Walk = 1, Run = 2, Inline = 3, Jump = 4, GetUpFront = 5, GetUpBack = 6;
+        private const int Idle = 0, Walk = 1, Run = 2, Inline = 3, Jump = 4, GetUpFront = 5, GetUpBack = 6, InlineJump = 7;
         private const float GroundLossGrace = .08f;
         private static readonly int[] States = {
             Animator.StringToHash("Base Layer.Idle"), Animator.StringToHash("Base Layer.Walk"),
             Animator.StringToHash("Base Layer.Run"), Animator.StringToHash("Base Layer.Inline"),
             Animator.StringToHash("Base Layer.Jump"), Animator.StringToHash("Base Layer.GetUpFront"),
-            Animator.StringToHash("Base Layer.GetUpBack")
+            Animator.StringToHash("Base Layer.GetUpBack"), Animator.StringToHash("Base Layer.InlineJump")
         };
+        private static readonly int Punch = Animator.StringToHash("Punch Upper Body.Punch");
+        private const float PunchVisualSeconds = .28f;
 
         private RiderReactionVisual reactionVisual;
         private RuntimeAnimatorController boundController;
         private int current = -1, gait = Idle;
-        private float jumpElapsed, jumpSeconds, jumpOffset, jumpClipSeconds = 1f;
-        private float airElapsed, smoothedSpeed, locomotionRate = 1f, groundedIK;
+        private float jumpElapsed, jumpSeconds, jumpOffset, jumpClipSeconds = 1f, inlineJumpClipSeconds = 1f;
+        private int punchLayer = -1;
+        private float airElapsed, smoothedSpeed, locomotionRate = 1f, groundedIK, inlineLift;
         private float getUpStarted, punchStarted = float.NegativeInfinity;
         private bool jumpActive, restartJump, fallbackGetUpOnBack, wasSampling, hasInline, skateVisibilitySet;
         public Transform PhoneGrip => phoneGrip;
@@ -36,6 +43,8 @@ namespace DeliveryRider
         {
             ResetMotion();
             skateVisibilitySet = false;
+            inlineLift = 0f;
+            if (inlineAlignment != null) inlineAlignment.localPosition = inlineRestPosition;
             if (motor == null) return;
             reactionVisual = motor.GetComponent<RiderReactionVisual>();
             motor.Jumped += OnJump;
@@ -46,6 +55,9 @@ namespace DeliveryRider
 
         private void OnDisable()
         {
+            if (inlineAlignment != null) inlineAlignment.localPosition = inlineRestPosition;
+            if (punchLayer >= 0 && animator != null && animator.layerCount > punchLayer)
+                animator.SetLayerWeight(punchLayer, 0f);
             if (motor == null) return;
             motor.Jumped -= OnJump;
             motor.Punched -= OnPunch;
@@ -121,12 +133,19 @@ namespace DeliveryRider
             if (boundController != animator.runtimeAnimatorController)
             {
                 boundController = animator.runtimeAnimatorController;
-                jumpClipSeconds = 1f;
+                jumpClipSeconds = inlineJumpClipSeconds = 1f;
+                punchLayer = animator.GetLayerIndex("Punch Upper Body");
+                bool separateInlineJump = animator.HasState(0, States[InlineJump]);
                 foreach (var clip in boundController.animationClips)
                 {
-                    if (clip == null || !clip.name.EndsWith("Jump_Rider", System.StringComparison.Ordinal)) continue;
-                    jumpClipSeconds = Mathf.Max(.01f, clip.length);
-                    break;
+                    if (clip == null) continue;
+                    if (clip.name.EndsWith("Jump_Rider_Default", System.StringComparison.Ordinal))
+                        jumpClipSeconds = Mathf.Max(.01f, clip.length);
+                    else if (clip.name.EndsWith("Jump_Rider", System.StringComparison.Ordinal))
+                    {
+                        inlineJumpClipSeconds = Mathf.Max(.01f, clip.length);
+                        if (!separateInlineJump) jumpClipSeconds = inlineJumpClipSeconds;
+                    }
                 }
                 current = -1;
                 wasSampling = false;
@@ -135,6 +154,8 @@ namespace DeliveryRider
             float dt = Time.deltaTime;
             bool grounded = motor.IsGroundedForHazards;
             bool normal = motor.ReactionState == RiderReactionState.Normal && !motor.IsCarried;
+            UpdatePunch(normal);
+            int jumpState = hasInline && animator.HasState(0, States[InlineJump]) ? InlineJump : Jump;
             bool plantFeet = normal && grounded && !jumpActive;
             groundedIK = Mathf.MoveTowards(groundedIK, plantFeet ? 1f : 0f, dt / (plantFeet ? .13f : .065f));
 
@@ -150,7 +171,7 @@ namespace DeliveryRider
             {
                 jumpActive = restartJump = false;
                 airElapsed = 0f;
-                Sample(Jump, .48f);
+                Sample(jumpState, .48f);
                 return;
             }
 
@@ -165,15 +186,16 @@ namespace DeliveryRider
             if (landed) jumpActive = restartJump = false;
             if (jumpActive)
             {
-                animator.speed = Mathf.Clamp((1f - jumpOffset) * jumpClipSeconds / jumpSeconds, .25f, 3.5f);
-                if (restartJump)
+                float clipSeconds = jumpState == InlineJump ? inlineJumpClipSeconds : jumpClipSeconds;
+                animator.speed = Mathf.Clamp((1f - jumpOffset) * clipSeconds / jumpSeconds, .25f, 3.5f);
+                if (restartJump || current != jumpState)
                 {
-                    float offset = jumpOffset * jumpClipSeconds;
-                    if (current < 0 || (current == Jump && !wasSampling))
-                        animator.Play(States[Jump], 0, jumpOffset);
+                    float offset = jumpOffset * clipSeconds;
+                    if (current < 0 || (current == jumpState && !wasSampling))
+                        animator.Play(States[jumpState], 0, jumpOffset);
                     else
-                        animator.CrossFadeInFixedTime(States[Jump], .12f * Mathf.Max(1f, animator.speed), 0, offset);
-                    current = Jump;
+                        animator.CrossFadeInFixedTime(States[jumpState], .12f * Mathf.Max(1f, animator.speed), 0, offset);
+                    current = jumpState;
                     wasSampling = restartJump = false;
                 }
                 jumpElapsed += dt;
@@ -184,6 +206,34 @@ namespace DeliveryRider
             animator.speed = locomotionRate;
             if (current != gait || wasSampling)
                 BlendLocomotion(gait, landed ? .18f : .16f);
+        }
+
+        private void LateUpdate()
+        {
+            if (inlineAlignment == null || motor == null || animator == null || !animator.isActiveAndEnabled
+                || motor.ReactionState != RiderReactionState.Normal || motor.IsCarried || !motor.IsGroundedForHazards) return;
+            if (hasInline)
+            {
+                // Samples are baked from the two actual skate meshes. Blend
+                // their floor offsets with the same transition as the gait.
+                var pose = animator.GetCurrentAnimatorStateInfo(0);
+                float lift = InlineLiftFor(pose);
+                if (animator.IsInTransition(0))
+                {
+                    float mix = Mathf.Clamp01(animator.GetAnimatorTransitionInfo(0).normalizedTime);
+                    lift = Mathf.Lerp(lift, InlineLiftFor(animator.GetNextAnimatorStateInfo(0)), mix);
+                }
+                inlineLift = lift;
+            }
+            else inlineLift = 0f;
+            inlineAlignment.localPosition = inlineRestPosition + Vector3.up * inlineLift;
+        }
+
+        private float InlineLiftFor(AnimatorStateInfo pose)
+        {
+            var curve = pose.fullPathHash == States[Inline] ? inlineGlideLift : inlineStandLift;
+            if (pose.fullPathHash != States[Idle] && pose.fullPathHash != States[Inline]) return inlineLift;
+            return curve != null ? curve.Evaluate(Mathf.Repeat(pose.normalizedTime, 1f)) : 0f;
         }
 
         private void UpdateGait(float dt)
@@ -232,13 +282,30 @@ namespace DeliveryRider
             wasSampling = true;
         }
 
+        private void UpdatePunch(bool normal)
+        {
+            if (punchLayer < 0) return;
+            float elapsed = Time.time - punchStarted;
+            if (!normal || elapsed < 0f || elapsed >= PunchVisualSeconds)
+            {
+                if (animator.GetLayerWeight(punchLayer) > 0f) animator.SetLayerWeight(punchLayer, 0f);
+                return;
+            }
+
+            // The motor resolves contact on input. Start at the authored contact
+            // pose, then blend the recovery out without touching the gait or hit rules.
+            float progress = elapsed / PunchVisualSeconds;
+            animator.Play(Punch, punchLayer, Mathf.Lerp(punchContactPhase, 1f, progress));
+            animator.SetLayerWeight(punchLayer, 1f - Mathf.SmoothStep(0f, 1f, progress));
+        }
+
         private void OnAnimatorIK(int layer)
         {
-            if (animator == null || !animator.isHuman || visualRoot == null || motor == null) return;
+            if (layer != 0 || animator == null || !animator.isHuman || visualRoot == null || motor == null) return;
             GroundFoot(AvatarIKGoal.LeftFoot, animator.leftFeetBottomHeight);
             GroundFoot(AvatarIKGoal.RightFoot, animator.rightFeetBottomHeight);
-            float p = (Time.time - punchStarted) / .28f;
-            float weight = p >= 0f && p < 1f && motor.ReactionState == RiderReactionState.Normal
+            float p = (Time.time - punchStarted) / PunchVisualSeconds;
+            float weight = punchLayer < 0 && p >= 0f && p < 1f && motor.ReactionState == RiderReactionState.Normal
                 ? Mathf.Sin(p * Mathf.PI) : 0f;
             animator.SetIKPositionWeight(AvatarIKGoal.RightHand, weight);
             if (weight > 0f) animator.SetIKPosition(AvatarIKGoal.RightHand,
