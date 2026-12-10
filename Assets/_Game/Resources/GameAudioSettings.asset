@@ -107,7 +107,7 @@ MonoBehaviour:
     pitch: 1
     minDistance: 2
     maxDistance: 35
-    minimumInterval: 0
+    minimumInterval: 0.15
     persistAcrossScenes: 0
   - id: chicken_chase
     clip: {fileID: 8300000, guid: c8a2aa4b7c8928240b5f6f96876898f0, type: 3}
