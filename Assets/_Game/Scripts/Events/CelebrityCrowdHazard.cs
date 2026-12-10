@@ -232,6 +232,7 @@ namespace DeliveryRider
             if (head != null) hand.GetComponent<Renderer>().sharedMaterial = head.GetComponent<Renderer>().sharedMaterial;
             // The fists replace the glow stick while the fan is angry.
             if (actor.Anger != null) { actor.Anger.HideWhileAngry(stick); actor.Anger.HideWhileAngry(hand); }
+            actor.GetComponent<DistanceAnimation>()?.RefreshRenderers();
             return actor;
         }
 

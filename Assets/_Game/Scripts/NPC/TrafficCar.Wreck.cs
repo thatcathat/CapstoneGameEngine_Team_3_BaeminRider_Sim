@@ -34,6 +34,7 @@ namespace DeliveryRider
         public bool TryThrow(Vector3 velocity, Vector3 spin)
         {
             if (IsWrecked || network == null || body == null || !isActiveAndEnabled) return false;
+            GetComponent<DistanceAnimation>()?.WakeForInteraction();
             IsWrecked = true;
             ReleasePlaces();
             PathIndex = NextIndex = -1;

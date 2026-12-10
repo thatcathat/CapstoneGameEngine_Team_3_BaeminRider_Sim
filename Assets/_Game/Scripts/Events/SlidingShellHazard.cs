@@ -10,6 +10,7 @@ namespace DeliveryRider
         public const int ShellCount = 8;
         private const float WallClearance = 0.01f;
         private const int MaximumReflectionsPerStep = 4;
+        private const int MaximumBounces = 10;
         [SerializeField] private Transform[] shells = System.Array.Empty<Transform>();
         [SerializeField] private Vector3 pileOffset;
         [SerializeField, Min(0.01f)] private float radius = 0.6f;
@@ -24,6 +25,7 @@ namespace DeliveryRider
 
         private RaycastHit[] sweepHits = new RaycastHit[32];
         private Collider[] overlaps = new Collider[16];
+        private readonly int[] bounces = new int[ShellCount];
         private DeliverySession session;
         private RiderMotor rider;
         private HazardSlot slot;
@@ -118,11 +120,12 @@ namespace DeliveryRider
                 case Phase.Sliding:
                     bool anyActive = false;
                     float limitSquared = despawnDistance * despawnDistance;
-                    foreach (var shell in shells)
+                    for (int i = 0; i < shells.Length; i++)
                     {
+                        var shell = shells[i];
                         if (!shell.gameObject.activeSelf) continue;
                         if ((shell.position - riderPosition).sqrMagnitude < limitSquared)
-                            Move(shell, slideSpeed * WetMudHazard.SpeedScaleAt(shell.position) * Time.fixedDeltaTime);
+                            Move(shell, slideSpeed * WetMudHazard.SpeedScaleAt(shell.position) * Time.fixedDeltaTime, ref bounces[i]);
                         if ((shell.position - riderPosition).sqrMagnitude >= limitSquared)
                             shell.gameObject.SetActive(false);
                         anyActive |= shell.gameObject.activeSelf;
@@ -148,6 +151,7 @@ namespace DeliveryRider
             for (int i = 0; i < shells.Length; i++)
             {
                 var shell = shells[i];
+                bounces[i] = 0;
                 shell.SetPositionAndRotation(origin, Quaternion.Euler(0f, startAngle + i * 360f / ShellCount, 0f));
                 shell.gameObject.SetActive(true);
                 var look = looks[i];
@@ -159,7 +163,7 @@ namespace DeliveryRider
             }
         }
 
-        private void Move(Transform shell, float remaining)
+        private void Move(Transform shell, float remaining, ref int bounceCount)
         {
             Vector3 position = shell.position;
             Vector3 direction = shell.forward;
@@ -203,6 +207,12 @@ namespace DeliveryRider
                 {
                     shell.position = position + direction * nearest;
                     if (contactIndex >= 0) Contact(shell, sweepHits[contactIndex].rigidbody, direction);
+                    return;
+                }
+
+                if (++bounceCount >= MaximumBounces)
+                {
+                    shell.gameObject.SetActive(false);
                     return;
                 }
 

@@ -52,6 +52,7 @@ namespace DeliveryRider
             public Instance[] instances;
             public GraphicsBuffer buffer;
             public int count;
+            public float radius;
         }
 
         private static readonly int AmbientId = Shader.PropertyToID("_IncidentAmbient");
@@ -69,6 +70,7 @@ namespace DeliveryRider
         private Mesh waterMesh;
         private Light flashLight;
         private bool ready;
+        private DeliverySession session;
 
         // Hazards call this while they load, so the pictures and meshes are never built in the middle of a hit.
         internal static IncidentFx For(Component owner)
@@ -85,6 +87,7 @@ namespace DeliveryRider
 
         private void Awake()
         {
+            session = FindFirstObjectByType<DeliverySession>();
             random = new System.Random(7919);
             var meshShader = Resources.Load<Shader>("IncidentMesh");
             var spriteShader = Resources.Load<Shader>("IncidentSprite");
@@ -153,7 +156,8 @@ namespace DeliveryRider
             var batch = new Batch
             {
                 mesh = mesh, material = material, particles = new Particle[capacity], instances = new Instance[capacity],
-                buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, capacity, Marshal.SizeOf<Instance>())
+                buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, capacity, Marshal.SizeOf<Instance>()),
+                radius = mesh.bounds.center.magnitude + mesh.bounds.extents.magnitude,
             };
             material.SetBuffer(InstancesId, batch.buffer);
             batches[(int)look] = batch;
@@ -163,7 +167,21 @@ namespace DeliveryRider
         internal void Emit(Look look, in Particle particle)
         {
             var batch = batches[(int)look];
+            if (particle.life == Life.Once && SkipVisual(particle, batch.radius)) return;
             if (batch.count < batch.particles.Length) batch.particles[batch.count++] = particle;
+        }
+
+        private bool SkipVisual(in Particle particle, float meshRadius)
+        {
+            var settings = session != null ? session.DistanceSimulation : null;
+            if (settings == null || !settings.SuspendHiddenVisuals) return false;
+            float scale = Mathf.Max(Mathf.Abs(particle.size.x), Mathf.Abs(particle.size.y), Mathf.Abs(particle.size.z));
+            // Include stretched streaks and the full life-size range; keep elevated / large effects visible.
+            float stretch = particle.facing == Facing.Stretch ? 2.7f : 1f;
+            float extraLength = particle.facing == Facing.Stretch ? particle.velocity.magnitude * 0.09f : 0f;
+            float radius = meshRadius * (scale * stretch + extraLength) + 2f;
+            return CurvedWorld.HiddenBeyondGround(new Bounds(particle.position, Vector3.one * (radius * 2f)),
+                settings.VisualSleepDistance, settings.HorizonMargin, settings.GroundClearance);
         }
 
         // Ends everything at once (settlement).
@@ -194,8 +212,9 @@ namespace DeliveryRider
                     var particle = batch.particles[i];
                     bool once = particle.life == Life.Once;
                     if (!once && !Step(ref particle, dt)) continue;
-                    batch.instances[drawn++] = Picture(particle, view);
                     if (!once) batch.particles[alive++] = particle;
+                    if (SkipVisual(particle, batch.radius)) continue;
+                    batch.instances[drawn++] = Picture(particle, view);
                 }
                 batch.count = alive;
                 if (drawn == 0) continue;

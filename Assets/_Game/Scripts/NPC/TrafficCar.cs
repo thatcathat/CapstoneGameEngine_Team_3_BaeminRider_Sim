@@ -10,7 +10,7 @@ namespace DeliveryRider
     // closing the map first if it is open. People in its way (walkers, crowd, the delivery recipient) are thrown by
     // the same bounce and the car drives on. Kinematic.
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
-    public sealed partial class TrafficCar : MonoBehaviour
+    public sealed partial class TrafficCar : MonoBehaviour, ISimulationPriority
     {
         [Header("Driving (test values)")]
         [SerializeField, Min(0.1f)] private float cruiseSpeed = 12f;
@@ -58,6 +58,8 @@ namespace DeliveryRider
         private Color paint = Color.white;
         private int heldJunction = -1;
         private SimulationUpdateGate simulation;
+        private bool fullVisuals;
+        bool ISimulationPriority.RequiresFullSimulation => IsWrecked || evacuating || overtaking || shift > 0f || fullVisuals;
 
         public int PathIndex { get; private set; } = -1;
         public int NextIndex { get; private set; } = -1;
@@ -112,6 +114,7 @@ namespace DeliveryRider
             network.Sample(path, distance, out var position, out var forward);
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
             speed = Cruise * 0.5f;
+            DistanceAnimation.Configure(gameObject, network.Session);
         }
 
         private void FixedUpdate()
@@ -127,6 +130,7 @@ namespace DeliveryRider
                 + Length + ReserveMargin;
             bool critical = evacuating || overtaking || shift > 0f || heldJunction >= 0 || clearingJunctions.Count > 0
                 || currentPath.IsConnector || currentPath.length - Distance <= junctionReach;
+            fullVisuals = critical;
             bool near = simulation.IsNear(session, body.position);
             simulation.PhysicsDetail(body, near || critical);
             if (!simulation.FixedStep(session, body.position, critical, out float step)) return;

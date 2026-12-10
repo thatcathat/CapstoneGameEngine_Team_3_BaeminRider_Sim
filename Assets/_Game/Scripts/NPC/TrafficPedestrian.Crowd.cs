@@ -98,6 +98,7 @@ namespace DeliveryRider
         {
             model = null;
             if (visual == null || modelVisual == null || flying || modelVisual.IsRagdollActive) return null;
+            visualSimulation?.WakeForInteraction();
             UpdateCelebrityEntrance(0f, true);
             model = modelVisual;
             model.EndRagdoll(true);

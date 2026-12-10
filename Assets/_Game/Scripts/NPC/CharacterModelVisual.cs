@@ -32,7 +32,11 @@ namespace DeliveryRider
         public bool IsRagdollActive => ragdoll != null && ragdoll.IsActive;
         public Vector3 RagdollVelocity => ragdoll != null ? ragdoll.Velocity : Vector3.zero;
         public void ConfigureRagdoll(CharacterRagdoll physics) => ragdoll = physics;
-        public void BeginRagdoll(Component owner, Rigidbody body) { if (ragdoll != null) ragdoll.Begin(owner, body); }
+        public void BeginRagdoll(Component owner, Rigidbody body)
+        {
+            simulation?.WakeForInteraction();
+            if (ragdoll != null) ragdoll.Begin(owner, body);
+        }
         public void SyncRagdollRoot() { if (ragdoll != null) ragdoll.SyncOwner(); }
         public void EndRagdoll(bool immediate = false) { if (ragdoll != null) ragdoll.End(immediate); started = false; }
 
@@ -72,6 +76,7 @@ namespace DeliveryRider
         // Sampling the visual attack makes its extension coincide with the owner's existing strike phase.
         public void SetAttackProgress(float progress)
         {
+            simulation?.WakeForInteraction();
             if (animator == null || !animator.enabled || animator.runtimeAnimatorController == null || paused) return;
             current = Motion.Punch; started = true; attackSample = true;
             animator.speed = 0f;

@@ -86,8 +86,10 @@ namespace DeliveryRider
         private float returnDistance, returnGiveUpAt, getUpStartedAt;
         private Quaternion getUpFrom;
         private SimulationUpdateGate simulation;
+        private DistanceAnimation visualSimulation;
         private float simulationStep;
         bool ISimulationPriority.RequiresFullSimulation => flying || returning || chasing || needsSidewalk || evacuating
+            || entranceLength > 0f
             || anger != null && anger.IsAngry || crowdMember && (arriving || walkingHome)
             || crowdFan && body != null && !body.isKinematic && body.linearVelocity.sqrMagnitude > 0.01f;
 
@@ -106,28 +108,31 @@ namespace DeliveryRider
         {
             var source = celebrity ? celebrityModel : modelVariants != null && modelVariants.Length > 0
                 ? modelVariants[(int)((uint)seed % (uint)modelVariants.Length)] : null;
-            if (source == null || visual == null) return;
+            if (source == null || visual == null)
+            { visualSimulation = DistanceAnimation.Configure(gameObject, network.Session); return; }
             if (activeModel != null) Destroy(activeModel);
             var instance = Instantiate(source, visual, false);
             activeModel = instance;
             modelVisual = instance.GetComponentInChildren<CharacterModelVisual>();
-            if (modelVisual == null) return;
+            if (modelVisual == null)
+            { visualSimulation = DistanceAnimation.Configure(gameObject, network.Session); return; }
             modelVisual.SetFan(fan);
             if (anger != null) anger.SetModelVisual(modelVisual);
             lastModelPosition = transform.position;
-            DistanceAnimation.Configure(gameObject, network.Session);
+            visualSimulation = DistanceAnimation.Configure(gameObject, network.Session);
         }
 
         private void Update()
         {
             if (modelVisual == null || network == null) return;
             bool paused = network.Session != null && (network.Session.IsPaused || network.Session.IsSettled);
-            modelVisual.SetPaused(paused);
+            bool hidden = visualSimulation != null && visualSimulation.VisualsSuspended;
+            if (!hidden) modelVisual.SetPaused(paused);
             if (!simulation.VisualStep(network.Session, transform.position,
-                ((ISimulationPriority)this).RequiresFullSimulation, out float visualDt)) return;
+                ((ISimulationPriority)this).RequiresFullSimulation || visualSimulation != null && visualSimulation.JustWoke, out float visualDt)) return;
             var step = Vector3.ProjectOnPlane(transform.position - lastModelPosition, Vector3.up);
             lastModelPosition = transform.position;
-            if (paused) return;
+            if (paused || hidden) return;
             bool reacting = flying || returning && Time.time < getUpStartedAt + getUpSeconds;
             modelVisual.SetReaction(reacting);
             float velocity = reacting ? 0f : Mathf.Min(12f, step.magnitude / Mathf.Max(0.001f, visualDt));

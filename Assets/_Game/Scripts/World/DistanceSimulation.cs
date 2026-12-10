@@ -10,12 +10,46 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float wakeDistance = 50f;
         [SerializeField, Min(0f)] private float sleepDistance = 60f;
         [SerializeField, Range(0.02f, 0.5f)] private float distantInterval = 0.2f;
+        [SerializeField] private bool suspendHiddenVisuals = true;
+        [SerializeField, Min(0f)] private float visualWakeDistance = 100f;
+        [SerializeField, Min(0f)] private float visualSleepDistance = 120f;
+        [SerializeField, Range(0.02f, 0.5f)] private float visibilityCheckInterval = 0.1f;
+        [SerializeField, Min(0f)] private float visualHorizonMargin = 15f;
+        [SerializeField, Min(0f)] private float visualGroundClearance = 5f;
+
+        private Transform cachedPlayer;
+        private Vector3 cachedPlayerPosition;
+        private int playerFrame = -1;
+        private float playerFixedTime;
+        private bool playerInFixedStep;
 
         internal float Interval => Mathf.Max(Time.fixedDeltaTime, distantInterval);
+        internal bool SuspendHiddenVisuals => enabled && suspendHiddenVisuals;
+        internal float VisibilityInterval => Mathf.Max(0.02f, visibilityCheckInterval);
+        internal float VisualWakeDistance => Mathf.Max(0f, visualWakeDistance);
+        internal float VisualSleepDistance => Mathf.Max(VisualWakeDistance, visualSleepDistance);
+        internal float HorizonMargin => Mathf.Max(0f, visualHorizonMargin);
+        internal float GroundClearance => Mathf.Max(0f, visualGroundClearance);
+
+        // All actors share the player's position for one rendered frame / physics tick.
+        internal Vector3 PlayerPosition(Transform player)
+        {
+            if (cachedPlayer != player || playerFrame != Time.frameCount || playerFixedTime != Time.fixedTime
+                || playerInFixedStep != Time.inFixedTimeStep)
+            {
+                cachedPlayer = player;
+                cachedPlayerPosition = player.position;
+                playerFrame = Time.frameCount;
+                playerFixedTime = Time.fixedTime;
+                playerInFixedStep = Time.inFixedTimeStep;
+            }
+            return cachedPlayerPosition;
+        }
+
         internal bool IsNear(Transform player, Vector3 position, bool wasNear = true)
         {
             if (!enabled || player == null) return true;
-            var offset = player.position - position;
+            var offset = PlayerPosition(player) - position;
             float range = wasNear ? Mathf.Max(wakeDistance, sleepDistance) : wakeDistance;
             return offset.x * offset.x + offset.z * offset.z <= range * range;
         }
@@ -28,10 +62,24 @@ namespace DeliveryRider
         private float fixedElapsed, visualElapsed, nextFixed, nextVisual;
         private bool physicsInitialized;
         private CollisionDetectionMode originalCollisionMode;
+        private bool nearChecked, checkedInFixedStep;
+        private int checkedFrame;
+        private float checkedFixedTime;
+        private Vector3 checkedPosition;
+        private DeliverySession checkedSession;
 
         internal bool IsNear(DeliverySession session, Vector3 position)
         {
+            if (nearChecked && checkedSession == session && checkedFrame == Time.frameCount
+                && checkedFixedTime == Time.fixedTime && checkedInFixedStep == Time.inFixedTimeStep
+                && checkedPosition == position) return !distant;
             distant = session != null && !session.DistanceSimulation.IsNear(session.Player, position, !distant);
+            nearChecked = true;
+            checkedSession = session;
+            checkedFrame = Time.frameCount;
+            checkedFixedTime = Time.fixedTime;
+            checkedInFixedStep = Time.inFixedTimeStep;
+            checkedPosition = position;
             return !distant;
         }
 

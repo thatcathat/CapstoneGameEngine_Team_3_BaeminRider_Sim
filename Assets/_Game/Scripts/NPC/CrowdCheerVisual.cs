@@ -14,11 +14,13 @@ namespace DeliveryRider
         private CharacterModelVisual model;
         private IncidentFx fx;
         private DeliverySession session;
+        private DistanceAnimation simulation;
         private Transform root, rightArm, rightFore, rightHand, leftArm, leftFore, leftHand, stick;
         private Vector3 rootRest, stickPosition;
         private Quaternion stickRotation;
         private float phase, hop, raised, hopShare, nextStepDust;
         private bool bothArms, released;
+        private float lastPoseAt;
 
         public static void Attach(TrafficPedestrian person, Transform glowStick, int index, DeliverySession session)
         {
@@ -29,6 +31,9 @@ namespace DeliveryRider
             cheer.person = person;
             cheer.model = model;
             cheer.session = session;
+            cheer.simulation = person.GetComponent<DistanceAnimation>();
+            cheer.simulation?.RefreshRenderers();
+            cheer.lastPoseAt = Time.time;
             cheer.fx = IncidentFx.For(person);
             cheer.root = model.Root.transform;
             cheer.rootRest = cheer.root.localPosition;
@@ -52,14 +57,17 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (session == null || session.IsPaused || session.IsSettled) return;
+            if (simulation != null && simulation.VisualsSuspended) return;
+            float dt = Mathf.Min(EaseSeconds, Time.time - lastPoseAt);
+            lastPoseAt = Time.time;
             bool gone = released || person == null;
             bool star = !gone && person.IsCelebrity;
             bool free = !model.IsRagdollActive && !model.IsReacting;
             bool cheering = free && !gone && (person.Anger == null || !person.Anger.IsAngry);
             // A knocked-down model belongs to its ragdoll at once; everything else eases.
-            raised = free ? Mathf.MoveTowards(raised, cheering ? 1f : 0f, Time.deltaTime / EaseSeconds) : 0f;
+            raised = free ? Mathf.MoveTowards(raised, cheering ? 1f : 0f, dt / EaseSeconds) : 0f;
             bool arriving = !gone && person.IsCrowdArriving;
-            hopShare = free ? Mathf.MoveTowards(hopShare, cheering && !star && !arriving && person.IsCelebrityHere ? 1f : 0f, Time.deltaTime / EaseSeconds) : 0f;
+            hopShare = free ? Mathf.MoveTowards(hopShare, cheering && !star && !arriving && person.IsCelebrityHere ? 1f : 0f, dt / EaseSeconds) : 0f;
             if (!star)
                 root.localPosition = rootRest + Vector3.up * (hop * hopShare * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI * 2.2f + phase * 2f)));
             if (arriving && fx != null && Time.time >= nextStepDust)

@@ -32,6 +32,7 @@ namespace DeliveryRider
         private float flyingUntil = float.NegativeInfinity, walkGiveUpAt;
         private bool flying, walkingHome;
         private SimulationUpdateGate simulation;
+        private DistanceAnimation visualSimulation;
         bool ISimulationPriority.RequiresFullSimulation => flying || walkingHome || anger != null && anger.IsAngry;
 
         public NpcAnger Anger => anger;
@@ -48,7 +49,7 @@ namespace DeliveryRider
         private void ConnectModel()
         {
             if (anger != null) anger.SetModelVisual(modelVisual);
-            DistanceAnimation.Configure(gameObject, session);
+            visualSimulation = DistanceAnimation.Configure(gameObject, session);
         }
 
         private void ChangeModel()
@@ -71,9 +72,12 @@ namespace DeliveryRider
         {
             if (modelVisual == null || body == null) return;
             bool paused = session != null && (session.IsPaused || session.IsSettled);
-            modelVisual.SetPaused(paused);
+            bool hidden = visualSimulation != null && visualSimulation.VisualsSuspended;
+            if (!hidden) modelVisual.SetPaused(paused);
             if (paused) return;
-            if (!simulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
+            if (!simulation.VisualStep(session, transform.position,
+                ((ISimulationPriority)this).RequiresFullSimulation || visualSimulation != null && visualSimulation.JustWoke, out _)) return;
+            if (hidden) return;
             modelVisual.SetReaction(flying);
             modelVisual.SetLocomotion(flying ? 0f : Flat(body.linearVelocity).magnitude);
         }
