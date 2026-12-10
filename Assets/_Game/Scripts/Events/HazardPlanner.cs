@@ -98,6 +98,7 @@ namespace DeliveryRider
             }
         }
         public IReadOnlyList<HazardSlot> Slots => slots;
+        public HazardSpawnSettings Settings => settings;
         public bool SpawnForDevelopment(string type, out string message)
         {
             message = "현재 상태에서는 테스트 사건을 실행할 수 없습니다.";

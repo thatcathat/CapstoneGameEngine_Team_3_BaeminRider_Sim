@@ -72,6 +72,7 @@ namespace DeliveryRider
             {
                 dayStarted = true;
                 DayStartNotes();
+                NewHazardNotes();
             }
             if (session.HasDayStarted && session.DayPhase == WorkDayPhase.Working && !warnedDayEnd && session.DayRemainingSeconds <= dayEndWarningSeconds)
             {

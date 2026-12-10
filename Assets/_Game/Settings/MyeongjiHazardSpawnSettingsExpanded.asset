@@ -127,6 +127,12 @@ MonoBehaviour:
     unlockDay: 1
     countPerDay: 
     poolSize: 10
+  - type: robot
+    prefab: {fileID: 6820846100741574505, guid: 88dfd756432c7124bacf801c420214f0, type: 3}
+    role: 0
+    unlockDay: 5
+    countPerDay: 00000000000000000000000000000000020000000200000003000000030000000300000004000000040000000400000005000000
+    poolSize: 10
   spacing: 4
   sameTypeSpacing: 25
   skyDancerShopsPerZone: 1
