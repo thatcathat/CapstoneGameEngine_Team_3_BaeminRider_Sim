@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+
 namespace DeliveryRider
 {
     public sealed partial class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, IWorldImpactReceiver, ISimulationPriority
@@ -59,7 +61,11 @@ namespace DeliveryRider
             RefreshModel();
         }
         private void OnEnable() { if (rider != null) rider.SafePositionRestored += ResetCat; }
-        private void OnDisable() { if (rider != null) rider.SafePositionRestored -= ResetCat; }
+        private void OnDisable()
+        {
+            if (rider != null) rider.SafePositionRestored -= ResetCat;
+            trafficContactAt.Clear();
+        }
         private void Update()
         {
             if (session != null && !simulation.VisualStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
@@ -92,6 +98,7 @@ namespace DeliveryRider
             if (phase != Phase.Wander && phase != Phase.Rest) GetComponent<HazardSlot>()?.CompleteEncounter();
             phase = Phase.Rest; timer = 10f; wait = -1f; hits = 0;
             hopTime = 0f;
+            trafficContactAt.Clear();
             moveVelocity = Vector3.zero;
             ScheduleDirectionChange();
             obstacleTurnTimer = 0f;
@@ -160,9 +167,34 @@ namespace DeliveryRider
         private readonly GroundEvacuation evacuation = new GroundEvacuation();
         private float hitStaggerUntil;
         private Vector3 hitPush;
+        private readonly Dictionary<TrafficCar, float> trafficContactAt = new Dictionary<TrafficCar, float>();
+        private readonly List<TrafficCar> expiredTrafficContacts = new List<TrafficCar>();
+        private float nextTrafficContactCleanup;
+
+        private bool BeginTrafficContact(TrafficCar car)
+        {
+            float now = Time.time;
+            // The car's front sweep reports every simulation step. Account for the
+            // slower steps far from the player before treating a gap as separation.
+            float gap = Mathf.Max(0.12f, session.DistanceSimulation.Interval + Time.fixedDeltaTime * 2f);
+            bool continuing = trafficContactAt.TryGetValue(car, out var previous) && now - previous <= gap;
+            trafficContactAt[car] = now; // even rejected contacts keep the same contact alive
+            if (now >= nextTrafficContactCleanup)
+            {
+                nextTrafficContactCleanup = now + 2f;
+                expiredTrafficContacts.Clear();
+                foreach (var contact in trafficContactAt)
+                    if (contact.Key == null || now - contact.Value > gap) expiredTrafficContacts.Add(contact.Key);
+                foreach (var expired in expiredTrafficContacts) trafficContactAt.Remove(expired);
+                expiredTrafficContacts.Clear();
+            }
+            return !continuing;
+        }
+
         bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
         {
             if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Rest) return false;
+            if (impact.Kind == ImpactKind.Traffic && impact.Source is TrafficCar car && !BeginTrafficContact(car)) return false;
             hitStaggerUntil = Time.time + 0.4f;
             hitPush = Flat(impact.Velocity).normalized * 2.4f;
             if (phase != Phase.Wander) { phase = Phase.Recover; timer = 0.4f; }
