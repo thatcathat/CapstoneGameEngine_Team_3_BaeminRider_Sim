@@ -255,7 +255,7 @@ namespace DeliveryRider
             length = 0f;
             foreach (var kind in vehicleKinds)
             {
-                if (kind.prefab == null || !kind.prefab.TryGetComponent<BoxCollider>(out var box)) continue;
+                if (!IsSpawnableKind(kind) || !kind.prefab.TryGetComponent<BoxCollider>(out var box)) continue;
                 var size = Vector3.Scale(box.size, kind.prefab.transform.localScale);
                 width = Mathf.Max(width, size.x);
                 length = Mathf.Max(length, size.z);
@@ -576,8 +576,7 @@ namespace DeliveryRider
             if (spawnRandom == null || spawnLanes.Count == 0) return;
             for (int i = pendingKinds.Count - 1; i >= 0; i--)
             {
-                int kind = pendingKinds[i] >= 0 && pendingKinds[i] < kinds.Length && kinds[pendingKinds[i]].prefab != null ? pendingKinds[i] : -1;
-                if (TrySpawn(kind, replacementClearance)) pendingKinds.RemoveAt(i);
+                if (TrySpawn(pendingKinds[i], replacementClearance)) pendingKinds.RemoveAt(i);
             }
         }
 
@@ -605,7 +604,7 @@ namespace DeliveryRider
             bool limited = openPaths != null || meteorClosed != null;
             int count = limited && allLanes > 0f ? Mathf.RoundToInt(vehicleCount * spawnLength / allLanes) : vehicleCount;
             kindShareTotal = 0f;
-            foreach (var kind in kinds) if (kind.prefab != null) kindShareTotal += kind.share;
+            foreach (var kind in kinds) if (IsSpawnableKind(kind)) kindShareTotal += kind.share;
             if (spawnLanes.Count == 0 || kindShareTotal <= 0f) { spawnLanes.Clear(); yield break; }
 
             int attempts = 0;
@@ -638,12 +637,16 @@ namespace DeliveryRider
         // kind, spot, colour, car seed), so a fixed seed still gives the same opening fleet.
         private bool TrySpawn(int kindIndex, float clearance)
         {
-            if (spawnRandom == null || spawnLanes.Count == 0 || spawnLength <= 0f) return false;
+            if (spawnRandom == null || spawnLanes.Count == 0 || spawnLength <= 0f || kindShareTotal <= 0f) return false;
             var random = spawnRandom;
             float pick = (float)random.NextDouble() * spawnLength;
             int lane = spawnLanes[spawnLanes.Count - 1];
             foreach (int candidate in spawnLanes) { if (pick < paths[candidate].length) { lane = candidate; break; } pick -= paths[candidate].length; }
-            if (kindIndex < 0) kindIndex = PickKind(random, kindShareTotal);
+            // Older maps still list the prototype vehicles; filter them for
+            // both the initial fleet and cars replacing wrecks.
+            if (kindIndex < 0 || kindIndex >= kinds.Length || !IsSpawnableKind(kinds[kindIndex]))
+                kindIndex = PickKind(random, kindShareTotal);
+            if (kindIndex < 0) return false;
             var kind = kinds[kindIndex];
             float half = kind.prefab.Length * 0.5f;
             float distance = half + 2f + (float)random.NextDouble() * Mathf.Max(0f, paths[lane].length - kind.prefab.Length - 4f);
@@ -796,16 +799,21 @@ namespace DeliveryRider
             RebuildSpawnLanes();
         }
 
+        private static bool IsSpawnableKind(VehicleKind kind)
+            => kind.share > 0f && kind.prefab != null && kind.prefab.HasModelVariant;
+
         private int PickKind(System.Random random, float shareTotal)
         {
             float pick = (float)random.NextDouble() * shareTotal;
+            int fallback = -1;
             for (int i = 0; i < kinds.Length; i++)
             {
-                if (kinds[i].prefab == null) continue;
+                if (!IsSpawnableKind(kinds[i])) continue;
                 if (pick < kinds[i].share) return i;
                 pick -= kinds[i].share;
+                fallback = i;
             }
-            return 0;
+            return fallback;
         }
 
         public void Sample(int path, float distance, out Vector3 position, out Vector3 forward)

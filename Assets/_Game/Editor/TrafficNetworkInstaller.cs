@@ -11,7 +11,7 @@ namespace DeliveryRider.Editor
     // Bakes the four-district traffic network from the scene's main road splines and replaces the pilot traffic:
     //   junctions where main roads meet or cross, two right-hand lanes per road edge between junctions,
     //   straight/left/right connectors inside each junction, and U-turns at dead ends.
-    // Vehicle prefabs (car, taxi, van, bus) are generated as simple shapes. Re-run after editing the roads.
+    // The modeled road car uses a simple collider shell. Re-run after editing the roads.
     public static class TrafficNetworkInstaller
     {
         private const string RootName = "Traffic";
@@ -284,9 +284,6 @@ namespace DeliveryRider.Editor
             {
                 Kind(Vehicle("Car", new Vector3(1.8f, 1.45f, 4.2f), false, false), 0.5f,
                     new Color(0.82f, 0.2f, 0.2f), new Color(0.2f, 0.35f, 0.75f), new Color(0.78f, 0.79f, 0.8f), new Color(0.15f, 0.16f, 0.18f), new Color(0.95f, 0.95f, 0.93f)),
-                Kind(Vehicle("Taxi", new Vector3(1.8f, 1.45f, 4.3f), true, false), 0.2f, new Color(0.98f, 0.78f, 0.15f)),
-                Kind(Vehicle("Van", new Vector3(1.9f, 2f, 4.8f), false, false), 0.2f, new Color(0.93f, 0.93f, 0.9f), new Color(0.6f, 0.62f, 0.64f)),
-                Kind(Vehicle("Bus", new Vector3(2.5f, 3f, 10f), false, true), 0.1f, new Color(0.2f, 0.6f, 0.35f), new Color(0.2f, 0.45f, 0.75f)),
             };
         }
 
