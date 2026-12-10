@@ -742,6 +742,7 @@ namespace DeliveryRider
                 var arrival = arrivals[i];
                 var exit = arrival.Exit;
                 if (arrival.Released || Time.time < exit.NextAt) continue;
+                if (DisasterDanger.Risk(exit.Origin) > 0.08f || DisasterDanger.SegmentCost(exit.Lead, arrival.Goal) > 0.18f) continue;
                 if ((exit.Origin - session.Player.position).sqrMagnitude < 2.25f || !Clear(exit.Origin))
                 {
                     exit.NextAt = Time.time + .12f;

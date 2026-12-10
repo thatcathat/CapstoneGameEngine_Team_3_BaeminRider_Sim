@@ -57,7 +57,8 @@ namespace DeliveryRider
                 && Vector3.ProjectOnPlane(rider.transform.position - model.transform.position, Vector3.up).sqrMagnitude < RoarDistance * RoarDistance) roaredAt = now;
             float age = now - roaredAt;
             bool roaring = roaredAt >= 0f && phase == Phase.Running && age < RoarSeconds;
-            model.ShowRoar(roaring ? Mathf.Sin(age / RoarSeconds * Mathf.PI) : 0f);
+            float flinch = Mathf.Clamp01(1f - (now - staggerVisualFrom) / 0.35f) * 0.26f;
+            model.ShowRoar(Mathf.Max(flinch, roaring ? Mathf.Sin(age / RoarSeconds * Mathf.PI) : 0f));
             if (!roaring) return;
             for (int i = IncidentFx.Due(ref nextRoarLine, now, .045f); i > 0; i--) fx.Roar(model.Mouth.position + forward * .5f, forward);
         }

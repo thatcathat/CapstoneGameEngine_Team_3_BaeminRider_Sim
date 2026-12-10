@@ -255,9 +255,13 @@ namespace DeliveryRider
         }
 
         // The crowd's push: steer the velocity toward the goal; walls and people block it through physics.
+        private WetMudHazard.GroundMotion mudMotion;
         private void Run(Vector3 desired, float dt)
         {
-            desired *= WetMudHazard.SpeedScaleAt(body.position);
+            var feet = body.position - Vector3.up * pivotHeight;
+            float groundY = GroundHeight(feet, feet.y - 2f);
+            if (Mathf.Abs(feet.y - groundY) <= 0.35f && body.linearVelocity.y < 0.6f)
+                desired *= mudMotion.AtFeet(new Vector3(feet.x, groundY, feet.z), dt);
             var current = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
             body.AddForce(Vector3.ClampMagnitude((desired - current) / dt, chaseAcceleration), ForceMode.Acceleration);
             StepUp(desired * dt);

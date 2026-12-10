@@ -36,6 +36,7 @@ namespace DeliveryRider
             if (IsWrecked || network == null || body == null || !isActiveAndEnabled) return false;
             GetComponent<DistanceAnimation>()?.WakeForInteraction();
             IsWrecked = true;
+            wreckImpact.Begin();
             ReleasePlaces();
             PathIndex = NextIndex = -1;
             speed = 0f;
@@ -103,6 +104,7 @@ namespace DeliveryRider
         }
 
         // Only the wreck's own speed counts: running into a car lying still does nothing.
+        private readonly ImpactAttack wreckImpact = new ImpactAttack();
         private void WreckContact(Collision collision)
         {
             if (sinkFrom >= 0f || body.isKinematic) return;
@@ -118,8 +120,8 @@ namespace DeliveryRider
                     RiderIncidentVfx.PlayVehicleHit(rider, collision, thrown);
                 return;
             }
-            var person = collision.collider.GetComponentInParent<TrafficPedestrian>();
-            if (person != null) person.TryVehicleHit(thrown);
+            wreckImpact.TryHit(this, ImpactAttack.Owner(collision.collider), ImpactKind.Traffic,
+                collision.contactCount > 0 ? collision.GetContact(0).point : collision.collider.bounds.center, thrown);
         }
     }
 }

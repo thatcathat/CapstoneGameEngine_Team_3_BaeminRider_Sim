@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     [RequireComponent(typeof(Rigidbody))]
-    public sealed class DeliveryResident : MonoBehaviour, IPunchable, IVehicleHittable, ISimulationPriority
+    public sealed class DeliveryResident : MonoBehaviour, IPunchable, IVehicleHittable, IWorldImpactReceiver, ISimulationPriority
     {
         [SerializeField] private DeliverySession session;
         [SerializeField] private float recoveryRadius = 12f;
@@ -31,10 +31,13 @@ namespace DeliveryRider
         private Vector3 home;
         private Quaternion facing;
         private float flyingUntil = float.NegativeInfinity, walkGiveUpAt;
-        private bool flying, walkingHome;
+        private bool flying, walkingHome, evacuating;
+        private readonly GroundEvacuation evacuation = new GroundEvacuation();
+        private WetMudHazard.GroundMotion mudMotion;
+        private CapsuleCollider capsule;
         private SimulationUpdateGate simulation;
         private DistanceAnimation visualSimulation;
-        bool ISimulationPriority.RequiresFullSimulation => flying || walkingHome || anger != null && anger.IsAngry;
+        bool ISimulationPriority.RequiresFullSimulation => flying || walkingHome || evacuating || anger != null && anger.IsAngry;
 
         public NpcAnger Anger => anger;
         public void SetAnger(NpcAnger component) => anger = component;
@@ -43,7 +46,7 @@ namespace DeliveryRider
 
         private void Awake()
         {
-            body = GetComponent<Rigidbody>(); home = transform.position; facing = transform.rotation;
+            body = GetComponent<Rigidbody>(); capsule = GetComponent<CapsuleCollider>(); home = transform.position; facing = transform.rotation;
             ConnectModel();
         }
 
@@ -96,20 +99,41 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
+            if (session != null && (session.IsPaused || session.IsSettled)) return;
             // A delivered (or car-thrown) recipient may leave the recovery radius until the flight ends.
             if (flying)
             {
                 if (modelVisual != null) modelVisual.SyncRagdollRoot();
                 if (Time.time < flyingUntil) return;
                 flying = false;
-                // Thrown by a car while angry: up again and on with the chase, its time limit still running.
-                if (anger != null && anger.IsAngry)
+                // Recheck danger after flight before resuming a chase or returning to the door.
+                if (DisasterDanger.IsUrgent(body.position))
+                {
+                    if (modelVisual != null) modelVisual.EndRagdoll();
+                    if (anger != null) anger.CalmQuietly();
+                    OnCalmed();
+                }
+                else if (anger != null && anger.IsAngry)
                 { if (modelVisual != null) modelVisual.EndRagdoll(); anger.BeginChase(); }
                 else ReturnHome();
                 return;
             }
-            if (!simulation.FixedStep(session, body.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             if (body.position.y < -3f) { if (anger != null) anger.CalmQuietly(); ReturnHome(); return; }
+            var feet = Feet;
+            if (evacuation.TryMove(this, session, feet, home, recoveryRadius, out var goal, out bool started))
+            {
+                evacuating = true;
+                if (started && anger != null) anger.CalmQuietly();
+                MoveGround(Flat(goal - feet), 4.2f);
+                return;
+            }
+            if (evacuating)
+            {
+                // The order's recipient remains this object, even while walking back to the assigned door.
+                evacuating = false;
+                OnCalmed();
+            }
+            if (!simulation.FixedStep(session, body.position, ((ISimulationPriority)this).RequiresFullSimulation, out _)) return;
             if (anger != null && anger.IsChasing)
             {
                 if (Flat(body.position - home).magnitude > angerLeash) anger.Calm();
@@ -147,23 +171,27 @@ namespace DeliveryRider
         }
 
         // Running into the recipient angers them like a walker; never a delivery.
-        public void TryBodyKnock(Vector3 riderVelocity)
+        public bool TryBodyKnock(Vector3 riderVelocity)
         {
             var horizontal = Flat(riderVelocity);
-            if (flying || horizontal.magnitude < knockMinimumSpeed || anger == null || !anger.CanProvoke) return;
-            if (session != null && (session.IsPaused || session.IsSettled)) return;
+            if (evacuating || flying || horizontal.magnitude < knockMinimumSpeed || anger == null || !anger.CanProvoke) return false;
+            if (session != null && (session.IsPaused || session.IsSettled)) return false;
             body.AddForce(horizontal.normalized * shoveSpeed, ForceMode.VelocityChange);
             Enrage();
+            return true;
         }
 
         // Only pushed, not thrown: the chase starts at once.
         private void Enrage()
         {
             if (anger == null || session != null && (session.IsPaused || session.IsSettled)) return;
-            if (!anger.Provoke(false)) { if (emotion != null) emotion.Hurt(false, false); return; }
+            if (evacuating || !anger.Provoke(false)) { if (emotion != null) emotion.Hurt(false, false); return; }
             walkingHome = false;
             anger.BeginChase();
         }
+
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+            => impact.Kind == ImpactKind.PlayerBody ? TryBodyKnock(impact.Velocity) : TryVehicleHit(impact.Velocity);
 
         public bool TryVehicleHit(Vector3 velocity)
         {
@@ -196,11 +224,23 @@ namespace DeliveryRider
         private void WalkHome()
         {
             var toward = Flat(home - body.position);
+            if (DisasterDanger.Risk(home) > 0.05f) { MoveGround(Vector3.zero, 0f); return; }
             if (toward.sqrMagnitude <= 0.09f || Time.time >= walkGiveUpAt) { ReturnHome(); return; }
+            MoveGround(toward, walkHomeSpeed);
+        }
+
+        private Vector3 Feet => capsule != null
+            ? new Vector3(body.position.x, capsule.bounds.min.y, body.position.z) : body.position;
+
+        private void MoveGround(Vector3 toward, float speed)
+        {
+            float dt = Time.fixedDeltaTime;
             var direction = toward.normalized;
             var current = Flat(body.linearVelocity);
-            body.AddForce(Vector3.ClampMagnitude((direction * walkHomeSpeed - current) / Time.fixedDeltaTime, 20f), ForceMode.Acceleration);
-            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-10f * Time.fixedDeltaTime)));
+            var target = direction * Mathf.Min(toward.magnitude / dt, speed * mudMotion.AtFeet(Feet, dt));
+            body.AddForce(Vector3.ClampMagnitude((target - current) / dt, 20f), ForceMode.Acceleration);
+            if (direction.sqrMagnitude > 0.01f)
+                body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-10f * dt)));
         }
 
         // Generated calls reuse one recipient and move it to the chosen door.
@@ -219,6 +259,9 @@ namespace DeliveryRider
             if (modelVisual != null) modelVisual.EndRagdoll(true);
             flying = false;
             walkingHome = false;
+            evacuating = false;
+            evacuation.Reset();
+            mudMotion = default;
             body.position = home;
             body.rotation = facing;
             body.linearVelocity = Vector3.zero;

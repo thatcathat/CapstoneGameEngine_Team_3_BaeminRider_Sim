@@ -57,6 +57,7 @@ namespace DeliveryRider
             playerShape = rider.GetComponent<CapsuleCollider>();
             slot = GetComponent<HazardSlot>();
             homes = new Vector3[birds.Length];
+            birdMud = new WetMudHazard.GroundMotion[birds.Length];
             facings = new Quaternion[birds.Length];
             headings = new Vector3[birds.Length];
             turnAt = new float[birds.Length];
@@ -119,6 +120,7 @@ namespace DeliveryRider
                     if (!session.IsMapOpen && !rider.IsRecovering && Near(transform.position, activationDistance))
                     {
                         elapsed = 0f;
+                        System.Array.Clear(birdMud, 0, birdMud.Length);
                         for (int i = 0; i < birds.Length; i++)
                         {
                             turnAt[i] = 0f;
@@ -141,6 +143,7 @@ namespace DeliveryRider
             }
         }
 
+        private WetMudHazard.GroundMotion[] birdMud;
         private float NextTurnDelay() => Random.Range(Mathf.Max(0.1f, turnInterval.x), Mathf.Max(0.1f, Mathf.Max(turnInterval.x, turnInterval.y)));
 
         private void Chase()
@@ -190,7 +193,14 @@ namespace DeliveryRider
                     if (distance > 0.001f && distance < separationDistance)
                         separation += away / distance * (1f - distance / separationDistance);
                 }
-                float travel = speed * WetMudHazard.SpeedScaleAt(before) * Time.fixedDeltaTime;
+                if (DisasterDanger.TryGet(before, out var escape))
+                {
+                    var retreat = before + escape * (speed * birdMud[i].AtFeet(before, Time.fixedDeltaTime) * Time.fixedDeltaTime);
+                    birds[i].position = ground != null ? ground.OnGround(retreat, 0f) : retreat;
+                    birds[i].rotation = Quaternion.LookRotation(escape);
+                    continue;
+                }
+                float travel = speed * birdMud[i].AtFeet(before, Time.fixedDeltaTime) * Time.fixedDeltaTime;
                 var step = (headings[i] + separation * 1.5f).normalized * travel;
                 var position = before + step;
                 if (ground != null) position = ground.OnGround(position, 0f);

@@ -37,6 +37,7 @@ namespace DeliveryRider
         private System.Random random;
         private int path = -1;
         private float distance, speed;
+        private WetMudHazard.GroundMotion mudMotion;
 
         public Transform Rear => rear;
         public float TargetSpeed { get; set; }
@@ -70,8 +71,12 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (network == null || path < 0) return;
+            truckImpact.Begin();
             float dt = Time.fixedDeltaTime;
-            speed = Mathf.MoveTowards(speed, TargetSpeed * WetMudHazard.SpeedScaleAt(body.position), acceleration * dt);
+            float axle = box.size.z * 0.38f;
+            network.Sample(path, distance + axle, out var frontFeet, out _);
+            network.Sample(path, distance - axle, out var rearFeet, out _);
+            speed = Mathf.MoveTowards(speed, TargetSpeed * mudMotion.AtAxles(frontFeet, rearFeet, dt), acceleration * dt);
             distance += speed * dt;
             for (int guard = 0; guard < 8 && distance > network.Path(path).length; guard++)
             {
@@ -143,6 +148,7 @@ namespace DeliveryRider
             return points.Length == 0 ? float.MaxValue : (points[points.Length - 1] - target.position).sqrMagnitude;
         }
 
+        private readonly ImpactAttack truckImpact = new ImpactAttack();
         private void OnCollisionEnter(Collision collision) => Hit(collision);
         private void OnCollisionStay(Collision collision) => Hit(collision);
 
@@ -159,8 +165,9 @@ namespace DeliveryRider
                     RiderIncidentVfx.PlayVehicleHit(rider, collision, push);
                 return;
             }
-            var person = other.GetComponentInParent<TrafficPedestrian>();
-            if (person != null) person.TryVehicleHit(push * hitSpeed * 0.7f + Vector3.up * hitLift * 0.7f);
+            truckImpact.TryHit(this, ImpactAttack.Owner(other), ImpactKind.Traffic,
+                collision.contactCount > 0 ? collision.GetContact(0).point : other.bounds.center,
+                push * hitSpeed * 0.7f + Vector3.up * hitLift * 0.7f);
         }
     }
 }

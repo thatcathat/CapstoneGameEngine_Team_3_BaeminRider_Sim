@@ -215,6 +215,7 @@ namespace DeliveryRider
             rushSpeed = rider.BaseSpeed * speedMultiplier;
             turningTime = 0f;
             struck.Clear();
+            rushImpact.Begin();
             sidewalks.Sample(path, distance, out var feet, out var forward);
             runner.SetPositionAndRotation(feet, Quaternion.LookRotation(forward));
             runner.gameObject.SetActive(true);
@@ -228,13 +229,15 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float footstepSeconds = 0.35f;
         private float nextFootstepAt;
 
+        private WetMudHazard.GroundMotion mudMotion;
         private void Advance()
         {
             float dt = Time.fixedDeltaTime;
             if (phase == Phase.Turning) turningTime += dt;
             if (phase == Phase.Turning && turningTime >= disappearAfterTurn) { ShowCloud(1.6f); Finish(); return; }
             var before = runner.position;
-            float travel = rushSpeed * WetMudHazard.SpeedScaleAt(before) * dt;
+            if (DisasterDanger.IsUrgent(before)) { ShowCloud(1.6f); Finish(); return; }
+            float travel = rushSpeed * mudMotion.AtFeet(before, dt) * dt;
             for (int guard = 0; travel > 0f && guard < 12; guard++)
             {
                 var lane = sidewalks.Path(path);
@@ -277,11 +280,12 @@ namespace DeliveryRider
             for (int i = 0; i < overlapCount; i++) Shove(overlaps[i], forward);
         }
 
+        private readonly ImpactAttack rushImpact = new ImpactAttack();
         private void Shove(Collider target, Vector3 forward)
         {
             var body = target.attachedRigidbody;
             if (body == null || struck.Contains(body)) return;
-            if (!body.TryGetComponent<RiderMotor>(out var player) && !body.TryGetComponent<TrafficPedestrian>(out _)) return;
+            if (!body.TryGetComponent<RiderMotor>(out var player) && !ImpactAttack.CanReceive(body)) return;
             struck.Add(body);
             var right = Vector3.Cross(Vector3.up, forward).normalized;
             float side = Vector3.Dot(body.position - runner.position, right) >= 0f ? 1f : -1f;
@@ -295,7 +299,8 @@ namespace DeliveryRider
                     AudioManager.Instance?.PlaySFX("muscleman_hit");
                 }
             }
-            else if (body.TryGetComponent<TrafficPedestrian>(out var pedestrian)) pedestrian.TryHazardKnock(sideways + Vector3.up * pedestrianLift);
+            else rushImpact.TryHit(this, ImpactAttack.Owner(body), ImpactKind.Trap, target.bounds.ClosestPoint(runner.position),
+                sideways + Vector3.up * pedestrianLift);
         }
 
         private void Finish()

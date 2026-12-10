@@ -107,11 +107,36 @@ namespace DeliveryRider
             return transform.TransformPoint(local);
         }
 
+        // Per mover; ramps a unitless surface multiplier, never the mover's current mode speed.
+        internal struct GroundMotion
+        {
+            private const float EnterSeconds = 0.15f, ExitSeconds = 0.25f;
+            private float value;
+            private bool initialized;
+            public float Scale => initialized ? value : 1f;
+
+            public float AtFeet(Vector3 feet, float step) => Update(SpeedScaleAt(feet), step);
+
+            public float AtAxles(Vector3 front, Vector3 rear, float step)
+                => Update((SpeedScaleAt(front) + SpeedScaleAt(rear)) * 0.5f, step);
+
+            private float Update(float target, float step)
+            {
+                float previous = Scale;
+                initialized = true;
+                float seconds = target < previous ? EnterSeconds : ExitSeconds;
+                // 0.6 is the default mud strength. Other configured depths use the same rate.
+                value = Mathf.MoveTowards(previous, target, 0.4f * Mathf.Max(0f, step) / seconds);
+                return value;
+            }
+        }
+
         public static float SpeedScaleAt(Vector3 position)
         {
             float scale = 1f;
             foreach (var patch in active)
-                if (patch.excavated && patch.speedScale < scale && patch.Contains(position)) scale = patch.speedScale;
+                if (patch.excavated && patch.speedScale < scale && patch.Contains(position)
+                    && Mathf.Abs(position.y - patch.AtRoadHeight(position).y) <= 0.55f) scale = patch.speedScale;
             return scale;
         }
 

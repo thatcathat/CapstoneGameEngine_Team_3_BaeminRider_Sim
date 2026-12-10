@@ -69,6 +69,7 @@ namespace DeliveryRider
             }
             riderCapsule = rider.GetComponent<CapsuleCollider>();
             distances = new float[birds.Length];
+            birdMud = new WetMudHazard.GroundMotion[birds.Length];
             for (int i = 0; i < birds.Length; i++)
             {
                 var model = birds[i].GetComponentInChildren<AnimalModelVisual>(true);
@@ -210,9 +211,11 @@ namespace DeliveryRider
         private void ParkBirds()
         {
             HideBirds();
+            System.Array.Clear(birdMud, 0, birdMud.Length);
             foreach (var bird in birds) bird.position = entrance;
         }
 
+        private WetMudHazard.GroundMotion[] birdMud;
         private void Advance()
         {
             Vector3 start = transform.TransformPoint(localStart), end = transform.TransformPoint(localEnd);
@@ -226,7 +229,9 @@ namespace DeliveryRider
                 Vector3 feet = along < approach
                     ? Vector3.MoveTowards(entrance, start, Mathf.Max(0f, along))
                     : Vector3.MoveTowards(start, end, along - approach);
-                along += walkSpeed * WetMudHazard.SpeedScaleAt(feet) * Time.fixedDeltaTime;
+                if (along >= 0f && DisasterDanger.IsUrgent(feet)) { Finish(); return; }
+                float scale = jumpHeight <= 0.01f ? birdMud[i].AtFeet(feet, Time.fixedDeltaTime) : birdMud[i].Scale;
+                along += walkSpeed * scale * Time.fixedDeltaTime;
                 if (i > 0) along = Mathf.Min(along, distances[i - 1] - spacing);
                 distances[i] = along;
                 if (along < 0f) continue;

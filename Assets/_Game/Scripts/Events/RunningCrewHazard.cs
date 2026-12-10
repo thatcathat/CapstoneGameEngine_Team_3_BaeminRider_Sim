@@ -75,6 +75,7 @@ namespace DeliveryRider
             foreach(var model in models ?? System.Array.Empty<CharacterModelVisual>()) model.SetPaused(session.IsPaused || session.IsSettled);
             if (session.IsSettled) Finish();
         }
+        private WetMudHazard.GroundMotion mudMotion;
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
@@ -85,8 +86,8 @@ namespace DeliveryRider
                 if (Time.time >= retryAt && Touching()) { retryAt=Time.time+0.5f; Begin(); }
                 return;
             }
-            if (Vector3.Distance(center, rider.transform.position) >= disappearDistance) { Vanish(); return; }
-            float travel = speed * WetMudHazard.SpeedScaleAt(center) * Time.fixedDeltaTime;
+            if (DisasterDanger.IsUrgent(center) || Vector3.Distance(center, rider.transform.position) >= disappearDistance) { Vanish(); return; }
+            float travel = speed * mudMotion.AtFeet(center, Time.fixedDeltaTime) * Time.fixedDeltaTime;
             for(int guard=0;travel>0f && guard<12;guard++)
             {
                 var lane=traffic.Path(path);
@@ -96,6 +97,7 @@ namespace DeliveryRider
             }
             traffic.Sample(path,along,out var point,out var forward);
             if(!traffic.IsPathOpen(path) || !zones.PointOpen(point)) { Vanish(); return; }
+            if (DisasterDanger.IsUrgent(point)) { Vanish(); return; }
             Layout(point,forward,true);
         }
         private void Begin()

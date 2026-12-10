@@ -68,6 +68,7 @@ namespace DeliveryRider
             if (t >= 1f) Destroy(gameObject);
         }
 
+        private readonly ImpactAttack cargoImpact = new ImpactAttack();
         private void OnCollisionEnter(Collision collision)
         {
             if (!landed && collision.rigidbody == null)
@@ -90,8 +91,8 @@ namespace DeliveryRider
                 }
                 return;
             }
-            var person = other.GetComponentInParent<TrafficPedestrian>();
-            if (person != null) person.TryHazardKnock(push * knock + Vector3.up * lift);
+            cargoImpact.TryHit(this, ImpactAttack.Owner(other), ImpactKind.Trap,
+                collision.contactCount > 0 ? collision.GetContact(0).point : other.bounds.center, push * knock + Vector3.up * lift);
         }
     }
 }

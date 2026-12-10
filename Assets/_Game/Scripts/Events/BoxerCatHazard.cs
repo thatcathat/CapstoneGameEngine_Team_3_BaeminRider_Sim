@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace DeliveryRider
 {
-    public sealed partial class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, ISimulationPriority
+    public sealed partial class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, IWorldImpactReceiver, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
         private float simulationStep;
@@ -129,7 +129,7 @@ namespace DeliveryRider
             }
             // Slow near the destination; velocity interpolation also brakes before reversing direction.
             float desiredSpeed = Mathf.Min(speed, Mathf.Sqrt(2f * deceleration * delta.magnitude));
-            var desiredVelocity = direction * (desiredSpeed * WetMudHazard.SpeedScaleAt(transform.position));
+            var desiredVelocity = direction * (desiredSpeed * mudMotion.AtFeet(transform.position, simulationStep));
             bool braking = desiredVelocity.sqrMagnitude < moveVelocity.sqrMagnitude || Vector3.Dot(desiredVelocity, moveVelocity) < 0f;
             moveVelocity = Vector3.MoveTowards(moveVelocity, desiredVelocity, (braking ? deceleration : acceleration) * simulationStep);
             float step = moveVelocity.magnitude * simulationStep;
@@ -156,12 +156,38 @@ namespace DeliveryRider
             orbitSign = -orbitSign;
             ScheduleDirectionChange();
         }
+        private WetMudHazard.GroundMotion mudMotion;
+        private readonly GroundEvacuation evacuation = new GroundEvacuation();
+        private float hitStaggerUntil;
+        private Vector3 hitPush;
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+        {
+            if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Rest) return false;
+            hitStaggerUntil = Time.time + 0.4f;
+            hitPush = Flat(impact.Velocity).normalized * 2.4f;
+            if (phase != Phase.Wander) { phase = Phase.Recover; timer = 0.4f; }
+            return true;
+        }
+
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused) return;
             if (session.IsSettled) { if (phase != Phase.Rest) ResetCat(); return; }
             if (!simulation.FixedStep(session, transform.position, ((ISimulationPriority)this).RequiresFullSimulation, out float dt)) return;
             simulationStep = dt;
+            if (Time.time < hitStaggerUntil)
+            {
+                Move(transform.position + hitPush, hitPush.magnitude, false);
+                return;
+            }
+            if (phase != Phase.Rest && evacuation.TryMove(this, session, transform.position, home, leash, out var refuge, out bool fleeing))
+            {
+                if (fleeing) { phase = Phase.Wander; wait = -1f; Pose(0f); }
+                wanderTarget = refuge;
+                wanderTime = 0.4f;
+                Move(refuge, 3f, false);
+                return;
+            }
             var toward = Flat(rider.transform.position - transform.position);
             float distance = toward.magnitude;
             timer -= dt;

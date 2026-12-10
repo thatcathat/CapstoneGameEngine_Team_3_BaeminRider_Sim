@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // The player remains a dynamic physics body throughout the carry, so traffic keeps its normal hit response.
-    public sealed partial class MonkeyHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
+    public sealed partial class MonkeyHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority, IWorldImpactReceiver
     {
         private SimulationUpdateGate simulation;
         bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Sitting && phase != Phase.Spent;
@@ -98,6 +98,19 @@ namespace DeliveryRider
                 case Phase.Carrying: modelVisual.SetMotion(MonkeyModelVisual.Motion.Carry); break;
             }
         }
+        private WetMudHazard.GroundMotion mudMotion;
+        private readonly GroundEvacuation evacuation = new GroundEvacuation();
+        private float hitStaggerUntil;
+        bool IWorldImpactReceiver.TryImpact(in WorldImpact impact)
+        {
+            if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Spent
+                || phase == Phase.Jumping || Time.time < hitStaggerUntil) return false;
+            if (phase == Phase.Carrying) rider.EndMonkeyCarry(this);
+            phase = Phase.Returning;
+            hitStaggerUntil = Time.time + 0.35f;
+            return true;
+        }
+
         private void FixedUpdate()
         {
             if (rider == null) return;
@@ -109,6 +122,18 @@ namespace DeliveryRider
             if (session.IsPaused) return;
             if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(session, transform.position)) return;
             float dt = Time.fixedDeltaTime;
+            if (Time.time < hitStaggerUntil) return;
+            if (phase == Phase.Carrying && DisasterDanger.IsUrgent(rider.transform.position))
+            { rider.EndMonkeyCarry(this); CompleteCarry(); return; }
+            if ((phase == Phase.Sitting || phase == Phase.Returning)
+                && evacuation.TryMove(this, session, transform.position, home, 12f, out var refuge, out _))
+            {
+                phase = Phase.Returning;
+                var retreat = Vector3.ClampMagnitude(Flat(refuge - transform.position), returnSpeed * mudMotion.AtFeet(transform.position, dt) * dt);
+                if (!Blocked(transform.position + Vector3.up * 0.65f, retreat)) transform.position = Ground(transform.position + retreat);
+                if (retreat.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(retreat);
+                return;
+            }
             switch (phase)
             {
                 case Phase.Sitting:
@@ -155,7 +180,7 @@ namespace DeliveryRider
                     break;
                 case Phase.Returning:
                     var delta = Flat(home - transform.position);
-                    var step = delta.normalized * Mathf.Min(delta.magnitude, returnSpeed * WetMudHazard.SpeedScaleAt(transform.position) * dt);
+                    var step = delta.normalized * Mathf.Min(delta.magnitude, returnSpeed * mudMotion.AtFeet(transform.position, dt) * dt);
                     if (!Blocked(transform.position + Vector3.up * 0.65f, step)) transform.position = Ground(transform.position + step);
                     if (delta.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(delta);
                     if (delta.sqrMagnitude <= 0.01f) ResetHome();

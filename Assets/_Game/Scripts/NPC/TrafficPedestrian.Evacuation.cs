@@ -5,15 +5,18 @@ namespace DeliveryRider
     public sealed partial class TrafficPedestrian
     {
         [SerializeField, Min(0.1f)] private float evacuationSpeed = 4.5f;
-        private bool evacuating;
+        private bool evacuating, rejoiningAfterDisaster;
         private float evacuationUntil, nextEvacuationScan, nextEvacuationTurn, ordinarySpeed;
 
         private void UpdateEvacuation()
         {
+            if (returning && Time.time < getUpStartedAt + getUpSeconds) return;
             if (Time.time < nextEvacuationScan) return;
             nextEvacuationScan = Time.time + 0.2f;
             bool threatened = DisasterDanger.TryGet(body.position, out var away);
-            if (threatened) evacuationUntil = Time.time + 2f;
+            if (threatened) evacuationUntil = Time.time + DisasterDanger.SafeSeconds;
+            else if (evacuating && crowdMember && DisasterDanger.SegmentCost(body.position, crowdHome) > 0.08f)
+                evacuationUntil = Time.time + DisasterDanger.SafeSeconds;
             bool next = threatened || evacuating && Time.time < evacuationUntil;
             if (next && !evacuating)
             {
@@ -21,12 +24,12 @@ namespace DeliveryRider
                 if (anger != null) anger.Calm();
                 // Crowd actors have been moving independently of the walking graph.
                 if (crowdMember && network.FindReturn(body.position, this, out var lane, out var along, out _))
-                { path = lane; distance = along; returning = needsSidewalk = false; ResetAvoidance(); }
+                { EndCrowdArrival(); path = lane; distance = along; returning = needsSidewalk = walkingHome = false; ResetAvoidance(); }
             }
             if (!next && evacuating)
             {
                 speed = ordinarySpeed;
-                if (crowdMember) SetCrowdWalking();
+                if (crowdMember) { rejoiningAfterDisaster = true; WalkHomeToCentre(); }
             }
             evacuating = next;
             if (!evacuating) return;
