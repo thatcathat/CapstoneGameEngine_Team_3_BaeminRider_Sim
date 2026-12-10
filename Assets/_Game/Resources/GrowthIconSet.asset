@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52306b587bdfed64a81df132d9f2b86d, type: 3}
+  m_Name: GrowthIconSet
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.GrowthIconSet
+  icons:
+  - key: phone
+    icon: {fileID: 21300000, guid: 485b7da6066d76a42870b91bb2d9570f, type: 3}
+  - key: food
+    icon: {fileID: 21300000, guid: 859bada87beeb8a49acc1c75f07cd37a, type: 3}
+  - key: getup
+    icon: {fileID: 21300000, guid: d96b4b40daa91bc46bcc4894eb0be7a2, type: 3}
+  - key: feet
+    icon: {fileID: 21300000, guid: 1e5cc311fe90dd3489f99e8906ffbd5e, type: 3}
+  - key: jump
+    icon: {fileID: 21300000, guid: a68bfec8d21078545883e9689b647887, type: 3}
+  - key: reach
+    icon: {fileID: 21300000, guid: 5b9ca5f5caa46224c976f4b46ea67416, type: 3}
+  - key: power
+    icon: {fileID: 21300000, guid: a6de2df2560b6014d84317a557356174, type: 3}
+  - key: air
+    icon: {fileID: 21300000, guid: 1b027a8062c890e4b9ea757cb9059eb3, type: 3}
+  - key: strap
+    icon: {fileID: 21300000, guid: 5c4f5ac2cd329dc418b0f5ed54fcd86f, type: 3}
+  - key: sealed
+    icon: {fileID: 21300000, guid: b5fb7feef4e8f1a4e9e1826df2ce125e, type: 3}
+  - key: landing
+    icon: {fileID: 21300000, guid: 3b77283f5ba488c41a4abd87fecd2fb5, type: 3}
+  - key: redirect
+    icon: {fileID: 21300000, guid: 6988266699a756e488164c1777fcf073, type: 3}
+  - key: escape
+    icon: {fileID: 21300000, guid: ccdbca57bcd661a438061f7d2f91de2b, type: 3}
+  - key: animal
+    icon: {fileID: 21300000, guid: df0b5e59567bc044bb2ce6163259907b, type: 3}
+  - key: time
+    icon: {fileID: 21300000, guid: b4baeb56a78788745b1b3c5f78d2f5a0, type: 3}
+  - key: double
+    icon: {fileID: 21300000, guid: 9df4ff84e9bdaea4385dd12418b6a062, type: 3}
+  - key: unstoppable
+    icon: {fileID: 21300000, guid: 7306ceebd526ac240962f01c6f53d9e2, type: 3}
+  - key: unstoppable-long
+    icon: {fileID: 21300000, guid: 69ddcfad236b8b848844bd36c7b5a158, type: 3}
+  - key: unstoppable-2
+    icon: {fileID: 21300000, guid: b4fd02bc7c9098c43a7405621e6bfdd9, type: 3}
+  - key: car
+    icon: {fileID: 21300000, guid: 04eff5177828d8941b1637c2917437bd, type: 3}
+  - key: tough
+    icon: {fileID: 21300000, guid: 1d613706ab2a7cf4c9ce1fc9d32346ab, type: 3}
+  - key: boost
+    icon: {fileID: 21300000, guid: 645a53f293f539d47bc5db0cd846895e, type: 3}
+  - key: thief
+    icon: {fileID: 21300000, guid: b4d62fd072248574aab5a1a81e0655c4, type: 3}
+  - key: bulldozer
+    icon: {fileID: 21300000, guid: e1c8bec1be2bd5645a407961f297b0e1, type: 3}
+  - key: bulldozer-long
+    icon: {fileID: 21300000, guid: d25559239313de143ae9b59ea124bc46, type: 3}
+  - key: giant
+    icon: {fileID: 21300000, guid: 86c58591e43ffaf4290c8d73ce7a6d6e, type: 3}
+  - key: rampage
+    icon: {fileID: 21300000, guid: d3823a07c43f2ca4f85177e01993f699, type: 3}
+  - key: domino
+    icon: {fileID: 21300000, guid: 0920fd45ce8aaea48bc89bee0a3379d3, type: 3}
+  - key: bowling
+    icon: {fileID: 21300000, guid: ec91ec12945fc3d49b7a1f4ef42a58c5, type: 3}
+  - key: glide
+    icon: {fileID: 21300000, guid: a92e43d76ead6904d98ea262959ae825, type: 3}
+  - key: airdrop
+    icon: {fileID: 21300000, guid: 0d57f5b5c1c01694c911f044252fa32d, type: 3}
+  - key: anger
+    icon: {fileID: 21300000, guid: 09ff18867a58f9045b03375e8d39f5b0, type: 3}
+  - key: knockpay
+    icon: {fileID: 21300000, guid: 255ad03c47fb1304ab8f76ccb30713a4, type: 3}
+  - key: jetpack
+    icon: {fileID: 21300000, guid: 35d7ffa252844e141b9ede2dc566672e, type: 3}
+  - key: fuel
+    icon: {fileID: 21300000, guid: 1614daefeac65874f8e5d3a112d32a87, type: 3}
+  - key: jet-2
+    icon: {fileID: 21300000, guid: 984f462d36c99fd489957456da2852c4, type: 3}
+  - key: cannon
+    icon: {fileID: 21300000, guid: a65493779c98b6043b39c60e13b1ea39, type: 3}
+  - key: airpay
+    icon: {fileID: 21300000, guid: 4dd544eb30f44d04bb8d1687b58a08fc, type: 3}
+  - key: riskpay
+    icon: {fileID: 21300000, guid: f34878edd8757ce468ec7db359d90b3a, type: 3}
+  - key: spin
+    icon: {fileID: 21300000, guid: 997d1d877ea625f408a1b9890f226963, type: 3}
