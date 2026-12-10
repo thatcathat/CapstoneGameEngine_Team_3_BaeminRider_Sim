@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
-    // The growth tree window: it opens by itself once each settlement, over the settlement card. Title, stars and points,
+    // The growth tree window, opened from the settlement receipt. Title, stars and points,
     // the tree (DeliveryDayHud.GrowthNodes.cs) and the buttons: free reset, back to the settlement, the vehicle window
     // (DeliveryDayHud.Vehicle.cs) and the next day. Built at runtime in the HUD's paper/ink/mint/yellow look.
     public sealed partial class DeliveryDayHud
@@ -15,7 +15,6 @@ namespace DeliveryRider
         private RectTransform growthWindow;
         private TMP_Text growthTitle, growthStatus;
         private Button growthReset, growthNextDay, growthVehicle;
-        private bool growthShownThisSettlement;
         // The settlement parts hidden behind the open tree window, with the CanvasGroup values to give back.
         private readonly List<(CanvasGroup group, float alpha, bool raycasts, bool interactable)> coveredSettlement
             = new List<(CanvasGroup, float, bool, bool)>();
@@ -30,8 +29,7 @@ namespace DeliveryRider
                 CoverSettlement(false);
                 return;
             }
-            if (!growthShownThisSettlement) { growthShownThisSettlement = true; OpenGrowthWindow(); }
-            else if (IsGrowthWindowOpen) { FitGrowthWindow(); RefreshGrowthWindow(); }
+            if (IsGrowthWindowOpen) { FitGrowthWindow(); RefreshGrowthWindow(); }
             CoverSettlement(IsGrowthWindowOpen);
         }
 

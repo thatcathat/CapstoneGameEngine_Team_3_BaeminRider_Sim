@@ -145,8 +145,7 @@ namespace DeliveryRider
             return true;
         }
 
-        // Developer tools and checks: end today's clock now. With no order open the day settles at once and the tree
-        // window opens; a carried order still finishes first, as at a normal closing.
+        // Developer tools and checks: end today's clock now. With no order open the day settles at once; a carried order still finishes first, as at a normal closing.
         public bool DevCloseDayNow()
         {
             if (IsSettled || Progress == null || Progress.IsEnded || SceneController.IsLoading) return false;

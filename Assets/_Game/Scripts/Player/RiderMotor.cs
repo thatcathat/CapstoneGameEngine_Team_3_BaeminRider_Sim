@@ -366,7 +366,9 @@ namespace DeliveryRider
                 slipOwner = null;
                 trafficRecoveryActive = false;
                 groundedForHazards = false;
-                body.linearVelocity = body.angularVelocity = Vector3.zero;
+                // While the ending plays the clock still runs, so a rider caught in the air comes down.
+                body.linearVelocity = session.IsEnding ? Vector3.up * body.linearVelocity.y : Vector3.zero;
+                body.angularVelocity = Vector3.zero;
                 ResetReaction();
             }
             else if (session.IsMapOpen && IsSlipping) CancelSlip(slipOwner);

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>하루가 끝나는 연출</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:"Black Han Sans";src:url(/Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+@font-face{font-family:"Noto KR";src:url(/Assets/_Game/Art/Fonts/NotoSansKR-Regular.otf)}
+:root{--bg:#f3f1ea;--panel:#fffdf7;--ink:#24303a;--mut:#5d6870;--line:#dcd7c9;--on:#12806f}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:14px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#stage{position:relative;overflow:hidden;background:#e8a78c;touch-action:none}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:15px}
+button,select{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+#card{position:absolute;left:50%;top:50%;width:760px;height:990px;transform-origin:0 0;pointer-events:none;visibility:hidden}
+#card.on{visibility:visible}
+#card button{position:absolute;padding:0;border:2.5px solid #263531;border-radius:12px;box-shadow:3px 4px 0 #263531;color:#263531;font-family:"Black Han Sans";line-height:1;pointer-events:auto;white-space:nowrap;transition:translate .08s,box-shadow .08s}
+#card button:hover:not(:disabled){translate:-1px -2px;box-shadow:4px 6px 0 #263531}
+#card button:active:not(:disabled){translate:3px 4px;box-shadow:0 0 0 #263531}
+#card button:disabled{color:#26353173;cursor:default}
+#bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+.seg{display:flex;gap:4px;align-items:center}.seg>span,.seg label{color:var(--mut);margin-right:2px}
+#time{flex:1 1 140px;min-width:90px;accent-color:var(--on)}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas><div id="card"></div><div id="load">동네를 불러오는 중</div></div>
+<div id="bar">
+  <div class="seg" id="look"><span>끝나는 시각</span><button data-v="sunset">마감 시각(노을)</button><button data-v="dusk">연장 근무 뒤(어스름)</button></div>
+  <button id="replay">처음부터</button><button id="play">멈춤</button>
+  <input id="time" type="range" min="0" step="0.0167" value="0" aria-label="재생 위치">
+  <div class="seg"><label for="speed">속도</label><select id="speed"><option value="1">1배</option><option value=".5">0.5배</option><option value=".25">0.25배</option></select></div>
+</div>
+<script type="module">
+import { loadModels, clamp } from './core.js';
+import { Ending, DURATION, LAND } from './end.js';
+import { BUTTONS, label } from './end-receipt.js';
+const $ = id => document.getElementById(id), view = new Ending($('c')), READY = LAND + .8, buttons = {};
+let playing = true, speed = 1, last = performance.now(), ready = false, drag;
+$('time').max = DURATION;
+for (const [name, , x, y, w, h, size, fill] of BUTTONS) { const b = buttons[name] = document.createElement('button'); b.textContent = label(name); Object.assign(b.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', fontSize: size + 'px', background: fill }); $('card').append(b); }
+buttons.repay.disabled = true;
+const pager = () => { buttons.prev.disabled = view.receipt.page === 0; buttons.next.disabled = view.receipt.page === view.receipt.pages - 1; };
+const page = n => { view.receipt.page = clamp(n, 0, view.receipt.pages - 1); view.receipt.draw(); pager(); };
+const setPlay = v => { playing = v; $('play').textContent = v ? '멈춤' : '재생'; last = performance.now(); };
+const restart = () => { view.free = null; view.t = 0; page(0); setPlay(true); };
+buttons.prev.onclick = () => page(view.receipt.page - 1); buttons.next.onclick = () => page(view.receipt.page + 1); buttons.nextday.onclick = restart;
+function look(v) { view.look(v); history.replaceState(0, '', '#' + v); document.querySelectorAll('#look button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+function draw() {
+  view.draw(); $('time').value = view.t; const on = view.t >= READY && !view.free; $('card').classList.toggle('on', on); if (!on) return;
+  $('card').style.transform = `scale(${view.fit}) translate(-50%,-50%)`;
+  BUTTONS.forEach(([name], i) => { const a = view.t - READY - Math.max(0, i - 1) * .07; buttons[name].style.scale = a < 0 ? 1 : 1 + .09 * Math.exp(-a * 9) * Math.sin(a * 20); }); // 차례로 톡톡 튄다
+}
+$('look').onclick = e => { if (e.target.dataset.v) { look(e.target.dataset.v); restart(); } };
+$('replay').onclick = restart; $('play').onclick = () => { if (!playing && view.t >= DURATION) restart(); else setPlay(!playing); };
+$('time').oninput = e => { setPlay(false); view.free = null; view.t = +e.target.value; }; $('speed').onchange = e => speed = +e.target.value;
+$('c').onpointerdown = e => { drag = [e.clientX, e.clientY]; $('c').setPointerCapture(e.pointerId); };
+$('c').onpointermove = e => { if (!drag || !ready || view.t > LAND - .5) return; const f = view.free ??= { ...view.last }; f.yaw += (e.clientX - drag[0]) * .004; f.pitch = clamp(f.pitch + (e.clientY - drag[1]) * .004, -1.5, 1.5); drag = [e.clientX, e.clientY]; };
+$('c').onpointerup = $('c').onpointercancel = () => { drag = null; view.free = null; };
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.matches('button,select,input')) { e.preventDefault(); setPlay(!playing); } });
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; if (!ready) return;
+  if (playing) { view.t = Math.min(DURATION, view.t + dt * speed); if (view.t >= DURATION) setPlay(false); } draw();
+}
+requestAnimationFrame(frame);
+window.V = { view, at(t, v) { if (v) look(v); setPlay(false); view.free = null; view.t = t; draw(); } };
+try {
+  await Promise.all([document.fonts.load('20px "Black Han Sans"', '가'), document.fonts.load('20px "Noto KR"', '가')]);
+  await loadModels(['Rider_Default', 'Npc2', 'Npc4', 'Car_Npc1', 'Car_Npc2'], (n, all) => $('load').textContent = `동네를 불러오는 중 ${n}/${all}`);
+  await view.build(); pager(); $('load').remove(); ready = true; look(location.hash === '#dusk' ? 'dusk' : 'sunset'); setPlay(true);
+} catch (e) { $('load').textContent = '불러오지 못했습니다: ' + e.message; throw e; }
+</script>
+</body>
+</html>

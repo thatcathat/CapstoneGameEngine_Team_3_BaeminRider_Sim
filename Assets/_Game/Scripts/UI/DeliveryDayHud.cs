@@ -53,13 +53,14 @@ namespace DeliveryRider
 
         private void Awake()
         {
+            BuildReceipt();
             previousPage.onClick.AddListener(() => ChangePage(-1));
             nextPage.onClick.AddListener(() => ChangePage(1));
 
             // 정산을 마치는 두 버튼 모두 세션이 다음 날을 저장한 뒤 씬을 전환한다.
             backToTitle.onClick.AddListener(session.SaveAndLeaveToTitle);
             replay.onClick.AddListener(session.ContinueToNextDay);
-            // The old shop button reopens the growth tree window (it opens by itself once per settlement).
+            // The old shop button opens the growth tree window.
             if (buyInline != null) buyInline.onClick.AddListener(OpenGrowthWindow);
             if (repay != null) repay.onClick.AddListener(() => session.TryRepayDebt());
         }
@@ -70,6 +71,7 @@ namespace DeliveryRider
             RefreshClocks();
             RefreshSkillHud();
             RefreshVehicleKey();
+            RefreshReceipt();
             // The window follows a resized screen while it is open.
             if (IsGrowthWindowOpen) FitGrowthWindow();
         }
@@ -77,7 +79,7 @@ namespace DeliveryRider
         private void Refresh()
         {
             lastDayPhase = lastOrderSeconds = -1;
-            settlementPanel.SetActive(session.IsSettled);
+            settlementPanel.SetActive(session.IsSettled && !session.IsEnding);
             var run = session.Progress;
             long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
             string day = $"{run.Day}일차{(!session.IsSettled && session.TodayVehicleTier > 0 ? " · " + session.VehicleName(session.TodayVehicleTier) : "")}";
@@ -123,8 +125,11 @@ namespace DeliveryRider
             if (run.IsEnded) { ShowEnding(run); return; }
             if (heading != null) heading.text = $"{run.Day}일차 배달 정산";
             RefreshLedger(run);
-            summary.text = $"총 {session.CompletedCount}건  ·  정시 {session.OnTimeCount}건  ·  지각 {session.LateCount}건\n"
-                + $"오늘 수익 {session.Cash:N0}원  /  활동 {FormatTime((int)Math.Ceiling(session.SettlementElapsedSeconds))}";
+            string active = FormatTime((int)Math.Ceiling(session.SettlementElapsedSeconds));
+            summary.text = receiptPaper != null
+                ? $"총 {session.CompletedCount}건 · 정시 {session.OnTimeCount}건 · 지각 {session.LateCount}건 · 활동 {active}"
+                : $"총 {session.CompletedCount}건  ·  정시 {session.OnTimeCount}건  ·  지각 {session.LateCount}건\n"
+                + $"오늘 수익 {session.Cash:N0}원  /  활동 {active}";
             int pages = Mathf.Max(1, (session.Results.Count + ResultsPerPage - 1) / ResultsPerPage);
             page = Mathf.Clamp(page, 0, pages - 1);
             var text = new StringBuilder();
@@ -144,6 +149,7 @@ namespace DeliveryRider
                     cartoonMetadata[row].text = $"#{result.Number:000} · {(result.WasLate ? "지각" : "정시")} · 소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}";
                     cartoonRewards[row].text = $"+{result.Reward:N0}원";
                     cartoonMetadata[row].text += $" · 별 +{result.Stars}";
+                    cartoonMetadata[row].color = result.WasLate ? LateInk : CartoonUiStyle.Muted;
                 }
                 text.Append($"#{result.Number:000}  {result.Restaurant} → {result.Customer}\n");
                 text.Append($"{(result.WasLate ? "지각" : "정시")}  ·  소요 {FormatTime((int)Math.Ceiling(result.DurationSeconds))}  ·  +{result.Reward:N0}원\n");
@@ -168,6 +174,7 @@ namespace DeliveryRider
                 if (run.DebtAddedToday > 0) text.Append($"<color=#994D40>생활비 부족분 빚으로  +{run.DebtAddedToday:N0}원</color>\n");
                 text.Append($"\n별 {run.Stars:N0}개 (오늘 +{session.StarsToday})\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
                 ledger.text = text.ToString();
+                if (ledgerNames != null) RefreshReceiptLedger(run);
             }
             if (buyInline != null)
             {
@@ -195,6 +202,8 @@ namespace DeliveryRider
             summary.text = $"{run.Day}일 동안 배달해 빚을 청산했습니다.";
             deliveries.text = $"누적 배달 {run.TotalDeliveries}건\n남은 현금 {run.Cash:N0}원\n\n수고하셨습니다.";
             if (ledger != null) ledger.text = "";
+            if (ledgerNames != null) ledgerNames.text = "";
+            if (receiptPaper != null) receiptPaper.ShowRules = false;
             if (buyInline != null) buyInline.gameObject.SetActive(false);
             if (repay != null) repay.gameObject.SetActive(false);
             replay.gameObject.SetActive(false);

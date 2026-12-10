@@ -131,7 +131,7 @@ namespace DeliveryRider
         private void Update()
         {
             if (modelVisual == null || network == null) return;
-            bool paused = network.Session != null && (network.Session.IsStreetPaused || network.Session.IsSettled);
+            bool paused = network.Session != null && network.Session.IsStreetStopped;
             bool hidden = visualSimulation != null && visualSimulation.VisualsSuspended;
             if (!hidden) modelVisual.SetPaused(paused);
             if (!simulation.VisualStep(network.Session, transform.position,
@@ -207,7 +207,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (network == null || path < 0 || path >= network.PathCount) return;
-            if (network.Session != null && (network.Session.IsStreetPaused || network.Session.IsSettled))
+            if (network.Session != null && network.Session.IsStreetStopped)
             {
                 if (network.Session.IsSettled && flying && !body.isKinematic) { body.linearVelocity = body.angularVelocity = Vector3.zero; }
                 return;
@@ -938,7 +938,7 @@ namespace DeliveryRider
 
         private void LateUpdate()
         {
-            if (visual == null || network == null || network.Session != null && (network.Session.IsStreetPaused || network.Session.IsSettled)) return;
+            if (visual == null || network == null || network.Session != null && network.Session.IsStreetStopped) return;
             if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(network.Session, transform.position)) return;
             if (modelVisual != null && modelVisual.HasRagdoll)
             {

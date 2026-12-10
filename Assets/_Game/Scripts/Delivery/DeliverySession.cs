@@ -72,6 +72,9 @@ namespace DeliveryRider
         // street (cars, walkers, signals) and the camera keep going; they ask IsStreetPaused.
         public bool IsOpening { get; private set; }
         public bool IsStreetPaused => paused || SceneController.IsLoading;
+        // The day is settled but its ending cinematic still plays: the street keeps moving and the settlement is not shown yet.
+        public bool IsEnding { get; private set; }
+        public bool IsStreetStopped => IsStreetPaused || IsSettled && !IsEnding;
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
@@ -349,7 +352,16 @@ namespace DeliveryRider
             mapOpen = false;
             candidates.Clear();
             SelectedOrder = null;
+            IsEnding = EndingCinematic.Begin(this);
             ApplyTimeScale();
+        }
+
+        public void EndEnding()
+        {
+            if (!IsEnding) return;
+            IsEnding = false;
+            ApplyTimeScale();
+            Notify();
         }
 
         public void SelectCandidate(int index)
@@ -617,7 +629,7 @@ namespace DeliveryRider
             else TogglePause();
         }
 
-        private void ApplyTimeScale() => Time.timeScale = IsStreetPaused || IsCallOpen || IsSettled ? 0f : 1f;
+        private void ApplyTimeScale() => Time.timeScale = IsStreetStopped || IsCallOpen ? 0f : 1f;
         public void ResumeAfterLoading() { ApplyTimeScale(); Notify(); }
 
 
@@ -661,7 +673,7 @@ namespace DeliveryRider
         private void Notify()
         {
             foodBag.SetActive(Stage == DeliveryStage.Carrying);
-            bool canLook = !IsStreetPaused && !IsMapOpen && !IsSettled;
+            bool canLook = !IsMapOpen && !IsStreetStopped;
             Cursor.lockState = canLook ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !canLook;
             Changed?.Invoke();

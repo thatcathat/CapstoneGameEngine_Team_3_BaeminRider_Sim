@@ -737,6 +737,9 @@ namespace DeliveryRider.Editor
             yield return GiantAtDayEnd();
             keepDayOpen = false;
             Check(session.DevCloseDayNow(), "6일차를 끝냄 (거대화한 채, 특성 창 캡처)");
+            yield return null;
+            yield return null;
+            Check(Click("BuyInline"), "정산 영수증 → 「특성 트리 · 탈것」 클릭");
             yield return WaitFor(() => dayHud.IsGrowthWindowOpen, 3, "특성 창");
             CheckGiantAfterDayEnd();
             GrowthTree.DevApply(JetBuild);

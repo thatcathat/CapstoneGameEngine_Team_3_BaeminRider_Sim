@@ -137,7 +137,7 @@ namespace DeliveryRider
                 return;
             }
 
-            if (session != null && (session.IsStreetPaused || session.IsSettled || session.IsCallOpen))
+            if (session != null && (session.IsStreetStopped || session.IsCallOpen))
             {
                 animator.speed = 0f;
                 return;

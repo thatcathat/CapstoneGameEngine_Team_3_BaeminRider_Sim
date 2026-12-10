@@ -134,8 +134,9 @@ namespace DeliveryRider.Editor
             var run = session.Progress;
             var settings = session.GrowthSettings;
             var hud = UnityEngine.Object.FindFirstObjectByType<DeliveryDayHud>();
+            Check(session.IsSettled && hud != null && !hud.IsGrowthWindowOpen && Click("BuyInline"), $"{expectDay}일차 정산 영수증 → 「특성 트리 · 탈것」 클릭");
             var window = GameObject.Find("GrowthTreeWindow");
-            Check(session.IsSettled && hud != null && hud.IsGrowthWindowOpen && window != null, $"{expectDay}일차 정산 → 특성 창이 저절로 뜸");
+            Check(hud != null && hud.IsGrowthWindowOpen && window != null, "특성 창이 열림");
             string status = window != null ? window.transform.Find("Status").GetComponent<TMP_Text>().text.Replace("\n", " / ") : "";
             int points = GrowthTree.RemainingPoints(run, settings);
             Check(status.Contains($"포인트 {points}개 남음") && status.Contains($"새 탈것: {VehicleAtStart[index + 1]} (내일부터 {SpeedAtStart[index + 1]:0.#}m/s)"),

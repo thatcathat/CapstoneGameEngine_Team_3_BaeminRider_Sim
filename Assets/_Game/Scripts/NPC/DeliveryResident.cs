@@ -76,7 +76,7 @@ namespace DeliveryRider
         private void Update()
         {
             if (modelVisual == null || body == null) return;
-            bool paused = session != null && (session.IsPaused || session.IsSettled);
+            bool paused = session != null && (session.IsPaused || session.IsStreetStopped);
             bool hidden = visualSimulation != null && visualSimulation.VisualsSuspended;
             if (!hidden) modelVisual.SetPaused(paused);
             if (paused) return;
@@ -99,7 +99,7 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
-            if (session != null && (session.IsPaused || session.IsSettled)) return;
+            if (session != null && (session.IsPaused || session.IsStreetStopped)) return;
             // A delivered (or car-thrown) recipient may leave the recovery radius until the flight ends.
             if (flying)
             {

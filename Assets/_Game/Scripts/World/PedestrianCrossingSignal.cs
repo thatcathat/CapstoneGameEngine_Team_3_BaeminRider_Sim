@@ -105,7 +105,7 @@ namespace DeliveryRider
 
         private void Update()
         {
-            if (session != null && (session.IsStreetPaused || session.IsSettled)) return;
+            if (session != null && session.IsStreetStopped) return;
             elapsed += Time.deltaTime;
             float duration = phase == Phase.Drive ? driveSeconds : phase == Phase.Amber ? amberSeconds : phase == Phase.Walk ? walkBudget : clearanceSeconds;
             if (elapsed < duration) return;
