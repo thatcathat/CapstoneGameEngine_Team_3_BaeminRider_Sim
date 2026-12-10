@@ -116,6 +116,7 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (IsWrecked) { WreckStep(); return; }
+            if (PoliceStep()) return;
             if (network == null || PathIndex < 0) return;
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return; }
@@ -279,6 +280,7 @@ namespace DeliveryRider
         {
             if (!IsRider(collision.rigidbody)) return;
             var rider = collision.rigidbody.GetComponent<RiderMotor>();
+            if (PoliceContact(rider)) return;
             if (!TryBounce(rider, collision, speed, out var launch)) return;
             if (network != null && network.Session != null) network.Session.CloseMapForAccident();
             if (rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this))

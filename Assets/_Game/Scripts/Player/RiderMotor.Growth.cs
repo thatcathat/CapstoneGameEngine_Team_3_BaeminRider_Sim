@@ -106,6 +106,7 @@ namespace DeliveryRider
                 // TryThrow refuses a wreck, already thrown or flying, so a car with several colliders goes once.
                 if (car == null || !car.TryThrow(launch, Random.onUnitSphere * 4f)) continue;
                 carCounterUntil = Time.time + s.CarCounterGuardSeconds;
+                car.ReportRiderStrike();
                 if (session.Growth.ChainLinks > 0) car.ContinueChain(launch, session.Growth.ChainLinks, null);
                 CarsCountered++;
                 AudioManager.Instance?.PlaySFX3D("vehicle_hit", car.transform.position);

@@ -34,6 +34,7 @@ namespace DeliveryRider
                 session.FoodTheftBlocked += OnFoodTheftBlocked;
             }
             CelebrityCrowdHazard.Appeared += OnCelebrity;
+            PoliceCrackdownEvent.Announced += OnPoliceMessage;
             if (truckEvent == null) truckEvent = FindFirstObjectByType<MovingTruckEvent>();
             if (truckEvent != null) truckEvent.Announced += OnTruckMessage;
             if (dinosaurEvent == null) dinosaurEvent = FindFirstObjectByType<DinosaurEvent>();
@@ -56,6 +57,7 @@ namespace DeliveryRider
                 session.FoodTheftBlocked -= OnFoodTheftBlocked;
             }
             CelebrityCrowdHazard.Appeared -= OnCelebrity;
+            PoliceCrackdownEvent.Announced -= OnPoliceMessage;
             if (truckEvent != null) truckEvent.Announced -= OnTruckMessage;
             if (dinosaurEvent != null) dinosaurEvent.Announced -= OnDinosaurMessage;
             if (meteorEvent != null)
@@ -72,7 +74,6 @@ namespace DeliveryRider
             {
                 dayStarted = true;
                 DayStartNotes();
-                NewHazardNotes();
             }
             if (session.HasDayStarted && session.DayPhase == WorkDayPhase.Working && !warnedDayEnd && session.DayRemainingSeconds <= dayEndWarningSeconds)
             {
@@ -130,6 +131,8 @@ namespace DeliveryRider
             if (source is NpcAnger angry) return angry.Cause;
             if (source is MeteorStrikeEvent || source is MeteorSite) return "meteor";
             if (source is DinosaurEvent) return "dinosaur";
+            if (source is PoliceCrackdownEvent) return "police";
+            if (source is DeliveryRobotHazard) return DeliveryRobotHazard.Type;
             if (source is UfoHazard) return "ufo";
             var go = source is Component component ? component.gameObject : source as GameObject;
             if (go == null) return "other";
@@ -149,7 +152,8 @@ namespace DeliveryRider
         // shoving them along the road.
         private void Accident(string cause)
         {
-            if (cause == "theft" || cause == "pigeonflock") return; // their own notices say it better
+            if (cause == "theft" || cause == "pigeonflock" || cause == "police") return; // their own notices (police: WASTED) say it better
+            if (cause == DeliveryRobotHazard.Type) { if (rider != null && rider.IsMonkeyCarried) Notify(Tone.Warn, "로봇에게 끌려갔어요!", "빨간 선이 뜨면 옆으로 피하세요."); return; }
             if (cause == "ufo") { Notify(Tone.Warn, "UFO에 붙잡혔어요!", "다른 도로로 옮겨져요. 불빛을 피하세요."); return; }
             if (cause == "creeper") { Notify(Tone.Warn, "크리퍼가 폭발했어요!", "접촉하면 잠깐 뒤 폭발해요."); return; }
             if (cause == "dinosaur") { Notify(Tone.Warn, "공룡에게 던져졌어요!", "정면 도로에서는 입을 조심하세요."); return; }

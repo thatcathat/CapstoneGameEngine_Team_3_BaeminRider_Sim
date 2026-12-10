@@ -83,6 +83,9 @@ namespace DeliveryRider.Editor
             if (SceneController.IsLoading || session == null || session.Progress == null || session.Progress.Day != expectDay || !session.isActiveAndEnabled)
             { due = EditorApplication.timeSinceStartup + 0.5; return; }
             rider = session.Player.GetComponent<RiderMotor>();
+            // The police crackdown (from day 1) would stop, hold or throw the rider in the middle of these measurements.
+            var police = UnityEngine.Object.FindFirstObjectByType<PoliceCrackdownEvent>();
+            if (police != null) police.enabled = false;
             Next(2, 1.0, 60);
         }
 

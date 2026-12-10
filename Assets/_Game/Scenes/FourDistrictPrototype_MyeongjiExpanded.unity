@@ -42453,6 +42453,90 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 166793586}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &166855169
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 166855173}
+  - component: {fileID: 166855172}
+  - component: {fileID: 166855171}
+  - component: {fileID: 166855170}
+  m_Layer: 0
+  m_Name: PoliceCrackdownEvent
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &166855170
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 166855169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed4c1d4f3a87c3049b496f90dbfded99, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.PoliceWantedHud
+  offset: {x: -36, y: -150}
+  blinkSeconds: 1.2
+  clearedSeconds: 2.5
+--- !u!114 &166855171
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 166855169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b10041c78c0f8f6459da64a50f620502, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.WastedScreen
+  displayFace: {fileID: 12800000, guid: 27d57fe248f0f0d4d87240b85f25f06d, type: 3}
+  wordColor: {r: 0.8392157, g: 0.15686275, b: 0.15686275, a: 1}
+  bandAlpha: 0.55
+  fadeSeconds: 0.25
+--- !u!114 &166855172
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 166855169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88d36f570b08dac41a8855466349125f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.PoliceCrackdownEvent
+  session: {fileID: 421427440}
+  pedestrians: {fileID: 667766425}
+  traffic: {fileID: 160504038}
+  settings: {fileID: 11400000, guid: 842e1e50bda3e9d4b869bc9aad016881, type: 2}
+  officerPrefab: {fileID: 1488378233493961474, guid: 170b87a36c3ac5045b311c47436bb6b3, type: 3}
+  carPrefab: {fileID: 4638441937842527542, guid: 2ce0f8179da313c48a8a8082679dc0e2, type: 3}
+  wasted: {fileID: 166855171}
+--- !u!4 &166855173
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 166855169}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &167381815
 GameObject:
   m_ObjectHideFlags: 0
@@ -349176,6 +349260,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b531fff6607e74841a878e8f16cecd53, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DeliveryDayHud
+  skillCardOffset: {x: -36, y: 132}
   session: {fileID: 421427440}
   dayClock: {fileID: 28940862}
   sundial: {fileID: 1595792635}
@@ -388137,3 +388222,4 @@ SceneRoots:
   - {fileID: 1504217406}
   - {fileID: 1613326687}
   - {fileID: 1948049059}
+  - {fileID: 166855173}

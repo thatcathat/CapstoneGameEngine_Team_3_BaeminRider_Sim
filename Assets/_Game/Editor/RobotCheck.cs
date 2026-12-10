@@ -9,11 +9,11 @@ using UnityEngine;
 
 namespace DeliveryRider.Editor
 {
-    // 배달 로봇 그랩 (패러디, 5일차부터) and the new-hazard phone alert. Edit mode: the robot's day table in the wide map's
-    // spawn settings, the alert rule per day, and the prefab's look kept apart from its behaviour (the model under
-    // "Visual" can be swapped). Play, wide Myeongji map, days 4 → 5 → 6: no robot on day 4; robots and the alert on day 5;
-    // a robot put on a straight sidewalk in front of the rider shows its red line, then pulls the rider to its front,
-    // stuns and throws them up; a walker between robot and rider is pulled instead; no robot alert on day 6.
+    // 배달 로봇 그랩 (패러디, 1일차부터: user 12/10 "1일차부터 등장하게해"). Edit mode: the robot's day table in the wide
+    // map's spawn settings and the prefab's look kept apart from its behaviour (the model under "Visual" can be swapped).
+    // Play, wide Myeongji map, day 1: at least two robots in today's open zone; a robot put on a straight sidewalk in
+    // front of the rider shows its red line, then pulls the rider to its front (the phone says 「로봇에게 끌려갔어요!」),
+    // stuns and throws them up; a walker between robot and rider does not stop the claw (user 12/10: nothing blocks it).
     // Every line starts with [RobotCheck]. Run with graphics: ucheck3.sh method DeliveryRider.Editor.RobotCheck.Batch
     // The run saves to its own file, never the player's save.json.
     [InitializeOnLoad]
@@ -26,9 +26,10 @@ namespace DeliveryRider.Editor
         private const string PrefabPath = "Assets/_Game/Prefabs/Hazards/DeliveryRobot.prefab";
         private const string ShotPath = @"C:\UnityWork\ucheck-logs\shots\robot_grab.png";
         private const string TestSave = "robot_check_save.json", PlayerSave = "save.json";
-        private const string RobotAlert = "⚠ 경쟁사 배달 로봇이 거리에 합류했습니다";
-        // 레퍼런스조사_패러디.md 6절: robots on days 1..13, whole map (the planner scales by the open zones).
-        private static readonly int[] RobotsPerDay = { 0, 0, 0, 0, 2, 2, 3, 3, 3, 4, 4, 4, 5 };
+        private const string CaughtAlert = "로봇에게 끌려갔어요!";
+        // Robots on days 1..13, whole map: the planner scales by the open zones, so day 1 (zone C only) is set high enough
+        // for two or more there (user 12/10: shown from day 1 for the presentation).
+        private static readonly int[] RobotsPerDay = { 10, 6, 4, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5 };
 
         private sealed class Wait
         {
@@ -42,7 +43,6 @@ namespace DeliveryRider.Editor
         private static double due, waitEnds, finishBy;
         private static Wait waiting;
         private static readonly Stack<IEnumerator> routine = new Stack<IEnumerator>();
-        private static readonly List<(int day, string text)> alerts = new List<(int, string)>();
         private static readonly List<GameObject> staged = new List<GameObject>();
         private static readonly HashSet<TrafficPedestrian> triedWalkers = new HashSet<TrafficPedestrian>();
         private static DeliverySession session;
@@ -74,22 +74,13 @@ namespace DeliveryRider.Editor
             var kind = settings != null ? settings.Kinds.FirstOrDefault(k => k.type == "robot") : null;
             var days = new int[RobotsPerDay.Length];
             for (int day = 1; day <= days.Length; day++) days[day - 1] = kind == null || day < kind.unlockDay ? 0 : kind.Count(day);
-            Check(kind != null && kind.prefab != null && kind.role == HazardRole.Object && kind.unlockDay == 5 && days.SequenceEqual(RobotsPerDay),
-                $"RobotUnlocksDay5(표): 넓은 명지 배치 설정에 robot, 1~13일차 {string.Join(",", days)} (기대 {string.Join(",", RobotsPerDay)})");
+            Check(kind != null && kind.prefab != null && kind.role == HazardRole.Object && kind.unlockDay == 1 && days.SequenceEqual(RobotsPerDay),
+                $"RobotUnlocksDay1(표): 넓은 명지 배치 설정에 robot, 1~13일차 {string.Join(",", days)} (기대 {string.Join(",", RobotsPerDay)})");
             var candidates = AssetDatabase.LoadAssetAtPath<HazardCandidates>(CandidatesPath);
             int spots = candidates != null ? candidates.Candidates.Count(c => c.type == "robot") : 0;
             int hydrants = candidates != null ? candidates.Candidates.Count(c => c.type == "hydrant") : 0;
             Check(spots > 0 && spots == hydrants, $"로봇 후보 자리 {spots}곳 (소화전 인도 자리 {hydrants}곳과 같음)");
 
-            var day1 = NewHazardAlert.Messages(settings, 1);
-            var day2 = NewHazardAlert.Messages(settings, 2);
-            var day4 = NewHazardAlert.Messages(settings, 4);
-            var day5 = NewHazardAlert.Messages(settings, 5);
-            var day6 = NewHazardAlert.Messages(settings, 6);
-            Check(day5.Contains(RobotAlert) && !day4.Contains(RobotAlert) && !day6.Contains(RobotAlert),
-                $"AlertOnFirstDayOnly(규칙): 5일차 [{string.Join(" / ", day5)}], 4일차 {day4.Count}개, 6일차 {day6.Count}개");
-            Check(day2.Contains("⚠ 오늘부터 타이어 출몰 주의!") && day1.Count == 0,
-                $"다른 사건은 「⚠ 오늘부터 이름 출몰 주의!」: 2일차 [{string.Join(" / ", day2)}], 1일차 {day1.Count}개(처음부터 있던 거리)");
             VisualChecks();
         }
 
@@ -133,7 +124,6 @@ namespace DeliveryRider.Editor
                     passed = SessionState.GetInt(PassKey, 0);
                     failed = SessionState.GetInt(FailKey, 0);
                     finishBy = Now + 600d;
-                    NewHazardAlert.Shown += OnAlert;
                     routine.Clear();
                     routine.Push(Run());
                     Log("Play 확인 시작");
@@ -170,26 +160,27 @@ namespace DeliveryRider.Editor
 
         private static IEnumerator Run()
         {
-            yield return LoadRun(4);
-            Check(session.Progress.Day == 4 && RobotSlots() == 0, $"RobotUnlocksDay5(실제 배치): 4일차 로봇 {RobotSlots()}대");
-            StartDayNow();
-            yield return 1.5;
-            Check(!AlertSeen(4), $"4일차 시작: 로봇 알림 없음 (이날 새 사건 알림 {AlertsOn(4)}개)");
-            yield return NextDay();
+            yield return LoadRun(1);
             int robots = RobotSlots();
-            Check(session.Progress.Day == 5 && robots >= 1, $"RobotUnlocksDay5(실제 배치): 5일차 로봇 {robots}대 (전체 지도 2대를 열린 구역 비율로)");
+            var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
+            var ground = UnityEngine.Object.FindFirstObjectByType<RoadNetwork>();
+            float share = ground != null ? open.OpenRoadShare(ground.Roads) : 1f;
+            int inOpen = OpenRobots();
+            Check(session.Progress.Day == 1 && robots >= 2 && inOpen >= 2,
+                $"RobotUnlocksDay1(실제 배치): 1일차 로봇 {robots}대, 열린 구역({string.Join("·", session.OpenZones)}) 안 {inOpen}대 (열린 도로 비율 {share:0.00}, 전체 지도 {RobotsPerDay[0]}대)");
             StartDayNow();
-            yield return Until(() => AlertSeen(5), 3, "5일차 로봇 알림");
-            Check(AlertSeen(5), $"AlertOnFirstDayOnly: 5일차 시작에 폰 알림 「{RobotAlert}」 (이날 새 사건 알림 {AlertsOn(5)}개)");
             yield return StageTestScene();
             yield return GrabPullsRider();
-            yield return PedestrianInFrontTakesGrab();
+            yield return GrabIgnoresPedestrians();
             ClearStaged();
             yield return NextDay();
-            Check(session.Progress.Day == 6 && RobotSlots() >= 1, $"6일차에도 로봇 {RobotSlots()}대");
-            StartDayNow();
-            yield return 2.0;
-            Check(!AlertSeen(6), $"AlertOnFirstDayOnly: 6일차 시작에는 로봇 알림 없음 (이날 새 사건 알림 {AlertsOn(6)}개)");
+            Check(session.Progress.Day == 2 && RobotSlots() >= 2, $"2일차에도 로봇 {RobotSlots()}대");
+        }
+
+        private static int OpenRobots()
+        {
+            var planner = UnityEngine.Object.FindFirstObjectByType<HazardPlanner>();
+            return planner == null ? 0 : planner.Slots.Count(slot => slot != null && slot.Type == DeliveryRobotHazard.Type && OpenZone(slot.transform.position));
         }
 
         private static IEnumerator LoadRun(int day)
@@ -271,6 +262,8 @@ namespace DeliveryRider.Editor
             yield return Until(() => rider.IsMonkeyCarried, 2, "집게에 잡힘");
             Check(rider.IsMonkeyCarried && robot.LastCaught == rider,
                 $"GrabPullsRider: 예고 {Time.time - aimStarted:0.00}초 뒤 집게팔이 직선으로 날아가 라이더를 잡음");
+            yield return 0.2;
+            Check(PhoneShows(CaughtAlert), $"RobotCaughtAlert: 잡히자 폰 알림 「{CaughtAlert}」 (지금 폰 글 [{string.Join(" / ", PhoneTexts())}])");
             float startGap = Flat(rider.transform.position - robot.FrontPoint).magnitude;
             yield return Until(() => robot.Current == DeliveryRobotHazard.State.Stun || !rider.IsMonkeyCarried, 1.5, "끌려옴");
             float arrived = Flat(rider.transform.position - robot.FrontPoint).magnitude, stunStarted = Time.time;
@@ -284,7 +277,8 @@ namespace DeliveryRider.Editor
                 $"기절 {Time.time - stunStarted:0.00}초 뒤 위로 띄워짐 (원본 기절 0.65초)");
         }
 
-        private static IEnumerator PedestrianInFrontTakesGrab()
+        // A walker between robot and rider: the claw goes through and still takes the rider; the walker walks on.
+        private static IEnumerator GrabIgnoresPedestrians()
         {
             ClearStaged();
             yield return Until(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering && !rider.IsCarried, 8, "일어나기");
@@ -302,15 +296,19 @@ namespace DeliveryRider.Editor
                 if (!Ground(at - along * 3f, out var robotAt) || !Ground(at + along * 7f, out var riderAt) || !Clear(robotAt, riderAt)) continue;
                 Teleport(riderAt, -along);
                 var robot = SpawnRobot(robotAt, along);
-                yield return Until(() => robot.LastCaught != null, 3, "집게가 사람을 잡음");
-                var toward = Flat(robot.transform.position - person.transform.position);
-                Check(robot.LastCaught == person && person.IsFlying && Vector3.Dot(person.FlightVelocity, toward) > 0f && !rider.IsCarried,
-                    $"PedestrianInFrontTakesGrab: 사이의 행인이 대신 끌려감 (잡힌 것 {(robot.LastCaught != null ? robot.LastCaught.name : "없음")}, "
-                    + $"행인 날아가는 속도 {person.FlightVelocity.magnitude:0.0}m/s 로봇 쪽 {Vector3.Dot(person.FlightVelocity.normalized, toward.normalized):0.00}, 라이더 잡힘 {rider.IsCarried})");
+                yield return Until(() => robot.LastCaught != null || robot.Current == DeliveryRobotHazard.State.Retract, 3, "집게가 라이더까지 감");
+                float walkerMoved = Flat(person.transform.position - at).magnitude;
+                Check(robot.LastCaught == rider && rider.IsMonkeyCarried && !person.IsFlying,
+                    $"GrabIgnoresPedestrians: 사이에 행인이 있어도 라이더가 잡힘 (잡힌 것 {(robot.LastCaught != null ? robot.LastCaught.name : "없음")}, "
+                    + $"행인 날아감 {person.IsFlying}, 행인은 {walkerMoved:0.0}m 걸어감)");
                 yield break;
             }
-            Check(false, "PedestrianInFrontTakesGrab: 앞뒤로 땅이 이어진 걷는 행인을 못 찾음");
+            Check(false, "GrabIgnoresPedestrians: 앞뒤로 땅이 이어진 걷는 행인을 못 찾음");
         }
+
+        private static IEnumerable<string> PhoneTexts() => UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+            .Where(text => text.isActiveAndEnabled && !string.IsNullOrEmpty(text.text) && text.text.Length < 40).Select(text => text.text).Distinct().Take(30);
+        private static bool PhoneShows(string text) => PhoneTexts().Contains(text);
 
         // A straight, open 10 m of sidewalk near the rider with nothing standing in it and no walker close by.
         private static bool FindLane(Vector3 near, out Vector3 robotAt, out Vector3 riderAt)
@@ -459,10 +457,6 @@ namespace DeliveryRider.Editor
             return planner == null ? 0 : planner.Slots.Count(slot => slot != null && slot.Type == DeliveryRobotHazard.Type);
         }
 
-        private static void OnAlert(string text) => alerts.Add((session != null && session.Progress != null ? session.Progress.Day : 0, text));
-        private static bool AlertSeen(int day) => alerts.Any(alert => alert.day == day && alert.text == RobotAlert);
-        private static int AlertsOn(int day) => alerts.Count(alert => alert.day == day);
-
         private static void SetSerialized(UnityEngine.Object owner, string field, float value)
         {
             var data = new SerializedObject(owner);
@@ -487,7 +481,6 @@ namespace DeliveryRider.Editor
             if (finished) return;
             finished = true;
             EditorApplication.update -= Tick;
-            NewHazardAlert.Shown -= OnAlert;
             ClearStaged();
             if (RunProgress.SaveFileName == TestSave) RunProgress.DeleteSave();
             RunProgress.SaveFileName = PlayerSave;

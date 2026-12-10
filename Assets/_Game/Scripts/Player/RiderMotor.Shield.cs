@@ -55,7 +55,10 @@ namespace DeliveryRider
             {
                 if (!car.IsWrecked && bulldozed.Add(car)
                     && car.TryThrow(push * s.BulldozerCarSpeed + Vector3.up * s.BulldozerCarLift, Random.onUnitSphere * 4f))
+                {
+                    car.ReportRiderStrike();
                     AudioManager.Instance?.PlaySFX3D("vehicle_hit", car.transform.position);
+                }
                 return;
             }
             var person = owner.GetComponentInParent<TrafficPedestrian>();

@@ -4,9 +4,9 @@ namespace DeliveryRider
 {
     // 배달 로봇 그랩 (패러디, 레퍼런스조사_패러디.md 5-2). A competitor's sidewalk robot trundles to and fro by its spot.
     // When it sees the rider in range it stops and paints a red line on the ground toward them (the warning), then fires
-    // its arm straight along that line. The first person the claw touches is caught: the rider is pulled to the robot's
-    // front with the monkey/dog carry (so breaking free works), held still (stunned), then thrown up as an ordinary
-    // accident; a walker is thrown to the robot instead. Then the arm comes back and the robot rests. Test values.
+    // its arm straight along that line. The claw passes through walkers (user 12/10) and catches only the rider, who is
+    // pulled to the robot's front with the monkey/dog carry (so breaking free works), held still (stunned), then thrown
+    // up as an ordinary accident. Then the arm comes back and the robot rests. Test values.
     // The look is the "Visual" child only. Hits, the arm's start and the line come from the fields below, so another
     // model can be dropped under Visual (Assets/_Game/Art/ThirdParty/README_로봇모델교체.txt).
     public sealed class DeliveryRobotHazard : MonoBehaviour, IPlacedHazard
@@ -50,10 +50,9 @@ namespace DeliveryRider
         private Vector3 home, patrolAxis, aim, clawTip, visualHome;
         private float timer, travel, pullSpeed, restUntil, patrolSign = 1f;
         private RaycastHit[] hits = new RaycastHit[32];
-        private readonly Collider[] touching = new Collider[16];
 
         public State Current { get; private set; }
-        // The rider or walker the claw caught last (checks and measurements read it).
+        // The rider once the claw caught them (checks and measurements read it).
         public Object LastCaught { get; private set; }
         public int Shots { get; private set; }
         public float WarningLength { get; private set; }
@@ -154,25 +153,9 @@ namespace DeliveryRider
             if (travel >= WarningLength - 0.001f) BeginRetract();
         }
 
-        // The person nearest the robot inside the claw takes it; one who cannot be taken (★, already down) lets it pass.
+        // Only the rider: the claw passes through walkers and anything else (user 12/10: nothing blocks it, only a dodge).
         private bool TryCatch(Vector3 point, float radius)
-        {
-            bool riderInside = (riderShape.ClosestPoint(point) - point).sqrMagnitude <= radius * radius;
-            TrafficPedestrian walker = null;
-            float walkerDistance = float.PositiveInfinity;
-            int count = Physics.OverlapSphereNonAlloc(point, radius, touching, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                var person = touching[i].GetComponentInParent<TrafficPedestrian>();
-                if (person == null || !person.isActiveAndEnabled || person.IsFlying) continue;
-                float distance = Flat(person.transform.position - transform.position).sqrMagnitude;
-                if (distance < walkerDistance) { walkerDistance = distance; walker = person; }
-            }
-            bool walkerFirst = walker != null && (!riderInside || walkerDistance <= Flat(rider.transform.position - transform.position).sqrMagnitude);
-            if (walkerFirst && CatchWalker(walker)) return true;
-            if (riderInside && CatchRider()) return true;
-            return walker != null && !walkerFirst && CatchWalker(walker);
-        }
+            => (riderShape.ClosestPoint(point) - point).sqrMagnitude <= radius * radius && CatchRider();
 
         private bool CatchRider()
         {
@@ -183,18 +166,6 @@ namespace DeliveryRider
             warningLine.enabled = false;
             timer = pullSeconds + 0.25f;
             Current = State.Pull;
-            return true;
-        }
-
-        // Thrown so that it comes down at the robot's front after pullSeconds; not the rider's doing, so no anger.
-        private bool CatchWalker(TrafficPedestrian person)
-        {
-            var offset = FrontPoint - person.transform.position;
-            float seconds = pullSeconds;
-            var velocity = Flat(offset) / seconds + Vector3.up * (0.5f * -Physics.gravity.y * seconds + offset.y / seconds);
-            if (!person.TryHazardKnock(velocity)) return false;
-            LastCaught = person;
-            BeginRetract();
             return true;
         }
 
