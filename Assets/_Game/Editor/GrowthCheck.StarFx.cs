@@ -45,7 +45,7 @@ namespace DeliveryRider.Editor
             int alive = star.SparklesAlive;
             float change = Mathf.Abs(shown.r - own.r) + Mathf.Abs(shown.g - own.g) + Mathf.Abs(shown.b - own.b);
             Check(rider.IsUnstoppable && star.IsFlashing && star.TintedParts > 0 && part != null && part.HasPropertyBlock() && change > 0.2f
-                && alive >= 8 && early > 10f,
+                && alive >= 8 && early > 3.5f && early <= 4.01f,
                 $"무적 질주 켜짐 → 몸 무지개 번쩍임: 칠한 부분 {star.TintedParts}개, {part?.name} 색 {own} → {shown}, 1초에 {early:0}번, 반짝이 {alive}개");
             yield return Capture("star_effect.png");
             Check(shotSaved, $"무적 질주 효과 캡처(달리는 중, 켠 뒤 0.4초): {shotPath}");
@@ -53,7 +53,7 @@ namespace DeliveryRider.Editor
             yield return WaitFor(() => rider.SkillSecondsLeft(GrowthNode.Unstoppable) < 0.25f, 10, "끝나기 0.25초 전");
             float late = star.FlashRate;
             bool stillOn = rider.IsUnstoppable && star.IsFlashing;
-            Check(stillOn && late < early * 0.5f, $"끝나기 1초 전부터 번쩍임이 느려짐: 1초에 {early:0}번 → 끝나기 직전 {late:0.0}번");
+            Check(stillOn && late <= early * 0.7f, $"끝나기 1초 전부터 번쩍임이 느려짐: 1초에 {early:0}번 → 끝나기 직전 {late:0.0}번");
             yield return WaitFor(() => !rider.IsUnstoppable, 2, "무적 질주 끝");
             yield return null;
             yield return null;

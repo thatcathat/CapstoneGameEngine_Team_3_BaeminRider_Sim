@@ -17,8 +17,9 @@ namespace DeliveryRider
     public sealed class RiderStarVisual : MonoBehaviour
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        // Test values: rainbow turns and flashes per second, and the same for the last EndSeconds.
-        public const float HueTurns = 2.2f, Flashes = 12f, EndSeconds = 1f, EndHueTurns = 0.6f, EndFlashes = 3.5f;
+        // Test values: rainbow turns and flashes per second, and the same for the last EndSeconds. Flashes stay at 4 a second
+        // or fewer (12/10 사용자 결정, photosensitivity: the usual limit is 3 a second for large areas; the rider is small).
+        public const float HueTurns = 2.2f, Flashes = 4f, EndSeconds = 1f, EndHueTurns = 0.6f, EndFlashes = 2f;
         // How far the rainbow takes the colour, the bright beat (above 1 lights the part up), and how far round the
         // colour wheel the parts sit: feet to head across HeightSpread, each material slot SlotSpread further.
         private const float Mix = 0.85f, Bright = 1.75f, Saturation = 1f, HeightSpread = 0.5f, SlotSpread = 0.13f;
