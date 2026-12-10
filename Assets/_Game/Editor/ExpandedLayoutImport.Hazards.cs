@@ -31,6 +31,7 @@ namespace DeliveryRider.Editor
             FitMainRules(scene, report);
             AddMainHazardTypes(report);
             report.Append($"wet mud candidates {WetMudInstaller.ApplyToScene(scene)}; ");
+            report.Append($"flyer candidates {FlyerHazardInstaller.RefreshCandidates(scene)}; ");
             return report.ToString();
         }
 

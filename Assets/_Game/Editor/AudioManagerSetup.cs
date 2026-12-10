@@ -52,6 +52,9 @@ namespace DeliveryRider.Editor
             AssignClip(effects, "jump", "jump");
             AssignClip(effects, "delivery_start", "food_pickup");
             AssignClip(effects, "vehicle_hit", "vehicle_crash");
+            AssignHazard(effects, "punch_swing", "punch_swing", .62f, .1f);
+            AssignHazard(effects, "punch_hit", "punch_hit", .93f, .1f);
+            AssignClip(effects, "delivery_complete", "delivery_complete");
             serialized.ApplyModifiedProperties();
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();

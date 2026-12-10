@@ -85,7 +85,9 @@ namespace DeliveryRider
             if (kind == GroundHazardKind.Melon) { rider.TryHazardSlip(this, transform.forward, slipSeconds); Finish(); return; }
             // No warning: at running speed the rider would be past before a timed burst, so it erupts on touch.
             Burst();
-            rider.TryHazardCrash(this, AimedHorizontal() + transform.up * upwardImpulse, 0.6f);
+            if (rider.TryHazardCrash(this, AimedHorizontal() + transform.up * upwardImpulse, 0.6f)
+                && kind == GroundHazardKind.Manhole && RiderIncidentVfx.PlayManholeBurst(rider, transform.position, transform.up)
+                && effect != null) effect.SetActive(false);
         }
 
         private void Burst()

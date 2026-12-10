@@ -113,6 +113,9 @@ Shader "DeliveryRider/Curved Lit"
             #pragma vertex CurvedLitPassVertex
             #pragma fragment LitPassFragment
 
+            // The carry bag chooses its material at runtime, so keep its variant in player builds.
+            #pragma multi_compile_local_fragment _ _VEHICLE_SKY_REFLECTION _RIDER_SKY_FILL
+
             // -------------------------------------
             // Material Keywords
             #pragma shader_feature_local _NORMALMAP
@@ -175,6 +178,10 @@ Shader "DeliveryRider/Curved Lit"
             // Lighting.hlsl has its own MixFog call, so it comes before the define below.
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "DaySkyFog.hlsl"
+            #if defined(_VEHICLE_SKY_REFLECTION) || defined(_RIDER_SKY_FILL)
+            #include "DeliverySkyAccents.hlsl"
+            #define UniversalFragmentPBR DeliverySkyAccentPBR
+            #endif
             // LitPassFragment mixes its fog through this name, so the sky-coloured fog needs no copy of URP's fragment.
             #define MixFog(color, fogCoord) DayFogMix(color, fogCoord, inputData.positionWS)
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"

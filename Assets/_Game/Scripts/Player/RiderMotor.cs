@@ -425,17 +425,43 @@ namespace DeliveryRider
             var center = body.position + forward * punchReach + Vector3.up * punchHeight;
             int count = Physics.OverlapSphereNonAlloc(center, PunchRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
             punched.Clear();
+            int deliveredBefore = session.CompletedCount;
+            bool connected = false;
+            float nearestAudible = float.PositiveInfinity;
+            Vector3 audiblePoint = default;
+            Vector3 fistOrigin = body.position + Vector3.up * punchHeight;
             for (int i = 0; i < count; i++)
             {
                 var hit = punchHits[i];
-                if (hit.attachedRigidbody == body) continue;
+                if (hit == null || hit.attachedRigidbody == body) continue;
                 var target = hit.GetComponentInParent<IPunchable>();
                 if (target == null || punched.Contains(target)) continue;
                 punched.Add(target);
-                target.ReceivePunch(forward);
+                // Keep the point before the hit can launch, reset or despawn the target.
+                Vector3 contact = hit is BoxCollider || hit is CapsuleCollider || hit is SphereCollider
+                    || (hit is MeshCollider mesh && mesh.convex)
+                    ? hit.ClosestPoint(fistOrigin) : hit.bounds.ClosestPoint(fistOrigin);
+                if (!target.ReceivePunch(forward)) continue;
+
+                connected = true;
+                RiderIncidentVfx.PlayPunchContact(this, contact - forward * .035f, forward);
+                if (target is BoxerCatHazard || target is RagdollBody proxy && proxy.Owner is BoxerCatHazard)
+                    continue; // Keep the cat's existing hit/KO audio instead of layering a second hit.
+                float distance = (contact - fistOrigin).sqrMagnitude;
+                if (distance >= nearestAudible) continue;
+                nearestAudible = distance;
+                audiblePoint = contact;
             }
-            // 차 받아치기 · 먼저 치기 (growth tree): cars and animals the same punch reaches.
-            PunchGrowth(center, forward);
+            // 차 받아치기 · 먼저 치기 (growth tree): cars and animals the same punch reaches count as a hit.
+            if (PunchGrowth(center, forward))
+            {
+                if (!connected) { nearestAudible = 0f; audiblePoint = center; }
+                connected = true;
+            }
+            var audio = AudioManager.Instance;
+            if (!connected) audio?.PlaySFX("punch_swing");
+            else if (!float.IsPositiveInfinity(nearestAudible)) audio?.PlaySFX3D("punch_hit", audiblePoint);
+            if (session.CompletedCount > deliveredBefore) audio?.PlaySFX("delivery_complete", .10f);
             Punched?.Invoke();
         }
 
@@ -520,11 +546,15 @@ namespace DeliveryRider
             }
             else if (!IsUfoPulling && followSlopes && groundedForHazards && TryGround(out var normal))
             {
+                float curbDescent = 0f;
+                bool correctedCurb = session.CanMove && !IsCarried && !IsSlipping && !normalJumpActive
+                    && ReactionState == RiderReactionState.Normal && TryFollowCurb(horizontal, normal, out normal, out curbDescent);
                 var tangent = Vector3.ProjectOnPlane(horizontal, normal).normalized * horizontal.magnitude;
-                body.linearVelocity = tangent;
+                body.linearVelocity = curbDescent > 0f
+                    ? horizontal + Vector3.down * (curbDescent / Time.fixedDeltaTime) : tangent;
                 // Cancel gravity only while grounded; airborne accident impulses remain untouched.
                 body.AddForce(-Physics.gravity, ForceMode.Acceleration);
-                if (session.CanMove && SpawnAllowedHere) spawn = body.position;
+                if (!correctedCurb && session.CanMove && SpawnAllowedHere) spawn = body.position;
             }
             else body.linearVelocity = new Vector3(horizontal.x, current.y, horizontal.z);
             ApplyUfoPull();

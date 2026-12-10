@@ -18,19 +18,39 @@ namespace DeliveryRider
         [SerializeField, Min(0.1f)] private float fanMassMultiplier = 3f;
         private DeliverySession session;
         private PedestrianNetwork network;
+        private TrafficNetwork traffic;
         private RoadNetwork ground;
         private HazardSlot slot;
         private int centerPath;
         private float centerAlong, retryAt;
         private Transform celebrity;
         private bool appeared;
-        private bool waitingForExit;
+        private bool waitingForExit, searchedExits;
         private float activeSeconds;
         private const float GatheringDuration = 10f;
         [SerializeField, Min(6f)] private float ambienceInterval = 8f;
         private float nextAmbienceAt;
         private readonly List<TrafficPedestrian> actors = new List<TrafficPedestrian>();
-        private readonly List<Vector3> spawnPoints = new List<Vector3>();
+        private sealed class CrowdExit
+        {
+            public Collider Building;
+            public Vector3 Origin, Lead;
+            public bool IsDoor;
+            public float NextAt;
+        }
+
+        private struct Arrival
+        {
+            public CrowdExit Exit;
+            public Vector3 Goal;
+            public bool Released;
+        }
+
+        private readonly List<CrowdExit> exits = new List<CrowdExit>();
+        private readonly List<Arrival> arrivals = new List<Arrival>();
+        private readonly Collider[] nearbyGeometry = new Collider[256];
+        private readonly Collider[] nearbyObstacles = new Collider[24];
+        private readonly RaycastHit[] approachHits = new RaycastHit[32];
 
         // The celebrity has just shown up with the extra fans (the rider phone announces it).
         public static event System.Action Appeared;
@@ -44,6 +64,7 @@ namespace DeliveryRider
         private void Start()
         {
             network = FindFirstObjectByType<PedestrianNetwork>();
+            traffic = FindFirstObjectByType<TrafficNetwork>();
             slot = GetComponent<HazardSlot>();
             if (session == null || network == null || network.Prefab == null ||
                 !FindCenter(network, transform.position, out centerPath, out centerAlong)) { enabled = false; return; }
@@ -78,7 +99,6 @@ namespace DeliveryRider
                     activeSeconds = 0f;
                     retryAt = 0f;
                     nextAmbienceAt = 0f;
-                    spawnPoints.Clear();
                     waitingForExit = true;
                     return;
                 }
@@ -91,6 +111,15 @@ namespace DeliveryRider
                 waitingForExit = false;
                 SpawnWaitingFans();
             }
+            if (appeared && !session.IsSettled && !session.IsMapOpen)
+            {
+                if (arrivals.Count == 0 && exits.Count > 0 && Time.time >= retryAt)
+                {
+                    PlanArrivals();
+                    retryAt = Time.time + 1f;
+                }
+                ReleaseArrivals();
+            }
             if (appeared && session != null && !session.IsPaused && !session.IsSettled && !session.IsMapOpen
                 && Time.time >= nextAmbienceAt && Vector3.Distance(session.Player.position, transform.position) < 15f)
             {
@@ -101,20 +130,19 @@ namespace DeliveryRider
                 || slot != null && !slot.StrikeAllowed) return;
             var offset = session.Player.position - transform.position;
             if (Mathf.Abs(offset.y) > 4f || Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude > triggerRadius * triggerRadius) return;
-            // Resolve all 26 safe positions before spawning anything; a busy area retries instead of producing a partial wave.
+            // Find safe exit-to-sidewalk routes before starting the encounter, not random spawn points in the open.
             Physics.SyncTransforms();
-            if (!FindSpawnPoints()) { retryAt = Time.time + 1f; return; }
+            // The celebrity arrives even if a building exit is temporarily blocked.
+            // Only incoming fans require validated routes from actual building geometry.
+            PlanArrivals();
+            retryAt = Time.time + 1f;
             appeared = true;
             activeSeconds = 0f;
             var star = SpawnActor(centerPath, centerAlong, transform.position, false, celebrityCoat, 1f, 1f, 100);
             star.name = "Celebrity";
             celebrity = star.transform;
             foreach (var actor in actors) if (actor != star) actor.SetCrowdCenter(celebrity);
-            for (int i = 0; i < spawnPoints.Count; i++)
-            {
-                var point = spawnPoints[i];
-                SpawnFan(centerPath, centerAlong, point, false, waitingFans + i);
-            }
+            ReleaseArrivals();
             Physics.SyncTransforms();
             Appeared?.Invoke();
             nextAmbienceAt = Time.time + 2f;
@@ -171,22 +199,474 @@ namespace DeliveryRider
             return actor;
         }
 
-        private bool FindSpawnPoints()
+        private void PlanArrivals()
         {
-            spawnPoints.Clear();
-            for (int attempt = 0; attempt < 12000 && spawnPoints.Count < incomingFans; attempt++)
+            arrivals.Clear();
+            if (!searchedExits)
             {
-                float angle = Random.value * Mathf.PI * 2f;
-                float radius = Mathf.Sqrt(Random.Range(16f, Mathf.Max(16f, spawnRadius * spawnRadius)));
-                var feet = ground.OnGround(transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius, 0f);
-                if (Mathf.Abs(feet.y - transform.position.y) > 0.5f
-                    || (feet - session.Player.position).sqrMagnitude < 4f || !Clear(feet)) continue;
-                bool spaced = true;
-                foreach (var existing in spawnPoints) if ((existing - feet).sqrMagnitude < 0.85f * 0.85f) { spaced = false; break; }
-                if (!spaced || !HasDirectApproach(feet, transform.position)) continue;
-                spawnPoints.Add(feet);
+                FindBuildingExits();
+                searchedExits = true;
             }
-            return spawnPoints.Count == incomingFans;
+            if (exits.Count == 0) return;
+
+            var center = transform.position;
+            var eye = Camera.main != null ? Camera.main.transform.position : session.Player.position + Vector3.up * 1.5f;
+            var options = new List<ExitOption>(exits.Count);
+            foreach (var exit in exits)
+            {
+                if ((exit.Origin - session.Player.position).sqrMagnitude < 9f) continue;
+                var outward = Vector3.ProjectOnPlane(exit.Lead - center, Vector3.up).normalized;
+                float degrees = Mathf.Atan2(outward.x, outward.z) * Mathf.Rad2Deg;
+                options.Add(new ExitOption { Exit = exit, Direction = outward,
+                    Sector = (int)Mathf.Repeat((degrees + 22.5f) / 45f, 8f), Score = ExitScore(exit, eye) });
+            }
+
+            // Probe a few more exits than we intend to use: a good-looking entrance isn't
+            // useful if its approach can't reach any clear spaces where fans can settle.
+            var candidates = SelectApproaches(options, 10, false);
+            if (candidates.Count == 0) return;
+            var spots = BuildStandingSpots(center, candidates);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var option = candidates[i];
+                option.Bit = 1 << i;
+                foreach (var spot in spots)
+                    if ((spot.ReachableFrom & option.Bit) != 0) option.ReachableSpots++;
+                candidates[i] = option;
+            }
+            var sources = SelectApproaches(candidates, 5, true);
+            if (sources.Count == 0) return;
+            foreach (var source in sources) source.Exit.NextAt = 0f;
+
+            // Relax only for constrained streets: never go back to shoulder-to-shoulder placement.
+            var best = new List<Arrival>();
+            foreach (float gap in new[] { 1.65f, 1.40f, 1.20f })
+            {
+                arrivals.Clear();
+                if (AssignStandingSpots(center, sources, spots, gap)) return;
+                if (arrivals.Count <= best.Count) continue;
+                best.Clear();
+                best.AddRange(arrivals);
+            }
+            // A constrained block can support a smaller wave rather than none at all.
+            arrivals.Clear();
+            arrivals.AddRange(best);
+        }
+
+        private struct ExitOption
+        {
+            public CrowdExit Exit;
+            public Vector3 Direction;
+            public int Sector, Bit, ReachableSpots;
+            public float Score;
+        }
+
+        private static List<ExitOption> SelectApproaches(List<ExitOption> options, int limit, bool checkReach)
+        {
+            var chosen = new List<ExitOption>(limit);
+            while (chosen.Count < limit)
+            {
+                int best = -1;
+                float scoreBest = float.PositiveInfinity;
+                for (int i = 0; i < options.Count; i++)
+                {
+                    var candidate = options[i];
+                    if (checkReach && candidate.ReachableSpots == 0) continue;
+                    bool sameBuilding = false, sameDirection = false, tooClose = false;
+                    foreach (var previous in chosen)
+                    {
+                        if (FlatDistanceSquared(candidate.Exit.Origin, previous.Exit.Origin) < 9f)
+                        { tooClose = true; break; }
+                        sameBuilding |= candidate.Exit.Building.transform == previous.Exit.Building.transform;
+                        sameDirection |= candidate.Sector == previous.Sector
+                            || Vector3.Dot(candidate.Direction, previous.Direction) > .82f;
+                    }
+                    if (tooClose) continue;
+                    // Both kinds of variety matter. Favor another building and a genuinely
+                    // different bearing over another corner next to the same facade.
+                    float score = candidate.Score + (sameBuilding ? 32f : 0f) + (sameDirection ? 27f : 0f)
+                        + (checkReach ? Mathf.Max(0, 12 - candidate.ReachableSpots) : 0);
+                    if (score >= scoreBest) continue;
+                    best = i;
+                    scoreBest = score;
+                }
+                if (best < 0) break;
+                chosen.Add(options[best]);
+            }
+            return chosen;
+        }
+
+        private sealed class StandingSpot
+        {
+            public Vector3 Feet;
+            public float Radius;
+            public int Sector, ReachableFrom;
+            public bool InStreet;
+        }
+
+        private List<StandingSpot> BuildStandingSpots(Vector3 center, List<ExitOption> sources)
+        {
+            const int sectorCount = 8;
+            var spots = new List<StandingSpot>(360);
+            var roads = new List<RoadSurface>();
+            foreach (var road in ground.Roads)
+                if (road.isActiveAndEnabled && road.FootprintContains(center, 15f)) roads.Add(road);
+            var lanes = roads.Count == 0 ? NearbyLaneSegments(center) : null;
+            for (int ring = 0; ring < 11; ring++)
+            {
+                float radius = 3.2f + ring * .94f;
+                int count = Mathf.CeilToInt(radius * 7f);
+                float offset = ring * .382f;
+                for (int i = 0; i < count; i++)
+                {
+                    float turn = Mathf.Repeat(i / (float)count + offset, 1f);
+                    float angle = turn * Mathf.PI * 2f;
+                    var feet = ground.OnGround(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius, 0f);
+                    if (!SameGround(feet, center) || !StaticClear(feet)) continue;
+                    // The places to stand must not plug any building entrance.
+                    if (sources.Exists(e => FlatDistanceSquared(e.Exit.Origin, feet) < 2.56f
+                        || FlatDistanceSquared(e.Exit.Lead, feet) < 1.21f)) continue;
+                    int reachable = 0;
+                    for (int s = 0; s < sources.Count; s++)
+                        if (FlatDistanceSquared(feet, sources[s].Exit.Lead) <= 24f * 24f && StaticSegment(sources[s].Exit.Lead, feet))
+                            reachable |= 1 << s;
+                    if (reachable == 0) continue;
+                    bool street = roads.Exists(r => r.FootprintContains(feet, 0f)
+                        && r.DistanceToCentre(feet) < r.HalfWidth - .22f);
+                    if (lanes != null)
+                        street = lanes.Exists(segment => LaneDistanceSquared(feet, segment.Start, segment.End) <= 2.25f);
+                    spots.Add(new StandingSpot { Feet = feet, Radius = radius,
+                        Sector = Mathf.Min(sectorCount - 1, (int)(turn * sectorCount)), ReachableFrom = reachable, InStreet = street });
+                }
+            }
+            return spots;
+        }
+
+        // Baked maps can have traffic lanes but no RoadSurface objects to query.
+        private List<(Vector3 Start, Vector3 End)> NearbyLaneSegments(Vector3 center)
+        {
+            const float reach = 15f; // Furthest candidate ring plus the lane margin.
+            var segments = new List<(Vector3 Start, Vector3 End)>();
+            if (traffic == null) return segments;
+            for (int i = 0; i < traffic.PathCount; i++)
+            {
+                var path = traffic.Path(i);
+                if (path.IsConnector) continue;
+                var points = path.points;
+                for (int j = 1; j < points.Length; j++)
+                {
+                    var start = points[j - 1];
+                    var end = points[j];
+                    if (LaneDistanceSquared(center, start, end) <= reach * reach)
+                        segments.Add((start, end));
+                }
+            }
+            return segments;
+        }
+
+        private static float LaneDistanceSquared(Vector3 point, Vector3 start, Vector3 end)
+        {
+            end -= start;
+            point -= start;
+            end.y = point.y = 0f;
+            float lengthSquared = end.sqrMagnitude;
+            float progress = lengthSquared > .0001f
+                ? Mathf.Clamp01(Vector3.Dot(point, end) / lengthSquared) : 0f;
+            return (point - end * progress).sqrMagnitude;
+        }
+
+        private bool AssignStandingSpots(Vector3 center, List<ExitOption> sources, List<StandingSpot> spots, float gap)
+        {
+            var reserved = new List<Vector3>(incomingFans + waitingFans + 1) { center };
+            foreach (var actor in actors) if (actor != null) reserved.Add(actor.transform.position);
+            var occupiedSectors = new int[8];
+            int streetCount = 0, streetTarget = Mathf.CeilToInt(incomingFans * .42f);
+            float gapSquared = gap * gap;
+            var chosen = new bool[spots.Count];
+            var assigned = new int[sources.Count];
+            var order = new int[sources.Count];
+            for (int i = 0; i < order.Length; i++) order[i] = i;
+            int CompareAssigned(int a, int b)
+            {
+                int comparison = assigned[a].CompareTo(assigned[b]);
+                return comparison != 0 ? comparison : a.CompareTo(b);
+            }
+            while (arrivals.Count < incomingFans)
+            {
+                bool added = false;
+                int usedDirections = 0;
+                System.Array.Sort(order, CompareAssigned);
+                foreach (int sourceIndex in order)
+                {
+                    var approach = sources[sourceIndex];
+                    int directionBit = 1 << approach.Sector;
+                    if ((usedDirections & directionBit) != 0) continue;
+                    var source = approach.Exit;
+                    int pick = -1; float best = float.NegativeInfinity;
+                    int sourceBit = approach.Bit;
+                    for (int i = 0; i < spots.Count; i++)
+                    {
+                        var spot = spots[i];
+                        if (chosen[i] || (spot.ReachableFrom & sourceBit) == 0) continue;
+                        float nearest = float.PositiveInfinity;
+                        foreach (var point in reserved)
+                        {
+                            nearest = Mathf.Min(nearest, FlatDistanceSquared(spot.Feet, point));
+                            if (nearest < gapSquared) break;
+                        }
+                        if (nearest < gapSquared) continue;
+                        float travel = Mathf.Sqrt(FlatDistanceSquared(spot.Feet, source.Lead));
+                        // Space people both across and along the street. Favor reachable curb/lane positions
+                        // without turning the center into an immovable wall, and keep most fans locally relevant.
+                        float score = Mathf.Min(Mathf.Sqrt(nearest), 3.7f) * 1.25f
+                            - occupiedSectors[spot.Sector] * .55f
+                            - Mathf.Abs(spot.Radius - 7.6f) * .50f
+                            - travel * .12f - Mathf.Max(0f, travel - 17f) * .28f
+                            + (spot.InStreet ? (streetCount < streetTarget ? 2.45f : -.40f) : 0f);
+                        if (score <= best) continue;
+                        best = score;
+                        pick = i;
+                    }
+                    if (pick < 0) continue;
+                    var selected = spots[pick];
+                    chosen[pick] = true;
+                    reserved.Add(selected.Feet);
+                    occupiedSectors[selected.Sector]++;
+                    if (selected.InStreet) streetCount++;
+                    arrivals.Add(new Arrival { Exit = source, Goal = selected.Feet });
+                    assigned[sourceIndex]++;
+                    usedDirections |= directionBit;
+                    added = true;
+                    if (arrivals.Count == incomingFans) return true;
+                }
+                if (!added) break;
+            }
+            return false;
+        }
+
+        private static float FlatDistanceSquared(Vector3 a, Vector3 b)
+        {
+            float x = a.x - b.x, z = a.z - b.z;
+            return x * x + z * z;
+        }
+
+        private float ExitScore(CrowdExit exit, Vector3 eye)
+        {
+            float score = Vector3.Distance(exit.Lead, transform.position) - (exit.IsDoor ? 6f : 0f);
+            var delta = exit.Origin + Vector3.up * 1.15f - eye;
+            int hits = Physics.RaycastNonAlloc(eye, delta.normalized, approachHits, delta.magnitude,
+                HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+                if (approachHits[i].collider != null && IsFacade(approachHits[i].collider)) return score - 10f;
+            return score;
+        }
+
+        // Runtime candidates were baked for standing space, before arrivals needed real buildings.
+        internal bool HasBuildingExit(RoadNetwork roads, Vector3 center)
+        {
+            if (roads == null) return false;
+            var found = new List<CrowdExit>(1);
+            FindBuildingExits(roads, center, found, 1);
+            return found.Count != 0;
+        }
+
+        internal int BuildingApproachCoverage(RoadNetwork roads, Vector3 center)
+        {
+            if (roads == null) return 0;
+            var found = new List<CrowdExit>();
+            FindBuildingExits(roads, center, found, 2);
+            return HasSeparatedBuildingPair(found, center) ? 2 : found.Count != 0 ? 1 : 0;
+        }
+
+        private static bool HasSeparatedBuildingPair(List<CrowdExit> found, Vector3 center, bool newestOnly = false)
+        {
+            for (int i = 0; i < found.Count; i++)
+            {
+                var first = found[i];
+                var firstDirection = Vector3.ProjectOnPlane(first.Lead - center, Vector3.up).normalized;
+                for (int j = newestOnly ? found.Count - 1 : i + 1; j < found.Count && j > i; j++)
+                {
+                    var second = found[j];
+                    if (first.Building.transform == second.Building.transform
+                        || FlatDistanceSquared(first.Origin, second.Origin) < 25f) continue;
+                    var secondDirection = Vector3.ProjectOnPlane(second.Lead - center, Vector3.up).normalized;
+                    if (Vector3.Dot(firstDirection, secondDirection) <= .57f) return true;
+                }
+            }
+            return false;
+        }
+
+        private void FindBuildingExits() => FindBuildingExits(ground, transform.position, exits, 0);
+
+        private void FindBuildingExits(RoadNetwork roads, Vector3 center, List<CrowdExit> found, int minimumApproaches)
+        {
+            var radius = Mathf.Clamp(spawnRadius + 12f, 16f, 32f);
+            int count = Physics.OverlapSphereNonAlloc(center + Vector3.up, radius, nearbyGeometry,
+                HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+
+            bool anyFacade = false;
+            for (int i = 0; i < count; i++)
+                if (IsFacade(nearbyGeometry[i])) { anyFacade = true; break; }
+            if (!anyFacade) return;
+
+            bool Enough() => minimumApproaches == 1 || minimumApproaches == 2 && HasSeparatedBuildingPair(found, center, true);
+            // At encounter time collect authored entrances first. For placement, first try the
+            // nearby geometry and skip the scene-wide marker query if it already proves viable.
+            if (minimumApproaches == 0) CollectMarkers();
+            for (int i = 0; i < count; i++)
+            {
+                var building = nearbyGeometry[i];
+                if (!IsFacade(building)) continue;
+                var b = building.bounds;
+                // Most scenery blocks are sealed meshes. Turn a building corner rather than walking through its wall.
+                Vector3 outside = b.extents + new Vector3(.52f, 0f, .52f);
+                for (int x = -1; x <= 1; x += 2)
+                    for (int z = -1; z <= 1; z += 2)
+                    {
+                        var corner = new Vector3(b.center.x + x * outside.x, center.y, b.center.z + z * outside.z);
+                        if (AddExit(roads, center, found, building, corner - Vector3.right * x * 1.65f, corner + Vector3.forward * z * .65f, false)
+                            && Enough()) return;
+                        if (AddExit(roads, center, found, building, corner - Vector3.forward * z * 1.65f, corner + Vector3.right * x * .65f, false)
+                            && Enough()) return;
+                    }
+            }
+            if (minimumApproaches != 0) CollectMarkers();
+
+            void CollectMarkers()
+            {
+                foreach (var marker in FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                {
+                    if (marker.name != "EntranceMarker" || (marker.position - center).sqrMagnitude > radius * radius) continue;
+                    Collider building = null; float best = 2.25f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var c = nearbyGeometry[i];
+                        if (!IsFacade(c)) continue;
+                        var sample = marker.position + Vector3.up * .7f;
+                        var b = c.bounds;
+                        float distance = (sample - b.ClosestPoint(sample)).sqrMagnitude;
+                        if (distance >= best) continue;
+                        building = c; best = distance;
+                    }
+                    if (building == null) continue;
+                    var forward = Vector3.ProjectOnPlane(marker.forward, Vector3.up).normalized;
+                    foreach (var direction in new[] { forward, -forward, Vector3.Cross(Vector3.up, forward), Vector3.Cross(forward, Vector3.up) })
+                        if (AddExit(roads, center, found, building, marker.position + direction * .28f, marker.position + direction * 1.55f, true))
+                        {
+                            if (Enough()) return;
+                            break;
+                        }
+                }
+            }
+        }
+
+        private bool AddExit(RoadNetwork roads, Vector3 center, List<CrowdExit> found,
+            Collider building, Vector3 origin, Vector3 lead, bool isDoor)
+        {
+            origin = roads.OnGround(origin, 0f);
+            lead = roads.OnGround(lead, 0f);
+            if ((origin - center).sqrMagnitude < 12.25f || (lead - center).sqrMagnitude > 26f * 26f
+                || !SameGround(origin, lead) || !SameGround(lead, center) || !StaticClear(origin) || !StaticClear(lead)
+                || !StaticSegment(origin, lead)) return false;
+
+            // Do not select a dead-end on the opposite side of an entire block.
+            var outward = Vector3.ProjectOnPlane(lead - center, Vector3.up).normalized;
+            var landing = roads.OnGround(center + outward * 4.5f, 0f);
+            if (!StaticSegment(lead, landing) &&
+                !StaticSegment(lead, roads.OnGround(center + Quaternion.Euler(0f, 54f, 0f) * outward * 5f, 0f)) &&
+                !StaticSegment(lead, roads.OnGround(center + Quaternion.Euler(0f, -54f, 0f) * outward * 5f, 0f))) return false;
+
+            found.Add(new CrowdExit { Building = building, Origin = origin, Lead = lead, IsDoor = isDoor });
+            return true;
+        }
+
+        private static bool IsFacade(Collider c)
+        {
+            if (c == null || c.attachedRigidbody != null) return false;
+            var b = c.bounds.size;
+            if (b.y < 2f || b.x < 1.6f || b.z < 1.6f || b.x > 40f || b.z > 40f) return false;
+            var name = c.gameObject.name;
+            return name.StartsWith("AB01_") || name.StartsWith("Real_House") || name.StartsWith("Fill_House")
+                || name.StartsWith("Block_House") || name == "Building" || name.StartsWith("Building_");
+        }
+
+        private static bool SameGround(Vector3 a, Vector3 b) => Mathf.Abs(a.y - b.y) <= .8f;
+
+        private bool StaticClear(Vector3 feet)
+        {
+            int count = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * .52f, feet + Vector3.up * 1.4f,
+                .30f, nearbyObstacles, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            if (count == nearbyObstacles.Length) return false;
+            for (int i = 0; i < count; i++)
+                if (nearbyObstacles[i].attachedRigidbody == null) return false;
+            return true;
+        }
+
+        private bool StaticSegment(Vector3 from, Vector3 to)
+        {
+            var delta = to - from;
+            if (delta.sqrMagnitude < .001f) return true;
+            int count = Physics.CapsuleCastNonAlloc(from + Vector3.up * .55f, from + Vector3.up * 1.45f,
+                .27f, delta.normalized, approachHits, delta.magnitude, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            if (count == approachHits.Length) return false;
+            for (int i = 0; i < count; i++)
+                if (approachHits[i].rigidbody == null && approachHits[i].normal.y < .7f) return false;
+            return true;
+        }
+
+        private void ReleaseArrivals()
+        {
+            for (int i = 0; i < arrivals.Count; i++)
+            {
+                var arrival = arrivals[i];
+                var exit = arrival.Exit;
+                if (arrival.Released || Time.time < exit.NextAt) continue;
+                if ((exit.Origin - session.Player.position).sqrMagnitude < 2.25f || !Clear(exit.Origin))
+                {
+                    exit.NextAt = Time.time + .12f;
+                    continue;
+                }
+                var fan = SpawnFan(centerPath, centerAlong, exit.Origin, false, waitingFans + i);
+                fan.BeginCrowdArrival(exit.Lead, arrival.Goal);
+                arrival.Released = true;
+                arrivals[i] = arrival;
+                exit.NextAt = Time.time + .23f;
+            }
+        }
+
+        // Incoming fans let each other through the bottleneck. World, traffic and rider collisions
+        // remain unchanged, and a pair regains crowd contact once both participants have settled.
+        internal void RefreshArrivalCollisions(TrafficPedestrian fan)
+        {
+            var a = fan.GetComponent<CapsuleCollider>();
+            if (a == null || !a.enabled) return;
+            foreach (var other in actors)
+            {
+                if (other == null || other == fan || other.IsCelebrity) continue;
+                var b = other.GetComponent<CapsuleCollider>();
+                if (b != null && b.enabled) Physics.IgnoreCollision(a, b, fan.IsCrowdArriving || other.IsCrowdArriving);
+            }
+        }
+
+        // Fan capsules can pass through one another while entering. Once on the street,
+        // steer away from feet that are almost touching instead of walking in lockstep.
+        internal Vector3 ArrivalSeparation(TrafficPedestrian fan, Vector3 feet)
+        {
+            const float clearance = .85f;
+            Vector3 steer = Vector3.zero;
+            foreach (var other in actors)
+            {
+                if (other == null || other == fan) continue;
+                var apart = feet - other.transform.position;
+                if (Mathf.Abs(apart.y) > .5f) continue;
+                apart.y = 0f;
+                float distanceSquared = apart.sqrMagnitude;
+                if (distanceSquared >= clearance * clearance) continue;
+                float distance = Mathf.Sqrt(distanceSquared);
+                steer += (distance > .01f ? apart / distance : fan.transform.right)
+                    * ((clearance - distance) / clearance);
+            }
+            return Vector3.ClampMagnitude(steer, .9f);
         }
 
         public static bool Clear(Vector3 feet) => !Physics.CheckCapsule(feet + Vector3.up * 0.55f,
@@ -239,6 +719,7 @@ namespace DeliveryRider
             foreach (var actor in actors) if (actor != null) { actor.gameObject.SetActive(false); Destroy(actor.gameObject); }
             actors.Clear();
             celebrity = null;
+            arrivals.Clear();
         }
     }
 }

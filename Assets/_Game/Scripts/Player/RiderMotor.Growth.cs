@@ -83,11 +83,13 @@ namespace DeliveryRider
         // 차 받아치기 · 먼저 치기 (user decision 12/10 "차 받아치기 + 동물 쳐내기"), after the punch's own targets: running
         // cars the fist reaches are thrown, a charging dog, a leaping monkey or chasing chickens are knocked back.
         // Rank 0 adds nothing.
-        private void PunchGrowth(Vector3 center, Vector3 forward)
+        private bool PunchGrowth(Vector3 center, Vector3 forward)
         {
-            if (session == null) return;
+            if (session == null) return false;
+            int before = CarsCountered + AnimalsKnocked;
             if (session.Growth.CarCounter) CounterCars(center, forward);
             if (session.Growth.FistKnock) KnockAnimals(center);
+            return CarsCountered + AnimalsKnocked > before;
         }
 
         // Along the punch and up (the bulldozer's car values), times the punch power. For a moment after, no car accident

@@ -4248,7 +4248,7 @@ MonoBehaviour:
   session: {fileID: 421427440}
   rider: {fileID: 424159419}
   ground: {fileID: 1954410165}
-  settings: {fileID: 11400000, guid: c66b4ebd32bedfd4781784f0e9c0c6d6, type: 2}
+  settings: {fileID: 11400000, guid: adfec35fe53d6a54d907d2767e2fb6dd, type: 2}
   candidates: {fileID: 11400000, guid: 4c35b47633e9d9440b89bc3649a5dec5, type: 2}
   randomEachRun: 1
   seed: 11
@@ -43765,6 +43765,81 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 2647715255676735059, guid: b90c031a18c83f049b63889ad37db767, type: 3}
   m_PrefabInstance: {fileID: 175879151}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &177393979
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 177393980}
+  - component: {fileID: 177393982}
+  - component: {fileID: 177393981}
+  m_Layer: 0
+  m_Name: Paper
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &177393980
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 177393979}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 509490006}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &177393981
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 177393979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 2186e047c16783d4a975038ad8148a82, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &177393982
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 177393979}
+  m_CullTransparentMesh: 1
 --- !u!1 &177725518
 GameObject:
   m_ObjectHideFlags: 0
@@ -80779,6 +80854,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e64d6d6962a77ad4292b2b6bd14df57c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.RiderMotor
+  maximumCurbStep: 0.3
   airSteering: 7
   airInputSpeedLimit: 10
   wallReflection: 0.5
@@ -95689,6 +95765,70 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 509214039}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &509490005
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 509490006}
+  - component: {fileID: 509490008}
+  - component: {fileID: 509490007}
+  m_Layer: 0
+  m_Name: FlyerOcclusion
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &509490006
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509490005}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 177393980}
+  m_Father: {fileID: 1881883246}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &509490007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509490005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 770586175ae522a4dbce4445f76cfe13, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.FlyerOverlay
+  session: {fileID: 421427440}
+  paper: {fileID: 177393981}
+--- !u!225 &509490008
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 509490005}
+  m_Enabled: 1
+  m_Alpha: 0
+  m_Interactable: 0
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
 --- !u!1 &510124081
 GameObject:
   m_ObjectHideFlags: 0
@@ -252161,7 +252301,7 @@ MonoBehaviour:
   truckEvent: {fileID: 782358374}
   meteorEvent: {fileID: 1784799364}
   dinosaurEvent: {fileID: 377850226}
-  hazardSettings: {fileID: 11400000, guid: c66b4ebd32bedfd4781784f0e9c0c6d6, type: 2}
+  hazardSettings: {fileID: 11400000, guid: adfec35fe53d6a54d907d2767e2fb6dd, type: 2}
   traffic: {fileID: 160504038}
   pedestrians: {fileID: 667766425}
   daySettings: {fileID: 11400000, guid: 38c0843b3ef9d53429a2a97f991b17f5, type: 2}
@@ -253713,7 +253853,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryRider.DaySky
   session: {fileID: 421427440}
   sun: {fileID: 1255990741}
-  settings: {fileID: 11400000, guid: f384bb68dac11ad42968b50d2df27b2f, type: 2}
+  settings: {fileID: 11400000, guid: b286b1624e6030640834d10ac2f079a1, type: 2}
   skybox: {fileID: 2100000, guid: c208d117c63f9ee46b3ec7f851c9cf3b, type: 2}
   cloudShadowShader: {fileID: 4800000, guid: f266507cd24846e4694ae9f1b1fc190b, type: 3}
 --- !u!1 &1258066646
@@ -348946,6 +349086,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 509490006}
   - {fileID: 120767569}
   - {fileID: 1748027481}
   - {fileID: 1681125411}

@@ -128,9 +128,93 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 596d84a7b2540a94caf90cb72eaa504e, type: 2}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: -0.0032183677
+      objectReference: {fileID: 0}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0.37511945
+      objectReference: {fileID: 0}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.025585845
+      objectReference: {fileID: 0}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.21784943
+      objectReference: {fileID: 0}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.25645688
+      objectReference: {fileID: 0}
+    - target: {fileID: -7823293702887809713, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.24653599
+      objectReference: {fileID: 0}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: d5f9850777a105642a32c41229da6d68, type: 2}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: -0.003961429
+      objectReference: {fileID: 0}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0.37511945
+      objectReference: {fileID: 0}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.025585845
+      objectReference: {fileID: 0}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.16670376
+      objectReference: {fileID: 0}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.20605429
+      objectReference: {fileID: 0}
+    - target: {fileID: 335321177840230468, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.19613339
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
       propertyPath: m_Name
       value: Model
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 02c1bee60300af048a2ebf20f4eed43e, type: 2}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: -0.003961429
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0.37511945
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.025585845
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.169106
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.20845653
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.19853564
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 34db0c9771a11b94b9f3670b53f93baf, type: 3}
       propertyPath: m_Controller

@@ -6,7 +6,9 @@ namespace DeliveryRider
     {
         [SerializeField, Min(0.1f)] private float crowdPushDeceleration = 4f;
         [SerializeField, Min(0f)] private float crowdStepHeight = 0.3f;
-        private bool crowdMember, crowdFan, walkingHome;
+        private bool crowdMember, crowdFan, walkingHome, arriving, passedEntrance;
+        private Vector3 arrivalExit, arrivalGoal;
+        private float arriveUntil;
         private CelebrityCrowdHazard crowd;
         private Transform crowdCenter;
         private Vector3 crowdHome;
@@ -15,6 +17,7 @@ namespace DeliveryRider
 
         // Only collision, tumble and get-up reactions are shared with sidewalk pedestrians.
         public bool IsCelebrity => crowdMember && !crowdFan;
+        internal bool IsCrowdArriving => arriving;
 
         public void InitializeCrowd(PedestrianNetwork owner, int route, float along, int seed, Material material,
             Transform center, Vector3 spawnPosition, bool fan, float speedMultiplier, float resistance, float massMultiplier = 1f,
@@ -40,6 +43,25 @@ namespace DeliveryRider
 
         public void SetCrowdCenter(Transform center) => crowdCenter = center;
 
+        public void BeginCrowdArrival(Vector3 exit, Vector3 goal)
+        {
+            if (!crowdFan) return;
+            arrivalExit = exit;
+            arrivalGoal = crowdHome = goal;
+            passedEntrance = false;
+            arriving = true;
+            arriveUntil = Time.time + 10f;
+            crowd?.RefreshArrivalCollisions(this);
+            var direction = Vector3.ProjectOnPlane(exit - body.position, Vector3.up);
+            if (direction.sqrMagnitude > .01f)
+            {
+                // Start with the approach orientation and velocity, never a stationary pose facing the celebrity.
+                var rotation = Quaternion.LookRotation(direction);
+                transform.rotation = body.rotation = rotation;
+                body.linearVelocity = direction.normalized * Mathf.Min(2.5f, speed);
+            }
+        }
+
         private void SetCrowdWalking()
         {
             if (!crowdFan) return;
@@ -54,12 +76,53 @@ namespace DeliveryRider
         private bool UpdateCrowdGoal()
         {
             if (!crowdFan || crowdCenter == null) return true;
-            // Fans stay where they spawn or are pushed; they do not seek the celebrity.
+            if (arriving && AdvanceCrowdArrival()) return true;
+            // Once they arrive, fans keep their place even when pushed; they do not seek the celebrity.
             var current = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
             var braking = Vector3.ClampMagnitude(-current / Time.fixedDeltaTime, crowdPushDeceleration);
             body.AddForce(braking, ForceMode.Acceleration);
             FaceCrowdCenter();
             return true;
+        }
+
+        private bool AdvanceCrowdArrival()
+        {
+            if (Time.time >= arriveUntil)
+            {
+                EndCrowdArrival();
+                return false;
+            }
+            var delta = Vector3.ProjectOnPlane((passedEntrance ? arrivalGoal : arrivalExit) - body.position, Vector3.up);
+            if (!passedEntrance && delta.sqrMagnitude < .42f * .42f)
+            {
+                passedEntrance = true;
+                delta = Vector3.ProjectOnPlane(arrivalGoal - body.position, Vector3.up);
+            }
+            if (passedEntrance && delta.sqrMagnitude <= .19f * .19f)
+            {
+                EndCrowdArrival();
+                return false;
+            }
+
+            var direction = delta.normalized;
+            // Brake before each waypoint. A minimum run speed would overshoot the tight
+            // exit repeatedly and make fans time out shoulder to shoulder at the building.
+            float magnitude = Mathf.Min(speed, Mathf.Sqrt(18f * delta.magnitude), delta.magnitude * 5f);
+            var horizontal = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
+            var desired = direction * magnitude;
+            if (passedEntrance && crowd != null && delta.sqrMagnitude > .16f)
+                desired += crowd.ArrivalSeparation(this, body.position);
+            body.AddForce(Vector3.ClampMagnitude((desired - horizontal) / Time.fixedDeltaTime, 22f), ForceMode.Acceleration);
+            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.fixedDeltaTime));
+            TryCrowdStep(desired * Time.fixedDeltaTime);
+            return true;
+        }
+
+        private void EndCrowdArrival()
+        {
+            if (!arriving) return;
+            arriving = false;
+            crowd?.RefreshArrivalCollisions(this);
         }
 
         private void TryCrowdStep(Vector3 step)
@@ -122,6 +185,7 @@ namespace DeliveryRider
         // Get up where a fan lands, then resume crowd movement without returning to a sidewalk route.
         private void BeginCrowdReturn(bool snap)
         {
+            EndCrowdArrival();
             if (snap && modelVisual != null) modelVisual.EndRagdoll(true);
             if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             SetWalking();

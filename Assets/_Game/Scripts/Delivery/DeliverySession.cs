@@ -17,6 +17,7 @@ namespace DeliveryRider
         [SerializeField] private GameObject foodBag;
         [SerializeField] private RiderPhoneRecovery phoneRecovery;
         [SerializeField, Range(0f, 1f)] private float accidentFoodDropChance = 0.18f;
+        private DeliveryBagReadability bagReadability;
         private BoxCollider droppedBag;
         private CapsuleCollider riderCapsule;
         private bool overlappingAtDrop;
@@ -40,14 +41,24 @@ namespace DeliveryRider
         public event Action OrderPickedUp;
         public Transform CarriedFood => Stage == DeliveryStage.Carrying && foodBag != null ? foodBag.transform : null;
         public event Action<float> PigeonFlockObscured;
-        private float pigeonFlockObscuredUntil;
+        private float visionObscuredUntil;
 
         public bool TryObscureWithPigeons(float seconds)
         {
-            if (IsPaused || IsMapOpen || IsSettled || Time.time < pigeonFlockObscuredUntil) return false;
+            if (IsPaused || IsMapOpen || IsSettled || Time.time < visionObscuredUntil) return false;
             float duration = Mathf.Max(0.1f, seconds);
-            pigeonFlockObscuredUntil = Time.time + duration;
+            visionObscuredUntil = Time.time + duration;
             PigeonFlockObscured?.Invoke(duration);
+            return true;
+        }
+        public event Action<float, Vector3> FlyerObscured;
+
+        public bool TryObscureWithFlyer(float seconds, Vector3 direction)
+        {
+            if (IsPaused || IsMapOpen || IsSettled || Time.time < visionObscuredUntil) return false;
+            float duration = Mathf.Max(0.1f, seconds);
+            visionObscuredUntil = Time.time + duration;
+            FlyerObscured?.Invoke(duration, direction);
             return true;
         }
         public DeliveryStage Stage { get; private set; }
@@ -151,6 +162,7 @@ namespace DeliveryRider
         private void Awake()
         {
             rider = player.GetComponent<RiderMotor>();
+            bagReadability = DeliveryBagReadability.Create(foodBag);
             if (phoneRecovery == null) phoneRecovery = player.GetComponent<RiderPhoneRecovery>();
             riderCapsule = player.GetComponent<CapsuleCollider>();
             var controller = SceneController.Instance;
@@ -215,6 +227,7 @@ namespace DeliveryRider
             droppedBag.size = meshBounds.size;
             droppedBag.isTrigger = true;
             bag.layer = LayerMask.NameToLayer("Ignore Raycast");
+            bagReadability?.MarkDropped(bag, ground.point, ground.normal);
             bag.SetActive(true);
             overlappingAtDrop = TouchesDroppedBag();
             recoveryTarget = null;
@@ -634,6 +647,7 @@ namespace DeliveryRider
         private void OnDestroy()
         {
             TearDownGrowth();
+            bagReadability?.Dispose();
             Time.timeScale = SceneController.IsLoading ? 0f : 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

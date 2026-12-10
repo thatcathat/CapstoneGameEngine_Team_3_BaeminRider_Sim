@@ -281,7 +281,8 @@ namespace DeliveryRider
             var rider = collision.rigidbody.GetComponent<RiderMotor>();
             if (!TryBounce(rider, collision, speed, out var launch)) return;
             if (network != null && network.Session != null) network.Session.CloseMapForAccident();
-            rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this);
+            if (rider.TryTrafficRelaunch(launch, 1.1f, relaunchInterval, this))
+                RiderIncidentVfx.PlayVehicleHit(rider, collision, launch);
         }
 
         // Walking people are kinematic like the car, so no collision event would ever tell it about them: every step the

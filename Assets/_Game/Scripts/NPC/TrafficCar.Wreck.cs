@@ -105,7 +105,8 @@ namespace DeliveryRider
             if (rider != null)
             {
                 if (network != null && network.Session != null) network.Session.CloseMapForAccident();
-                rider.TryTrafficCrash(Vector3.ClampMagnitude(thrown, maximumLaunchSpeed), 1.1f, this);
+                if (rider.TryTrafficCrash(Vector3.ClampMagnitude(thrown, maximumLaunchSpeed), 1.1f, this))
+                    RiderIncidentVfx.PlayVehicleHit(rider, collision, thrown);
                 return;
             }
             var person = collision.collider.GetComponentInParent<TrafficPedestrian>();

@@ -116,6 +116,34 @@ PrefabInstance:
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: ba7f08562451ed44ba8485df708564a6, type: 2}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: 0.02649182
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0.42051327
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.012838274
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.17580192
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.18806235
+      objectReference: {fileID: 0}
+    - target: {fileID: 2321523695958950486, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.16761963
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 5438ab2dce9409c4190675b2614a25b4, type: 3}
       propertyPath: m_Controller
       value: 
@@ -173,6 +201,7 @@ MonoBehaviour:
   - {fileID: 629964603240115532}
   rightHand: {fileID: 7727156309325555499}
   poseSpace: {fileID: 3060776537603569326}
+  ragdoll: {fileID: 0}
   height: 3
 --- !u!4 &5606789395547032808 stripped
 Transform:

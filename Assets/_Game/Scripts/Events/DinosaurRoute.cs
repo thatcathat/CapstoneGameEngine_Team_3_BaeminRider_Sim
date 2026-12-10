@@ -30,15 +30,24 @@ namespace DeliveryRider
             forward = Vector3.ProjectOnPlane(Point(Mathf.Min(Length, distance + 1.5f)) - Point(Mathf.Max(0f, distance - 1.5f)), Vector3.up).normalized;
             if (forward.sqrMagnitude < 0.1f) forward = (points[points.Count - 1] - points[points.Count - 2]).normalized;
         }
+        // The widened cone can include a crossing street, but never a rear approach.
+        internal static bool InEntranceCone(Vector3 delta, Vector3 forward, float frontAngle, bool allowSideSpawn)
+        {
+            const float SideEntranceAngle = 110f;
+            float angle = allowSideSpawn ? Mathf.Max(frontAngle, SideEntranceAngle) : frontAngle;
+            return Vector3.Dot(Vector3.ProjectOnPlane(delta, Vector3.up).normalized, forward) >= Mathf.Cos(angle * Mathf.Deg2Rad);
+        }
+
         internal static IEnumerator Find(DeliverySession session, DinosaurRouteGraph graph, RoadNetwork ground,
             Camera camera, DinosaurSettings settings, DinosaurSpace space, Vector3? previousSpawn,
-            System.Action<DinosaurRoute, string> complete, bool development = false)
+            System.Action<DinosaurRoute, string> complete, bool development, bool allowSideSpawn)
         {
             var player = session.Player.position;
             var forward = Vector3.ProjectOnPlane(session.Player.forward, Vector3.up).normalized;
             var open = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
             yield return graph.Prepare();
             yield return graph.FindApproaches(player, forward, open, settings.LaneReach, space, development);
+            bool allowOffscreen = development || allowSideSpawn;
             var order = new List<int>();
             float maximum = Mathf.Max(settings.SpawnDistance.y, settings.BuildingSpawnDistance.y);
             for (int i = 0; i < graph.Count; i++)
@@ -46,7 +55,7 @@ namespace DeliveryRider
                 var delta = Vector3.ProjectOnPlane(graph.Position(i) - player, Vector3.up);
                 if (!graph.Open(i) || float.IsPositiveInfinity(graph.Cost(i)) || delta.magnitude > maximum
                     || delta.magnitude < Mathf.Min(settings.SpawnDistance.x, settings.BuildingSpawnDistance.x)
-                    || (!development && Vector3.Dot(delta.normalized, forward) < Mathf.Cos(settings.FrontAngle * Mathf.Deg2Rad))) continue;
+                    || (!development && !InEntranceCone(delta, forward, settings.FrontAngle, allowSideSpawn))) continue;
                 order.Add(i);
             }
             for (int i = order.Count - 1; i > 0; i--)
@@ -64,7 +73,7 @@ namespace DeliveryRider
                 if (route == null) continue;
                 connected++;
                 route.Sample(0f, out var spawn, out var heading);
-                var hidden = space.Hidden(spawn, heading, development);
+                var hidden = space.Hidden(spawn, heading, allowOffscreen);
                 if (hidden == DinosaurSpace.Concealment.None) continue;
                 var range = hidden == DinosaurSpace.Concealment.Horizon ? settings.SpawnDistance : settings.BuildingSpawnDistance;
                 float separation = Vector3.ProjectOnPlane(spawn - player, Vector3.up).magnitude;
@@ -74,8 +83,10 @@ namespace DeliveryRider
                 yield return Fit(route, graph, ground, space, open, player, settings, good => fits = good);
                 if (!fits) continue;
                 route.Sample(0f, out spawn, out heading);
-                hidden = space.Hidden(spawn, heading, development);
-                if (hidden == DinosaurSpace.Concealment.None) continue;
+                hidden = space.Hidden(spawn, heading, allowOffscreen);
+                if (hidden == DinosaurSpace.Concealment.None
+                    || !development && !InEntranceCone(spawn - player, forward,
+                        settings.FrontAngle, allowSideSpawn)) continue;
                 range = hidden == DinosaurSpace.Concealment.Horizon ? settings.SpawnDistance : settings.BuildingSpawnDistance;
                 separation = Vector3.ProjectOnPlane(spawn - player, Vector3.up).magnitude;
                 if (separation < range.x || separation > range.y) continue;
