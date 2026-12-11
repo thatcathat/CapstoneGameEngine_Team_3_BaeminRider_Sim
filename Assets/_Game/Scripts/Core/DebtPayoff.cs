@@ -97,8 +97,12 @@ namespace DeliveryRider
                 copy.transform.localScale = size;
                 foreach (var part in copy.GetComponentsInChildren<Transform>(true))
                     if (Array.IndexOf(PutAway, part.name) >= 0) part.gameObject.SetActive(false);
-                foreach (var view in copy.GetComponentsInChildren<Renderer>(true))
-                    if (view.name == "Wheel" || view is ParticleSystemRenderer) view.enabled = false; // Inline skates and star dust.
+                // Hide serialized equipment on the inactive copy before Cast strips its gameplay components.
+                copy.GetComponent<RiderModelVisual>().HideSkatesForCinematicCopy();
+                foreach (var vehicle in copy.GetComponentsInChildren<RiderVehicleVisual>(true))
+                    vehicle.HideForCinematicCopy();
+                foreach (var view in copy.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                    view.enabled = false;
             });
             BuildScreen();
             set.gameObject.SetActive(false);

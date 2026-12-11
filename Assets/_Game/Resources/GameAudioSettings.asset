@@ -175,7 +175,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: melon_hit
     clip: {fileID: 8300000, guid: db127d412dbc510459acc9229dc71316, type: 3}
-    volume: 0
+    volume: 1
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -542,8 +542,8 @@ MonoBehaviour:
     minimumInterval: 0.2
     persistAcrossScenes: 1
   - id: title_start_hover
-    clip: {fileID: 8300000, guid: 1fb788abcd8180c43ad1ec8e213e8216, type: 3}
-    volume: 0.15
+    clip: {fileID: 8300000, guid: 225aebe62f586d94c8480399aabb457c, type: 3}
+    volume: 0.015
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -566,8 +566,8 @@ MonoBehaviour:
     minimumInterval: 0
     persistAcrossScenes: 0
   - id: ui_click
-    clip: {fileID: 8300000, guid: 946ca76a6c855e446b388e3b4bb6648f, type: 3}
-    volume: 0.25
+    clip: {fileID: 8300000, guid: 89a5d5b52e5f0d142948762edb4ff709, type: 3}
+    volume: 0.078
     pitch: 1
     minDistance: 2
     maxDistance: 35

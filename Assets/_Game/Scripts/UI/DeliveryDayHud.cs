@@ -52,30 +52,33 @@ namespace DeliveryRider
         private bool lastLate;
 
         private static void PlayResultClick() => AudioManager.Instance?.PlaySFX("ui_click");
+        private static void PlayNextDayClick() => AudioManager.Instance?.PlaySFX("title_start_click");
 
         private void Awake()
         {
             BuildReceipt();
-            foreach (var button in new[] { previousPage, nextPage, backToTitle, replay, buyInline, repay })
+            foreach (var button in new[] { previousPage, nextPage, backToTitle, buyInline, repay })
                 if (button != null) button.onClick.AddListener(PlayResultClick);
             previousPage.onClick.AddListener(() => ChangePage(-1));
             nextPage.onClick.AddListener(() => ChangePage(1));
 
             // 정산을 마치는 두 버튼 모두 세션이 다음 날을 저장한 뒤 씬을 전환한다.
             backToTitle.onClick.AddListener(session.SaveAndLeaveToTitle);
+            replay.onClick.AddListener(PlayNextDayClick);
             replay.onClick.AddListener(session.ContinueToNextDay);
             // The old shop button opens the growth tree window.
             if (buyInline != null) buyInline.onClick.AddListener(OpenGrowthWindow);
             if (repay != null) repay.onClick.AddListener(() => session.TryRepayDebt());
         }
         private void OnEnable() { session.Changed += Refresh; GrowthCallouts.Shown += ShowCallout; Refresh(); }
-        private void OnDisable() { session.Changed -= Refresh; GrowthCallouts.Shown -= ShowCallout; ClearCallouts(); }
+        private void OnDisable() { session.Changed -= Refresh; GrowthCallouts.Shown -= ShowCallout; ClearCallouts(); ReleaseVehicleTurntable(); ReleaseInlineThumbnail(); }
         private void Update()
         {
             RefreshClocks();
             RefreshSkillHud();
             RefreshVehicleKey();
             RefreshReceipt();
+            UpdateVehicleTurntable();
             // The window follows a resized screen while it is open.
             if (IsGrowthWindowOpen) { FitGrowthWindow(); AnimateVehicleNewTag(); }
         }

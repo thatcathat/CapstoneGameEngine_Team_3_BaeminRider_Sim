@@ -133,7 +133,6 @@ namespace DeliveryRider
         private void ShowReturn()
         {
             if (fx == null || session.IsSettled || phase == Phase.Wander || phase == Phase.Rest) return;
-            if (hits >= 3) knockedOutAt = Time.time;
             fx.Poof(transform.position, 1.2f, 1f);
             fx.Poof(home, .7f, .7f);
         }

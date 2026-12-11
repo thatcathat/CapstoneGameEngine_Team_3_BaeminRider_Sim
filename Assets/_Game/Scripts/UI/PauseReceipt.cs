@@ -393,7 +393,11 @@ namespace DeliveryRider
                 colors.pressedColor = new Color(0.78f, 0.78f, 0.78f);
                 colors.selectedColor = Color.white;
                 button.colors = colors;
-                button.onClick.AddListener(() => onClick());
+                button.onClick.AddListener(() =>
+                {
+                    AudioManager.Instance?.PlaySFX("ui_click");
+                    onClick();
+                });
                 CartoonUiStyle.Button(button);
                 Label(rect, label, 19f, ink, true, TextAlignmentOptions.Center);
             }

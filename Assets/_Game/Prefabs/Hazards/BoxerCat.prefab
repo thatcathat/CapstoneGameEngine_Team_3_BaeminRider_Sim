@@ -749,19 +749,20 @@ MonoBehaviour:
   gloves:
   - {fileID: 8821020463103514718}
   - {fileID: 961896896751430723}
-  detectionRadius: 5
-  speedMultiplier: 1.7
+  detectionRadius: 10
   leash: 20
   attackRange: 2.0217392
+  chaseSpeed: 6
+  circleSpeed: 3
+  attackApproachSpeed: 15.3
+  retreatSpeed: 3.6
   attackDelay: {x: 0.06521739, y: 0}
   windup: 0.3
   strikeDuration: 0.15
   recovery: 0.8
   strikeForward: 11
   strikeUp: 5.5
-  circleSpeedMultiplier: 0.5
-  retreatSpeedMultiplier: 0.4
-  spacingDistance: 1.7
+  spacingDistance: 5
   spacingTolerance: 0.35
   acceleration: 21
   deceleration: 24

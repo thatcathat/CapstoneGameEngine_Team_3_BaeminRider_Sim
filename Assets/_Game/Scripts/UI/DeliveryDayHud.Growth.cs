@@ -19,6 +19,7 @@ namespace DeliveryRider
         private static Sprite dispatchArrow, dispatchDisc, departureTicket;
         private RectTransform growthWindow, growthTreePage;
         private TMP_Text growthDay, growthStars, growthPoints, growthTomorrow;
+        private GameObject growthTomorrowDisplay;
         private Button growthReset, growthNextDay, growthVehicle, growthTreeTab;
         private CanvasGroup prepVisibleBody;
         private RectTransform prepBodyViewport, prepTabIndicator;
@@ -98,7 +99,8 @@ namespace DeliveryRider
             SetText(growthStars, $"누적 별 {run.Stars:N0}개 · 오늘 +{session.StarsToday:N0}개");
             SetText(growthPoints, $"남은 특성 포인트 {GrowthTree.RemainingPoints(run, settings):N0}개");
             int tomorrow = session.TomorrowVehicleTier;
-            SetText(growthTomorrow, tomorrow == 0 ? "내일 출발 · 도보" : $"내일 출발 · {session.VehicleName(tomorrow)}");
+            string tomorrowName = tomorrow == 0 ? "도보" : session.VehicleName(tomorrow);
+            SetText(growthTomorrow, useCompactGrowthHeader ? tomorrowName : $"내일 출발 · {tomorrowName}");
             if (!vehicleTab) RefreshGrowthNodes(run, settings);
             growthReset.interactable = GrowthTree.SpentPoints(run) > 0;
             growthReset.image.color = growthReset.interactable ? new Color32(234, 228, 203, 255) : new Color32(241, 237, 222, 255);
@@ -113,6 +115,7 @@ namespace DeliveryRider
             float fit = Mathf.Min(1f, (area.height - 24f) / CardHeight, (area.width - 24f) / CardWidth);
             fit = Mathf.Max(0.1f, fit);
             growthWindow.localScale = Vector3.one * fit;
+            FitTreeLinkThickness(fit);
             preparationPaper.PatternScale = Mathf.Max(0.1f, ReceiptFit(area.width, area.height)) / fit;
             if (prepVisibleBody != null && prepVisibleBody.alpha < 1f)
                 UpdatePreparationTransition((Time.unscaledTime - prepFadeStart) / PrepTabSeconds);
@@ -144,7 +147,7 @@ namespace DeliveryRider
             prepDirection = showVehicles ? 1f : -1f;
             prepIndicatorFrom = prepTabIndicator.anchoredPosition.x;
             prepIndicatorTo = showVehicles ? 201f : 38f;
-            growthTomorrow.gameObject.SetActive(showVehicles);
+            growthTomorrowDisplay.SetActive(showVehicles);
             if (useCompactGrowthHeader) growthReset.gameObject.SetActive(!showVehicles);
             prepFadeStart = Time.unscaledTime;
             UpdatePreparationTransition(animate && changed && Application.isPlaying ? 0f : 1f);
@@ -187,9 +190,7 @@ namespace DeliveryRider
             SetDispatchLabel(growthVehicle, 8f, 8f, TextAlignmentOptions.Center);
             growthTreeTab.onClick.AddListener(() => SetPreparationTab(false, true));
             growthVehicle.onClick.AddListener(() => SetPreparationTab(true, true));
-            growthTomorrow = PrepText("TomorrowVehicle", growthWindow, 16f, false, 867f, 103f, 341f, 32f);
-            growthTomorrow.alignment = TextAlignmentOptions.MidlineRight;
-            growthTomorrow.color = CartoonUiStyle.Muted;
+            BuildTomorrowVehicleDisplay(look);
             var tabLine = Part("TabRule", growthWindow, null, PrepBodyLeft, 144f, PrepBodyWidth, 1f, 0f);
             tabLine.color = new Color32(172, 174, 157, 255);
             var marker = Part("ActiveTabIndicator", growthWindow, null, 38f, 140f, 136f, 5f, 0f);
@@ -222,6 +223,8 @@ namespace DeliveryRider
             var back = BottomButton("GrowthBackToSettlement", 32f, 256f, "정산으로 돌아가기", CartoonUiStyle.Paper, look);
             back.onClick.AddListener(CloseGrowthWindow);
             growthNextDay = BottomButton("GrowthNextDay", 932f, 276f, "다음 날 시작", CartoonUiStyle.Mint, look);
+            growthNextDay.onClick.RemoveListener(PlayResultClick);
+            growthNextDay.onClick.AddListener(PlayNextDayClick);
             growthNextDay.onClick.AddListener(session.ContinueToNextDay);
         }
 
@@ -246,6 +249,43 @@ namespace DeliveryRider
             TopLeft(body, 0f, 0f, PrepBodyWidth, PrepBodyHeight);
             body.anchoredPosition = new Vector2(5f, -5f);
             return body;
+        }
+
+        private void BuildTomorrowVehicleDisplay(Image look)
+        {
+            if (!useCompactGrowthHeader)
+            {
+                growthTomorrow = PrepText("TomorrowVehicle", growthWindow, 16f, false, 867f, 103f, 341f, 32f);
+                growthTomorrow.alignment = TextAlignmentOptions.MidlineRight;
+                growthTomorrow.color = CartoonUiStyle.Muted;
+                growthTomorrowDisplay = growthTomorrow.gameObject;
+                return;
+            }
+
+            var card = Part("TomorrowDeparture", growthWindow, look, 965f, 100f, 243f, 36f, 17f);
+            card.color = CartoonUiStyle.Paper;
+            growthTomorrowDisplay = card.gameObject;
+            var shadow = card.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = DispatchInk;
+            shadow.effectDistance = new Vector2(0f, -2.5f);
+            var outline = card.gameObject.AddComponent<Outline>();
+            outline.effectColor = DispatchInk;
+            outline.effectDistance = Vector2.one;
+            var calendar = Part("Calendar", card.transform, look, 14f, 9f, 23f, 19f, 4f);
+            calendar.color = DispatchInk;
+            Part("Page", calendar.transform, look, 2f, 2f, 19f, 15f, 2f).color = CartoonUiStyle.Yellow;
+            Part("Rule", calendar.transform, null, 2f, 7f, 19f, 1.5f, 0f).color = DispatchInk;
+            Part("BindingLeft", calendar.transform, look, 5f, -3f, 3f, 7f, 1.5f).color = DispatchInk;
+            Part("BindingRight", calendar.transform, look, 15f, -3f, 3f, 7f, 1.5f).color = DispatchInk;
+
+            var caption = PrepText("Caption", card.transform, 17f, true, 47f, 0f, 94f, 36f);
+            caption.text = "내일 출발";
+            caption.alignment = TextAlignmentOptions.MidlineLeft;
+            var badge = Part("VehicleBadge", card.transform, look, 143f, 5f, 90f, 26f, 13f);
+            badge.color = CartoonUiStyle.Yellow;
+            growthTomorrow = PrepText("TomorrowVehicle", badge.transform, 18f, true, 5f, 0f, 80f, 26f);
+            growthTomorrow.alignment = TextAlignmentOptions.Center;
+            growthTomorrow.textWrappingMode = TextWrappingModes.NoWrap;
         }
 
         private TMP_Text PrepText(string name, Transform parent, float size, bool display, float x, float y, float w, float h)

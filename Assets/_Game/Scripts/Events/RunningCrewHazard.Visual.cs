@@ -50,24 +50,27 @@ namespace DeliveryRider
 
         private void LateUpdate()
         {
-            if (fx == null || !running || session.IsSettled) return;
+            if (fx == null || !IsRunning || session.IsSettled) return;
             float now = Time.time, age = now - startedAt;
-            var forward = runners[0].forward;
             for (int i = 0; i < runners.Length; i++)
             {
+                if (!motions[i].Active) continue;
                 int column = i % Columns, row = i / Columns;
                 float late = Mathf.Abs(column - (Columns - 1) / 2) * .03f + row * .05f;
                 looks[i].localScale = lookSizes[i] * IncidentFx.Pop((age - late) / AppearSeconds);
                 looks[i].localPosition = lookPlaces[i] + Vector3.up * (Mathf.Abs(Mathf.Sin(now * 9f + i * .37f)) * .07f);
                 looks[i].localRotation = Quaternion.Euler(Lean, 0f, 0f) * lookTurns[i];
                 var feet = runners[i].position;
+                var forward = runners[i].forward;
                 for (int foot = 0; foot < 2; foot++)
                     if (footfalls[i].Landed(foot, feet.y, .45f, out var ground)) fx.CrewStep(ground, forward);
             }
             for (int i = IncidentFx.Due(ref nextAir, now, .035f); i > 0; i--)
             {
-                fx.SweatDrop(runners[chance.Next(runners.Length)].position, forward);
-                fx.Gust(runners[chance.Next(runners.Length)].position, forward, 1.6f, .5f, 4f, .43f);
+                int sweat = chance.Next(runners.Length);
+                int gust = chance.Next(runners.Length);
+                if (motions[sweat].Active) fx.SweatDrop(runners[sweat].position, runners[sweat].forward);
+                if (motions[gust].Active) fx.Gust(runners[gust].position, runners[gust].forward, 1.6f, .5f, 4f, .43f);
             }
             if (now - pushedAt < .1f && now >= nextBump) ShowBump(now);
         }
@@ -76,23 +79,23 @@ namespace DeliveryRider
         {
             nextBump = now + .3f;
             var at = rider.transform.position;
-            var nearest = runners[0].position;
-            foreach (var runner in runners)
-                if (Vector3.ProjectOnPlane(runner.position - at, Vector3.up).sqrMagnitude < Vector3.ProjectOnPlane(nearest - at, Vector3.up).sqrMagnitude)
-                    nearest = runner.position;
-            var contact = Vector3.Lerp(nearest, at, .5f);
-            contact.y = nearest.y + 1.2f;
+            Transform nearest = null;
+            float closest = float.PositiveInfinity;
+            for (int i = 0; i < runners.Length; i++)
+            {
+                if (!motions[i].Active) continue;
+                var runner = runners[i];
+                float distance = Vector3.ProjectOnPlane(runner.position - at, Vector3.up).sqrMagnitude;
+                if (distance >= closest) continue;
+                closest = distance;
+                nearest = runner;
+            }
+            if (nearest == null) return;
+            var contact = Vector3.Lerp(nearest.position, at, .5f);
+            contact.y = nearest.position.y + 1.2f;
             fx.Star(contact, bumped ? 1.5f : 2.4f);
-            fx.DustBurst(new Vector3(at.x, nearest.y, at.z), 7, .9f);
+            fx.DustBurst(new Vector3(at.x, nearest.position.y, at.z), 7, .9f);
             bumped = true;
-        }
-
-        // The crew is switched off in one go when its run is over; each runner leaves a small cloud.
-        private void Vanish()
-        {
-            if (fx != null && running)
-                foreach (var runner in runners) fx.SmallPoof(runner.position);
-            Finish();
         }
     }
 }

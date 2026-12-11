@@ -136,6 +136,8 @@ namespace DeliveryRider
         public bool CanOpenCall => HasPhone && !IsPaused && !IsSettled && !IsDayClosed && ActiveOrder == null && (Stage == DeliveryStage.Available || Stage == DeliveryStage.Complete);
         public bool CanChooseOrder => IsCallOpen && CanOpenCall;
         private RiderMotor rider;
+        internal RiderModelVisual RiderPreviewSource => rider != null
+            ? rider.GetComponentInChildren<RiderModelVisual>(true) : null;
         // Calls start in the zone where the last delivery ended and prefer other open zones; with fewer zones open, a
         // return or a same-zone delivery is allowed (html-tuning, HTML v5.5).
         public string CurrentZone { get; private set; }

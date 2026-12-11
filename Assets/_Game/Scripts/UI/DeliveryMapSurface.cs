@@ -21,7 +21,7 @@ namespace DeliveryRider
             public Vector2 world, anchor, displayed;
             public string label;
             public Kind kind;
-            public bool selected;
+            public bool selected, meteorWarning;
             public int candidate;
         }
 
@@ -51,8 +51,7 @@ namespace DeliveryRider
         private readonly List<Vector2> distancePath = new List<Vector2>(96);
         private readonly List<Pin> pins = new List<Pin>(PinSlots);
         private int pinCount;
-        private bool shownMeteor;
-        private int shownClosedPaths;
+        private int shownMeteorRevision = -1;
         private DeliveryOrderOffer shownOrder;
         private DeliveryStage shownStage;
         private bool shownChasing;
@@ -231,23 +230,24 @@ namespace DeliveryRider
                 if (!ComparingCalls) needsFit = true;
                 nextRoute = 0f;
             }
-            bool marked = meteor != null && meteor.HasMapMark;
-            int closedPaths = meteor != null ? meteor.ClosedTrafficPaths : 0;
-            if (marked != shownMeteor || closedPaths != shownClosedPaths)
+            int meteorRevision = meteor != null ? meteor.MapRevision : -1;
+            if (meteorRevision != shownMeteorRevision)
             {
-                // The stage 4 traffic closure changing is also a reason to redraw the map detour at once.
-                shownMeteor = marked;
-                shownClosedPaths = closedPaths;
+                shownMeteorRevision = meteorRevision;
                 needsFit = true;
                 nextRoute = 0f;
             }
             pinCount = 0;
             if (session.Player != null) Add(Kind.Player, session.Player.position, "내 위치", 0, false);
-            if (marked)
+            if (meteor != null)
             {
-                int seconds = Mathf.CeilToInt(meteor.WarningRemainingSeconds);
-                Add(Kind.Crater, meteor.MapCentre, meteor.IsWarning
-                    ? $"운석 경고 · {seconds}초" : "운석 크레이터", meteor.IsWarning ? seconds : 0, false);
+                for (int i = 0; i < meteor.MapMarkCount; i++)
+                {
+                    bool warning = meteor.IsWarningMark(i);
+                    int seconds = warning ? Mathf.CeilToInt(meteor.WarningRemainingSeconds) : 0;
+                    Add(Kind.Crater, meteor.MapMarkCentre(i), warning ? $"운석 경고 · {seconds}초" : "운석 크레이터",
+                        seconds, false, meteorWarning: warning);
+                }
             }
             if (session.IsCallOpen)
             {
@@ -271,14 +271,13 @@ namespace DeliveryRider
             if (Time.unscaledTime >= nextRoute)
             {
                 route.Clear(); future.Clear(); nextRoute = Time.unscaledTime + 0.5f;
-                IReadOnlyList<Vector2> blocked = marked ? meteor.MapFootprint : null;
                 if (order != null && session.Player != null)
                 {
                     var target = session.ActiveOrder != null ? session.Target : order.PickupPoint;
-                    if (target != null) roads.Find(session.Player.position, target.position, session, route, blocked);
+                    if (target != null) roads.Find(session.Player.position, target.position, session, route, meteor);
                     bool fetching = session.ActiveOrder == null || session.Stage == DeliveryStage.Pickup || session.IsRecoveringFood && !session.IsChasingFood;
                     if (fetching && order.PickupPoint != null && order.DestinationPoint != null)
-                        roads.Find(order.PickupPoint.position, order.DestinationPoint.position, session, future, blocked);
+                        roads.Find(order.PickupPoint.position, order.DestinationPoint.position, session, future, meteor);
                 }
             }
             RefreshMask();
@@ -296,15 +295,15 @@ namespace DeliveryRider
             else Redraw();
         }
 
-        private void Add(Kind kind, Vector3 world, string label, int number, bool highlight, int candidate = -1)
+        private void Add(Kind kind, Vector3 world, string label, int number, bool highlight, int candidate = -1, bool meteorWarning = false)
         {
-            if (pinCount >= pins.Count) return;
+            if (pinCount >= pins.Count) pins.Add(BuildPin(pinCount));
             var pin = pins[pinCount++];
             pin.root.gameObject.SetActive(true); pin.kind = kind; pin.world = new Vector2(world.x, world.z);
-            pin.label = label; pin.selected = highlight; pin.candidate = candidate;
+            pin.label = label; pin.selected = highlight; pin.candidate = candidate; pin.meteorWarning = meteorWarning;
             pin.root.localScale = Vector3.one;
             pin.plate.color = kind == Kind.Player ? new Color32(80, 151, 222, 255) : kind == Kind.Crater
-                ? meteor != null && meteor.IsWarning ? MeteorOrange : CraterBrown : kind == Kind.Shop
+                ? meteorWarning ? MeteorOrange : CraterBrown : kind == Kind.Shop
                 ? (session.HasPickedUp && session.ActiveOrder != null ? new Color32(219, 232, 209, 255) : CartoonUiStyle.Yellow)
                 : kind == Kind.Food ? CartoonUiStyle.Coral : CartoonUiStyle.Mint;
             if (ComparingCalls)
@@ -334,13 +333,12 @@ namespace DeliveryRider
         private void PulseMeteor()
         {
             if (meteor == null) return;
-            bool warning = meteor.IsWarning;
             float pulse = 0.62f + 0.38f * Mathf.Sin(Time.unscaledTime * 7f);
             for (int i = 0; i < pinCount; i++)
             {
                 var pin = pins[i];
                 if (pin.kind != Kind.Crater || !pin.root.gameObject.activeSelf) continue;
-                if (!warning) { pin.root.localScale = Vector3.one; continue; }
+                if (!pin.meteorWarning) { pin.root.localScale = Vector3.one; continue; }
                 var color = MeteorOrange;
                 color.a = pulse;
                 pin.plate.color = color;
@@ -378,8 +376,7 @@ namespace DeliveryRider
                 meteor = FindFirstObjectByType<MeteorStrikeEvent>();
                 meteorLookup = true;
             }
-            roads.Find(session.Player.position, offer.PickupPoint.position, session, distancePath,
-                meteor != null && meteor.HasMapMark ? meteor.MapFootprint : null);
+            roads.Find(session.Player.position, offer.PickupPoint.position, session, distancePath, meteor);
             if (distancePath.Count < 2) return false;
             float length = 0f;
             for (int i = 1; i < distancePath.Count; i++) length += Vector2.Distance(distancePath[i - 1], distancePath[i]);

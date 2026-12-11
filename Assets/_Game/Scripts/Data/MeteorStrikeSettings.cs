@@ -9,10 +9,13 @@ namespace DeliveryRider
     {
         [SerializeField, Min(1)] private int unlockDay = 2;
         [Tooltip("Chance for each day from the unlock day; the last value repeats.")]
-        [SerializeField] private float[] chancePerDay = { 0.25f, 0.35f, 0.45f };
-        [SerializeField, Min(1)] private int maxPerDay = 1;
+        [SerializeField] private float[] chancePerDay = { 0.10f, 0.25f, 0.45f, 0.65f, 0.85f, 1f };
+        [SerializeField, Min(1)] private int maxPerDay = 5;
+        [Tooltip("Chance of a second strike for each day from the unlock day. Each further chance is halved.")]
+        [SerializeField] private float[] followUpChancePerDay = { 0f, 0f, 0.15f, 0.30f, 0.50f, 0.70f };
+        [SerializeField, Min(20f)] private float minimumStrikeGap = 20f;
         [Tooltip("Share of the working day when the strike may happen.")]
-        [SerializeField] private Vector2 strikeWindow = new Vector2(0.1f, 0.85f);
+        [SerializeField] private Vector2 strikeWindow = new Vector2(0f, 0.5f);
         [Tooltip("No candidate within this distance of the active order's pickup or delivery point.")]
         [SerializeField, Min(0f)] private float orderPointClearance = 15f;
         [Tooltip("Minimum pedestrian width on each side of a meteor junction; imported road routes may store zero sidewalk width.")]
@@ -199,6 +202,9 @@ namespace DeliveryRider
 
         public int UnlockDay => Mathf.Max(1, unlockDay);
         public int MaxPerDay => Mathf.Max(1, maxPerDay);
+        public float MinimumStrikeGap => Mathf.Max(20f, minimumStrikeGap);
+        public float FollowUpChanceForDay(int day)
+            => DayChance(day, followUpChancePerDay);
         public float OrderPointClearance => Mathf.Max(0f, orderPointClearance);
         public float MinimumSidewalkWidth => Mathf.Max(0f, minimumSidewalkWidth);
         public float FootprintMargin => Mathf.Max(0f, footprintMargin);
@@ -319,10 +325,12 @@ namespace DeliveryRider
             }
         }
 
-        public float ChanceForDay(int day)
+        public float ChanceForDay(int day) => DayChance(day, chancePerDay);
+
+        private float DayChance(int day, float[] chances)
         {
-            if (day < UnlockDay || chancePerDay == null || chancePerDay.Length == 0) return 0f;
-            return Mathf.Clamp01(chancePerDay[Mathf.Min(day - UnlockDay, chancePerDay.Length - 1)]);
+            if (day < UnlockDay || chances == null || chances.Length == 0) return 0f;
+            return Mathf.Clamp01(chances[Mathf.Min(day - UnlockDay, chances.Length - 1)]);
         }
     }
 }

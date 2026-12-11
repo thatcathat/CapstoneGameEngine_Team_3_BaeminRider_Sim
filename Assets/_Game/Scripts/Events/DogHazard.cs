@@ -259,7 +259,11 @@ namespace DeliveryRider
                 passed = true;
                 distance = Mathf.Max(0f, clear - untilPassing);
             }
-            if (clear < step) BeginDizzy();
+            if (clear < step)
+            {
+                AudioManager.Instance?.PlaySFX3D("rider_impact_wall", transform.position);
+                BeginDizzy();
+            }
             else if (passed && distance >= maximumDistance - 0.001f) BeginReturn();
         }
         private void BeginReturn()
@@ -300,7 +304,7 @@ namespace DeliveryRider
             ShowRelease();
             // 역이용 (growth tree) turns the throw toward the held keys.
             bool released = rider.CrashFromMonkeyCarry(this, rider.AimThrow(impulse), 0.8f);
-            if (released && !collision) AudioManager.Instance?.PlaySFX("rider_throw");
+            if (released) AudioManager.Instance?.PlaySFX(collision ? "vehicle_hit" : "rider_throw");
         }
         private void BeginDizzy() { phase = Phase.Dizzy; timer = dizzySeconds; }
         // 먼저 치기 (growth tree): the rider's punch knocks a barking or charging dog dizzy; it then goes back as after a wall.

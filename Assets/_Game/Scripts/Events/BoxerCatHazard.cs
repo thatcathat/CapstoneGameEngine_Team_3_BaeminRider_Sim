@@ -19,12 +19,12 @@ namespace DeliveryRider
         [SerializeField] private AnimalModelVisual restModel;
         private Vector3 boxerScale = Vector3.one;
         [SerializeField] private GameObject[] gloves;
-        [SerializeField] private float detectionRadius = 5f, speedMultiplier = 1.3f, leash = 20f, attackRange = 1.3f;
+        [SerializeField] private float detectionRadius = 5f, leash = 20f, attackRange = 1.3f;
+        [SerializeField, Min(0f)] private float chaseSpeed = 4.5f, circleSpeed = 3f, attackApproachSpeed = 15.3f, retreatSpeed = 3.6f;
         [SerializeField] private Vector2 attackDelay = new Vector2(0.6f, 1.8f);
         [SerializeField] private float windup = 0.45f, strikeDuration = 0.15f, recovery = 0.8f;
         [Tooltip("The punch throws the rider this fast forward and up (the HTML cat boxer's jab, flight C).")]
         [SerializeField, Min(0f)] private float strikeForward = 11f, strikeUp = 5.5f;
-        [SerializeField] private float circleSpeedMultiplier = 0.8f, retreatSpeedMultiplier = 0.4f;
         [SerializeField] private float spacingDistance = 1.7f, spacingTolerance = 0.35f;
         [SerializeField, Min(0.1f)] private float acceleration = 18f, deceleration = 24f;
         [SerializeField] private Vector2 directionChangeSeconds = new Vector2(2f, 4f);
@@ -117,9 +117,16 @@ namespace DeliveryRider
         public bool ReceivePunch(Vector3 direction)
         {
             if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Wander || phase == Phase.Rest) return false;
+            int punchRank = session.Growth.Rank(GrowthNode.PowerPunch);
+            int requiredHits = punchRank >= GrowthTree.Info(GrowthNode.PowerPunch).MaxRank ? 1 : 2;
             hits++;
-            AudioManager.Instance?.PlaySFX3D(hits >= 3 ? "cat_ko" : "cat_hit", transform.position);
-            if (hits >= 3) ResetCat();
+            bool knockedOut = hits >= requiredHits;
+            AudioManager.Instance?.PlaySFX3D(knockedOut ? "cat_ko" : "cat_hit", transform.position);
+            if (knockedOut)
+            {
+                knockedOutAt = Time.time;
+                ResetCat();
+            }
             return true;
         }
         private bool Clear(Vector3 direction, float distance, bool includeZoneBarriers = false)
@@ -166,21 +173,16 @@ namespace DeliveryRider
             wanderTarget = null;
             wanderTime = WanderRetryDelay;
         }
-        private bool Move(Vector3 target, float speed, bool orbit, bool curve = true, bool wandering = false)
+        private bool Move(Vector3 target, float speed, bool orbit, bool wandering = false, float maxStep = float.PositiveInfinity)
         {
             var delta = Flat(target - transform.position);
             var direction = delta.normalized;
-            if (orbit && curve)
-            {
-                var radial = Flat(transform.position - rider.transform.position).normalized;
-                direction = (direction + Vector3.Cross(Vector3.up, radial) * orbitSign * Mathf.Clamp01(delta.magnitude) * 0.9f).normalized;
-            }
             // Slow near the destination; velocity interpolation also brakes before reversing direction.
             float desiredSpeed = Mathf.Min(speed, Mathf.Sqrt(2f * deceleration * delta.magnitude));
             var desiredVelocity = direction * (desiredSpeed * mudMotion.AtFeet(transform.position, simulationStep));
             bool braking = desiredVelocity.sqrMagnitude < moveVelocity.sqrMagnitude || Vector3.Dot(desiredVelocity, moveVelocity) < 0f;
             moveVelocity = Vector3.MoveTowards(moveVelocity, desiredVelocity, (braking ? deceleration : acceleration) * simulationStep);
-            float step = moveVelocity.magnitude * simulationStep;
+            float step = Mathf.Min(moveVelocity.magnitude * simulationStep, maxStep);
             if (wandering) step = Mathf.Min(step, delta.magnitude);
             if (step < 0.00001f) return true;
             var travelDirection = moveVelocity.normalized;
@@ -277,18 +279,18 @@ namespace DeliveryRider
             if (phase == Phase.Wander)
             {
                 TickWander(dt);
-                if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
+                if (distance <= detectionRadius && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
                 return;
             }
             if (Flat(transform.position - home).magnitude >= leash) { ResetCat(); return; }
             if (toward.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(toward);
-            if (phase == Phase.Rise) { Move(transform.position, 0f, true, false); Pose(1f - Mathf.Clamp01(timer / 0.8f)); if (timer <= 0f) phase = SelectFootwork(distance); return; }
+            if (phase == Phase.Rise) { Move(transform.position, 0f, true); Pose(1f - Mathf.Clamp01(timer / 0.8f)); if (timer <= 0f) phase = SelectFootwork(distance); return; }
             Pose(1f);
             hopTime += dt;
             bool footwork = phase == Phase.Circle || phase == Phase.KeepDistance || phase == Phase.Approach || phase == Phase.AttackApproach || phase == Phase.Recover;
             directionTimer -= dt;
             if (directionTimer <= 0f && obstacleTurnTimer <= 0f) ReverseDirection();
-            if (!footwork) Move(transform.position, 0f, true, false);
+            if (!footwork) Move(transform.position, 0f, true);
             visuals.localPosition = footwork ? Vector3.up * (Mathf.Abs(Mathf.Sin(hopTime * Mathf.PI * hopFrequency)) * hopHeight) : Vector3.zero;
             if (rider.IsRecovering) recoveryGrace = 1f; else recoveryGrace = Mathf.Max(0f, recoveryGrace - dt);
             if (phase == Phase.Approach || phase == Phase.Circle || phase == Phase.KeepDistance)
@@ -304,9 +306,21 @@ namespace DeliveryRider
             else if (phase == Phase.AttackApproach)
             {
                 if (recoveryGrace > 0f) { phase = SelectFootwork(distance); return; }
-                Move(rider.transform.position + Flat(rider.transform.forward).normalized, rider.Speed * speedMultiplier, true);
-                if (Flat(rider.transform.position - transform.position).magnitude <= attackRange)
-                { phase = Phase.Windup; timer = windup; AudioManager.Instance?.PlaySFX3D("cat_warning", transform.position); }
+                if (distance > attackRange)
+                {
+                    var direction = toward.normalized;
+                    moveVelocity = direction * Mathf.Max(0f, Vector3.Dot(moveVelocity, direction));
+                    if (!Move(rider.transform.position, attackApproachSpeed, false, maxStep: distance))
+                    {
+                        phase = SelectFootwork(distance);
+                        return;
+                    }
+                    if (Flat(rider.transform.position - transform.position).magnitude > attackRange) return;
+                }
+                moveVelocity = Vector3.zero;
+                phase = Phase.Windup;
+                timer = windup;
+                AudioManager.Instance?.PlaySFX3D("cat_warning", transform.position);
             }
             else if (phase == Phase.Windup && timer <= 0f)
             { phase = Phase.Strike; timer = strikeDuration; struck = false; strikeDirection = toward.normalized; }
@@ -343,17 +357,17 @@ namespace DeliveryRider
             switch (movement)
             {
                 case Phase.Approach:
-                    Move(rider.transform.position + radial * spacingDistance, rider.Speed * circleSpeedMultiplier, true, false);
+                    Move(rider.transform.position + radial * spacingDistance, chaseSpeed, true);
                     break;
                 case Phase.KeepDistance:
-                    Move(rider.transform.position + radial * spacingDistance, rider.Speed * retreatSpeedMultiplier, true, false);
+                    Move(rider.transform.position + radial * spacingDistance, retreatSpeed, true);
                     break;
                 case Phase.Circle:
                     // Preserve the current radius inside the band rather than pulling toward an exact orbit.
                     float radius = Mathf.Clamp(distance, spacingDistance - spacingTolerance, spacingDistance + spacingTolerance);
                     float angle = 25f * orbitSign;
                     var target = rider.transform.position + Quaternion.AngleAxis(angle, Vector3.up) * radial * radius;
-                    Move(target, rider.Speed * circleSpeedMultiplier, true, false);
+                    Move(target, circleSpeed, true);
                     break;
             }
         }

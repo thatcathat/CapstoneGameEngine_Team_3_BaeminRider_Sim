@@ -13,7 +13,7 @@ namespace DeliveryRider
         private const string VolumeScaleVersionKey = "settings.volumeScaleVersion";
         private const string BgmPercentKey = "settings.bgmVolumePercent", SfxPercentKey = "settings.sfxVolumePercent";
         private const string BgmReferenceKey = "settings.bgmReferenceGain", SfxReferenceKey = "settings.sfxReferenceGain";
-        public const int DefaultAudioPercent = 70;
+        public const int DefaultAudioPercent = 50;
         public const string MixerResource = "GameAudioMixer", MasterVolumeParameter = "MasterVolume";
         private static AudioMixer mixer;
         private static bool loaded, fullscreen = true;
@@ -104,7 +104,22 @@ namespace DeliveryRider
                 PlayerPrefs.SetFloat(SfxReferenceKey, referenceMaster * (previousSfx > 0f ? previousSfx : Mathf.Max(defaultSfx, 0.01f)));
                 PlayerPrefs.SetInt(BgmPercentKey, previousMaster > 0f && previousBgm > 0f ? DefaultAudioPercent : 0);
                 PlayerPrefs.SetInt(SfxPercentKey, previousMaster > 0f && previousSfx > 0f ? DefaultAudioPercent : 0);
-                PlayerPrefs.SetInt(VolumeScaleVersionKey, 2);
+                PlayerPrefs.SetInt(VolumeScaleVersionKey, 3);
+                PlayerPrefs.Save();
+            }
+            if (PlayerPrefs.GetInt(VolumeScaleVersionKey, 0) < 3)
+            {
+                const int previousDefaultAudioPercent = 70;
+                int previousBgmPercent = Mathf.Clamp(PlayerPrefs.GetInt(BgmPercentKey, previousDefaultAudioPercent), 0, 100);
+                int previousSfxPercent = Mathf.Clamp(PlayerPrefs.GetInt(SfxPercentKey, previousDefaultAudioPercent), 0, 100);
+                float previousBgmReference = Mathf.Max(0f, PlayerPrefs.GetFloat(BgmReferenceKey, 0.5f));
+                float previousSfxReference = Mathf.Max(0f, PlayerPrefs.GetFloat(SfxReferenceKey, 1f));
+                // Make the current audible gain the new midpoint; keep muted channels silent.
+                PlayerPrefs.SetFloat(BgmReferenceKey, previousBgmReference * (previousBgmPercent > 0 ? (float)previousBgmPercent / previousDefaultAudioPercent : 1f));
+                PlayerPrefs.SetFloat(SfxReferenceKey, previousSfxReference * (previousSfxPercent > 0 ? (float)previousSfxPercent / previousDefaultAudioPercent : 1f));
+                PlayerPrefs.SetInt(BgmPercentKey, previousBgmPercent > 0 ? DefaultAudioPercent : 0);
+                PlayerPrefs.SetInt(SfxPercentKey, previousSfxPercent > 0 ? DefaultAudioPercent : 0);
+                PlayerPrefs.SetInt(VolumeScaleVersionKey, 3);
                 PlayerPrefs.Save();
             }
             bgmPercent = Mathf.Clamp(PlayerPrefs.GetInt(BgmPercentKey, DefaultAudioPercent), 0, 100);

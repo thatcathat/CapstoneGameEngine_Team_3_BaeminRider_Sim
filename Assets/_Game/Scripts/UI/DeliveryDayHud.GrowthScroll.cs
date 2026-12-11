@@ -12,9 +12,14 @@ namespace DeliveryRider
         private const float TreeLeft = PrepBodyLeft + TreeViewportLeft;
         private float TreeToolbar => useCompactGrowthHeader ? 0f : 42f;
         private float TreeHeight => PrepBodyHeight - TreeToolbar;
-        private float TreeTop => PrepBodyTop + TreeToolbar + TreeViewportTop;
+        private float TreeTop => PrepBodyTop + TreeToolbar + TreeViewportTop + TreeCenterInset;
         private float TreeViewWidth => TreeWidth - TreeViewportLeft - (useCompactGrowthHeader ? 11f : 27f);
-        private float TreeViewHeight => TreeHeight - TreeViewportTop - TreeViewportBottom;
+        private float TreeContentHeight => GrowthTreeLayout.Height(useCompactGrowthHeader);
+        private float TreeAvailableHeight => TreeHeight - TreeViewportTop - TreeViewportBottom;
+        private float TreeViewHeight => useCompactGrowthHeader
+            ? Mathf.Min(TreeAvailableHeight, TreeContentHeight * TreeScale)
+            : TreeAvailableHeight;
+        private float TreeCenterInset => (TreeAvailableHeight - TreeViewHeight) * 0.5f;
         private float TreeScale => TreeViewWidth / GrowthTreeLayout.Width;
         // InputSystemUIInputModule sends 6 per wheel tick here (its scrollDeltaPerTick): about 40 px a tick.
         private const float ScrollSensitivity = 7f, ScrollBarWidth = 8f, ScrollBarInset = 8f;
@@ -31,20 +36,20 @@ namespace DeliveryRider
             TopLeft(frame, 0f, TreeToolbar, TreeWidth, TreeHeight);
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             viewport.SetParent(frame, false);
-            TopLeft(viewport, TreeViewportLeft, TreeViewportTop, TreeViewWidth, TreeViewHeight);
+            TopLeft(viewport, TreeViewportLeft, TreeViewportTop + TreeCenterInset, TreeViewWidth, TreeViewHeight);
             var content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
             content.SetParent(viewport, false);
             content.anchorMin = new Vector2(0f, 1f);
             content.anchorMax = new Vector2(0f, 1f);
             content.pivot = new Vector2(0f, 1f);
             content.anchoredPosition = Vector2.zero;
-            content.sizeDelta = new Vector2(GrowthTreeLayout.Width, GrowthTreeLayout.Height);
+            content.sizeDelta = new Vector2(GrowthTreeLayout.Width, TreeContentHeight);
             content.localScale = Vector3.one * TreeScale;
             growthScroll = frame.gameObject.AddComponent<ScrollRect>();
             growthScroll.viewport = viewport;
             growthScroll.content = content;
             growthScroll.horizontal = false;
-            bool overflows = GrowthTreeLayout.Height * TreeScale > TreeViewHeight;
+            bool overflows = TreeContentHeight * TreeScale > TreeViewHeight;
             growthScroll.vertical = overflows;
             growthScroll.movementType = ScrollRect.MovementType.Clamped;
             growthScroll.scrollSensitivity = ScrollSensitivity;
@@ -87,7 +92,7 @@ namespace DeliveryRider
         // The hover text and a refusal note follow their card; a note whose card left the frame goes.
         private void OnTreeScrolled()
         {
-            if (growthRefusal != null && growthRefusal.gameObject.activeSelf)
+            if (!useCompactGrowthHeader && growthRefusal != null && growthRefusal.gameObject.activeSelf)
             {
                 if (VisibleInWindow(refusedNode).width > 0f) PlaceRefusal();
                 else growthRefusal.gameObject.SetActive(false);
@@ -97,7 +102,7 @@ namespace DeliveryRider
         // A node's card in window pixels (y down) where it is drawn now; it may lie partly outside the frame.
         private Rect NodeInWindow(GrowthNode node)
         {
-            var box = GrowthTreeLayout.NodeBox(node);
+            var box = NodeBox(node);
             float scroll = growthTree != null ? growthTree.anchoredPosition.y : 0f;
             return new Rect(TreeLeft + box.x * TreeScale, TreeTop + box.y * TreeScale - scroll,
                 box.width * TreeScale, box.height * TreeScale);
