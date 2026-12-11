@@ -18,6 +18,7 @@ namespace DeliveryRider
             group = GetComponent<CanvasGroup>();
             group.alpha = 0f;
             group.blocksRaycasts = group.interactable = false;
+            group.ignoreParentGroups = true; // PhoneUiGate hides the whole HUD while the phone is lost; a flyer still hits the face.
             if (paper != null)
             {
                 image = paper.rectTransform;

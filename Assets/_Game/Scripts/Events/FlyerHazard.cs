@@ -19,6 +19,9 @@ namespace DeliveryRider
         [SerializeField, Min(0f)] private float retriggerSeconds = 7f;
         private const int SheetCount = 3;
         private const float GlideStart = .66f;
+        // The gust starts this long before the rider reaches the stand, so the sheets cross at any riding speed.
+        private const float LeadSeconds = 1.15f;
+        private const float MaximumAim = 4f;
         private static readonly float[] WindSpeeds = { 3.9f, 3.6f, 3.3f };
         private static readonly float[] ReleaseOffsets = { 0f, .09f, .17f };
         private static readonly float[] TravelScales = { .60f, .80f, 1f };
@@ -36,10 +39,11 @@ namespace DeliveryRider
             public Vector3 Previous, DropOrigin, GlideOrigin, GlideVelocity;
             public Vector3 GroundPosition, GroundNormal;
             public Quaternion DropRotation;
-            public float DropStartedAt;
+            public float DropStartedAt, Aim;
             public bool Crumpled;
         }
 
+        private Rigidbody riderBody;
         private Color sheetTint;
         private bool active, wasInLane, gustHit;
         private float elapsed, canTriggerAt, approachSide;
@@ -62,6 +66,7 @@ namespace DeliveryRider
             { enabled = false; return; }
 
             slot = GetComponent<HazardSlot>();
+            riderBody = session.Player.GetComponent<Rigidbody>();
             sheetTint = sheet.color;
             sheet.enabled = false;
             for (int i = 0; i < papers.Length; i++)
@@ -89,7 +94,10 @@ namespace DeliveryRider
             if (!active && !simulation.IsNear(session, transform.position)) return;
 
             var local = transform.InverseTransformPoint(session.Player.position);
-            bool inLane = Mathf.Abs(local.x) < halfWidth && Mathf.Abs(local.z) < triggerHalfLength && local.y > -.6f && local.y < 3f;
+            float speed = RiderVelocity().z;
+            // Only a rider coming closer meets the longer reach.
+            float reach = local.z * speed < 0f ? Mathf.Max(triggerHalfLength, Mathf.Abs(speed) * LeadSeconds) : triggerHalfLength;
+            bool inLane = Mathf.Abs(local.x) < halfWidth && Mathf.Abs(local.z) < reach && local.y > -.6f && local.y < 3f;
             bool entered = inLane && !wasInLane;
             wasInLane = inLane;
             if (!active)
@@ -114,13 +122,13 @@ namespace DeliveryRider
             active = true;
             gustHit = false;
             elapsed = 0f;
-            // Mirror the fan once for the entrance. No paper follows the rider.
+            // Mirror the fan once for the entrance. Each sheet is aimed once as it leaves the stand; none follows the rider.
             approachSide = side;
             for (int i = 0; i < papers.Length; i++)
             {
                 ref var paper = ref papers[i];
                 paper.Phase = Phase.Warning;
-                CacheGlide(ref paper, i);
+                paper.Aim = 0f;
                 AnimateWarning(paper.Renderer, i, 0f);
                 paper.Renderer.enabled = true;
             }
@@ -145,6 +153,8 @@ namespace DeliveryRider
                     return;
                 }
                 paper.Phase = Phase.Flying;
+                paper.Aim = AimAhead(index);
+                CacheGlide(ref paper, index);
                 paper.Previous = FlightPosition(index, 0f);
             }
 
@@ -184,10 +194,36 @@ namespace DeliveryRider
 
         private Vector3 PaperStart(int index) => StandTop + new Vector3(.035f * index, -.045f * index, .13f * (index - 1));
 
+        private Vector3 RiderVelocity() => riderBody != null ? transform.InverseTransformDirection(riderBody.linearVelocity) : Vector3.zero;
+
+        // How far along the road this sheet's path must move to meet a rider who keeps the present line and speed. The
+        // middle sheet meets the rider, the others keep their places in the fan around it. Swerving away still works.
+        private float AimAhead(int index)
+        {
+            var rider = transform.InverseTransformPoint(session.Player.position);
+            float crossing = .2f;
+            while (crossing < GlideStart && transform.InverseTransformPoint(FlightPosition(index, crossing)).x < rider.x) crossing += .02f;
+            crossing = Mathf.Min(crossing, GlideStart);
+            float meet = rider.z + RiderVelocity().z * crossing * travelSeconds * TravelScales[index];
+            if (index != 1) meet += approachSide * CrossingOffsets[index];
+            float planned = transform.InverseTransformPoint(FlightPosition(index, crossing)).z;
+            return Mathf.Clamp((meet - planned) / AimShare(index, crossing), -MaximumAim, MaximumAim);
+        }
+
+        // The part of the aim already reached at this point of the flight: nothing at the stand, all of it on the centre line.
+        private float AimShare(int index, float t)
+        {
+            float u = FlightShare(t), start = PaperStart(index).x;
+            float centerU = -start / (FarEdgeLimit(index) - start);
+            return u + (1f - centerU) * u * (1f - u) / (centerU * (1f - centerU));
+        }
+
+        // The gust lifts and accelerates the sheets before they slow, spread and descend.
+        private static float FlightShare(float t) => t + .13f * Mathf.Sin(t * Mathf.PI) - .075f * Mathf.Sin(t * 2f * Mathf.PI);
+
         private Vector3 FlightPosition(int index, float t)
         {
-            // The gust lifts and accelerates the sheets before they slow, spread and descend.
-            float u = t + .13f * Mathf.Sin(t * Mathf.PI) - .075f * Mathf.Sin(t * 2f * Mathf.PI);
+            float u = FlightShare(t);
             Vector3 start = PaperStart(index);
             float endX = FarEdgeLimit(index);
             float centerU = -start.x / (endX - start.x);
@@ -195,7 +231,8 @@ namespace DeliveryRider
             float endZ = approachSide * CrossingOffsets[index] * 1.25f;
             float crossZ = approachSide * CrossingOffsets[index];
             float z = Mathf.LerpUnclamped(start.z, endZ, u)
-                + (crossZ - Mathf.LerpUnclamped(start.z, endZ, centerU)) * drift;
+                + (crossZ - Mathf.LerpUnclamped(start.z, endZ, centerU)) * drift
+                + papers[index].Aim * AimShare(index, t);
             float y = Mathf.LerpUnclamped(start.y, .43f, u)
                 + (CrossingHeights[index] - Mathf.LerpUnclamped(start.y, .43f, centerU)) * drift
                 + .16f * Mathf.Sin(Mathf.PI * u) * (centerU - u);
