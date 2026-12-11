@@ -4,7 +4,8 @@ using UnityEngine;
 namespace DeliveryRider
 {
     // Every accident entry asks StarShield first. While 무적 질주 or 불도저 runs, no hazard, event, car or person can
-    // throw, grab, trip, cling to or slow the rider; for a while after an accident 맷집 does the same (「안 맞음!」).
+    // throw, grab, trip, cling to or slow the rider; for a while after an accident 맷집 does the same (「안 맞음!」),
+    // except for manholes and hydrants, whose launch is a boost.
     // 불도저 (spec section 4, 12/10 "불도저가 무적보다 구림"): the moment it starts it stomps (everything within the
     // stomp radius is thrown), the body grows (RiderMotor.Giant.cs) and its reach grows with it, it runs 1.5× and
     // ignores mud. What it touches is thrown with the hit responses those things already have: walkers and the
@@ -31,6 +32,9 @@ namespace DeliveryRider
                 if (IsBulldozing && source is Component hit) Bulldoze(hit);
                 return true;
             }
+            // 맷집 lets a manhole or hydrant launch through (12/11 user rule): the launch is a free boost and keeps the
+            // carried phone and food. The skills above still ignore them.
+            if (source is GroundContactHazard { IsManholeOrHydrant: true }) return false;
             return ToughShield();
         }
 

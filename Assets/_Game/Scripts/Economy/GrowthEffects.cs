@@ -33,9 +33,9 @@ namespace DeliveryRider
         public float SafeLandingStaggerSeconds => Pick(settings.SafeLandingStaggerSeconds, GrowthNode.SafeLanding, 0f);
         // Manhole, hydrant and animal throws turn toward the held keys by up to this angle.
         public float RedirectDegrees => Pick(settings.RedirectDegrees, GrowthNode.Redirect, 0f);
-        // A/D presses that break free of a grab; 0 without the node.
-        public int BreakFreePresses => PickInt(settings.BreakFreePresses, GrowthNode.QuickEscape, 0);
-        public bool ChickenOneTap => Rank(GrowthNode.QuickEscape) >= 3;
+        // Extra seconds each mash press takes off a monkey's carry (A/D) and off clinging chickens (Space); 0 without the node.
+        public float MonkeyMashBonusSeconds => Pick(settings.MonkeyMashBonusSeconds, GrowthNode.QuickEscape, 0f);
+        public float ChickenMashBonusSeconds => Pick(settings.ChickenMashBonusSeconds, GrowthNode.QuickEscape, 0f);
         // Rank 1 knocks back a charging dog, a leaping monkey, chasing chickens and swooping pigeons with the fist.
         public int AnimalKnockRank => Rank(GrowthNode.AnimalKnock);
         public float AnimalKnockWindowScale => Pick(settings.AnimalKnockWindowScale, GrowthNode.AnimalKnock, 1f);

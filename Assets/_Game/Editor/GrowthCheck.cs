@@ -98,7 +98,8 @@ namespace DeliveryRider.Editor
                 && Rank(GrowthNode.JumpPower) == s.JumpHeightScale.Count && Rank(GrowthNode.LongArm) == s.PunchRadius.Count
                 && Rank(GrowthNode.PowerPunch) == s.PunchPower.Count && Rank(GrowthNode.AirControl) == s.AirSteeringScale.Count
                 && Rank(GrowthNode.SafeLanding) == s.SafeLandingStaggerSeconds.Count && Rank(GrowthNode.Redirect) == s.RedirectDegrees.Count
-                && Rank(GrowthNode.QuickEscape) == s.BreakFreePresses.Count && Rank(GrowthNode.AnimalKnock) == s.AnimalKnockWindowScale.Count
+                && Rank(GrowthNode.QuickEscape) == s.MonkeyMashBonusSeconds.Count && Rank(GrowthNode.QuickEscape) == s.ChickenMashBonusSeconds.Count
+                && Rank(GrowthNode.AnimalKnock) == s.AnimalKnockWindowScale.Count
                 && Rank(GrowthNode.TimeExtension) == s.CallTimeBonusSeconds.Count && Rank(GrowthNode.UnstoppableLonger) == s.UnstoppableLongerSeconds.Count
                 && Rank(GrowthNode.CarKnock) == s.CarKnockRadiusScale.Count && Rank(GrowthNode.Toughness) == s.ToughnessSeconds.Count
                 && Rank(GrowthNode.LandingBoost) == s.LandingBoostScale.Count && Rank(GrowthNode.BulldozerLonger) == s.BulldozerLongerSeconds.Count
@@ -185,8 +186,8 @@ namespace DeliveryRider.Editor
                 noSkills &= fx.SkillRank(skill) == 0 && fx.SkillMaxCharges(skill) == 0;
             Check(Near(fx.PhoneDropChance(0.1f), 0.1f) && Near(fx.FoodDropChance(0.1f), 0.1f) && Near(fx.GetUpTimeScale, 1f) && Near(fx.RunSpeedScale, 1f)
                 && Near(fx.JumpScale, 1f) && Near(fx.PunchRadius(0.9f), 0.9f) && Near(fx.PunchPower, 1f) && Near(fx.AirSteeringScale, 1f)
-                && fx.SafeLandingRank == 0 && Near(fx.SafeLandingStaggerSeconds, 0f) && Near(fx.RedirectDegrees, 0f) && fx.BreakFreePresses == 0
-                && !fx.ChickenOneTap && fx.AnimalKnockRank == 0 && Near(fx.AnimalKnockWindowScale, 1f) && Near(fx.CallTimeBonusSeconds, 0f)
+                && fx.SafeLandingRank == 0 && Near(fx.SafeLandingStaggerSeconds, 0f) && Near(fx.RedirectDegrees, 0f) && Near(fx.MonkeyMashBonusSeconds, 0f)
+                && Near(fx.ChickenMashBonusSeconds, 0f) && fx.AnimalKnockRank == 0 && Near(fx.AnimalKnockWindowScale, 1f) && Near(fx.CallTimeBonusSeconds, 0f)
                 && !fx.DoubleJump && fx.CarKnockRank == 0 && Near(fx.CarKnockRadiusScale, 1f) && Near(fx.ToughnessSeconds, 0f)
                 && Near(fx.LandingBoostScale, 1f) && fx.ThiefCatchRank == 0 && fx.HumanBowlingRank == 0 && Near(fx.GlideSeconds, 0f)
                 && Near(fx.AirDeliveryRadius, 0f) && Near(fx.AngerBoostScale, 1f) && fx.KnockPayPerHit == 0 && Near(fx.LaunchScale, 1f)
@@ -201,7 +202,8 @@ namespace DeliveryRider.Editor
             // Two values in one number where a node has two: rank (or on/off) × 10 + the other value.
             Ladder(run, fx, GrowthNode.SafeLanding, () => fx.SafeLandingRank * 10 + fx.SafeLandingStaggerSeconds, 0f, 11f, 20f);
             Ladder(run, fx, GrowthNode.Redirect, () => fx.RedirectDegrees, 0f, 20f, 40f, 60f);
-            Ladder(run, fx, GrowthNode.QuickEscape, () => fx.BreakFreePresses + (fx.ChickenOneTap ? 100f : 0f), 0f, 5f, 4f, 103f);
+            Ladder(run, fx, GrowthNode.QuickEscape, () => fx.MonkeyMashBonusSeconds, 0f, 0.1f, 0.2f, 0.3f);
+            Ladder(run, fx, GrowthNode.QuickEscape, () => fx.ChickenMashBonusSeconds, 0f, 0.25f, 0.5f, 0.75f);
             Ladder(run, fx, GrowthNode.AnimalKnock, () => fx.AnimalKnockRank * 10 + fx.AnimalKnockWindowScale, 1f, 11f, 22f);
             Ladder(run, fx, GrowthNode.TimeExtension, () => fx.CallTimeBonusSeconds, 0f, 5f, 10f, 15f);
             Ladder(run, fx, GrowthNode.DoubleJump, () => fx.DoubleJump ? 1f : 0f, 0f, 1f);

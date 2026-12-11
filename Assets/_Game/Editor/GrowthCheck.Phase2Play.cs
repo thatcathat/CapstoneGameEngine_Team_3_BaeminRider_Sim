@@ -50,7 +50,7 @@ namespace DeliveryRider.Editor
             ("맷집·분노 가속", ToughAndAngerChecks),
             ("수당", PayChecks),
             ("도둑 잡기", ThiefCatchChecks),
-            ("빠른 탈출", BreakFreeChecks),
+            ("빠른 탈출", MashChecks),
             ("방향 꺾기", RedirectChecks),
             ("인간 볼링", HumanBowlingChecks),
             ("차 쳐내기", CarKnockChecks),
@@ -461,85 +461,49 @@ namespace DeliveryRider.Editor
             Check(Near(Time.time - startedAt, 4f, 0.2f) && Near(rider.Speed, 22f, 0.01f), $"불도저 {Time.time - startedAt:0.00}초 뒤 꺼짐(기대 4초), 속도 22로 돌아옴");
         }
 
-        private static IEnumerator BreakFreeChecks()
+        // 빠른 탈출 (12/11 user rule): no breaking free and no on-screen count any more. Each A/D press takes the team's
+        // 0.1 s plus the node's bonus off a monkey's carry; each Space press the team's 0.25 s plus its bonus off clinging
+        // chickens. Rank 0 and rank 3, two presses each (real monkey; chickens through TryAttachChicken).
+        private static IEnumerator MashChecks()
         {
-            GrowthTree.DevApply("escape=1");
-            yield return Settle();
-            yield return StageCarrier("Monkey.prefab", 4f, 4);
-            int frees = rider.BreakFrees, mark = riderStates.Count;
-            yield return null;
-            Check(dayHud.IsBreakFreeShown && dayHud.BreakFreeText.Contains("0/5"), "잡히면 화면 아래 「" + dayHud.BreakFreeText + "」");
-            yield return Capture("breakfree_monkey.png");
-            Check(shotSaved, "원숭이에게 잡힌 화면 캡처(팀 연타 안내와 빠른 탈출 안내가 겹치는지): " + shotPath);
-            int shoutMark = callouts.Count;
-            for (int i = 0; i < 3; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
-            Check(rider.IsMonkeyCarried && rider.BreakFreeCount == 3 && dayHud.BreakFreeText.Contains("3/5"), "A/D 3번: 아직 잡힘, 「" + dayHud.BreakFreeText + "」");
-            for (int i = 0; i < 2; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
-            yield return WaitFor(() => !rider.IsCarried, 0.5, "빠져나옴");
-            yield return 1.0;
-            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark) && !rider.IsCarried && SawCallout(shoutMark, "뿌리침!"),
-                $"A/D 5번째에 원숭이에게서 빠져나옴, 던져지지 않음, 「{CalloutsSince(shoutMark)}」 (실제 원숭이)");
+            const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var ownerField = typeof(RiderMotor).GetField("monkeyOwner", Private);
+            var endsField = typeof(MonkeyHazard).GetField("carryEndsAt", Private);
+            var untilField = typeof(RiderMotor).GetField("chickenAttachedUntil", Private);
+            string[] builds = { "", "escape=3" };
+            var monkeyCut = new float[2];
+            var henCut = new float[2];
+            bool held = true, noCard = true;
+            for (int b = 0; b < builds.Length; b++)
+            {
+                GrowthTree.DevApply(builds[b]);
+                yield return Settle();
+                yield return StageCarrier("Monkey.prefab", 4f, 4);
+                var monkey = ownerField.GetValue(rider) as MonkeyHazard;
+                float before = monkey != null ? (float)endsField.GetValue(monkey) : 0f;
+                for (int i = 0; i < 2; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
+                monkeyCut[b] = monkey != null ? before - (float)endsField.GetValue(monkey) : -1f;
+                held &= rider.IsMonkeyCarried;
+                noCard &= GameObject.Find("GrowthBreakFree") == null;
+                yield return WaitFor(() => !rider.IsCarried, 5, "원숭이가 놓음", soft: true);
+                yield return Settle();
+                ClearStaged();
 
-            yield return Settle();
-            ClearStaged();
-            yield return StageCarrier("Dog.prefab", 7f, 6);
-            frees = rider.BreakFrees;
-            mark = riderStates.Count;
-            for (int i = 0; i < 5 && rider.IsCarried; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; }
-            yield return WaitFor(() => !rider.IsCarried, 0.5, "빠져나옴", soft: true);
-            yield return 0.6;
-            Check(rider.BreakFrees == frees + 1 && !ThrownSince(mark), "A/D 5번 연타로 개에게서 빠져나옴, 던져지지 않음 (실제 개, 끌려가는 1초 안)");
-
-            yield return Settle();
-            ClearStaged();
-            var standIn = StandIn("CheckDinosaur", rider.transform.position);
-            var mouth = StandIn("CheckDinosaurMouth", rider.transform.position + Vector3.up * 3f + Flat(spotForward) * 1.5f);
-            mouth.transform.rotation = Quaternion.LookRotation(-spotForward);
-            bool grabbed = rider.TryBeginDinosaurCarry(standIn, mouth.transform, 3f);
-            yield return 0.2;
-            frees = rider.BreakFrees;
-            for (int i = 0; i < 5; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
-            yield return WaitFor(() => !rider.IsDinosaurCarried, 0.5, "빠져나옴", soft: true);
-            Check(grabbed && rider.BreakFrees == frees + 1 && !rider.IsDinosaurCarried && !rider.GetComponent<Rigidbody>().isKinematic,
-                "공룡: A/D 5번에 입에서 빠져나옴 (공룡은 화면 밖 도로 경로를 찾아 달려와야 해서 옆에 놓을 수 없음 → 공룡이 부르는 TryBeginDinosaurCarry에 대역 입으로 확인)");
-
-            // UFO: the same stand-in route (TryBeginUfoCarry is what UfoHazard calls).
-            yield return Settle();
-            var ufo = StandIn("CheckUfo", rider.transform.position + Vector3.up * 6f);
-            bool lifted = rider.TryBeginUfoCarry(ufo, 3f);
-            yield return 0.2;
-            frees = rider.BreakFrees;
-            for (int i = 0; i < 5; i++) { Tap(i % 2 == 0 ? Key.A : Key.D); yield return null; yield return null; }
-            yield return WaitFor(() => !rider.IsUfoCarried, 0.5, "빠져나옴", soft: true);
-            Check(lifted && rider.BreakFrees == frees + 1 && !rider.IsUfoCarried && !rider.GetComponent<Rigidbody>().isKinematic,
-                "UFO: A/D 5번에 빛줄기에서 빠져나옴 (TryBeginUfoCarry에 대역으로 확인)");
-
-            // Chickens: below rank 3 each Space press takes the team's 0.25 s off the clinging time; rank 3 shakes them
-            // off at the first press.
-            yield return Settle();
-            var hen = StandIn("CheckChicken", rider.transform.position);
-            var untilField = typeof(RiderMotor).GetField("chickenAttachedUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            bool clung = rider.TryAttachChicken(hen, 6f, 1f);
-            float before = (float)untilField.GetValue(rider);
-            for (int i = 0; i < 2; i++) { Tap(Key.Space); yield return null; yield return null; }
-            float cut = before - (float)untilField.GetValue(rider);
-            Check(clung && cut > 0.45f && cut < 0.55f && rider.IsChickenClinging, $"빠른 탈출 1의 닭: Space 2번에 {cut:0.00}초 줄어듦 (팀 0.25초 × 2번 그대로)");
-            rider.EndChickenAttachment(hen);
-
-            GrowthTree.DevApply("escape=3");
-            yield return Settle();
-            Check(rider.BreakFreeNeeded == 3, $"빠른 탈출 3: 잡혔을 때 A/D {rider.BreakFreeNeeded}번");
-            hen = StandIn("CheckChicken3", rider.transform.position);
-            clung = rider.TryAttachChicken(hen, 6f, 1f);
-            Tap(Key.Space);
-            yield return null;
-            yield return null;
-            Check(clung && !rider.IsChickenClinging, "빠른 탈출 3의 닭: Space 한 번에 떨어짐");
-            rider.EndChickenAttachment(hen);
+                var hen = StandIn("CheckChicken" + b, rider.transform.position);
+                bool clung = rider.TryAttachChicken(hen, 6f, 1f);
+                float until = (float)untilField.GetValue(rider);
+                for (int i = 0; i < 2; i++) { Tap(Key.Space); yield return null; yield return null; }
+                henCut[b] = clung ? until - (float)untilField.GetValue(rider) : -1f;
+                held &= rider.IsChickenClinging;
+                rider.EndChickenAttachment(hen);
+            }
+            Check(Near(monkeyCut[0], 0.2f, 0.02f) && Near(monkeyCut[1], 0.8f, 0.02f) && held && noCard,
+                $"원숭이에게 잡혀 A/D 2번: 빠른 탈출 0이면 {monkeyCut[0]:0.00}초, 3이면 {monkeyCut[1]:0.00}초 줄어듦(기대 0.2·0.8), 바로 빠져나오는 일·연타 카드 없음 (실제 원숭이)");
+            Check(Near(henCut[0], 0.5f, 0.02f) && Near(henCut[1], 2f, 0.02f),
+                $"닭이 붙어 Space 2번: 빠른 탈출 0이면 {henCut[0]:0.00}초, 3이면 {henCut[1]:0.00}초 줄어듦(기대 0.5·2)");
             yield return Settle(false);
         }
 
-        // A monkey or dog put in front of the rider until one actually grabs (an animal can miss or lose sight).
         private static IEnumerator StageCarrier(string prefabName, float ahead, float seconds)
         {
             for (int attempt = 1; attempt <= 3; attempt++)

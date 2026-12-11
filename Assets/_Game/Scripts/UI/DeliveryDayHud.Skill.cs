@@ -20,10 +20,7 @@ namespace DeliveryRider
         [Tooltip("The last slot's bottom right corner from the screen's; just above the delivery reward toast (-36, 36, 440×80).")]
         [SerializeField] private Vector2 skillCardOffset = new Vector2(-36f, 132f);
         private RiderMotor skillRider;
-        private RectTransform growthOverlay, breakFreeCard;
-        private TMP_Text breakFreeTitle;
-        private RectTransform[] breakFreePips = System.Array.Empty<RectTransform>();
-        private Image[] breakFreePipFaces = System.Array.Empty<Image>();
+        private RectTransform growthOverlay;
         private SkillSlot[] skillSlots;
 
         private sealed class SkillSlot
@@ -59,9 +56,6 @@ namespace DeliveryRider
             }
         }
 
-        public bool IsBreakFreeShown => breakFreeCard != null && breakFreeCard.gameObject.activeInHierarchy;
-        public string BreakFreeText => breakFreeTitle != null ? breakFreeTitle.text : "";
-
         // A skill the build has: the rider allows it at least one charge.
         private bool OwnsSkill(GrowthNode skill) => skillRider.SkillMaxCharges(skill) > 0;
 
@@ -76,10 +70,9 @@ namespace DeliveryRider
             bool covered = session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsOrderViewOpen || SceneController.IsLoading;
             bool anySkill = false;
             foreach (var skill in Skills) anySkill |= OwnsSkill(skill);
-            bool showBreak = skillRider.CanBreakFree && !covered;
             if (skillSlots == null)
             {
-                if ((!anySkill || covered) && !showBreak) return;
+                if (!anySkill || covered) return;
                 BuildSkillHud();
             }
             int shown = 0;
@@ -94,8 +87,6 @@ namespace DeliveryRider
                 slot.Root.anchoredPosition = new Vector2(right, skillCardOffset.y);
                 RefreshSlot(slot);
             }
-            breakFreeCard.gameObject.SetActive(showBreak);
-            if (showBreak) RefreshBreakFree();
         }
 
         private void RefreshSlot(SkillSlot slot)
@@ -120,14 +111,6 @@ namespace DeliveryRider
             if (jet) Fill(slot.FuelFill, fuel);
             slot.Summary = $"{GrowthTree.SkillKey(skill)}키 {GrowthTree.Info(skill).Name} 충전 {charges}/{max}"
                 + (timed ? $" {slot.Seconds.text}초" : "") + (jet ? $" 연료 {Mathf.RoundToInt(fuel * 100f)}%" : "");
-        }
-
-        private void RefreshBreakFree()
-        {
-            int needed = skillRider.BreakFreeNeeded, count = skillRider.BreakFreeCount;
-            if (breakFreePips.Length != needed) BuildBreakFreePips(needed);
-            SetText(breakFreeTitle, $"A/D 연타로 빠져나오기!  {count}/{needed}");
-            for (int i = 0; i < breakFreePipFaces.Length; i++) breakFreePipFaces[i].color = i < count ? CartoonUiStyle.Mint : CartoonUiStyle.Paper;
         }
 
         // Its own screen overlay with the situation HUD's scaling (1920×1080, by height), one step above it; the pause
@@ -194,32 +177,6 @@ namespace DeliveryRider
                 slot.FuelFill = Bar(slot.Fuel, CartoonUiStyle.Yellow);
                 slot.Root.gameObject.SetActive(false);
                 skillSlots[s] = slot;
-            }
-
-            breakFreeCard = Panel("GrowthBreakFree", overlay, CartoonUiStyle.Paper, look, true);
-            // Above the team's escape cues (RiderPhone.SituationHud: bottom 138, up to two stacked 96 apart, 82 high) so a
-            // monkey carry shows both the team's A/D cue and this count without overlap (12/10 capture).
-            CartoonUiStyle.Box(breakFreeCard, new Vector2(0.5f, 0f), new Vector2(0f, 332f), new Vector2(440f, 92f));
-            breakFreeCard.GetComponent<Image>().raycastTarget = false;
-            breakFreeTitle = PanelText("Title", breakFreeCard, 26f, true);
-            breakFreeTitle.alignment = TextAlignmentOptions.Center;
-            TopLeft(breakFreeTitle.rectTransform, 16f, 8f, 408f, 40f);
-            breakFreeCard.gameObject.SetActive(false);
-        }
-
-        private void BuildBreakFreePips(int count)
-        {
-            foreach (var pip in breakFreePips) if (pip != null) Destroy(pip.gameObject);
-            breakFreePips = new RectTransform[count];
-            breakFreePipFaces = new Image[count];
-            float width = Mathf.Min(60f, (408f - (count - 1) * 8f) / count), left = (440f - (count * width + (count - 1) * 8f)) * 0.5f;
-            var look = CardLook();
-            for (int i = 0; i < count; i++)
-            {
-                breakFreePips[i] = Panel("Press" + i, breakFreeCard, CartoonUiStyle.Paper, look, false);
-                TopLeft(breakFreePips[i], left + i * (width + 8f), 56f, width, 20f);
-                breakFreePipFaces[i] = breakFreePips[i].GetComponent<Image>();
-                breakFreePipFaces[i].raycastTarget = false;
             }
         }
 

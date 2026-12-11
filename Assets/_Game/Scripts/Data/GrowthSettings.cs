@@ -59,8 +59,10 @@ namespace DeliveryRider
         [SerializeField, Range(0.1f, 1f)] private float safeLandingStaggerScale = 0.5f;
         [Tooltip("방향 꺾기: how far a manhole, hydrant or animal throw turns toward the held keys (degrees).")]
         [SerializeField, Range(0f, 180f)] private float[] redirectDegrees = { 20f, 40f, 60f };
-        [Tooltip("빠른 탈출: A/D presses that break free from a monkey, dog, dinosaur or UFO. Rank 3 also shakes off chickens at one press.")]
-        [SerializeField, Min(1)] private int[] breakFreePresses = { 5, 4, 3 };
+        [Tooltip("빠른 탈출: seconds each A/D press takes off a monkey's carry, on top of the team's 0.1 s (RiderMotor).")]
+        [SerializeField, Min(0f)] private float[] monkeyMashBonusSeconds = { 0.1f, 0.2f, 0.3f };
+        [Tooltip("빠른 탈출: seconds each Space press takes off clinging chickens, on top of the team's 0.25 s (RiderMotor).")]
+        [SerializeField, Min(0f)] private float[] chickenMashBonusSeconds = { 0.25f, 0.5f, 0.75f };
         [Tooltip("동물 쳐내기: how much longer a swooping pigeon stays punchable (its swoop slows by this share).")]
         [SerializeField, Min(1f)] private float[] animalKnockWindowScale = { 1f, 2f };
         [Tooltip("동물 쳐내기: a monkey or chicken flock knocked back by the fist cannot grab or cling for this long (seconds).")]
@@ -172,7 +174,8 @@ namespace DeliveryRider
         public IReadOnlyList<float> SafeLandingStaggerSeconds => safeLandingStaggerSeconds;
         public float SafeLandingStaggerScale => safeLandingStaggerScale;
         public IReadOnlyList<float> RedirectDegrees => redirectDegrees;
-        public IReadOnlyList<int> BreakFreePresses => breakFreePresses;
+        public IReadOnlyList<float> MonkeyMashBonusSeconds => monkeyMashBonusSeconds;
+        public IReadOnlyList<float> ChickenMashBonusSeconds => chickenMashBonusSeconds;
         public IReadOnlyList<float> AnimalKnockWindowScale => animalKnockWindowScale;
         public float FistKnockSeconds => fistKnockSeconds;
         public IReadOnlyList<float> CallTimeBonusSeconds => callTimeBonusSeconds;

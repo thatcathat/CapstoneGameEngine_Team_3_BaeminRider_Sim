@@ -41,8 +41,18 @@ namespace DeliveryRider
                 case GrowthNode.Redirect:
                     return "맨홀·소화전에 날릴 때, 동물이 던질 때 방향키 쪽으로 " + Steps(0f, s.RedirectDegrees, rank, Degrees) + " 꺾여 날아감";
                 case GrowthNode.QuickEscape:
-                    return "원숭이·개·공룡·UFO에게 잡혔을 때 A/D 연타 " + Steps(0f, AsFloats(s.BreakFreePresses), rank, v => v <= 0f ? "못 빠져나옴" : $"{v:0}번")
-                        + " · " + Mark("3단계에서는 닭도 한 번에 떨어짐", rank >= 3);
+                {
+                    // Each step reads "원숭이 0.2초 · 닭 0.5초": the team's mash (RiderMotor) plus this node's bonus.
+                    var ranks = new float[s.MonkeyMashBonusSeconds.Count];
+                    for (int i = 0; i < ranks.Length; i++) ranks[i] = i + 1;
+                    return "원숭이에게 잡히거나 닭이 붙었을 때 연타 한 번에 줄어드는 시간(원숭이 A/D · 닭 Space) " + Steps(0f, ranks, rank, r =>
+                    {
+                        int at = (int)r;
+                        float monkey = RiderMotor.MonkeyEscapeSecondsPerPress + (at > 0 ? s.MonkeyMashBonusSeconds[at - 1] : 0f);
+                        float chicken = RiderMotor.ChickenEscapeSecondsPerPress + (at > 0 ? s.ChickenMashBonusSeconds[at - 1] : 0f);
+                        return $"원숭이 {Seconds(monkey)} · 닭 {Seconds(chicken)}";
+                    });
+                }
                 case GrowthNode.AnimalKnock:
                     return Mark("1: 달려드는 개·원숭이·닭, 날아드는 비둘기를 주먹으로 쳐냄", rank == 1) + " / "
                         + Mark("2: 쳐내는 틈 " + Times(s.AnimalKnockWindowScale[s.AnimalKnockWindowScale.Count - 1]), rank >= 2);
@@ -57,7 +67,7 @@ namespace DeliveryRider
                     return Mark("1: 주먹이 닿은 달리는 차를 날려 보냄", rank == 1) + " / "
                         + Mark("2: 차에 닿는 주먹 범위 " + Times(s.CarKnockRadiusScale[s.CarKnockRadiusScale.Count - 1]), rank >= 2);
                 case GrowthNode.Toughness:
-                    return "사고 뒤 " + Steps(0f, s.ToughnessSeconds, rank, v => v <= 0f ? "없음" : Seconds(v)) + " 동안 다시 날아가지 않음(몸이 깜빡임)";
+                    return "사고 뒤 " + Steps(0f, s.ToughnessSeconds, rank, v => v <= 0f ? "없음" : Seconds(v)) + " 동안 다시 날아가지 않음(몸이 깜빡임). 맨홀·소화전은 그대로 밟혀 날아오름";
                 case GrowthNode.LandingBoost:
                     return $"날아갔다 다시 달리면 {Seconds(s.LandingBoostSeconds)} 동안 속도 " + Steps(1f, s.LandingBoostScale, rank, Times);
                 case GrowthNode.ThiefCatch:

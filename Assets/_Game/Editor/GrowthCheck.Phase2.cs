@@ -51,7 +51,7 @@ namespace DeliveryRider.Editor
             string Text(GrowthNode node, int rank) => System.Text.RegularExpressions.Regex.Replace(GrowthTree.Describe(node, s, bases, rank), "<[^>]+>", "");
             Check(Text(GrowthNode.PhoneGuard, 0).Contains("10% → 7% → 4% → 2%") && Text(GrowthNode.FastFeet, 1).Contains("그대로 → +3% → +6% → +9%")
                 && Text(GrowthNode.JumpPower, 1).Contains("+30%") && Text(GrowthNode.LongArm, 0).Contains("0.9m → 1.1m → 1.3m → 1.5m")
-                && Text(GrowthNode.Redirect, 2).Contains("20° → 40° → 60°") && Text(GrowthNode.QuickEscape, 1).Contains("5번 → 4번 → 3번")
+                && Text(GrowthNode.Redirect, 2).Contains("20° → 40° → 60°") && Text(GrowthNode.QuickEscape, 1).Contains("원숭이 0.1초 · 닭 0.25초 → 원숭이 0.2초 · 닭 0.5초 → 원숭이 0.3초 · 닭 0.75초 → 원숭이 0.4초 · 닭 1초")
                 && Text(GrowthNode.SafeLanding, 1).Contains("1초 비틀") && Text(GrowthNode.TimeExtension, 0).Contains("+5초 → +10초 → +15초"),
                 "칸 설명(마우스 올림) 1·2줄: " + Text(GrowthNode.PhoneGuard, 0) + " / " + Text(GrowthNode.QuickEscape, 1));
             Check(Text(GrowthNode.Unstoppable, 0).Contains("1번 키") && Text(GrowthNode.Unstoppable, 0).Contains("3초")

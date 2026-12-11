@@ -523,6 +523,21 @@ namespace DeliveryRider.Editor
             Check(Near(lasted, 3f, 0.25f) && visible && rider.TryAngryPunch(source, Vector3.up * 4f, 0.6f),
                 $"맷집 3은 {lasted:0.00}초 뒤 끝: 몸이 다시 보이고 화난 주먹에 날아감");
 
+            // 맷집 lets a manhole launch through (12/11 user rule: the launch is a boost); 무적 질주·불도저 still ignore it.
+            yield return Settle();
+            yield return LaunchUp();
+            yield return WaitFor(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering, 6, "일어남");
+            bool toughNow = rider.IsTough;
+            int manholeMark = riderStates.Count;
+            var hole = Spawn<GroundContactHazard>("Manhole.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
+            yield return WaitFor(() => hole.IsBursting, 1, "맨홀 터짐", soft: true);
+            bool burst = hole.IsBursting;
+            yield return 0.3;
+            Check(toughNow && ThrownSince(manholeMark), "맷집 중에도 맨홀은 밟힘: 터지면서 날아오름 (실제 맨홀)"
+                + $" (맷집 {toughNow}, 맨홀 터짐 {burst}, 지금 {rider.ReactionState}, 안 맞음 {rider.ToughBlocks})");
+            yield return WaitFor(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering, 8, "일어남", soft: true);
+            ClearStaged();
+
             GrowthTree.DevApply("anger=1");
             yield return Settle();
             float plain = rider.Speed;

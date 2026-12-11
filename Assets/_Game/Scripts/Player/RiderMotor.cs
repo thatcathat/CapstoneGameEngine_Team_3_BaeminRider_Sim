@@ -31,8 +31,8 @@ namespace DeliveryRider
         private readonly System.Collections.Generic.List<IPunchable> punched = new System.Collections.Generic.List<IPunchable>(8);
         private float nextPunchAt;
         private bool jumpQueued;
-        private const float ChickenEscapeSecondsPerPress = 0.25f, MonkeyEscapeSecondsPerPress = 0.1f;
-        private int chickenEscapePresses, monkeyEscapePresses, breakFreeTaps;
+        public const float ChickenEscapeSecondsPerPress = 0.25f, MonkeyEscapeSecondsPerPress = 0.1f;
+        private int chickenEscapePresses, monkeyEscapePresses;
         private bool normalJumpActive;
         private bool playerJump;
         public event System.Action<float> Jumped;
@@ -338,7 +338,7 @@ namespace DeliveryRider
             EndBulldozer(true);
             gameplay.Disable();
             movement = Vector2.zero;
-            chickenEscapePresses = monkeyEscapePresses = breakFreeTaps = 0;
+            chickenEscapePresses = monkeyEscapePresses = 0;
             ResetReaction();
             capsule.sharedMaterial = originalCollisionMaterial;
         }
@@ -356,7 +356,7 @@ namespace DeliveryRider
             {
                 movement = airMovement = Vector2.zero;
                 jumpQueued = false;
-                chickenEscapePresses = monkeyEscapePresses = breakFreeTaps = 0;
+                chickenEscapePresses = monkeyEscapePresses = 0;
                 return;
             }
             if (session.IsSettled)
@@ -397,7 +397,7 @@ namespace DeliveryRider
         }
 
         // One mash press (the measurement bot calls these too): Space shakes off clinging chickens; A/D shortens a
-        // monkey's carry, and with 빠른 탈출 (growth tree) counts toward breaking free of any grab.
+        // monkey's carry. 빠른 탈출 (growth tree) makes each press take off more.
         public void MashChickens()
         {
             if (session != null && session.CanMove && HasAttachedChickens) chickenEscapePresses++;
@@ -407,27 +407,19 @@ namespace DeliveryRider
         {
             if (session == null || !session.CanMove) return;
             if (IsMonkeyCarried && monkeyOwner is MonkeyHazard) monkeyEscapePresses++;
-            if (CanBreakFree) breakFreeTaps++;
         }
 
         private bool ApplyEscapePresses()
         {
             int chickenPresses = chickenEscapePresses;
             int monkeyPresses = monkeyEscapePresses;
-            int grabPresses = breakFreeTaps;
-            chickenEscapePresses = monkeyEscapePresses = breakFreeTaps = 0;
+            chickenEscapePresses = monkeyEscapePresses = 0;
             if (!session.CanMove || inputBlocked) return false;
-            // 빠른 탈출 first: breaking free ends the grab, so the monkey never gets to throw. Its rank 3 shakes chickens
-            // off at the first press.
-            for (; grabPresses > 0 && CanBreakFree; grabPresses--) CountBreakFree();
             if (chickenPresses > 0 && HasAttachedChickens)
-            {
-                if (session.Growth.ChickenOneTap) GrowthCallouts.Show("뿌리침!");
-                chickenAttachedUntil = session.Growth.ChickenOneTap ? Time.time
-                    : Mathf.Max(Time.time, chickenAttachedUntil - chickenPresses * ChickenEscapeSecondsPerPress);
-            }
+                chickenAttachedUntil = Mathf.Max(Time.time,
+                    chickenAttachedUntil - chickenPresses * (ChickenEscapeSecondsPerPress + session.Growth.ChickenMashBonusSeconds));
             if (monkeyPresses > 0 && IsMonkeyCarried && monkeyOwner is MonkeyHazard monkey)
-                monkey.ShortenCarry(monkeyPresses * MonkeyEscapeSecondsPerPress);
+                monkey.ShortenCarry(monkeyPresses * (MonkeyEscapeSecondsPerPress + session.Growth.MonkeyMashBonusSeconds));
             return chickenPresses > 0;
         }
 

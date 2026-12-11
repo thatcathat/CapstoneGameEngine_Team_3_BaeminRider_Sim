@@ -73,7 +73,14 @@ MonoBehaviour:
   - 20
   - 40
   - 60
-  breakFreePresses: 050000000400000003000000
+  monkeyMashBonusSeconds:
+  - 0.1
+  - 0.2
+  - 0.3
+  chickenMashBonusSeconds:
+  - 0.25
+  - 0.5
+  - 0.75
   animalKnockWindowScale:
   - 1
   - 2

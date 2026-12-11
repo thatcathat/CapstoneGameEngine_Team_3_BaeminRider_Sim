@@ -11,7 +11,7 @@ namespace DeliveryRider.Editor
     //   3 제트팩              on the road with a charge and the target more than JetMinDistance away: opens the charge
     //                         and holds 3 (RiderMotor.HoldJet) until its tank is empty, flying along the route.
     //   연타 탈출 (every build, team rule 12/10): A/D while carried (RiderMotor.MashGrab) and Space while chickens cling
-    //                         (RiderMotor.MashChickens), at a human mash rate. With 빠른 탈출 the A/D presses also break free.
+    //                         (RiderMotor.MashChickens), at a human mash rate. 빠른 탈출 makes each press take off more.
     //   -measureFight 1      punch whatever stands in the fist's reach ahead (walkers, animals, boxer cats, pigeons, thieves;
     //                         not recipients), like a player clearing the way. Off by default so the baseline stays comparable;
     //                         it makes the 싸우기 tree measurable (12/10: without it the bot only punches recipients and thieves).
@@ -28,7 +28,6 @@ namespace DeliveryRider.Editor
         private MonkeyHazard[] monkeys = new MonkeyHazard[0];
         private ChaseFlockHazard[] flocks = new ChaseFlockHazard[0];
         private readonly Collider[] aheadHits = new Collider[32];
-        private int startBreakFrees;
         private const float JetMinDistance = 30f;
         private bool jetHolding;
 
@@ -44,7 +43,6 @@ namespace DeliveryRider.Editor
             record.growthProblems = GrowthTree.RuleProblems(run, settings);
             record.star = string.Join("+", Array.FindAll(RiderMotor.Skills, skill => rider.SkillMaxCharges(skill) > 0));
             if (record.growthProblems.Length > 0) Debug.LogWarning($"[Measure3] growth build breaks the tree rules: {record.growthProblems}");
-            startBreakFrees = rider.BreakFrees;
             monkeys = UnityEngine.Object.FindObjectsByType<MonkeyHazard>(FindObjectsSortMode.None);
             flocks = UnityEngine.Object.FindObjectsByType<ChaseFlockHazard>(FindObjectsSortMode.None);
             nextMashAt = 0;
@@ -57,7 +55,6 @@ namespace DeliveryRider.Editor
             if (rider == null) return;
             rider.SkillUsed -= OnSkillUsed;
             rider.HoldJet(false);
-            record.breakFrees = rider.BreakFrees - startBreakFrees;
             if (session != null) record.bonusMoney = session.BonusMoney;
         }
 

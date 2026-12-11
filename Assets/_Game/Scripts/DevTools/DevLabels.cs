@@ -240,7 +240,7 @@ namespace DeliveryRider
             { "GrowthSettings.jumpHeightScale", "점프력: 점프 높이 배율" }, { "GrowthSettings.punchRadius", "긴 팔: 주먹 반경(m)" },
             { "GrowthSettings.punchPower", "강펀치: 날리는 힘 배율" }, { "GrowthSettings.airSteeringScale", "공중 조종: 방향키 힘 배율" },
             { "GrowthSettings.safeLandingMinimumAir", "안전 착지: 최소 체공(초)" }, { "GrowthSettings.safeLandingStaggerSeconds", "안전 착지: 비틀 시간(초)" },
-            { "GrowthSettings.redirectDegrees", "방향 꺾기: 최대 각도" }, { "GrowthSettings.breakFreePresses", "빠른 탈출: A/D 연타 수" },
+            { "GrowthSettings.redirectDegrees", "방향 꺾기: 최대 각도" }, { "GrowthSettings.monkeyMashBonusSeconds", "빠른 탈출: 원숭이 A/D 한 번에 더 줄어드는 초" }, { "GrowthSettings.chickenMashBonusSeconds", "빠른 탈출: 닭 Space 한 번에 더 줄어드는 초" },
             { "GrowthSettings.animalKnockWindowScale", "동물 쳐내기: 비둘기 쳐내는 틈 배율" }, { "GrowthSettings.fistKnockSeconds", "동물 쳐내기: 쳐낸 원숭이·닭이 다시 못 덤비는 시간(초)" },
             { "GrowthSettings.callTimeBonusSeconds", "시간 연장: 콜마다 더하는 초" },
             { "GrowthSettings.carKnockSpeed", "차 쳐내기: 차 날림 속도(m/s, 주먹 세기 곱함)" }, { "GrowthSettings.carKnockLift", "차 쳐내기: 차 띄움 속도(m/s, 주먹 세기 곱함)" },
