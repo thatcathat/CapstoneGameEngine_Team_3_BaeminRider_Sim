@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 3
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: c208d117c63f9ee46b3ec7f851c9cf3b, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -18197,7 +18197,7 @@ Camera:
   m_GameObject: {fileID: 1630289713}
   m_Enabled: 0
   serializedVersion: 2
-  m_ClearFlags: 2
+  m_ClearFlags: 1
   m_BackGroundColor: {r: 0.7058824, g: 0.81960785, b: 0.8509804, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
@@ -19976,10 +19976,10 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0.3649717, y: -0.2778159, z: 0.115075134, w: 0.88111955}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 0.9999999}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1649216952692718892}
+  m_Father: {fileID: 3874810731540051191}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!108 &1737298613
 Light:
@@ -23113,7 +23113,7 @@ Camera:
   m_GameObject: {fileID: 2030038606}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 2
+  m_ClearFlags: 1
   m_BackGroundColor: {r: 0.7058824, g: 0.81960785, b: 0.8509804, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
@@ -23259,10 +23259,10 @@ MonoBehaviour:
     toTarget: {x: -41, y: 3.5, z: -103}
     fieldOfView: 62
   - label: "\uACE8\uBAA9 \uC704\uC758 \uD48D\uACBD"
-    fromPosition: {x: 74, y: 16, z: 12}
-    toPosition: {x: 77, y: 16.4, z: 15}
-    fromTarget: {x: 100, y: 6, z: 50}
-    toTarget: {x: 103, y: 6, z: 53}
+    fromPosition: {x: 112, y: 17, z: -28}
+    toPosition: {x: 109, y: 17.4, z: -27}
+    fromTarget: {x: 72, y: 3, z: 8}
+    toTarget: {x: 69, y: 3, z: 9}
     fieldOfView: 58
 --- !u!1 &2030061536
 GameObject:
@@ -24380,7 +24380,7 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2141443679}
   m_CullTransparentMesh: 1
---- !u!1001 &1649216952692718891
+--- !u!1001 &3874810731540051190
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -24440,10 +24440,10 @@ PrefabInstance:
       addedObject: {fileID: 1737298612}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c8fb1d48f43c0af45997a8b4881d44ad, type: 3}
---- !u!4 &1649216952692718892 stripped
+--- !u!4 &3874810731540051191 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 504054076917326372, guid: c8fb1d48f43c0af45997a8b4881d44ad, type: 3}
-  m_PrefabInstance: {fileID: 1649216952692718891}
+  m_PrefabInstance: {fileID: 3874810731540051190}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
@@ -24453,7 +24453,7 @@ SceneRoots:
   - {fileID: 996449791}
   - {fileID: 1692956280}
   - {fileID: 1598665289}
-  - {fileID: 1649216952692718891}
   - {fileID: 1630289716}
   - {fileID: 1660413340}
   - {fileID: 822712929}
+  - {fileID: 3874810731540051190}

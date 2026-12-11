@@ -16,7 +16,6 @@ namespace DeliveryRider.Editor
     public static class ReceiptTitleInstaller
     {
         private const string TitlePath = "Assets/_Game/Scenes/TitleScene.unity";
-        private const string GamePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private const string Art = "Assets/_Game/Art/UI/TitleReceipt/";
         private static readonly Color Ink = new Color32(38,59,52,255), Paper = new Color32(255,251,239,255), Muted = new Color32(116,129,105,255);
         private static TMP_FontAsset body, display;
@@ -218,26 +217,7 @@ namespace DeliveryRider.Editor
         private static TitleEnvironmentCamera BuildEnvironment(Scene scene)
         {
             foreach(string name in new[]{"TitleNeighborhood","TitleBackgroundBlend","TitleIncomingCamera"}){var old=scene.GetRootGameObjects().FirstOrDefault(g=>g.name==name);if(old!=null)Object.DestroyImmediate(old);}
-            var root=new GameObject("TitleNeighborhood");SceneManager.MoveGameObjectToScene(root,scene);
-            var source=SceneManager.GetSceneByPath(GamePath);bool opened=!source.IsValid()||!source.isLoaded;if(opened)source=EditorSceneManager.OpenScene(GamePath,OpenSceneMode.Additive);
-            try
-            {
-                foreach(string name in new[]{"MyeongjiMap","MyeongjiMapExpansion","BoundaryBuildings"})
-                {
-                    var original=source.GetRootGameObjects().Single(g=>g.name==name);
-                    var clone=Object.Instantiate(original);clone.name=name;SceneManager.MoveGameObjectToScene(clone,scene);clone.transform.SetParent(root.transform,true);
-                    foreach(var component in clone.GetComponentsInChildren<Component>(true))
-                    {
-                        if(component==null||component is Transform||component is MeshFilter||component is MeshRenderer||component is Light||component is LODGroup)continue;
-                        Object.DestroyImmediate(component);
-                    }
-                    foreach(var filter in clone.GetComponentsInChildren<MeshFilter>(true))
-                        if(filter.sharedMesh!=null&&!AssetDatabase.Contains(filter.sharedMesh))throw new InvalidOperationException("Background mesh must use the game's saved asset: "+filter.name);
-                }
-            }
-            finally{if(opened)EditorSceneManager.CloseScene(source,true);SceneManager.SetActiveScene(scene);}
-            EnsureFolder("Assets/_Game/Prefabs/UI");
-            PrefabUtility.SaveAsPrefabAssetAndConnect(root,"Assets/_Game/Prefabs/UI/TitleNeighborhood.prefab",InteractionMode.AutomatedAction);
+            var root=TitleNeighborhoodBuilder.Build(scene);
             var sunObject=new GameObject("TitleSun");SceneManager.MoveGameObjectToScene(sunObject,scene);sunObject.transform.SetParent(root.transform,false);
             var sun=sunObject.AddComponent<Light>();sun.type=LightType.Directional;sun.intensity=1.35f;sun.color=new Color(1,.96f,.86f);sun.shadows=LightShadows.Soft;sun.shadowBias=.08f;sun.transform.rotation=Quaternion.Euler(45,-35,0);
             RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.72f,.76f,.76f);RenderSettings.fog=false;RenderSettings.sun=sun;
@@ -250,18 +230,22 @@ namespace DeliveryRider.Editor
             var transition=Rect("Blend",blendRoot.transform).gameObject.AddComponent<RawImage>();Stretch(transition.rectTransform);transition.raycastTarget=false;transition.enabled=false;
             var controller=main.GetComponent<TitleEnvironmentCamera>()??main.gameObject.AddComponent<TitleEnvironmentCamera>();
             var data=new SerializedObject(controller);data.FindProperty("viewCamera").objectReferenceValue=main;data.FindProperty("incomingCamera").objectReferenceValue=incoming;data.FindProperty("transitionImage").objectReferenceValue=transition;
+            data.ApplyModifiedPropertiesWithoutUndo();ApplyShots(controller,main);
+            return controller;
+        }
+
+        internal static void ApplyShots(TitleEnvironmentCamera controller,Camera main)
+        {
+            var data=new SerializedObject(controller);
             var shots=new[]{
                 new TitleEnvironmentCamera.Shot{label="사거리의 아침",fromPosition=new Vector3(21,7,-52),toPosition=new Vector3(24,7.4f,-50),fromTarget=new Vector3(65,4,-23),toTarget=new Vector3(68,4,-22),fieldOfView=62},
                 new TitleEnvironmentCamera.Shot{label="느긋한 골목길",fromPosition=new Vector3(-44,6.5f,8),toPosition=new Vector3(-44,6.8f,12),fromTarget=new Vector3(-44,3.6f,48),toTarget=new Vector3(-43,3.6f,52),fieldOfView=62},
                 new TitleEnvironmentCamera.Shot{label="상가 앞을 지나서",fromPosition=new Vector3(0,6,-101),toPosition=new Vector3(-3,6.2f,-102),fromTarget=new Vector3(-38,3.5f,-103),toTarget=new Vector3(-41,3.5f,-103),fieldOfView=62},
-                new TitleEnvironmentCamera.Shot{label="골목 위의 풍경",fromPosition=new Vector3(74,16,12),toPosition=new Vector3(77,16.4f,15),fromTarget=new Vector3(100,6,50),toTarget=new Vector3(103,6,53),fieldOfView=58}
+                new TitleEnvironmentCamera.Shot{label="골목 위의 풍경",fromPosition=new Vector3(112,17,-28),toPosition=new Vector3(109,17.4f,-27),fromTarget=new Vector3(72,3,8),toTarget=new Vector3(69,3,9),fieldOfView=58}
             };
             var list=data.FindProperty("shots");list.arraySize=shots.Length;
             for(int i=0;i<shots.Length;i++){var element=list.GetArrayElementAtIndex(i);var s=shots[i];element.FindPropertyRelative("label").stringValue=s.label;element.FindPropertyRelative("fromPosition").vector3Value=s.fromPosition;element.FindPropertyRelative("toPosition").vector3Value=s.toPosition;element.FindPropertyRelative("fromTarget").vector3Value=s.fromTarget;element.FindPropertyRelative("toTarget").vector3Value=s.toTarget;element.FindPropertyRelative("fieldOfView").floatValue=s.fieldOfView;}
             data.ApplyModifiedPropertiesWithoutUndo();main.transform.position=shots[0].fromPosition;main.transform.LookAt(shots[0].fromTarget);main.fieldOfView=62;
-            return controller;
         }
-
-        private static void EnsureFolder(string path){string current="Assets";foreach(string part in path.Split('/').Skip(1)){string next=current+"/"+part;if(!AssetDatabase.IsValidFolder(next))AssetDatabase.CreateFolder(current,part);current=next;}}
     }
 }
