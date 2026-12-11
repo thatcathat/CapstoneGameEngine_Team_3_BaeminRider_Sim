@@ -184,6 +184,13 @@ namespace DeliveryRider.Editor
             var bar = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .FirstOrDefault(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith("별 ") && t.text.Contains("빚 "));
             yield return Capture("phone_stars.png");
+            if (bar == null)
+            {
+                // Since 12/11 (ojs96 5bf9e6d) an open call or order hides that bar; say what the phone shows in its place.
+                var wallet = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                    .Where(t => t.isActiveAndEnabled && (t.name == "ShiftDay" || t.name == "WalletCash" || t.name == "WalletDebt")).Select(t => t.text);
+                Log($"Tab 폰(콜 {session.IsCallOpen}, 주문 {session.IsOrderViewOpen}): 별 줄 없음, 위 지갑 줄 「{string.Join(" | ", wallet)}」");
+            }
             Check(bar != null && Drawn(bar) && shotSaved, $"Tab 폰 위 줄: 「{bar?.text}」 (글자 크기 {bar?.fontSize:0}): {shotPath}");
             if (phoneOpened && (session.IsCallOpen || session.IsOrderViewOpen)) session.ToggleCall();
             yield return 0.2;
@@ -284,8 +291,11 @@ namespace DeliveryRider.Editor
             // The old tree: 6.8 between neighbours, 20 between rows.
             Check(sideGap >= 10f && rowGap >= 16f, $"칸 사이 틈: 옆 칸과 가장 좁은 곳 {sideGap:0.0}(≥10), 줄 사이 {rowGap:0.0}(≥16)");
 
+            // The middle of the node grid, from the leftmost card (column 0) to the rightmost (column 12). Since 12/11
+            // (ojs96) the grid sits 32 tree px right of the frame's middle, the left margin holding the row thresholds.
             var tree = window.Find("PreparationBody/GrowthTraitPage/Tree/Viewport") as RectTransform;
-            float centre = tree != null ? InWindow(window, tree).center.x : float.NaN;
+            float frameCentre = tree != null ? InWindow(window, tree).center.x : float.NaN;
+            float centre = (rects.Min(rect => rect.xMin) + rects.Max(rect => rect.xMax)) * 0.5f;
             float u = rects[(int)GrowthNode.Unstoppable].center.x, b = rects[(int)GrowthNode.Bulldozer].center.x, j = rects[(int)GrowthNode.Jetpack].center.x;
             bool hug = true;
             for (int r = 2; r < GrowthTree.RowCount; r++)
@@ -301,7 +311,8 @@ namespace DeliveryRider.Editor
                 hug &= skillFar < otherNear;
             }
             Check(Mathf.Abs(u - centre) < 1f && Mathf.Abs(b - centre) < 1f && Mathf.Abs(j - centre) < 1f && hug,
-                $"가운데 세로 스킬 줄기: 무적 질주·불도저·제트팩이 트리 가운데({centre:0}), 업그레이드는 그 스킬 바로 양옆");
+                $"가운데 세로 스킬 줄기: 무적 질주·불도저·제트팩이 칸 배치의 가운데({centre:0}, 틀 가운데 {frameCentre:0}), 업그레이드는 그 스킬 바로 양옆"
+                + $" (스킬 {u:0}·{b:0}·{j:0})");
 
             int expected = 0, found = 0;
             float thinnest = float.MaxValue;
@@ -313,7 +324,9 @@ namespace DeliveryRider.Editor
                 {
                     expected++;
                     var line = GameObject.Find($"GrowthLink_{parent}_{(GrowthNode)i}");
-                    var segments = line != null ? line.GetComponentsInChildren<Image>().Where(s => s.name == "Segment").ToArray() : Array.Empty<Image>();
+                    // 「Segment」: a bar turned along its piece; 「LinkSegment」 (12/11 ojs96, pixel-aligned): an upright or
+                    // level box. Arrow wings are not part of the path.
+                    var segments = line != null ? line.GetComponentsInChildren<Image>().Where(s => s.name == "Segment" || s.name == "LinkSegment").ToArray() : Array.Empty<Image>();
                     if (segments.Length == 0) { badLinks.Append($"{parent}→{(GrowthNode)i}(없음) "); continue; }
                     found++;
                     // Pieces joined end to end, each level or upright: parent's bottom centre → child's top centre
@@ -328,11 +341,15 @@ namespace DeliveryRider.Editor
                     {
                         var rect = segment.rectTransform;
                         Vector2 mid = window.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
-                        Vector2 along = window.InverseTransformVector(rect.TransformVector(Vector3.right));
-                        Vector2 across = window.InverseTransformVector(rect.TransformVector(Vector3.up));
-                        float thick = rect.rect.height * across.magnitude;
+                        Vector2 right = window.InverseTransformVector(rect.TransformVector(Vector3.right));
+                        Vector2 up = window.InverseTransformVector(rect.TransformVector(Vector3.up));
+                        // The long side runs along the line, the short side is its thickness.
+                        bool wide = rect.rect.width >= rect.rect.height;
+                        Vector2 along = wide ? right : up, across = wide ? up : right;
+                        float length = wide ? rect.rect.width : rect.rect.height, breadth = wide ? rect.rect.height : rect.rect.width;
+                        float thick = breadth * across.magnitude;
                         var way = along.normalized;
-                        var half = along * ((rect.rect.width - rect.rect.height) * 0.5f);
+                        var half = along * ((length - breadth) * 0.5f);
                         Vector2 p = mid - half, q = mid + half;
                         ends.Add(p);
                         ends.Add(q);
@@ -354,8 +371,10 @@ namespace DeliveryRider.Editor
             Check(found == expected && badLinks.Length == 0,
                 $"이어진 윗칸과 선(UI 그림) {found}/{expected}개: 윗칸 아래 가운데 → 아랫칸 위 가운데(가로·세로 꺾은선), 같은 줄 업그레이드는 줄 밑 꺾쇠"
                 + (badLinks.Length > 0 ? ": 틀림 " + badLinks : ""));
-            var links = window.Find("PreparationBody/GrowthTraitPage/Tree/Viewport/Content/Links");
-            bool behind = links != null && links.GetSiblingIndex() < NodeObject(GrowthNode.PhoneGuard).transform.GetSiblingIndex();
+            // The layer holding the lines (「Links」, or 「Pixel Aligned Links」 since 12/11 ojs96) comes before the cards.
+            var links = GameObject.Find($"GrowthLink_{GrowthNode.PhoneGuard}_{GrowthNode.PhoneStrap}")?.transform.parent;
+            var guardCard = NodeObject(GrowthNode.PhoneGuard).transform;
+            bool behind = links != null && links.parent == guardCard.parent && links.GetSiblingIndex() < guardCard.GetSiblingIndex();
             // 굵기는 승재 12/11 준비 화면 디자인(선 6, 화면에서 약 4.2) 그대로 (user 12/11).
             Check(crossing.Length == 0 && thinnest >= 4f && behind,
                 $"선 굵기 {thinnest:0.0}(준비 화면에서 ≥4), 칸 뒤에 그림 {behind}, 어떤 선도 다른 칸 위를 지나지 않음(칸에 가려지는 선 없음)" + (crossing.Length > 0 ? ": " + crossing : ""));
@@ -388,25 +407,42 @@ namespace DeliveryRider.Editor
                 && KeyBadge(GrowthNode.UnstoppableLonger) == "", "스킬 칸 구석에 키 숫자 1·2·3, 업그레이드 칸에는 없음");
 
             // JetBuild: 폰 지킴 3/3 (끝까지), 맷집 2/3 (찍음), 빠른 발 0 (찍을 수 있음), 회전 주먹 (이어진 윗칸 없음: 잠김).
+            // The pointer rests on another card (체공 수당) meanwhile: the card shown in the detail panel gets a thicker
+            // border, whichever card was clicked last.
+            PointAt(LookRest, true);
             var looks = new HashSet<string> { Look(GrowthNode.PhoneGuard), Look(GrowthNode.Toughness), Look(GrowthNode.FastFeet), Look(GrowthNode.SpinPunch) };
             Check(looks.Count == 4 && Look(GrowthNode.HumanCannon) == Look(GrowthNode.SpinPunch),
-                "상태 네 가지가 다르게 보임: 끝까지(폰 지킴 3/3)·찍음(맷집 2/3)·찍을 수 있음(빠른 발 0)·잠김(회전 주먹, 인간 대포와 같은 회색)");
+                "상태 네 가지가 다르게 보임: 끝까지(폰 지킴 3/3)·찍음(맷집 2/3)·찍을 수 있음(빠른 발 0)·잠김(회전 주먹, 인간 대포와 같은 회색)"
+                + $" (칸 색/단계 배지 색/테두리: {Look(GrowthNode.PhoneGuard)} · {Look(GrowthNode.Toughness)} · {Look(GrowthNode.FastFeet)} · {Look(GrowthNode.SpinPunch)})");
             Check(ThemeLooks(), "칸 색 다섯: 맞기·싸우기·이용하기·공통·스킬이 찍은 칸에서 서로 다름");
 
             GrowthTree.DevApply("");
             yield return null;
             yield return null;
+            var settings = session.GrowthSettings;
             string[] captions = new string[GrowthTree.RowCount];
             for (int r = 0; r < captions.Length; r++) captions[r] = RowCaption(r);
-            Check(!captions[0].Contains("점 필요") && captions[1].Contains("5점 필요") && captions[2].Contains("14점 필요")
-                && captions[3].Contains("26점 필요") && captions[4].Contains("40점 필요") && Look(GrowthNode.SafeLanding) == Look(GrowthNode.Jetpack),
-                "아무것도 안 찍으면 2~5줄에 자물쇠와 필요한 점수: " + string.Join(" / ", captions));
+            // Each locked row says what it needs (「N점 이상 필요」 beside the row since 12/11 ojs96; no padlock any more),
+            // and its cards are the locked grey.
+            bool needs = !captions[0].Contains("필요");
+            for (int r = 1; r < captions.Length; r++) needs &= captions[r].Contains($"{settings.RowUnlockPoints(r)}점") && captions[r].Contains("필요");
+            string lockedCard = CardColour(GrowthNode.SafeLanding);
+            Check(needs && Look(GrowthNode.SafeLanding) == Look(GrowthNode.Jetpack),
+                "아무것도 안 찍으면 2~5줄 칸이 잠김 회색이고 줄 옆에 필요한 점수: " + string.Join(" / ", captions));
             GrowthTree.DevApply(JetBuild);
             yield return null;
             yield return null;
-            bool open = true;
-            for (int r = 0; r < captions.Length; r++) open &= !RowCaption(r).Contains("점 더");
-            Check(open, "스킬 셋 빌드(45포인트)는 다섯 줄이 모두 열려 잠김 글자가 없음");
+            // Every row has a card out of the grey (taken or open); the row thresholds stay as labels.
+            var shut = new List<int>();
+            for (int r = 0; r < captions.Length; r++)
+            {
+                bool lit = false;
+                for (int i = 0; i < GrowthTree.NodeCount; i++)
+                    if (GrowthTree.Info((GrowthNode)i).Row == r && CardColour((GrowthNode)i) != lockedCard) lit = true;
+                if (!lit || RowCaption(r).Contains("점 더")) shut.Add(r + 1);
+            }
+            PointAt(LookRest, false);
+            Check(shut.Count == 0, "스킬 셋 빌드(45포인트)는 다섯 줄이 모두 열림(줄마다 회색 아닌 칸)" + (shut.Count > 0 ? ": 닫힌 줄 " + string.Join("·", shut) : ""));
         }
 
         private static IEnumerator RightClickRefundsOneRank()
@@ -427,17 +463,28 @@ namespace DeliveryRider.Editor
             var guard = (RectTransform)NodeObject(GrowthNode.PhoneGuard).transform;
             var rest = guard.anchoredPosition;
             ClickNode(GrowthNode.PhoneGuard, PointerEventData.InputButton.Right);
-            float shook = 0f;
+            // What shakes: the card (its note beside it), or since 12/11 (ojs96) the warning in the window's footer, clear
+            // of the cards, while the card stays put.
+            var note = RefusalText();
+            var noteBox = note != null ? note.transform.parent as RectTransform : null;
+            var noteRest = noteBox != null ? noteBox.anchoredPosition : Vector2.zero;
+            float shook = 0f, noteShook = 0f;
             for (double until = Now + 0.2; Now < until;)
             {
                 shook = Mathf.Max(shook, (guard.anchoredPosition - rest).magnitude);
+                if (noteBox != null) noteShook = Mathf.Max(noteShook, (noteBox.anchoredPosition - noteRest).magnitude);
                 yield return null;
             }
             string reason = Refusal();
-            Check(run.GrowthRank(GrowthNode.PhoneGuard) == 3 && shook > 0.5f && reason == "「폰 끈」 먼저 내려요",
-                $"폰 끈이 기대는 폰 지킴 3 → 우클릭 거부: 칸이 흔들림({shook:0.0}) + 「{reason}」");
+            var window = TreeWindow();
+            bool seen = note != null && note.isActiveAndEnabled && Drawn(note) && Inside(window.rect, InWindow(window, note.rectTransform));
+            var covered = CardsUnder(window, noteBox, GrowthNode.PhoneGuard);
+            Check(run.GrowthRank(GrowthNode.PhoneGuard) == 3 && Mathf.Max(shook, noteShook) > 0.5f && reason == "「폰 끈」 먼저 내려요" && seen && covered.Count == 0,
+                $"폰 끈이 기대는 폰 지킴 3 → 우클릭 거부: 흔들림(칸 {shook:0.0}, 거부 글자 {noteShook:0.0}) + 「{reason}」"
+                + $" (창 안에 보임 {seen}, 가린 칸 {covered.Count}개{(covered.Count > 0 ? " " + string.Join("·", covered) : "")})");
             yield return 0.5;
-            Check((guard.anchoredPosition - rest).magnitude < 0.01f, "흔들림이 끝나면 제자리");
+            Check((guard.anchoredPosition - rest).magnitude < 0.01f && (noteBox == null || (noteBox.anchoredPosition - noteRest).magnitude < 0.01f),
+                "흔들림이 끝나면 제자리");
             ClickNode(GrowthNode.PhoneStrap, PointerEventData.InputButton.Right);
             yield return null;
 
@@ -455,7 +502,13 @@ namespace DeliveryRider.Editor
             ClickNode(GrowthNode.SpinPunch, PointerEventData.InputButton.Left);
             yield return 0.05;
             reason = Refusal();
-            Check(run.GrowthRank(GrowthNode.SpinPunch) == 0 && reason.Contains("인간 볼링"), $"이어진 윗칸이 없는 회전 주먹 왼쪽 클릭 → 거부 「{reason}」");
+            // Since 12/11 (ojs96) the footer says only 「상위 노드를 해금해야 해요」; the cards it waits for are named in the
+            // detail panel, which shows the clicked card (「선행: 인간 볼링 · 퇴치 수당」).
+            var detail = TreeWindow().Find("PreparationBody/GrowthTraitPage/TraitDetail");
+            string condition = StripTags(detail?.Find("Condition")?.GetComponent<TMP_Text>()?.text ?? "").Replace("\n", " / ");
+            bool named = reason.Contains("인간 볼링") || condition.Contains("인간 볼링") && AllText(detail?.gameObject).Contains("회전 주먹");
+            Check(run.GrowthRank(GrowthNode.SpinPunch) == 0 && reason.Length > 0 && named,
+                $"이어진 윗칸이 없는 회전 주먹 왼쪽 클릭 → 거부 「{reason}」, 상세 칸 「{condition}」");
             yield return 1.6;
             Check(Refusal() == "", "거부 글자는 잠시 뒤 사라짐");
         }
@@ -476,8 +529,12 @@ namespace DeliveryRider.Editor
             string expected = StripTags(GrowthTree.Describe(GrowthNode.Bulldozer, session.GrowthSettings, session.GrowthBases, 1));
             bool placed = tip != null && tip.gameObject.activeInHierarchy && window.rect.Contains(InWindow(window, tip).min)
                 && window.rect.Contains(InWindow(window, tip).max) && !InWindow(window, tip).Overlaps(InWindow(window, (RectTransform)node.transform));
-            Check(placed && AllText(tip.gameObject).Contains("불도저") && AllText(tip.gameObject).Contains("1 / 1") && text.Contains(expected) && detail != null && Fits(detail),
-                "불도저에 마우스 → 설명 창(Describe, 창 안, 칸을 안 가림): " + text);
+            // The rank reads 「1 / 1」, or 「1/1 · 2번 키」 in the badge since 12/11 (ojs96).
+            string panel = AllText(tip != null ? tip.gameObject : null);
+            bool rank = panel.Replace(" ", "").Contains("1/1");
+            Check(placed && panel.Contains("불도저") && rank && text.Contains(expected) && detail != null && Fits(detail),
+                $"불도저에 마우스 → 설명 창(Describe, 창 안, 칸을 안 가림): {text}"
+                + (placed && rank && text.Contains(expected) ? "" : $" (창 안·안 가림 {placed}, 단계 1/1 {rank}, 설명 일치 {text.Contains(expected)})"));
             var hidden = CardsUnder(window, tip, GrowthNode.Bulldozer);
             Check(hidden.Count == 0, $"가운데 줄기 칸(불도저)의 설명 창이 다른 칸을 가리지 않음 (가린 칸 {hidden.Count}개 {string.Join("·", hidden)})");
             yield return Capture("tree_v2.png");
@@ -499,9 +556,10 @@ namespace DeliveryRider.Editor
             var view = TreeView(window);
             var node = NodeObject(GrowthNode.Jetpack);
             var jet = InWindow(window, (RectTransform)node.transform);
-            var caption = scroll.content.Find("RowLabel4") as RectTransform;
+            // The fifth row's label: its threshold 「40점 이상 필요」 since 12/11 (ojs96), 「5줄」 before.
+            var caption = RowCaptionRect(4);
             Check(Inside(view, jet) && caption != null && Inside(view, InWindow(window, caption)) && scroll.verticalScrollbar == null,
-                "제트팩과 5줄 라벨이 처음부터 보임");
+                $"제트팩과 5줄 라벨(「{RowCaption(4)}」)이 처음부터 보임");
             var before = scroll.content.anchoredPosition;
             ExecuteEvents.ExecuteHierarchy(node, new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0f, -6f) }, ExecuteEvents.scrollHandler);
             ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
@@ -521,12 +579,34 @@ namespace DeliveryRider.Editor
             yield return null;
             var panel = GameObject.Find("GrowthVehicleWindow");
             string text = AllText(panel);
+            // Since 12/11 (ojs96) a vehicle's row shows its name and speed; the tomorrow vehicle's row says 「선택 중」, and a
+            // locked one 「별 N개 더 필요」 (no stars-to-unlock line on an unlocked row, no 「E로 내리면…」 line under 도보).
+            int tomorrow = session.TomorrowVehicleTier;
+            bool rows = panel != null;
+            for (int t = 0; rows && t < s.Vehicles.Count; t++)
+            {
+                string row = AllText(panel != null ? panel.transform.Find("Vehicle" + t)?.gameObject : null);
+                rows = row.Contains(t == 0 ? "도보" : s.VehicleAt(t).name) && row.Contains($"{session.VehicleSpeed(t):0.#} m/s")
+                    && row.Contains("선택 중") == (t == tomorrow);
+            }
+            Check(rows && text.Contains("모든 탈것 해금 완료"),
+                $"탈것 창: 지금 탈것(내일 {tomorrow}단계 줄에 「선택 중」), 탈것별 속도, 마지막 탈것: " + text.Replace("\n", " / "));
+            // The stars each vehicle opens at: with no stars every vehicle row shows all of its threshold still to go.
+            GrowthTree.DevSetStars(0);
+            yield return null;
+            yield return null;
+            var thresholds = new StringBuilder();
             bool ladder = panel != null;
-            for (int t = 1; ladder && t < s.Vehicles.Count; t++)
-                ladder = text.Contains(s.VehicleAt(t).name) && text.Contains($"{session.VehicleSpeed(t):0.#} m/s")
-                    && text.Contains($"별 {s.VehicleAt(t).stars}개");
-            Check(ladder && text.Contains("E로 내리면 도보 속도 적용") && text.Contains("모든 탈것 해금 완료"),
-                "탈것 창: 지금 탈것, 탈것별 속도와 별 문턱, 마지막 탈것: " + text.Replace("\n", " / "));
+            for (int t = 1; t < s.Vehicles.Count; t++)
+            {
+                string row = AllText(panel != null ? panel.transform.Find("Vehicle" + t)?.gameObject : null).Replace("\n", " ");
+                ladder &= row.Contains($"별 {s.VehicleAt(t).stars:N0}개");
+                thresholds.Append(t > 1 ? " / " : "").Append(row.Trim());
+            }
+            GrowthTree.DevSetStars(stars);
+            yield return null;
+            yield return null;
+            Check(ladder, "별 0개: 탈것마다 해금 별 문턱(「별 N개 더 필요」): " + thresholds);
             GrowthTree.DevSetStars(40);
             yield return null;
             yield return null;
@@ -609,13 +689,33 @@ namespace DeliveryRider.Editor
             return key != null && key.gameObject.activeInHierarchy ? key.text : "";
         }
 
-        // The card colour and the rank badge colour, which together tell the state.
+        // The card colour, the rank badge colour and the border's thickness, which together tell the state. Since 12/11
+        // (ojs96) a full card and a taken one share both colours; the full one has the thicker border (2.8 against 2).
         private static string Look(GrowthNode node)
         {
             var obj = NodeObject(node);
             var card = obj != null ? obj.GetComponent<Image>() : null;
             var badge = obj != null ? obj.transform.Find("RankBadge")?.GetComponent<Image>() : null;
-            return card == null || badge == null ? "?" : ColorUtility.ToHtmlStringRGBA(card.color) + "/" + ColorUtility.ToHtmlStringRGBA(badge.color);
+            var border = obj != null ? obj.GetComponent<Outline>() : null;
+            return card == null || badge == null ? "?" : ColorUtility.ToHtmlStringRGBA(card.color) + "/" + ColorUtility.ToHtmlStringRGBA(badge.color)
+                + "/" + (border != null && border.enabled ? border.effectDistance.x.ToString("0.0", CultureInfo.InvariantCulture) : "-");
+        }
+
+        private static string CardColour(GrowthNode node)
+        {
+            var card = NodeObject(node)?.GetComponent<Image>();
+            return card != null ? ColorUtility.ToHtmlStringRGBA(card.color) : "?";
+        }
+
+        // A card no look is compared on, for the pointer to rest on.
+        private const GrowthNode LookRest = GrowthNode.AirPay;
+
+        private static void PointAt(GrowthNode node, bool enter)
+        {
+            var target = NodeObject(node);
+            if (target == null) return;
+            if (enter) ExecuteEvents.Execute(target, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            else ExecuteEvents.Execute(target, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
         }
 
         // Taken nodes of each colour group: 폰 지킴 (맞기), 긴 팔 (싸우기), 공중 조종 (이용하기), 점프력 (공통), 무적 질주 (스킬).
@@ -630,16 +730,32 @@ namespace DeliveryRider.Editor
             return cards.Count == 5;
         }
 
+        // The text beside a row: 「RowRequirement」 (its threshold, 12/11 ojs96) or the older 「RowLabel」.
+        private static RectTransform RowCaptionRect(int row)
+        {
+            var content = GameObject.Find("GrowthTreeWindow/PreparationBody/GrowthTraitPage/Tree/Viewport/Content")?.transform;
+            if (content == null) return null;
+            return (content.Find("RowRequirement" + row) ?? content.Find("RowLabel" + row)) as RectTransform;
+        }
+
         private static string RowCaption(int row)
         {
-            var caption = GameObject.Find("GrowthTreeWindow/PreparationBody/GrowthTraitPage/Tree/Viewport/Content/RowLabel" + row)?.GetComponent<TMP_Text>();
+            var caption = RowCaptionRect(row)?.GetComponent<TMP_Text>();
             return caption != null ? StripTags(caption.text).Replace("\n", " ") : "(없음)";
+        }
+
+        // The refusal text where it shows now: a note by the card (「GrowthRefusal」) or, since 12/11 (ojs96), the
+        // window's footer warning (「Growth Warning」). Empty when none is showing.
+        private static TMP_Text RefusalText()
+        {
+            var refusal = GameObject.Find("GrowthRefusal");
+            if (refusal == null) refusal = GameObject.Find("Growth Warning");
+            return refusal != null ? refusal.GetComponentInChildren<TMP_Text>() : null;
         }
 
         private static string Refusal()
         {
-            var refusal = GameObject.Find("GrowthRefusal");
-            var text = refusal != null ? refusal.GetComponentInChildren<TMP_Text>() : null;
+            var text = RefusalText();
             return text != null ? text.text : "";
         }
 
