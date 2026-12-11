@@ -13,6 +13,9 @@ namespace DeliveryRider
         private const float VehicleKeyWidth = 112f, VehicleNewSeconds = 10f;
         private RectTransform vehicleKeySlot, vehicleKeyNew;
         private Image vehicleKeyFace;
+        private RawImage vehicleKeyModel;
+        private Texture2D vehicleKeyModelFallback;
+        private int vehicleKeyModelTier;
         private TMP_Text vehicleKeyName, vehicleKeyAction;
         private float vehicleNewUntil = -1f;
         private bool vehicleAnnounced;
@@ -43,13 +46,23 @@ namespace DeliveryRider
             }
             int skills = 0;
             if (skillSlots != null) foreach (var slot in skillSlots) if (slot.Root.gameObject.activeSelf) skills++;
-            float right = skillCardOffset.x - skills * (SlotWidth + SlotGap);
-            vehicleKeySlot.anchoredPosition = new Vector2(right, skillCardOffset.y);
+            vehicleKeySlot.anchoredPosition = GrowthSlotPosition(skills);
             bool riding = skillRider.VehicleOn;
             vehicleKeyFace.color = riding ? CartoonUiStyle.Paper : CartoonUiStyle.SoftPaper;
             SetText(vehicleKeyName, session.VehicleName(skillRider.EquippedTier));
             SetText(vehicleKeyAction, riding ? "내리기" : "타기");
             vehicleKeyName.color = riding ? CartoonUiStyle.Ink : CartoonUiStyle.Muted;
+            if (vehicleKeyModel != null)
+            {
+                int tier = skillRider.EquippedTier;
+                if (vehicleKeyModelTier != tier)
+                {
+                    vehicleKeyModelTier = tier;
+                    vehicleKeyModelFallback = Resources.Load<Texture2D>($"DeliveryPrep/Vehicle{tier}");
+                }
+                vehicleKeyModel.texture = tier == 1 && inlineThumbnail != null ? inlineThumbnail : vehicleKeyModelFallback;
+                vehicleKeyModel.enabled = vehicleKeyModel.texture != null;
+            }
             vehicleKeyNew.gameObject.SetActive(Time.time < vehicleNewUntil);
         }
 
@@ -57,12 +70,17 @@ namespace DeliveryRider
         {
             var look = CardLook();
             vehicleKeySlot = Panel("VehicleKeySlot", GrowthOverlay(), CartoonUiStyle.Paper, look, true);
-            CartoonUiStyle.Box(vehicleKeySlot, new Vector2(1f, 0f), skillCardOffset, new Vector2(VehicleKeyWidth, SlotHeight));
+            SizeGrowthSlot(vehicleKeySlot, UseVerticalGrowthSlots ? SlotHeight : VehicleKeyWidth);
             vehicleKeyFace = vehicleKeySlot.GetComponent<Image>();
             vehicleKeyFace.raycastTarget = false;
-            var keyBadge = Part("KeyBadge", vehicleKeySlot, look, -6f, -6f, 30f, 30f, 8f);
+            bool compact = UseVerticalGrowthSlots;
+            float width = compact ? SlotHeight : VehicleKeyWidth;
+            var keyBadge = compact
+                ? Part("KeyBadge", vehicleKeySlot, null, width - 23f, -6f, 26f, 26f, 0f)
+                : Part("KeyBadge", vehicleKeySlot, look, -6f, -6f, 30f, 30f, 8f);
+            if (compact) DispatchDisc(keyBadge);
             keyBadge.color = CartoonUiStyle.Ink;
-            var key = PanelText("Key", keyBadge.transform, 22f, true);
+            var key = PanelText("Key", keyBadge.transform, compact ? 17f : 22f, true);
             key.color = CartoonUiStyle.Yellow;
             key.alignment = TextAlignmentOptions.Center;
             key.text = "E";
@@ -70,11 +88,17 @@ namespace DeliveryRider
             vehicleKeyName = PanelText("Name", vehicleKeySlot, 21f, false);
             vehicleKeyName.fontStyle = FontStyles.Bold;
             vehicleKeyName.alignment = TextAlignmentOptions.Center;
-            TopLeft(vehicleKeyName.rectTransform, 8f, 26f, VehicleKeyWidth - 16f, 30f);
-            vehicleKeyAction = PanelText("Action", vehicleKeySlot, 19f, false);
+            TopLeft(vehicleKeyName.rectTransform, 8f, 26f, width - 16f, 30f);
+            if (UseVerticalGrowthSlots)
+            {
+                vehicleKeyName.enabled = false;
+                vehicleKeyModel = VehiclePicture("Model", vehicleKeySlot, 0f, 13f, width, 53f, null);
+                keyBadge.rectTransform.SetAsLastSibling();
+            }
+            vehicleKeyAction = PanelText("Action", vehicleKeySlot, 19f, UseVerticalGrowthSlots);
             vehicleKeyAction.alignment = TextAlignmentOptions.Center;
-            TopLeft(vehicleKeyAction.rectTransform, 8f, 60f, VehicleKeyWidth - 16f, 28f);
-            var badge = Part("New", vehicleKeySlot, look, VehicleKeyWidth - 58f, -14f, 64f, 26f, 8f);
+            TopLeft(vehicleKeyAction.rectTransform, 8f, UseVerticalGrowthSlots ? 70f : 60f, width - 16f, 28f);
+            var badge = Part("New", vehicleKeySlot, look, compact ? 3f : width - 58f, -14f, 64f, 26f, 8f);
             badge.color = CartoonUiStyle.Coral;
             CartoonUiStyle.Frame(badge, false, 1.5f);
             var word = PanelText("Word", badge.transform, 17f, true);

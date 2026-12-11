@@ -384,15 +384,26 @@ namespace DeliveryRider
                     row.Inspect.alignment = TextAlignmentOptions.MidlineRight;
                     row.Inspect.color = DispatchInk;
                 }
-                row.NewPlate = Part("NewBadge", card.transform, null, VehicleListWidth - 245f, 5f, 105f, 22f, 0f);
-                row.NewPlate.color = Color.clear;
-                var spot = Part("FreshInk", row.NewPlate.transform, null, 2f, 7f, 7f, 7f, 0f);
-                DispatchDisc(spot);
-                spot.color = DispatchInk;
-                row.NewPlate.sprite = null;
-                row.Fresh = PrepText("New", row.NewPlate.transform, 13f, true, 12f, 0f, 92f, 22f);
+                if (useCompactGrowthHeader)
+                {
+                    row.NewPlate = Part("NewBadge", card.transform, look, 23f, -9f, 46f, 18f, 9f);
+                    row.NewPlate.color = CartoonUiStyle.Yellow;
+                    CartoonUiStyle.Frame(row.NewPlate, false, 0.9f);
+                    row.Fresh = PrepText("New", row.NewPlate.transform, 12f, true, 0f, 0f, 46f, 18f);
+                    row.Fresh.text = "NEW";
+                }
+                else
+                {
+                    row.NewPlate = Part("NewBadge", card.transform, null, VehicleListWidth - 245f, 5f, 105f, 22f, 0f);
+                    row.NewPlate.color = Color.clear;
+                    var spot = Part("FreshInk", row.NewPlate.transform, null, 2f, 7f, 7f, 7f, 0f);
+                    DispatchDisc(spot);
+                    spot.color = DispatchInk;
+                    row.Fresh = PrepText("New", row.NewPlate.transform, 13f, true, 12f, 0f, 92f, 22f);
+                    row.Fresh.text = "NEW · 첫 해금";
+                }
                 row.Fresh.alignment = TextAlignmentOptions.Center;
-                row.Fresh.text = "NEW · 첫 해금";
+                row.NewPlate.gameObject.SetActive(false);
                 vehicleRows.Add(row);
             }
             if (!useCompactGrowthHeader)
