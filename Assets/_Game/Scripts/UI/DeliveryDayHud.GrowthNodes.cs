@@ -17,7 +17,8 @@ namespace DeliveryRider
     {
         private const float RefusalSeconds = 1.4f;
         // A line not linked yet: solid (overlapping pieces stay even), between the frame's paper and the ink.
-        private static readonly Color LinkOff = new Color32(164, 172, 149, 255), RefusalInk = new Color32(120, 44, 30, 255);
+        // Unconnected links: a warm grey at 3.1:1 on the tree paper (user 12/11: thin lines kept, faint ones darker; 2.1:1 before).
+        private static readonly Color LinkOff = new Color32(142, 136, 118, 255), RefusalInk = new Color32(120, 44, 30, 255);
         private RectTransform growthTree, growthLinkLayer, growthRefusal;
         private TMP_Text selectedTraitName, selectedTraitRank, growthDetail, growthCondition, growthRefusalText;
         private Image traitDetailIcon, traitDetailPlate;
