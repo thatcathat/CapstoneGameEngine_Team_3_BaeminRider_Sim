@@ -218,6 +218,19 @@ namespace DeliveryRider.Editor
             yield return Punch(NearestWalker());
             yield return 1.2;
             Check(!police.IsActive, $"ReportCooldown: 떠난 뒤 {police.Settings.ReportCooldown:0}초 안에는 행인을 쳐도 안 옴 ({police.Status})");
+            // 불도저 without 도미노 (its flight starts at the chain limit): the walker it throws is a misdeed as well.
+            int counted = police.MisdeedsToday;
+            GrowthTree.DevApply(BulldozerBuild);
+            yield return 0.2;
+            rider.DevFillSkills();
+            bool used = rider.TryUseSkill(GrowthNode.Bulldozer);
+            var thrown = NearestWalker();
+            if (thrown != null) Place(thrown, rider.transform.position + Flat(Camera.main.transform.forward).normalized * 0.9f);
+            yield return Until(() => thrown == null || thrown.IsFlying, 1.5, "불도저에 행인이 날아감");
+            Check(used && thrown != null && thrown.IsFlying && police.MisdeedsToday == counted + 1 && !police.IsActive,
+                $"ReportOnMisdeed: 도미노 없는 불도저로 행인을 날려도 걸릴 짓 (날아감 {thrown?.IsFlying}, 때린 횟수 {counted}→{police.MisdeedsToday}, 쉬는 시간이라 안 옴 {!police.IsActive})");
+            GrowthTree.DevApply("");
+            yield return Until(() => !rider.IsBulldozing, 15, "불도저 끝");
             police.ForcedRoll = null;
         }
 

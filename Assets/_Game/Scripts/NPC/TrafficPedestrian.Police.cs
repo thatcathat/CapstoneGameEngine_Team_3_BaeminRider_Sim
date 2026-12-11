@@ -19,10 +19,13 @@ namespace DeliveryRider
         // the ones its flight reaches.
         public static event System.Action<TrafficPedestrian> RiderKnocked;
 
-        private void PoliceHit()
+        private void PoliceHit() => PoliceHit(chainDepth == 0);
+
+        // first: the walker the rider hit itself. The bulldozer says so: without 도미노 its flight starts at the chain limit.
+        private void PoliceHit(bool first)
         {
             if (police != null) police.ReportHit();
-            else if (chainDepth == 0) RiderKnocked?.Invoke(this);
+            else if (first) RiderKnocked?.Invoke(this);
         }
 
         private bool PoliceStep()
