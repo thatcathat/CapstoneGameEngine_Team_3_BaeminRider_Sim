@@ -356,8 +356,9 @@ namespace DeliveryRider.Editor
                 + (badLinks.Length > 0 ? ": 틀림 " + badLinks : ""));
             var links = window.Find("PreparationBody/GrowthTraitPage/Tree/Viewport/Content/Links");
             bool behind = links != null && links.GetSiblingIndex() < NodeObject(GrowthNode.PhoneGuard).transform.GetSiblingIndex();
-            Check(crossing.Length == 0 && thinnest >= 5.6f && behind,
-                $"선 굵기 {thinnest:0}(준비 화면에서 ≥5.6), 어떤 선도 다른 칸 위를 지나지 않음(칸에 가려지는 선 없음)" + (crossing.Length > 0 ? ": " + crossing : ""));
+            // 굵기는 승재 12/11 준비 화면 디자인(선 6, 화면에서 약 4.2) 그대로 (user 12/11).
+            Check(crossing.Length == 0 && thinnest >= 4f && behind,
+                $"선 굵기 {thinnest:0.0}(준비 화면에서 ≥4), 칸 뒤에 그림 {behind}, 어떤 선도 다른 칸 위를 지나지 않음(칸에 가려지는 선 없음)" + (crossing.Length > 0 ? ": " + crossing : ""));
             var frameColor = window.Find("PreparationBody/GrowthTraitPage/Tree")?.GetComponent<Image>()?.color ?? Color.white;
             var offLine = GameObject.Find($"GrowthLink_{GrowthNode.KnockPay}_{GrowthNode.SpinPunch}")?.GetComponentInChildren<Image>();
             float offContrast = offLine != null ? Contrast(offLine.color, frameColor) : 0f;
@@ -397,8 +398,8 @@ namespace DeliveryRider.Editor
             yield return null;
             string[] captions = new string[GrowthTree.RowCount];
             for (int r = 0; r < captions.Length; r++) captions[r] = RowCaption(r);
-            Check(!captions[0].Contains("점 더") && captions[1].Contains("5점 더") && captions[2].Contains("14점 더")
-                && captions[3].Contains("26점 더") && captions[4].Contains("40점 더") && Look(GrowthNode.SafeLanding) == Look(GrowthNode.Jetpack),
+            Check(!captions[0].Contains("점 필요") && captions[1].Contains("5점 필요") && captions[2].Contains("14점 필요")
+                && captions[3].Contains("26점 필요") && captions[4].Contains("40점 필요") && Look(GrowthNode.SafeLanding) == Look(GrowthNode.Jetpack),
                 "아무것도 안 찍으면 2~5줄에 자물쇠와 필요한 점수: " + string.Join(" / ", captions));
             GrowthTree.DevApply(JetBuild);
             yield return null;
@@ -475,7 +476,7 @@ namespace DeliveryRider.Editor
             ExecuteEvents.Execute(node, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
             yield return null;
             var tip = window.Find("PreparationBody/GrowthTraitPage/TraitDetail") as RectTransform;
-            var detail = tip != null ? tip.Find("Description")?.GetComponent<TMP_Text>() : null;
+            var detail = tip != null ? tip.Find("Effects/Description")?.GetComponent<TMP_Text>() : null;
             string text = detail != null ? StripTags(detail.text) : "";
             string expected = StripTags(GrowthTree.Describe(GrowthNode.Bulldozer, session.GrowthSettings, session.GrowthBases, 1));
             bool placed = tip != null && tip.gameObject.activeInHierarchy && window.rect.Contains(InWindow(window, tip).min)
@@ -535,7 +536,7 @@ namespace DeliveryRider.Editor
             yield return null;
             yield return null;
             text = AllText(panel);
-            Check(text.Contains("자전거") && text.Contains("오토바이까지 15개 남음 · 누적 별 40 / 55"), "별 40개: 「오토바이까지 별 15개」: " + text.Replace("\n", " / "));
+            Check(text.Contains("자전거") && text.Contains("오토바이까지 별 15개 남음") && text.Contains("40 / 55"), "별 40개: 「오토바이까지 별 15개」: " + text.Replace("\n", " / "));
             yield return Capture("vehicle_window.png");
             Check(shotSaved, "탈것 창 캡처(별 40개): " + shotPath);
             GrowthTree.DevSetStars(stars);

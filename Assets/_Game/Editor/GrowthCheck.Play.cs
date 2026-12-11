@@ -55,6 +55,7 @@ namespace DeliveryRider.Editor
                     case 5: WatchLanding(); break;
                     case 6: PhaseTwoTick(); break;
                     case 7: WatchBoost(); break;
+                    case 8: WorkInsideTreeWindow(); break;
                 }
             }
             catch (Exception error)
@@ -141,6 +142,17 @@ namespace DeliveryRider.Editor
             int points = GrowthTree.RemainingPoints(run, settings);
             Check(status.Contains($"남은 특성 포인트 {points}개") && !status.Contains("내일 출발"),
                 "특성 창 위쪽: " + status);
+            // The window's buttons take the pointer once it has been drawn (Graphic.depth is -1 before): a step later.
+            Next(8, 0.2, 30);
+        }
+
+        private static void WorkInsideTreeWindow()
+        {
+            int index = expectDay - 3;
+            var run = session.Progress;
+            var settings = session.GrowthSettings;
+            var window = GameObject.Find("GrowthTreeWindow");
+            int points = GrowthTree.RemainingPoints(run, settings);
             if (index == 0)
             {
                 Check(Click("GrowthNode_PhoneGuard") && run.GrowthRank(GrowthNode.PhoneGuard) == 1 && GrowthTree.RemainingPoints(run, settings) == points - 1,

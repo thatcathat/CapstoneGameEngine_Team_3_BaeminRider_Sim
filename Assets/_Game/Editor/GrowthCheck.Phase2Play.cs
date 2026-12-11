@@ -751,6 +751,9 @@ namespace DeliveryRider.Editor
             var card = GameObject.Find("GrowthTreeWindow").transform.parent.Find("Card");
             var cover = card != null ? card.GetComponent<CanvasGroup>() : null;
             Check(cover != null && cover.alpha == 0f && !cover.blocksRaycasts, "특성 창이 열린 동안 뒤의 정산 카드는 숨김(양옆으로 안 비침)");
+            // The capture put the canvases back to overlay; until they are laid out again the button sits off screen.
+            yield return null;
+            yield return null;
             Check(Click("GrowthBackToSettlement") && !dayHud.IsGrowthWindowOpen && cover != null && cover.alpha == 1f && cover.blocksRaycasts,
                 "「정산 보기」 클릭 → 특성 창 닫힘, 정산 카드 다시 보임");
         }
