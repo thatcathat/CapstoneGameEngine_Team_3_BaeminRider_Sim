@@ -370,16 +370,12 @@ namespace DeliveryRider
             {
                 objectiveClock.text = (!session.HasPickedUp ? "제한 " : session.IsOrderLate ? "지각 +" : "") + Clock(seconds);
                 objectiveClockPlate.color = session.IsOrderLate ? new Color32(255, 215, 207, 255)
-                    : !session.HasPickedUp ? SoftGray : seconds <= 5d ? CartoonUiStyle.Coral : seconds <= 20d ? HudOrange
+                    : !session.HasPickedUp ? SoftGray : seconds <= 20d ? HudOrange
                     : noticeGlossSprite != null ? ObjectiveCapsuleColor : new Color32(210, 249, 238, 255);
                 hudSeconds = whole;
                 hudLate = session.IsOrderLate;
                 hudPicked = session.HasPickedUp;
             }
-            // The plate grows around its middle (its pivot is the right edge) with the beats of ScreenFx.
-            var clockPlate = objectiveClockPlate.rectTransform;
-            clockPlate.localScale = Vector3.one * (1f + ScreenFx.ClockBump);
-            clockPlate.anchoredPosition = new Vector2(-12f + clockPlate.rect.width * 0.5f * ScreenFx.ClockBump + ScreenFx.ClockShake, 0f);
             hudOrder = order;
             hudStage = session.Stage;
             hudChasing = session.IsChasingFood;

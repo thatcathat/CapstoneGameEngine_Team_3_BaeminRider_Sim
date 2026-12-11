@@ -41,7 +41,6 @@ namespace DeliveryRider
         private Vector3 focus, focusVelocity, lastTarget;
         private bool initialized;
         private float ufoFraming;
-        private float feelRoll, feelZoom = 1f, feelDrop, feelFov;
 
         private void Awake() { lens = GetComponent<Camera>(); baseFov = lens.fieldOfView; }
         private void OnEnable()
@@ -59,7 +58,6 @@ namespace DeliveryRider
                 motor.SafePositionRestored -= ResetTracking;
             }
             shakeRemaining = 0f;
-            feelFov = 0f;
             if (lens != null) lens.fieldOfView = baseFov;
         }
         private void ResetTracking() { initialized = false; shakeRemaining = 0f; }
@@ -82,10 +80,6 @@ namespace DeliveryRider
             shakeStrength = strength;
             shakeRemaining = shakeLength = length;
         }
-
-        // ScreenFx: tilt in degrees, zoom (1 none) and how far the picture drops in 1080-high screen units. Only the
-        // picture changes; where the camera stands and what it aims at stay the same.
-        public void SetFeel(float tilt, float closer, float lower) { feelRoll = tilt; feelZoom = Mathf.Max(0.1f, closer); feelDrop = lower; }
 
         private void LateUpdate()
         {
@@ -143,14 +137,10 @@ namespace DeliveryRider
             candidate = candidate.normalized * ClearDistance(focus, candidate);
             // Sweep queries do not report a collider containing the origin. Fail closed there.
             if (IsBlocked(focus)) candidate = Vector3.zero;
-            transform.SetPositionAndRotation(focus + candidate,
-                rotation * Quaternion.Euler(-feelDrop / 1080f * lens.fieldOfView, 0f, feelRoll));
+            transform.SetPositionAndRotation(focus + candidate, rotation);
             float speedFactor = Mathf.InverseLerp(fovSpeedRange.x, fovSpeedRange.y, motor.HorizontalSpeed);
-            // The speed zoom is smoothed without the part ScreenFx added last frame.
-            float fov = Mathf.SmoothDamp(lens.fieldOfView + feelFov, Mathf.Clamp(baseFov + maximumFovIncrease * speedFactor, 1f, 179f),
+            lens.fieldOfView = Mathf.SmoothDamp(lens.fieldOfView, Mathf.Clamp(baseFov + maximumFovIncrease * speedFactor, 1f, 179f),
                 ref fovVelocity, fovSmoothTime, Mathf.Infinity, dt);
-            feelFov = fov - fov / feelZoom;
-            lens.fieldOfView = fov - feelFov;
         }
 
         private bool IsTarget(Collider collider) => collider.transform == target || collider.transform.IsChildOf(target);
