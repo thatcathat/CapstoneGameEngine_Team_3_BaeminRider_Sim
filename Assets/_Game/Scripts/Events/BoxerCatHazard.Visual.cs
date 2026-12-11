@@ -99,11 +99,15 @@ namespace DeliveryRider
                     fx.Glint(fist + transform.forward * .1f);
                 }
             }
-            else if (phase == Phase.Strike) lean = Mathf.Lerp(-12.6f, 11.5f, IncidentFx.Smooth(0f, strikeDuration, age));
+            else if (phase == Phase.Strike) lean = StrikeLean(strikeDuration, age);
             else if (phase == Phase.Recover) lean = 11.5f * (1f - IncidentFx.Smooth(0f, .5f, age));
             boxer.localRotation = Quaternion.Euler(lean, 0f, 0f) * boxerTurn;
             ShowSwipe(phase == Phase.Strike || phase == Phase.Windup && age > .12f || phase == Phase.Recover && age < .08f);
         }
+
+        // A zero-length strike goes straight to the follow-through, as the attack clip does.
+        private static float StrikeLean(float seconds, float age)
+            => seconds > 0f ? Mathf.Lerp(-12.6f, 11.5f, IncidentFx.Smooth(0f, seconds, age)) : 11.5f;
 
         // Where the fist flew past in the last frame.
         private void ShowSwipe(bool striking)
