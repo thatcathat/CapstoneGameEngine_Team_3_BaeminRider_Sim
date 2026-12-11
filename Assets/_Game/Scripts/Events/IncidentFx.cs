@@ -31,6 +31,8 @@ namespace DeliveryRider
             public Color color, endColor;
             public float seconds, age, gravity, drag, angle, spin, floor, extra, endColorAt;
             public bool bounces, splashes;
+            // A separate cinematic stage is shown by its own camera placement, not by rider distance.
+            public bool ignoreDistanceCulling;
             public Life life;
             public Facing facing;
         }
@@ -184,15 +186,17 @@ namespace DeliveryRider
 
         private bool SkipVisual(in Particle particle, float meshRadius)
         {
+            if (particle.ignoreDistanceCulling) return false;
             var settings = session != null ? session.DistanceSimulation : null;
-            if (settings == null || !settings.SuspendHiddenVisuals) return false;
+            if (settings == null || !settings.SuspendHiddenVisuals || session.Player == null) return false;
             float scale = Mathf.Max(Mathf.Abs(particle.size.x), Mathf.Abs(particle.size.y), Mathf.Abs(particle.size.z));
             // Include stretched streaks and the full life-size range; keep elevated / large effects visible.
             float stretch = particle.facing == Facing.Stretch ? 2.7f : 1f;
             float extraLength = particle.facing == Facing.Stretch ? particle.velocity.magnitude * 0.09f : 0f;
             float radius = meshRadius * (scale * stretch + extraLength) + 2f;
-            return CurvedWorld.HiddenBeyondGround(new Bounds(particle.position, Vector3.one * (radius * 2f)),
-                settings.VisualSleepDistance, settings.HorizonMargin, settings.GroundClearance);
+            var offset = particle.position - settings.PlayerPosition(session.Player);
+            float reach = settings.DetailDistance + radius;
+            return offset.x * offset.x + offset.z * offset.z > reach * reach;
         }
 
         // Ends everything at once (settlement).

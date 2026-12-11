@@ -131,22 +131,32 @@ namespace DeliveryRider
 
         private void FixedUpdate()
         {
-            if (IsWrecked) { WreckStep(); return; }
-            if (PoliceStep()) return;
-            if (network == null || PathIndex < 0) return;
+            if (network == null) return;
             var session = network.Session;
             if (session != null && session.IsStreetStopped) { speed = 0f; return; }
-            if (UpdateEvacuation(Time.fixedDeltaTime)) return;
-            var currentPath = network.Path(PathIndex);
-            // Keep junction reservations, lane changes and evacuation at their original rate.
-            float junctionReach = speed * speed / (2f * braking) + speed * (session != null ? session.DistanceSimulation.Interval : 0f)
-                + Length + ReserveMargin;
-            bool critical = evacuating || overtaking || shift > 0f || heldJunction >= 0 || clearingJunctions.Count > 0
-                || currentPath.IsConnector || currentPath.length - Distance <= junctionReach;
-            fullVisuals = critical;
             bool near = simulation.IsNear(session, body.position);
-            simulation.PhysicsDetail(body, near || critical);
-            if (!simulation.FixedStep(session, body.position, critical, out float step)) return;
+            fullVisuals = near;
+            simulation.PhysicsDetail(body, near);
+            if (!simulation.FixedStep(session, body.position, false, out float step)) return;
+            if (IsWrecked)
+            {
+                // Off-screen wrecks finish through the normal cleanup/replacement path without more collisions.
+                if (!near && sinkFrom < 0f) Sink();
+                WreckStep();
+                return;
+            }
+            if (PoliceStep(step, near)) return;
+            if (PathIndex < 0) return;
+            if (near)
+            {
+                if (UpdateEvacuation(step)) return;
+            }
+            else
+            {
+                EndOvertake();
+                EndEvacuationTurn();
+                evacuating = false;
+            }
             // A meteor closure can leave a car with nowhere to go; never let it stop at the end of the lane.
             if (network.IsPathClosed(PathIndex) && !network.CanEscapeClosure(PathIndex))
             {
@@ -201,20 +211,26 @@ namespace DeliveryRider
             network.Sample(PathIndex, Distance, out _, out var forward);
             float desired = Mathf.Min(Mathf.Min(DriveTarget * (evacuating ? evacuationSpeedScale : 1f), network.SpeedLimit(PathIndex)), approachCap);
             if (Mathf.Abs(forward.y) > 0.03f) desired = Mathf.Min(desired, slopeSpeed);
-            float axle = Length * 0.38f;
-            network.Sample(PathIndex, Distance + axle, out var frontFeet, out _);
-            network.Sample(PathIndex, Distance - axle, out var rearFeet, out _);
-            desired *= mudMotion.AtAxles(frontFeet, rearFeet, step);
+            if (near)
+            {
+                float axle = Length * 0.38f;
+                network.Sample(PathIndex, Distance + axle, out var frontFeet, out _);
+                network.Sample(PathIndex, Distance - axle, out var rearFeet, out _);
+                desired *= mudMotion.AtAxles(frontFeet, rearFeet, step);
+            }
             desired = Mathf.Min(desired, Mathf.Sqrt(2f * braking * Mathf.Max(0f, available)));
             speed = Mathf.MoveTowards(speed, desired, (desired < speed ? braking : acceleration) * step);
             float travel = Mathf.Clamp(Mathf.Min(speed * step, available), 0f, speed * step);
             if (travel < speed * step) speed = travel / step;
-            if (!evacuating) UpdateOvertake(step);
-            HitPeopleAhead(travel);
-            if (CheckHeadOn()) return;
+            if (near)
+            {
+                if (!evacuating) UpdateOvertake(step);
+                HitPeopleAhead(travel);
+                if (CheckHeadOn()) return;
+            }
             Advance(travel);
             PlaceBody();
-            if (brakeLights != null) brakeLights.enabled = desired < Cruise * 0.7f;
+            if (near && brakeLights != null) brakeLights.enabled = desired < Cruise * 0.7f;
         }
 
         private void Advance(float travel)
@@ -326,7 +342,7 @@ namespace DeliveryRider
         private readonly ImpactAttack roadImpact = new ImpactAttack();
         private void HitPeopleAhead(float travel)
         {
-            if (speed < 1f) return;
+            if (speed < 1f || !simulation.IsNear(network.Session, body.position)) return;
             roadImpact.Begin();
             var forward = body.rotation * Vector3.forward;
             float depth = travel + 0.4f;

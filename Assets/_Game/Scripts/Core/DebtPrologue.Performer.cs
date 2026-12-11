@@ -76,6 +76,7 @@ namespace DeliveryRider
                 foreach (var joint in model.GetComponentsInChildren<Joint>(true)) DestroyImmediate(joint);
                 foreach (var shape in model.GetComponentsInChildren<Collider>(true)) DestroyImmediate(shape);
                 foreach (var mass in model.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(mass);
+                DistanceAnimation.RestoreCopiedVisuals(model);
             }
 
             public void Show(bool shown) { if (root.gameObject.activeSelf != shown) root.gameObject.SetActive(shown); }

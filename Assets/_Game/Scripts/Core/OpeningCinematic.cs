@@ -276,6 +276,7 @@ namespace DeliveryRider
             var scripts = copy.GetComponentsInChildren<MonoBehaviour>(true);
             for (int i = scripts.Length - 1; i >= 0; i--) if (scripts[i] != null) DestroyImmediate(scripts[i]);
             foreach (var shape in copy.GetComponentsInChildren<Collider>(true)) DestroyImmediate(shape);
+            DistanceAnimation.RestoreCopiedVisuals(copy);
             copy.transform.localPosition = rider.transform.InverseTransformPoint(model.transform.position);
             copy.transform.localRotation = Quaternion.Inverse(rider.transform.rotation) * model.transform.rotation;
             copy.transform.localScale = model.transform.lossyScale;

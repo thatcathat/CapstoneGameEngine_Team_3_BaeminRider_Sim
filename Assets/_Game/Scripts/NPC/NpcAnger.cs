@@ -331,12 +331,11 @@ namespace DeliveryRider
         private void Tint(Renderer target, Color angry, bool on)
         {
             if (target == null) return;
-            if (!on) { target.SetPropertyBlock(null); return; }
             block ??= new MaterialPropertyBlock();
             var material = target.sharedMaterial;
             var own = material != null && material.HasProperty(BaseColor) ? material.GetColor(BaseColor) : Color.white;
             target.GetPropertyBlock(block);
-            block.SetColor(BaseColor, Color.Lerp(own, angry, tintAmount));
+            block.SetColor(BaseColor, on ? Color.Lerp(own, angry, tintAmount) : own);
             target.SetPropertyBlock(block);
         }
 

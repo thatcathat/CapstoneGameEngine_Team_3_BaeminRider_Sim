@@ -107,8 +107,11 @@ namespace DeliveryRider
         }
 
         // Red and blue in turn while the siren sounds.
+        private DistanceAnimation distanceVisual;
         private void LateUpdate()
         {
+            if (distanceVisual == null && Car != null) distanceVisual = Car.GetComponent<DistanceAnimation>();
+            if (distanceVisual != null && distanceVisual.VisualsSuspended) return;
             bool redTurn = Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
             Flash(red, new Color(1f, 0.12f, 0.1f), SirenOn && redTurn);
             Flash(blue, new Color(0.15f, 0.4f, 1f), SirenOn && !redTurn);
@@ -118,7 +121,7 @@ namespace DeliveryRider
         {
             if (part == null) return;
             block ??= new MaterialPropertyBlock();
-            block.Clear();
+            part.GetPropertyBlock(block);
             block.SetColor(BaseColor, on ? Color.Lerp(color, Color.white, 0.35f) : color * 0.35f);
             block.SetColor(EmissionColor, on ? color * 3f : Color.black);
             part.SetPropertyBlock(block);

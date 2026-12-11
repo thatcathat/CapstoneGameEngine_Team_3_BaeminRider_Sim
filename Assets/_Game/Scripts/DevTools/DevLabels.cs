@@ -17,15 +17,10 @@ namespace DeliveryRider
         private static readonly Dictionary<string, string> Fields = new Dictionary<string, string>
         {
             { "DistanceSimulationSettings.enabled", "원거리 계산 절감 사용" },
-            { "wakeDistance", "정상 계산으로 복귀하는 거리(m)" },
-            { "sleepDistance", "원거리 계산으로 전환하는 거리(m)" },
+            { "fadeStartDistance", "완전히 표시하는 거리(m)" },
+            { "detailDistance", "표시·상세 계산 중지 거리(m)" },
             { "distantInterval", "원거리 갱신 간격(초)" },
-            { "suspendHiddenVisuals", "곡률 뒤 원거리 표시 중지" },
-            { "visualWakeDistance", "원거리 표시 복귀 최소 거리(m)" },
-            { "visualSleepDistance", "원거리 표시 중지 최소 거리(m)" },
-            { "visibilityCheckInterval", "원거리 표시 검사 간격(초)" },
-            { "visualHorizonMargin", "지평선 복귀 여유(m)" },
-            { "visualGroundClearance", "지형 최저 높이 여유(m)" },
+            { "suspendHiddenVisuals", "원거리 페이드·표시 중지" },
             { "BananaPeelHazard.horizontalSpeedRetention", "수평속도 유지 비율" },
             { "CreeperHazard.patrolSpeed", "크리퍼 배회 속도(m/s)" }, { "CreeperHazard.approachSpeed", "플레이어 접근 속도(m/s)" },
             { "CreeperHazard.detectionRadius", "플레이어 발견 거리(m)" }, { "CreeperHazard.lostSightSeconds", "시야 상실 후 포기(초)" },

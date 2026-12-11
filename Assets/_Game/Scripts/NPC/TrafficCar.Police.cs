@@ -72,7 +72,7 @@ namespace DeliveryRider
         }
 
         // Off the lanes for good: turns toward the goal at a capped rate, stops short of walls, throws walkers in the way.
-        private bool PoliceStep()
+        private bool PoliceStep(float dt, bool detailed)
         {
             if (police != null && police.Parked && !IsWrecked)
             {
@@ -84,7 +84,6 @@ namespace DeliveryRider
             if (PathIndex >= 0) { ReleasePlaces(); PathIndex = NextIndex = -1; }
             var session = network.Session;
             if (session != null && (session.IsPaused || session.IsSettled)) { speed = 0f; return true; }
-            float dt = Time.fixedDeltaTime;
             var forward = Vector3.ProjectOnPlane(body.rotation * Vector3.forward, Vector3.up).normalized;
             var toward = Vector3.ProjectOnPlane(police.Goal - body.position, Vector3.up);
             if (toward.sqrMagnitude > 0.01f)
@@ -92,13 +91,13 @@ namespace DeliveryRider
             float target = police.DriveSpeed * WetMudHazard.SpeedScaleAt(body.position);
             float reach = Length * 0.5f + speed * dt + 0.6f;
             var center = body.position + body.rotation * shape.center;
-            int count = Physics.SphereCastNonAlloc(center, shape.size.x * 0.4f, forward, policeHits, reach, obstacleMask, QueryTriggerInteraction.Ignore);
+            int count = detailed ? Physics.SphereCastNonAlloc(center, shape.size.x * 0.4f, forward, policeHits, reach, obstacleMask, QueryTriggerInteraction.Ignore) : 0;
             for (int i = 0; i < count; i++)
                 if (policeHits[i].rigidbody == null && policeHits[i].normal.y < 0.6f && !policeHits[i].collider.transform.IsChildOf(transform))
                     target = 0f;
             speed = Mathf.MoveTowards(speed, target, (target < speed ? braking : acceleration * 3f) * dt);
             float travel = speed * dt;
-            HitPeopleAhead(travel);
+            if (detailed) HitPeopleAhead(travel);
             var next = body.position + forward * travel;
             if (Physics.Raycast(next + Vector3.up * 0.6f, Vector3.down, out var ground, 3f, obstacleMask, QueryTriggerInteraction.Ignore) && ground.rigidbody == null)
                 next.y = ground.point.y;

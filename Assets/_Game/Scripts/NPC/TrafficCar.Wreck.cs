@@ -33,7 +33,8 @@ namespace DeliveryRider
 
         public bool TryThrow(Vector3 velocity, Vector3 spin)
         {
-            if (IsWrecked || network == null || body == null || !isActiveAndEnabled) return false;
+            if (IsWrecked || network == null || body == null || !isActiveAndEnabled
+                || !simulation.IsNear(network.Session, body.position)) return false;
             GetComponent<DistanceAnimation>()?.WakeForInteraction();
             IsWrecked = true;
             wreckImpact.Begin();
@@ -107,7 +108,7 @@ namespace DeliveryRider
         private readonly ImpactAttack wreckImpact = new ImpactAttack();
         private void WreckContact(Collision collision)
         {
-            if (sinkFrom >= 0f || body.isKinematic) return;
+            if (sinkFrom >= 0f || body.isKinematic || !simulation.IsNear(network.Session, body.position)) return;
             ShowWreckLanding(collision);
             var velocity = body.linearVelocity;
             if (velocity.magnitude < wreckKnockSpeed) return;

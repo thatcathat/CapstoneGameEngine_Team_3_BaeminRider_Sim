@@ -97,9 +97,34 @@ namespace DeliveryRider
         private void OnDisable()
         { if (anger != null) anger.Calmed -= OnCalmed; if (modelVisual != null) modelVisual.EndRagdoll(true); }
 
+        private bool distantBody;
         private void FixedUpdate()
         {
             if (session != null && (session.IsPaused || session.IsStreetStopped)) return;
+            bool detailed = simulation.IsNear(session, body.position);
+            if (!detailed)
+            {
+                simulation.PhysicsDetail(body, false);
+                if (!simulation.FixedStep(session, body.position, false, out _)) return;
+                if (!distantBody)
+                {
+                    if (anger != null) anger.CalmQuietly();
+                    if (flying || walkingHome || evacuating) ReturnHome();
+                    if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
+                    body.isKinematic = true;
+                    body.useGravity = false;
+                    distantBody = true;
+                }
+                simulation.PhysicsDetail(body, false);
+                return; // Keep the same assigned recipient and order; only its physical presentation sleeps.
+            }
+            if (distantBody)
+            {
+                distantBody = false;
+                body.isKinematic = false;
+                body.useGravity = true;
+            }
+            simulation.PhysicsDetail(body, true);
             // A delivered (or car-thrown) recipient may leave the recovery radius until the flight ends.
             if (flying)
             {
@@ -195,7 +220,8 @@ namespace DeliveryRider
 
         public bool TryVehicleHit(Vector3 velocity)
         {
-            if (flying || session != null && (session.IsPaused || session.IsSettled)) return false;
+            if (flying || !simulation.IsNear(session, body.position)
+                || session != null && (session.IsPaused || session.IsSettled)) return false;
             if (anger != null) anger.Interrupt();
             walkingHome = false;
             flying = true;
@@ -264,8 +290,7 @@ namespace DeliveryRider
             mudMotion = default;
             body.position = home;
             body.rotation = facing;
-            body.linearVelocity = Vector3.zero;
-            body.angularVelocity = Vector3.zero;
+            if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
         }
     }
 }

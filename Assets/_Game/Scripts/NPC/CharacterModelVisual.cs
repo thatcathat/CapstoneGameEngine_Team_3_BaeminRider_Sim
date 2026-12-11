@@ -40,7 +40,12 @@ namespace DeliveryRider
         }
         public void SyncRagdollRoot() { if (ragdoll != null) ragdoll.SyncOwner(); }
         public void ThrowRagdoll(Vector3 velocity) { if (ragdoll != null) ragdoll.Throw(velocity); }
-        public void EndRagdoll(bool immediate = false) { if (ragdoll != null) ragdoll.End(immediate); started = false; }
+        public void EndRagdoll(bool immediate = false)
+        {
+            if (ragdoll != null) ragdoll.End(immediate);
+            started = false;
+            simulation?.RefreshAnimationSuspension();
+        }
 
         public void Configure(Animator controller, Renderer[] body, Renderer[] head, Transform hand, float actorHeight, Transform feetSpace)
         { animator = controller; bodyParts = body; headParts = head; rightHand = hand; height = actorHeight; poseSpace = feetSpace; }
@@ -128,11 +133,10 @@ namespace DeliveryRider
             foreach (var part in parts)
             {
                 if (part == null) continue;
-                if (!on) { part.SetPropertyBlock(null); continue; }
                 var material = part.sharedMaterial;
                 var original = material != null && material.HasProperty(BaseColor) ? material.GetColor(BaseColor) : Color.white;
-                block.Clear();
-                block.SetColor(BaseColor, Color.Lerp(original, colour, amount));
+                part.GetPropertyBlock(block);
+                block.SetColor(BaseColor, on ? Color.Lerp(original, colour, amount) : original);
                 part.SetPropertyBlock(block);
             }
         }

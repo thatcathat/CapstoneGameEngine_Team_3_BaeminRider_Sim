@@ -94,7 +94,7 @@ namespace DeliveryRider
             || anger != null && anger.IsAngry || crowdMember && (arriving || walkingHome)
             || crowdFan && body != null && !body.isKinematic && body.linearVelocity.sqrMagnitude > 0.01f;
 
-        private bool CanReact => network != null && !flying
+        private bool CanReact => network != null && !flying && simulation.IsNear(network.Session, body.position)
             && (network.Session == null || !network.Session.IsPaused && !network.Session.IsSettled);
 
         public NpcAnger Anger => anger;
@@ -204,6 +204,7 @@ namespace DeliveryRider
         }
 
         private WetMudHazard.GroundMotion mudMotion;
+        private bool distantRoute;
         private void FixedUpdate()
         {
             if (network == null || path < 0 || path >= network.PathCount) return;
@@ -212,6 +213,19 @@ namespace DeliveryRider
                 if (network.Session.IsSettled && flying && !body.isKinematic) { body.linearVelocity = body.angularVelocity = Vector3.zero; }
                 return;
             }
+            bool detailed = simulation.IsNear(network.Session, body.position);
+            if (!detailed)
+            {
+                simulation.PhysicsDetail(body, false);
+                if (simulation.FixedStep(network.Session, body.position, false, out float dt)) DistantStep(dt);
+                return;
+            }
+            if (distantRoute)
+            {
+                distantRoute = false;
+                if (crowdFan) SetCrowdWalking();
+            }
+            simulation.PhysicsDetail(body, true);
             if (flying)
             {
                 SeparatePair();
@@ -228,7 +242,7 @@ namespace DeliveryRider
                 return;
             }
             if (walkLink != null && crossingMove == CrossingMove.Crossing && StepWalkLink()) return;
-            if (PoliceStep()) { CancelWalkLink(); walkStatus = WalkStatus.RoleAction; return; }
+            if (PoliceStep(Time.fixedDeltaTime, true)) { CancelWalkLink(); walkStatus = WalkStatus.RoleAction; return; }
             UpdateEvacuation();
             if (returning) { CancelWalkLink(); walkStatus = WalkStatus.Recovering; WalkBack(); return; }
             if (chasing) { SeparatePair(); CancelWalkLink(); walkStatus = WalkStatus.RoleAction; anger.Tick(); return; }
@@ -248,7 +262,7 @@ namespace DeliveryRider
                 if (UpdateCrowdGoal()) { walkStatus = WalkStatus.RoleAction; return; }
             }
             simulation.PhysicsDetail(body, near || critical);
-            if (!simulation.FixedStep(network.Session, body.position, critical, out simulationStep)) return;
+            if (!simulation.FixedStep(network.Session, body.position, false, out simulationStep)) return;
             if (Time.time < waitUntil) { walkStatus = WalkStatus.Turning; return; }
             walkRoute = path;
             if (plannedFrom != path) { plannedFrom = path; plannedExit = -1; }
@@ -326,6 +340,57 @@ namespace DeliveryRider
         }
 
         private static float Limit(PedestrianPath route) => Mathf.Max(0f, route.halfWidth - 0.35f);
+
+        // Off-screen walkers follow route coordinates only. No casts, avoidance, attacks or physical chains.
+        private void DistantStep(float dt)
+        {
+            if (!distantRoute)
+            {
+                distantRoute = true;
+                CancelWalkLink();
+                ResetAvoidance();
+                if (anger != null) anger.CalmQuietly();
+                chasing = flying = returning = needsSidewalk = lying = false;
+                if (modelVisual != null && modelVisual.IsRagdollActive) modelVisual.EndRagdoll(true);
+                if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
+                SetWalking();
+                ApplyPose(Quaternion.identity, BodyCenter);
+                if (crowdMember && !arriving) body.position = crowdHome;
+            }
+            simulation.PhysicsDetail(body, false);
+            if (PoliceStep(dt, false)) { walkStatus = WalkStatus.RoleAction; return; }
+            if (crowdMember)
+            {
+                if (arriving || walkingHome)
+                {
+                    body.MovePosition(Vector3.MoveTowards(body.position, crowdHome, speed * dt));
+                    if ((body.position - crowdHome).sqrMagnitude < 0.1f) { EndCrowdArrival(); walkingHome = false; }
+                }
+                return;
+            }
+            returning = needsSidewalk = false;
+            if (Time.time < waitUntil) return;
+            float nextDistance = distance + speed * dt;
+            int nextPath = path;
+            for (int guard = 0; nextDistance >= network.Path(nextPath).length && guard < 4; guard++)
+            {
+                var route = network.Path(nextPath);
+                int next = network.Next(nextPath, random);
+                if (next < 0 || next >= network.PathCount || !network.TryEnterPassage(next, this))
+                { nextDistance = route.length; break; }
+                nextDistance -= route.length;
+                nextPath = next;
+            }
+            if (nextPath != path) { RecordPairTurn(path, nextPath); plannedExit = -1; }
+            path = nextPath;
+            distance = nextDistance;
+            network.Sample(path, distance, out var feet, out var forward);
+            var position = feet + Vector3.Cross(Vector3.up, forward) * Lane(network.Path(path));
+            RecordWalkStep(position, forward);
+            body.MovePosition(position);
+            body.MoveRotation(Quaternion.LookRotation(forward));
+            walkStatus = WalkStatus.Walking;
+        }
         private float Lane(PedestrianPath route)
         {
             if (avoidPhase == AvoidPhase.None && network.IsSingleFile(path)) return 0f;
@@ -939,6 +1004,7 @@ namespace DeliveryRider
         private void LateUpdate()
         {
             if (visual == null || network == null || network.Session != null && network.Session.IsStreetStopped) return;
+            if (visualSimulation != null && visualSimulation.VisualsSuspended) return;
             if (!((ISimulationPriority)this).RequiresFullSimulation && !simulation.IsNear(network.Session, transform.position)) return;
             if (modelVisual != null && modelVisual.HasRagdoll)
             {

@@ -43,11 +43,12 @@ namespace DeliveryRider
         private void FixedUpdate()
         {
             if (session.IsPaused || session.IsSettled) return;
-            simulation.PhysicsDetail(body, simulation.IsNear(session, body.position));
+            bool near = simulation.IsNear(session, body.position);
+            simulation.PhysicsDetail(body, near);
             if (!simulation.FixedStep(session, body.position, false, out float dt)) return;
             elapsed += dt;
             body.MovePosition(home + transform.right * (Mathf.Sin(elapsed * driftSpeed) * driftDistance));
-            AnimateBirds();
+            if (near) AnimateBirds();
         }
 
         private void AnimateBirds()

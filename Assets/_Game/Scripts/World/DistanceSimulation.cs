@@ -7,15 +7,11 @@ namespace DeliveryRider
     public sealed class DistanceSimulationSettings
     {
         [SerializeField] private bool enabled = true;
-        [SerializeField, Min(0f)] private float wakeDistance = 50f;
-        [SerializeField, Min(0f)] private float sleepDistance = 60f;
+        // New policy fields deliberately replace the former 50/60 m and 100/120 m thresholds.
+        [SerializeField, Min(0f)] private float fadeStartDistance = 60f;
+        [SerializeField, Min(0f)] private float detailDistance = 70f;
         [SerializeField, Range(0.02f, 0.5f)] private float distantInterval = 0.2f;
         [SerializeField] private bool suspendHiddenVisuals = true;
-        [SerializeField, Min(0f)] private float visualWakeDistance = 100f;
-        [SerializeField, Min(0f)] private float visualSleepDistance = 120f;
-        [SerializeField, Range(0.02f, 0.5f)] private float visibilityCheckInterval = 0.1f;
-        [SerializeField, Min(0f)] private float visualHorizonMargin = 15f;
-        [SerializeField, Min(0f)] private float visualGroundClearance = 5f;
 
         private Transform cachedPlayer;
         private Vector3 cachedPlayerPosition;
@@ -25,11 +21,18 @@ namespace DeliveryRider
 
         internal float Interval => Mathf.Max(Time.fixedDeltaTime, distantInterval);
         internal bool SuspendHiddenVisuals => enabled && suspendHiddenVisuals;
-        internal float VisibilityInterval => Mathf.Max(0.02f, visibilityCheckInterval);
-        internal float VisualWakeDistance => Mathf.Max(0f, visualWakeDistance);
-        internal float VisualSleepDistance => Mathf.Max(VisualWakeDistance, visualSleepDistance);
-        internal float HorizonMargin => Mathf.Max(0f, visualHorizonMargin);
-        internal float GroundClearance => Mathf.Max(0f, visualGroundClearance);
+        internal float FadeStartDistance => Mathf.Max(0f, fadeStartDistance);
+        internal float DetailDistance => Mathf.Max(FadeStartDistance + 0.01f, detailDistance);
+
+        internal float FadeOut(Transform player, Vector3 position)
+        {
+            if (!SuspendHiddenVisuals || player == null) return 0f;
+            var offset = PlayerPosition(player) - position;
+            float squared = offset.x * offset.x + offset.z * offset.z;
+            if (squared <= FadeStartDistance * FadeStartDistance) return 0f;
+            if (squared >= DetailDistance * DetailDistance) return 1f;
+            return Mathf.InverseLerp(FadeStartDistance, DetailDistance, Mathf.Sqrt(squared));
+        }
 
         // All actors share the player's position for one rendered frame / physics tick.
         internal Vector3 PlayerPosition(Transform player)
@@ -46,11 +49,11 @@ namespace DeliveryRider
             return cachedPlayerPosition;
         }
 
-        internal bool IsNear(Transform player, Vector3 position, bool wasNear = true)
+        internal bool IsNear(Transform player, Vector3 position)
         {
             if (!enabled || player == null) return true;
             var offset = PlayerPosition(player) - position;
-            float range = wasNear ? Mathf.Max(wakeDistance, sleepDistance) : wakeDistance;
+            float range = DetailDistance;
             return offset.x * offset.x + offset.z * offset.z <= range * range;
         }
     }
@@ -61,6 +64,7 @@ namespace DeliveryRider
         private bool distant;
         private float fixedElapsed, visualElapsed, nextFixed, nextVisual;
         private bool physicsInitialized;
+        private bool originalDetectCollisions;
         private CollisionDetectionMode originalCollisionMode;
         private bool nearChecked, checkedInFixedStep;
         private int checkedFrame;
@@ -73,7 +77,7 @@ namespace DeliveryRider
             if (nearChecked && checkedSession == session && checkedFrame == Time.frameCount
                 && checkedFixedTime == Time.fixedTime && checkedInFixedStep == Time.inFixedTimeStep
                 && checkedPosition == position) return !distant;
-            distant = session != null && !session.DistanceSimulation.IsNear(session.Player, position, !distant);
+            distant = session != null && !session.DistanceSimulation.IsNear(session.Player, position);
             nearChecked = true;
             checkedSession = session;
             checkedFrame = Time.frameCount;
@@ -114,15 +118,18 @@ namespace DeliveryRider
 
         internal void PhysicsDetail(Rigidbody body, bool fullRate)
         {
-            // Dynamic accidents keep their collision mode and physics simulation untouched.
-            if (body == null || !body.isKinematic) return;
+            if (body == null) return;
             if (!physicsInitialized)
             {
                 originalCollisionMode = body.collisionDetectionMode;
+                originalDetectCollisions = body.detectCollisions;
                 physicsInitialized = true;
             }
             var mode = fullRate ? originalCollisionMode : CollisionDetectionMode.Discrete;
+            if (body.isKinematic && mode == CollisionDetectionMode.ContinuousDynamic) mode = CollisionDetectionMode.ContinuousSpeculative;
             if (body.collisionDetectionMode != mode) body.collisionDetectionMode = mode;
+            bool collisions = fullRate && originalDetectCollisions;
+            if (body.detectCollisions != collisions) body.detectCollisions = collisions;
         }
     }
 

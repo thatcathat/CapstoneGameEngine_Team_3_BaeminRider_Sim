@@ -28,7 +28,7 @@ namespace DeliveryRider
             else if (first) RiderKnocked?.Invoke(this);
         }
 
-        private bool PoliceStep()
+        private bool PoliceStep(float dt, bool detailed)
         {
             if (police == null) return false;
             if (!police.Chasing && !police.Posted)
@@ -49,12 +49,20 @@ namespace DeliveryRider
             if (distance < 0.05f)
             {
                 if (!police.Chasing && police.Facing.sqrMagnitude > 0.01f)
-                    body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(police.Facing), turnSpeed * Time.fixedDeltaTime));
+                    body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(police.Facing), turnSpeed * dt));
                 return true;
             }
             var direction = toward / distance;
             float pace = police.Chasing ? police.RunSpeed : speed * 1.5f;
-            float step = Mathf.Min(distance, pace * WetMudHazard.SpeedScaleAt(body.position) * Time.fixedDeltaTime);
+            float step = Mathf.Min(distance, pace * WetMudHazard.SpeedScaleAt(body.position) * dt);
+            if (!detailed)
+            {
+                var next = body.position + direction * step;
+                next.y = GroundHeight(next, body.position.y);
+                body.MovePosition(next);
+                body.MoveRotation(Quaternion.LookRotation(direction));
+                return true;
+            }
             // Round a walker or a post: straight first, then 45° and 80° to either side.
             foreach (float turn in new[] { 0f, 45f, -45f, 80f, -80f })
             {
@@ -63,10 +71,10 @@ namespace DeliveryRider
                 next.y = GroundHeight(next, body.position.y);
                 if (!ClearMove(body.position, next)) continue;
                 body.MovePosition(next);
-                body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.fixedDeltaTime));
+                body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * dt));
                 return true;
             }
-            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.fixedDeltaTime));
+            body.MoveRotation(Quaternion.Slerp(body.rotation, Quaternion.LookRotation(direction), turnSpeed * dt));
             return true;
         }
     }

@@ -111,7 +111,7 @@ Shader "DeliveryRider/Curved Lit"
             // -------------------------------------
             // Shader Stages
             #pragma vertex CurvedLitPassVertex
-            #pragma fragment LitPassFragment
+            #pragma fragment DistanceLitPassFragment
 
             // The carry bag chooses its material at runtime, so keep its variant in player builds.
             #pragma multi_compile_local_fragment _ _VEHICLE_SKY_REFLECTION _RIDER_SKY_FILL
@@ -185,6 +185,20 @@ Shader "DeliveryRider/Curved Lit"
             // LitPassFragment mixes its fog through this name, so the sky-coloured fog needs no copy of URP's fragment.
             #define MixFog(color, fogCoord) DayFogMix(color, fogCoord, inputData.positionWS)
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            #include "CurvedWorld.hlsl"
+            void DistanceLitPassFragment(Varyings input, out half4 outColor : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
+            {
+                ActorDistanceClip(input.positionCS);
+                LitPassFragment(input, outColor
+                #ifdef _WRITE_RENDERING_LAYERS
+                    , outRenderingLayers
+                #endif
+                );
+            }
 
             // The instance must be set up before the bend reads the object matrix.
             Varyings CurvedLitPassVertex(Attributes input)
@@ -217,7 +231,7 @@ Shader "DeliveryRider/Curved Lit"
             // -------------------------------------
             // Shader Stages
             #pragma vertex CurvedShadowPassVertex
-            #pragma fragment ShadowPassFragment
+            #pragma fragment DistanceShadowPassFragment
 
             // -------------------------------------
             // Material Keywords
@@ -241,6 +255,11 @@ Shader "DeliveryRider/Curved Lit"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
             #include "CurvedWorld.hlsl"
+            half4 DistanceShadowPassFragment(Varyings input) : SV_TARGET
+            {
+                ActorDistanceClip(input.positionCS);
+                return ShadowPassFragment(input);
+            }
 
             // Casters bend with the receivers so shadows stay attached to the bent world.
             Varyings CurvedShadowPassVertex(Attributes input)
@@ -276,7 +295,7 @@ Shader "DeliveryRider/Curved Lit"
             // -------------------------------------
             // Shader Stages
             #pragma vertex CurvedLitGBufferPassVertex
-            #pragma fragment LitGBufferPassFragment
+            #pragma fragment DistanceLitGBufferPassFragment
 
             // -------------------------------------
             // Material Keywords
@@ -335,6 +354,12 @@ Shader "DeliveryRider/Curved Lit"
             // Includes
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitGBufferPass.hlsl"
+            #include "CurvedWorld.hlsl"
+            GBufferFragOutput DistanceLitGBufferPassFragment(Varyings input)
+            {
+                ActorDistanceClip(input.positionCS);
+                return LitGBufferPassFragment(input);
+            }
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
             #include "CurvedWorld.hlsl"
 
@@ -367,7 +392,7 @@ Shader "DeliveryRider/Curved Lit"
             // -------------------------------------
             // Shader Stages
             #pragma vertex CurvedDepthOnlyVertex
-            #pragma fragment DepthOnlyFragment
+            #pragma fragment DistanceDepthOnlyFragment
 
             // -------------------------------------
             // Material Keywords
@@ -388,6 +413,11 @@ Shader "DeliveryRider/Curved Lit"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
             #include "CurvedWorld.hlsl"
+            half DistanceDepthOnlyFragment(Varyings input) : SV_TARGET
+            {
+                ActorDistanceClip(input.positionCS);
+                return DepthOnlyFragment(input);
+            }
 
             // Depth must match the colour pass, or depth-based effects (SSAO, soft blending) drift apart.
             Varyings CurvedDepthOnlyVertex(Attributes input)
@@ -419,7 +449,7 @@ Shader "DeliveryRider/Curved Lit"
             // -------------------------------------
             // Shader Stages
             #pragma vertex CurvedDepthNormalsVertex
-            #pragma fragment DepthNormalsFragment
+            #pragma fragment DistanceDepthNormalsFragment
 
             // -------------------------------------
             // Material Keywords
@@ -447,6 +477,19 @@ Shader "DeliveryRider/Curved Lit"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
             #include "CurvedWorld.hlsl"
+            void DistanceDepthNormalsFragment(Varyings input, out half4 outNormalWS : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
+            {
+                ActorDistanceClip(input.positionCS);
+                DepthNormalsFragment(input, outNormalWS
+                #ifdef _WRITE_RENDERING_LAYERS
+                    , outRenderingLayers
+                #endif
+                );
+            }
 
             Varyings CurvedDepthNormalsVertex(Attributes input)
             {

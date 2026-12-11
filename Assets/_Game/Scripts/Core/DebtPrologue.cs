@@ -240,7 +240,7 @@ namespace DeliveryRider
             fx.Emit(look, new IncidentFx.Particle
             {
                 position = position, size = Vector3.one * size, color = new Color(1f, 1f, 1f, alpha), angle = turn,
-                life = IncidentFx.Life.Once, facing = IncidentFx.Facing.Camera
+                life = IncidentFx.Life.Once, facing = IncidentFx.Facing.Camera, ignoreDistanceCulling = true
             });
         }
 
@@ -250,7 +250,7 @@ namespace DeliveryRider
             fx.Emit(IncidentFx.Look.Puff, new IncidentFx.Particle
             {
                 position = position, size = Vector3.one * (size * IncidentFx.Size(IncidentFx.Life.Puff, age)), color = color.linear, rotation = turn,
-                life = IncidentFx.Life.Once, facing = IncidentFx.Facing.Fixed
+                life = IncidentFx.Life.Once, facing = IncidentFx.Facing.Fixed, ignoreDistanceCulling = true
             });
         }
 
