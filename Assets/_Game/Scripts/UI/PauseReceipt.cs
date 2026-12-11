@@ -35,7 +35,8 @@ namespace DeliveryRider
         private static readonly Color Gray = CartoonUiStyle.SoftPaper;
         private static readonly Color Warn = CartoonUiStyle.Coral;
         private static readonly Color WarnInk = new Color32(170, 40, 40, 255);
-        private static readonly string[,] Keys =
+        // Also the new-game guide's key card (FirstRunGuide): one list for both.
+        internal static readonly string[,] Keys =
         {
             { "WASD", "이동" }, { "마우스", "시점" }, { "Space", "점프" }, { "F · 클릭", "주먹 · 전달" },
             { "Tab", "콜 · 주문" }, { "M", "지도" }, { "E", "탈것" }, { "Esc", "일시정지 · 긴급 탈출" },

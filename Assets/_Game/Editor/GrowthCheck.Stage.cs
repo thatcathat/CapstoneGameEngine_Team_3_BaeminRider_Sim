@@ -150,13 +150,13 @@ namespace DeliveryRider.Editor
             return cars;
         }
 
-        private static string shotPath;
-        private static bool shotSaved;
+        internal static string shotPath;
+        internal static bool shotSaved;
 
         // A screenshot of the main camera at 1920×1080. Overlay canvases do not reach a camera render, so for the capture
         // only they are drawn by the main camera (camera space): switched one frame ahead so the canvases are rebuilt for
         // the camera by the player loop, rendered, then put back. Result in shotSaved / shotPath.
-        private static IEnumerator Capture(string fileName)
+        internal static IEnumerator Capture(string fileName)
         {
             shotSaved = false;
             shotPath = Path.Combine(ShotFolder, fileName);

@@ -28,7 +28,7 @@ namespace DeliveryRider
         public int VehicleToggles { get; private set; }
 
         public bool CanToggleVehicle => EquippedTier > 0 && isActiveAndEnabled && !inputBlocked && session != null
-            && !session.IsPaused && !session.IsSettled && !session.IsMapOpen && !session.IsCallOpen
+            && !session.IsPaused && !session.IsSettled && !session.IsMapOpen && !session.IsCallOpen && !session.IsGuideHold
             && ReactionState == RiderReactionState.Normal && !IsRecovering && !IsCarried && !IsJetting && !IsGliding && !zoneHopping;
 
         private void CreateVehicleInput()

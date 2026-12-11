@@ -60,7 +60,7 @@ namespace DeliveryRider
         private RectTransform topBar, bottomBar;
         private Image cover;
         private float time, skipTime = -1f;
-        private bool walking, finished, fromBlack;
+        private bool walking, finished, fromBlack, newGame;
         private DebtPrologue prologue;
         // The steps are where the walking model's feet come down.
         private readonly CinematicSounds sounds = new CinematicSounds(
@@ -103,6 +103,7 @@ namespace DeliveryRider
         // game's first start plays the debt prologue before it.
         public void Raise(bool firstStart)
         {
+            newGame = firstStart;
             try
             {
                 BuildWalker();
@@ -186,7 +187,7 @@ namespace DeliveryRider
             {
                 if (session != null && session.Progress?.Day == 1
                     && session.gameObject.scene.path == DestinationGuide.ExpandedScenePath)
-                    session.StartCoroutine(DeliveryTutorial.Show(session));
+                    session.StartCoroutine(FirstRunGuide.AfterPaper(session, newGame));
                 Destroy(gameObject);
                 return;
             }

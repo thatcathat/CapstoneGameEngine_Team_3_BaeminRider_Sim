@@ -25,6 +25,8 @@ namespace DeliveryRider
         [SerializeField] private TMP_Text heading;
         [SerializeField] private TMP_Text ledger;
         [SerializeField] private UnityEngine.UI.Button buyInline;
+        // The settlement's 「특성 트리 · 탈것」 button, for the new-game guide to point at (FirstRunGuide).
+        internal RectTransform GrowthButton => buyInline != null && buyInline.gameObject.activeInHierarchy ? buyInline.transform as RectTransform : null;
         [SerializeField] private UnityEngine.UI.Button repay;
         [Header("Cartoon settlement layout")]
         [SerializeField] private RectTransform cartoonCard;
