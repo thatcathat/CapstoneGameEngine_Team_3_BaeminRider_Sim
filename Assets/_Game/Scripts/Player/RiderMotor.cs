@@ -39,6 +39,8 @@ namespace DeliveryRider
         public event System.Action Punched;
         public event System.Action<float> ContactImpact;
         public event System.Action SafePositionRestored;
+        // Ran into a person while on foot (world contact point); presentation only.
+        public event System.Action<Vector3> PersonBumped;
         // Raised when an authored hazard actually hits (crash or slip); used for chain ignition.
         public event System.Action<UnityEngine.Object> HazardHit;
         // The other accidents, with what caused them: cars, the moving truck and thrown people knocking the rider down,
@@ -629,17 +631,24 @@ namespace DeliveryRider
                 if (other.TryGetComponent<TrafficPedestrian>(out var person))
                 {
                     // A crowd slows the rider down, except while the ★ skill runs (speed stays as it is).
-                    if (bodyImpact.TryHit(this, person, ImpactKind.PlayerBody, bodyHits[i].point, velocity, true)
-                        && person.BodyResistance > 1f && !IsStarActive)
+                    if (!bodyImpact.TryHit(this, person, ImpactKind.PlayerBody, bodyHits[i].point, velocity, true)) continue;
+                    ReportBump(bodyHits[i].point);
+                    if (person.BodyResistance > 1f && !IsStarActive)
                     {
                         var current = body.linearVelocity;
                         body.linearVelocity = new Vector3(current.x / person.BodyResistance, current.y, current.z / person.BodyResistance);
                     }
                 }
                 // The delivery recipient is only angered by it (and pushed), never delivered to.
-                else if (other.TryGetComponent<DeliveryResident>(out var recipient))
-                    bodyImpact.TryHit(this, recipient, ImpactKind.PlayerBody, bodyHits[i].point, velocity, true);
+                else if (other.TryGetComponent<DeliveryResident>(out var recipient)
+                    && bodyImpact.TryHit(this, recipient, ImpactKind.PlayerBody, bodyHits[i].point, velocity, true))
+                    ReportBump(bodyHits[i].point);
             }
+        }
+
+        private void ReportBump(Vector3 point)
+        {
+            if (ReactionState == RiderReactionState.Normal) PersonBumped?.Invoke(point);
         }
 
         private bool TryGround(out Vector3 normal, bool snap = true, float supportTolerance = -1f)
