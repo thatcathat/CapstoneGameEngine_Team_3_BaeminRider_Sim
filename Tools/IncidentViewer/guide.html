@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>새 게임 가이드 시안</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:Han;src:url(/Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+@font-face{font-family:Noto;src:url(/Assets/_Game/Art/Fonts/NotoSansKR-Regular.otf)}
+:root{--ink:#263531;--paper:#fffbed;--soft:#f1f2dd;--mint:#78dfc8;--yellow:#ffda65;--coral:#ff9c86;--mut:#637169}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:#dfe3d6;color:var(--ink);font:15px/1.4 Noto,sans-serif}
+#view{position:relative;overflow:hidden}
+#screen{position:absolute;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#9ccbe8;user-select:none}
+#screen canvas,.layer{position:absolute;inset:0;width:100%;height:100%}
+.layer{pointer-events:none}.layer button{pointer-events:auto}
+#bar{display:grid;gap:7px;padding:9px 14px;background:#fffdf7;border-top:1px solid #dcd7c9}
+#bar div{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#bar button{font:14px Noto;padding:5px 11px;border:1px solid #c9c7b5;border-radius:8px;background:#fff;color:inherit;cursor:pointer}
+#bar button[aria-pressed=true]{background:#12806f;border-color:#12806f;color:#fff}
+#bar span{color:var(--mut);min-width:34px}
+button:focus-visible{outline:3px solid #3f7be0;outline-offset:2px}
+.ico{background:currentColor;mask:var(--i) center/contain no-repeat;display:block;flex:none}
+.abs{position:absolute}
+
+/* ---- 게임의 HUD 와 폰(자리와 크기만 맞춘 그림) ---- */
+.hud{position:absolute;background:var(--paper);border:3px solid var(--ink);display:flex;align-items:center;font-family:Han}
+.phone{position:absolute;background:var(--yellow);border:4px solid var(--ink);border-radius:56px;padding:13px}
+.phone>div{height:100%;border:3px solid var(--ink);border-radius:42px;background:var(--paper);overflow:hidden;position:relative;font-family:Han}
+.call{position:absolute;left:22px;right:22px;border:3px solid var(--ink);border-radius:18px;background:#fff;padding:13px 16px;font-size:20px;line-height:1.5}
+.call small{font:17px Noto;color:var(--mut);display:block}
+.call button{position:absolute;right:13px;bottom:13px;font:20px Han;border:2.5px solid var(--ink);border-radius:12px;background:var(--mint);padding:9px 24px;color:var(--ink);cursor:pointer}
+.map{position:absolute;background:url(/Assets/_Game/Art/UI/DeliveryMapNavigation.png) center/cover}
+
+/* ---- 시안 공통 ---- */
+.cap{display:inline-flex;align-items:center;justify-content:center;min-width:1.7em;height:1.52em;padding:0 .5em;margin:0 .16em 0 0;vertical-align:0;border:2.5px solid var(--ink);border-radius:.36em;background:#fff;color:var(--ink);box-shadow:0 .16em 0 var(--ink);font:400 1em/1 Han;transform:translateY(-.08em)}
+.act .cap{animation:press 1.5s infinite}.act :has(.mouse)+p .cap{animation:none}
+@keyframes press{0%,58%,100%{transform:translateY(-.08em);box-shadow:0 .16em 0 var(--ink);background:#fff}70%,80%{transform:translateY(.06em);box-shadow:0 .02em 0 var(--ink);background:var(--mint)}}
+.mouse{display:inline-block;width:1.16em;height:1.6em;vertical-align:-.36em;margin-right:.2em;overflow:visible}.mouse .l{fill:var(--mint)}
+.act .mouse .l{animation:click 1.5s infinite}@keyframes click{0%,55%,100%{fill:#fff}68%,84%{fill:var(--mint)}}
+.ring{position:absolute;border:4px solid var(--yellow);box-shadow:0 0 0 2.5px var(--ink),inset 0 0 0 2.5px var(--ink)}
+.ring:after{content:"";position:absolute;inset:-7px;border:4px solid var(--yellow);border-radius:inherit;animation:ping 1.8s ease-out infinite}
+@keyframes ping{0%{transform:scale(1);opacity:.9}70%,100%{transform:scale(var(--gx,1.08),var(--gy,1.2));opacity:0}}
+.dots{display:flex;gap:7px;align-items:center}.dots i{width:9px;height:9px;border-radius:9px;background:rgba(38,53,49,.2)}.dots i.past{background:var(--ink)}.dots i.cur{width:26px;background:#2fae92}
+.next{display:flex;align-items:center;gap:4px;font:400 19px Han;border:0;background:none;color:var(--ink);padding:4px 0;cursor:pointer}.next .cap{font-size:16px}
+.keys{display:grid;grid-template-columns:auto auto;gap:13px 40px;font:22px Noto}.keys div{display:flex;align-items:center;gap:14px}.keys div>span:first-child{min-width:104px;display:flex;justify-content:center;align-items:center}.keys .cap,.keys .mouse{margin:0;font-size:21px}
+
+/* ---- 1안: 가리키는 곳에 붙는 말풍선 ---- */
+.bubble{position:relative;width:max-content;max-width:700px;background:var(--paper);border:3px solid var(--ink);border-radius:20px;padding:20px 28px 21px;animation:pop .2s cubic-bezier(.2,1.5,.5,1)}
+@keyframes pop{0%{transform:scale(.86);opacity:0}}
+.bubble h2,.strip h2{font:400 31px/1.45 Han;margin:0;white-space:nowrap}
+.bubble p{font:22px/1.5 Noto;margin:5px 0 0;color:#42514b;white-space:pre-line;word-break:keep-all}.bubble p .cap{font-size:17px}
+.bubble>svg{position:absolute;overflow:visible}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:56px;margin-top:17px}
+.bubble .keys{margin-top:17px}
+.tag{position:absolute;display:flex;align-items:center;gap:12px;left:960px;top:106px;transform:translateX(-50%);height:50px;padding:0 22px;background:var(--paper);border:3px solid var(--ink);border-radius:16px;font:400 23px Han;white-space:nowrap}
+.tag>svg{position:absolute;overflow:visible}
+
+/* ---- 2안: 늘 같은 자리의 아래 자막 ---- */
+.strip{position:absolute;left:960px;bottom:60px;transform:translateX(-50%);width:max-content;background:var(--ink);color:var(--paper);border-radius:20px;padding:19px 32px 20px;display:flex;align-items:center;gap:44px}
+.strip p{font:21px/1.5 Noto;margin:3px 0 0;color:#d5d9cd;white-space:pre-line}.strip p .cap{font-size:16px}
+.strip .next{color:var(--paper)}.strip .dots i{background:rgba(255,251,237,.25)}.strip .dots i.past{background:var(--paper)}.strip .dots i.cur{background:var(--mint)}
+.strip .end{display:grid;gap:11px;justify-items:end}.strip .keys{margin-top:13px;color:var(--paper)}.strip .cap{border-color:var(--ink);--ink:#263531;box-shadow:0 .16em 0 #9fb0a7}
+
+/* ---- 3안: 왼쪽의 할 일 영수증 ---- */
+.slip{position:absolute}.slip>svg{position:absolute;inset:0;overflow:visible}
+.todo{left:24px;top:112px;width:440px}.todo .in{position:relative;padding:36px 32px 34px}
+.todo h1{font:400 27px Han;margin:0 0 14px;display:flex;justify-content:space-between;align-items:baseline}.todo h1 small{font:19px Noto;color:var(--mut)}
+.dashed{height:2px;background:repeating-linear-gradient(90deg,rgba(38,53,49,.35) 0 8px,transparent 8px 13px)}
+.job{display:grid;grid-template-columns:30px 1fr;gap:0 13px;padding:11px 0;font:400 23px/1.35 Han}.job>i{width:25px;height:25px;margin-top:3px;border:2.5px solid #a9b0a6;border-radius:8px}
+.job.wait{color:#98a097}.job.done{color:var(--mut)}.job.done>i{background:var(--mint);border-color:var(--ink);display:grid;place-items:center}.job.done svg{width:17px;fill:none;stroke:var(--ink);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+.job.cur>i{border-color:var(--ink);background:var(--yellow)}.job .more{margin:9px 0 5px}.job .more b{font:400 25px/1.5 Han;display:block}.job .more p{font:20px/1.5 Noto;margin:3px 0 0;color:#42514b;white-space:pre-line;word-break:keep-all}.job .more p .cap{font-size:16px}
+.todo .keys{grid-template-columns:auto;gap:8px;font-size:19px}.todo .keys .cap,.todo .keys .mouse{font-size:17px}.todo .keys div>span:first-child{min-width:92px}.todo .next{margin-top:11px}
+.todo.small{top:auto;bottom:30px;left:960px;transform:translateX(-50%);width:560px}.todo.small .in{padding:30px 34px 28px}
+
+/* ---- 첫 장 종이 ---- */
+.first{left:645px;top:128px;width:630px}.first .in{position:relative;padding:54px 58px 52px}
+.first h1{font:400 53px/1.2 Han;margin:0 0 30px;text-align:center;white-space:nowrap}
+.first .it{display:grid;grid-template-columns:44px 1fr;gap:0 24px;padding:24px 0;align-items:center}.first .it b{font:400 29px/1.35 Han;display:block}.first .it p{margin:5px 0 0;font:21px/1.5 Noto;color:#42514b;word-break:keep-all}
+.start{width:100%;height:74px;margin-top:30px;border:2.5px solid var(--ink);border-radius:12px;background:var(--mint);font:400 29px Han;color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 26px;cursor:pointer}.start:hover{background:#8ee9d4}
+.start svg{width:27px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- 지금 게임 ---- */
+.old>svg{position:absolute;inset:0;overflow:visible}.old .t{position:absolute;font:38px/54px Han;white-space:nowrap}.old .b{position:absolute;font:26px/38px Noto;white-space:pre}
+.old .k{position:absolute;background:var(--mint);border:2.5px solid var(--ink);border-radius:16px;display:grid;place-items:center;font:34px Han}
+.edge{position:absolute;border:7px solid var(--yellow);outline:4px solid var(--ink);animation:blink 1.05s infinite alternate ease-in-out}@keyframes blink{0%{border-color:rgba(255,218,101,.5)}}
+.badge{position:absolute;background:var(--mint);border:2px solid var(--ink);border-radius:16px;display:grid;place-items:center}
+@media (prefers-reduced-motion:reduce){.bubble,.act .cap,.act .mouse .l,.ring:after,.edge{animation:none}}
+</style>
+</head>
+<body>
+<div id="view"><div id="screen"><canvas id="c"></canvas><div class="layer" id="game"></div><div class="layer" id="shade"></div><div class="layer" id="guide"></div></div></div>
+<div id="bar"><div id="ver"><span>모양</span><button data-v="now">지금 게임</button><button data-v="one">1안 · 붙는 말풍선</button><button data-v="two">2안 · 아래 자막</button><button data-v="three">3안 · 할 일 영수증</button></div><div id="steps"><span>단계</span></div></div>
+<script type="module" src="guide.js"></script>
+</body>
+</html>

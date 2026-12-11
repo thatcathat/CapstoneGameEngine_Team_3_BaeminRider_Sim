@@ -7,8 +7,12 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
+    // The 「오늘도 배달 가이드!」 paper before the first day: a tall receipt like the title's (approved HTML
+    // Tools/IncidentViewer/guide.html). Places are the mock's, in reference pixels from the sheet's top left.
     internal static class DeliveryTutorial
     {
+        private const float SheetWidth = 630f, SheetHeight = 684f, SheetSide = 58f, SheetInner = SheetWidth - 2f * SheetSide;
+        private const float FirstRow = 149f, RowStep = 126f;
         private const float ShowDelay = 1f;
         private const float RiseSeconds = 0.38f;
 
@@ -40,20 +44,21 @@ namespace DeliveryRider
             var art = phone != null ? phone.TutorialArt : default;
             var events = EventSystem.current;
             var previousSelection = events != null ? events.currentSelectedGameObject : null;
-            Sprite gloss = null, upgradeIcon = null;
+            Sprite upgradeIcon = null;
             try
             {
-                gloss = DestinationGuide.MakeGlossGlyph();
                 upgradeIcon = MakeUpgradeIcon();
                 session.SetTutorialOpen(true);
                 var dim = Fill("Dim", area, Vector2.zero, Vector2.one, new Color(0.10f, 0.15f, 0.14f, 0.55f));
                 dim.raycastTarget = true;
-                var sheet = Rect("Paper", area, Vector2.one / 6f, Vector2.one * (5f / 6f));
+                var sheet = Rect("Paper", area, Vector2.one * 0.5f, Vector2.one * 0.5f);
+                sheet.sizeDelta = new Vector2(SheetWidth, SheetHeight);
                 var paper = sheet.gameObject.AddComponent<TornPaper>();
                 paper.color = CartoonUiStyle.Paper;
-                paper.ShowRules = false;
+                paper.Rules = new[] { FirstRow - 1f, FirstRow + RowStep - 1f, FirstRow + 2f * RowStep - 1f, FirstRow + 3f * RowStep - 1f };
+                paper.RuleSide = SheetSide;
                 paper.raycastTarget = false;
-                var start = BuildPage(sheet, rounded, art.Food, art.Warning, upgradeIcon, gloss, art.BodyFont);
+                var start = BuildPage(sheet, rounded, art.Food, art.Warning, upgradeIcon, art.BodyFont);
                 start.interactable = false;
                 bool accepted = false;
                 start.onClick.AddListener(() => { if (start.interactable) accepted = true; });
@@ -92,73 +97,65 @@ namespace DeliveryRider
                     && events.currentSelectedGameObject == null)
                     events.SetSelectedGameObject(previousSelection);
                 if (area != null) Object.Destroy(area.gameObject);
-                ReleaseSprite(gloss);
                 ReleaseSprite(upgradeIcon);
                 if (session != null) session.SetTutorialOpen(false);
             }
         }
 
-        private static Button BuildPage(RectTransform sheet, Sprite rounded, Sprite food, Sprite warning, Sprite upgradeIcon, Sprite gloss, TMP_FontAsset bodyFont)
+        private static Button BuildPage(RectTransform sheet, Sprite rounded, Sprite food, Sprite warning, Sprite upgradeIcon, TMP_FontAsset bodyFont)
         {
-            Text("Title", sheet, new Vector2(0.08f, 0.82f), new Vector2(0.92f, 0.94f),
-                "오늘도 배달 가이드!", 46f, CartoonUiStyle.Ink, FontStyles.Normal, TextAlignmentOptions.Center);
-            Fill("HeaderRule", sheet, new Vector2(0.08f, 0.795f), new Vector2(0.92f, 0.8f), CartoonUiStyle.Mint);
+            Text("Title", sheet, SheetSide, 50f, SheetInner, 72f, "오늘도 배달 가이드!", 53f, CartoonUiStyle.Ink, TextAlignmentOptions.Center);
+            Row(sheet, bodyFont, 0, food, "배달은 빠르게!", "콜을 받고 가게 음식을 손님에게 전달하세요.");
+            Row(sheet, bodyFont, 1, warning, "돌발 상황은 조심!", "배달 도중 예측할 수 없는 일이 생겨요.");
+            Row(sheet, bodyFont, 2, upgradeIcon, "벌어서 업그레이드!", "별점은 장비에, 수익은 빚 갚는 데 쓰세요.");
 
-            Row(sheet, rounded, gloss, bodyFont, 0.635f, food, "배달은 빠르게!",
-                "Tab으로 콜을 받고, 가게에서 음식을 받은 뒤 손님에게 전달하세요.");
-            Row(sheet, rounded, gloss, bodyFont, 0.465f, warning, "돌발 상황은 조심!",
-                "배달 도중 예측할 수 없는 일이 생겨요. 위험을 피하고 배달을 이어가세요.");
-            Row(sheet, rounded, gloss, bodyFont, 0.295f, upgradeIcon, "벌어서 업그레이드!",
-                "배달로 번 별점은 장비에, 수익은 빚을 갚는 데 사용하세요.");
-
-            var note = Fill("Reminder", sheet, new Vector2(0.08f, 0.175f), new Vector2(0.92f, 0.275f),
-                new Color32(222, 247, 239, 255), rounded);
-            Text("ReminderText", note.rectTransform, new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f),
-                "하루의 시간은 한정되어 있어요. 배달을 끝내고 빚에서 탈출하세요!",
-                22f, CartoonUiStyle.Ink, FontStyles.Normal, TextAlignmentOptions.Center);
-
-            var plate = Fill("StartDelivery", sheet, new Vector2(0.08f, 0.055f), new Vector2(0.92f, 0.147f),
-                CartoonUiStyle.Mint, rounded);
+            var plate = Fill("StartDelivery", sheet, Vector2.up, Vector2.up, CartoonUiStyle.Mint, rounded);
+            Place(plate.rectTransform, SheetSide, 558f, SheetInner, 74f);
+            plate.pixelsPerUnitMultiplier = 4f;
             plate.raycastTarget = true;
             var button = plate.gameObject.AddComponent<Button>();
             button.targetGraphic = plate;
             CartoonUiStyle.Button(button);
+            // Flat like the title's menu: the ink line alone, without the hard shadow.
+            foreach (var effect in plate.GetComponents<Shadow>())
+                if (effect.GetType() == typeof(Shadow)) effect.enabled = false;
             CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
-            Text("StartLabel", plate.rectTransform, new Vector2(0.06f, 0.04f), new Vector2(0.94f, 0.96f),
-                "배달 시작!", 28f, CartoonUiStyle.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
+            Text("StartLabel", plate.rectTransform, 26f, 0f, SheetInner - 100f, 74f, "배달 시작!", 29f, CartoonUiStyle.Ink, TextAlignmentOptions.MidlineLeft);
+            // The upgrade arrow, turned to point onwards.
+            var arrow = Glyph("StartArrow", plate.rectTransform, upgradeIcon, SheetInner - 26f - 30f, 22f, 30f);
+            arrow.pivot = Vector2.one * 0.5f;
+            arrow.anchoredPosition += new Vector2(15f, -15f);
+            arrow.localRotation = Quaternion.Euler(0f, 0f, -90f);
             return button;
         }
 
-        private static void Row(RectTransform sheet, Sprite rounded, Sprite gloss, TMP_FontAsset bodyFont, float bottom, Sprite icon, string title, string body)
+        private static void Row(RectTransform sheet, TMP_FontAsset bodyFont, int index, Sprite icon, string title, string body)
         {
-            var row = Rect("GuideRow", sheet, new Vector2(0.08f, bottom), new Vector2(0.92f, bottom + 0.146f));
-            var badgeSlot = Rect("BadgeSlot", row, new Vector2(0f, 0.12f), new Vector2(0.14f, 0.88f));
-            var badge = Fill("Badge", badgeSlot, Vector2.zero, Vector2.one, CartoonUiStyle.Mint, rounded);
-            var square = badge.gameObject.AddComponent<AspectRatioFitter>();
-            square.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            square.aspectRatio = 1f;
-            CartoonUiStyle.Frame(badge, false, 2f);
-
-            var shine = Rect("BadgeGloss", badge.rectTransform, new Vector2(0.09f, 0.52f), new Vector2(0.49f, 0.92f))
-                .gameObject.AddComponent<Image>();
-            shine.sprite = gloss;
-            shine.color = new Color(1f, 1f, 1f, 0.8f);
-            shine.raycastTarget = false;
-
-            if (icon != null)
-            {
-                var glyph = Rect("Icon", badge.rectTransform, Vector2.one * 0.23f, Vector2.one * 0.77f);
-                var image = glyph.gameObject.AddComponent<Image>();
-                image.sprite = icon;
-                image.preserveAspect = true;
-                image.color = CartoonUiStyle.Ink;
-                image.raycastTarget = false;
-            }
-            Text("Heading", row, new Vector2(0.175f, 0.51f), new Vector2(1f, 0.98f),
-                title, 28f, CartoonUiStyle.Ink, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
-            var description = Text("Description", row, new Vector2(0.175f, 0.01f), new Vector2(1f, 0.49f),
-                body, 22f, CartoonUiStyle.Ink, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            const float words = SheetSide + 68f;
+            float top = FirstRow + index * RowStep;
+            Glyph("Icon", sheet, icon, SheetSide, top + 40f, 44f);
+            Text("Heading", sheet, words, top + 23f, SheetInner - 68f, 40f, title, 29f, CartoonUiStyle.Ink, TextAlignmentOptions.MidlineLeft);
+            var description = Text("Description", sheet, words, top + 67f, SheetInner - 68f, 32f, body, 21f, BodyInk, TextAlignmentOptions.MidlineLeft);
             if (bodyFont != null) description.font = bodyFont;
+        }
+
+        private static readonly Color BodyInk = new Color32(66, 81, 75, 255);
+
+        private static RectTransform Glyph(string name, RectTransform parent, Sprite sprite, float left, float top, float size)
+        {
+            var image = Fill(name, parent, Vector2.up, Vector2.up, CartoonUiStyle.Ink);
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.enabled = sprite != null;
+            Place(image.rectTransform, left, top, size, size);
+            return image.rectTransform;
+        }
+
+        private static void Place(RectTransform rect, float left, float top, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = new Vector2(left, -top);
+            rect.sizeDelta = new Vector2(width, height);
         }
 
         private static Sprite MakeUpgradeIcon()
@@ -200,18 +197,18 @@ namespace DeliveryRider
             Object.Destroy(sprite);
         }
 
-        private static TMP_Text Text(string name, RectTransform parent, Vector2 min, Vector2 max, string value,
-            float size, Color color, FontStyles style, TextAlignmentOptions alignment)
+        private static TMP_Text Text(string name, RectTransform parent, float left, float top, float width, float height, string value,
+            float size, Color color, TextAlignmentOptions alignment)
         {
-            var label = Rect(name, parent, min, max).gameObject.AddComponent<TextMeshProUGUI>();
+            var label = Rect(name, parent, Vector2.up, Vector2.up).gameObject.AddComponent<TextMeshProUGUI>();
+            Place(label.rectTransform, left, top, width, height);
             if (CartoonUiStyle.DisplayFont != null) label.font = CartoonUiStyle.DisplayFont;
-            label.fontStyle = style;
             label.color = color;
             label.fontSize = label.fontSizeMax = size;
             label.fontSizeMin = 9f;
             label.enableAutoSizing = true;
             label.alignment = alignment;
-            label.textWrappingMode = TextWrappingModes.Normal;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
             label.text = value;
             return label;

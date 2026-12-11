@@ -87,27 +87,24 @@ namespace DeliveryRider
             inMainSteps = true;
             // 1. Tab, then a call: nothing else moves until one is taken.
             session.SetGuideHold(true, GuideKeys.Call);
+            var calls = CallCards();
             while (session.ActiveOrder == null)
             {
                 if (Gone || session.IsSettled) { Finish(); yield break; }
                 session.SetGuideHold(true, GuideKeys.Call);
                 if (session.IsCallOpen)
-                    Card("Call", "콜을 골라 받으세요", "마음에 드는 콜을 눌러 받아요. 콜을 받아야 출발할 수 있어요.", null, Where.Auto);
-                else
-                {
-                    Card("Tab", "Tab을 눌러 콜을 보세요", "가게에서 들어온 배달 콜이 폰에 떠요.", null, Where.Auto, key: "Tab");
-                    // The phone's own 「Tab 을 눌러 콜 확인」 bubble comes a moment later: marked once it is there.
-                    if (aimRect == null || !aimRect.gameObject.activeInHierarchy) aimRect = TabNote();
-                }
+                    Card("Call", "마음에 드는 콜을 받으세요", "콜을 받아야 출발할 수 있어요.", targets: calls);
+                else Card("Tab", "[Tab]을 눌러 콜을 보세요", "가게에서 들어온 배달 콜이 폰에 떠요.", Where.Rider);
                 yield return null;
             }
             // The call screen folds away after the order is taken.
+            HideCard();
             for (float waited = 0f; session.IsCallOpen && waited < 2f; waited += Time.unscaledDeltaTime) yield return null;
 
             // 2. Still held: the screen, one page at a time.
             session.SetGuideHold(true);
-            yield return Page("Clock", $"하루는 {DayLength()}", "표시한 칸이 오늘 남은 시간이에요. 집을 나서면 줄어들기 시작해요.", HudPart("DayCue"));
-            yield return Page("Route", "위쪽 띠는 배달 길잡이예요", "갈 곳의 방향·거리와 배달 제한 시간을 보여 줘요.", HudPart("Objective"));
+            yield return Page("Clock", $"하루는 {DayLength()}", "집을 나서면 줄어들기 시작해요.", HudPart("DayCue"));
+            yield return Page("Route", "갈 곳은 여기에 나와요", "방향과 거리, 남은 제한 시간을 알려 줘요.", HudPart("Objective"));
             yield return Page("Keys", "조작 키", null, null, keys: true);
 
             // 3. The map, opened and closed by the player.
@@ -115,8 +112,8 @@ namespace DeliveryRider
             while (!MapShown || Step != "MapOpen")
             {
                 if (Gone || session.IsSettled) { Finish(); yield break; }
-                if (MapShown) Card("MapOpen", "지도에서 가게와 손님을 찾아요", "다 봤으면 M을 눌러 닫으세요.", null, Where.Bottom, key: "M");
-                else Card("Map", "M을 눌러 지도를 보세요", "길을 모르겠으면 언제든 M으로 열어요.", null, Where.Auto, key: "M");
+                if (MapShown) Card("MapOpen", "가게와 손님 위치를 찾아보세요", "다 봤으면 [M]으로 닫아요.", Where.Low);
+                else Card("Map", "[M]을 눌러 지도를 보세요", "길을 모르겠으면 언제든 열 수 있어요.", Where.Rider);
                 yield return null;
             }
             while (MapShown) { if (Gone) { Finish(); yield break; } yield return null; }
@@ -134,7 +131,7 @@ namespace DeliveryRider
                     HideBand();
                     session.SetGuideHold(true, GuideKeys.Punch);
                     var recipient = session.ActiveOrder.Recipient;
-                    Card("Deliver", "왼클릭으로 때려 배달하세요", "F 키로도 때릴 수 있어요.", null, Where.Auto, key: "클릭", world: recipient.transform);
+                    Card("Deliver", "[왼클릭]으로 때려 배달하세요", "[F] 키로도 때릴 수 있어요.", world: recipient.transform);
                     // RiderMotor lets go on the punch itself (GuideKeys.Punch).
                     while (session.IsGuideHold) { if (Gone) { Finish(); yield break; } yield return null; }
                     HideCard();
@@ -190,8 +187,8 @@ namespace DeliveryRider
             while (!hud.IsGrowthWindowOpen)
             {
                 if (Gone || !session.IsSettled || hud.GrowthButton == null) { HideCard(); busy = null; yield break; }
-                Card("Tree", "이 단추를 눌러 보세요", "「특성 트리 · 탈것」에서\n오늘 모은 별로 라이더를 키워요.", hud.GrowthButton, Where.Side,
-                    spotOnly: true, side: Holder(hud.GrowthButton));
+                Card("Tree", "이 단추를 눌러 보세요", "「특성 트리 · 탈것」에서\n오늘 모은 별로 라이더를 키워요.", Where.Side,
+                    new[] { hud.GrowthButton }, spotOnly: true, side: Holder(hud.GrowthButton));
                 yield return null;
             }
             HideCard();
@@ -228,7 +225,7 @@ namespace DeliveryRider
             foodShown |= food;
             session.SetGuideHold(true);
             string what = phone && food ? "폰과 음식을" : phone ? "폰을" : "음식을";
-            yield return Page("Drop", $"{what} 떨어뜨렸어요!", "떨어진 곳에 가서 주우세요.\n못 주우면 Esc → 긴급 탈출", null, last: true);
+            yield return Page("Drop", $"{what} 떨어뜨렸어요!", "떨어진 곳에 가서 주우세요.\n못 주우면 [Esc]에서 긴급 탈출을 눌러요.", null, last: true, place: Where.Rider);
             if (session != null) session.SetGuideHold(false);
         }
 
@@ -236,7 +233,7 @@ namespace DeliveryRider
         private IEnumerator Page(string step, string title, string body, RectTransform target, bool keys = false, bool last = false,
             Where place = Where.Auto)
         {
-            Card(step, title, body, target, place, keys: keys, page: true, last: last);
+            Card(step, title, body, place, target != null ? new[] { target } : null, keys: keys, page: true, last: last);
             // The press that opened this page does not also close it.
             yield return null;
             while (true)
@@ -264,24 +261,17 @@ namespace DeliveryRider
         {
             var phone = FindFirstObjectByType<RiderPhone>();
             if (phone == null) return null;
-            foreach (var part in phone.GetComponentsInChildren<RectTransform>())
+            foreach (var part in phone.GetComponentsInChildren<RectTransform>(true))
                 if (part.name == name && part.parent != null && part.parent.name == "SituationHUD") return part;
             return null;
         }
 
-        private static RectTransform TabNote()
+        // The calls on the raised phone (RiderPhone.Calls), for the ring around them.
+        private static RectTransform[] CallCards()
         {
             var phone = FindFirstObjectByType<RiderPhone>();
-            if (phone == null) return null;
-            foreach (var text in phone.GetComponentsInChildren<TMPro.TMP_Text>())
-            {
-                // Labels the call list builds while it is open carry no text yet (12/11: Tab, Tab, Tab, then a call
-                // stopped the guide here).
-                if (text.text == null || !text.text.Contains("Tab")) continue;
-                for (var up = text.transform; up != null && up.parent != null; up = up.parent)
-                    if (up.parent.name == "Notes") return up as RectTransform;
-            }
-            return null;
+            return phone == null ? null : System.Array.FindAll(phone.GetComponentsInChildren<RectTransform>(true),
+                part => part.name is "Call1" or "Call2" && part.parent != null && part.parent.name == "Calls");
         }
 
         private void Finish()

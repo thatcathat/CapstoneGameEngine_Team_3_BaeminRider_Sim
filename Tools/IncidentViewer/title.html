@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>타이틀 영수증 시안</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:Han;src:url(/Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+@font-face{font-family:Noto;src:url(/Assets/_Game/Art/Fonts/NotoSansKR-Regular.otf)}
+:root{--ink:#263531;--paper:#fffbed;--soft:#f1f2dd;--mint:#78dfc8;--yellow:#ffda65;--coral:#ff9c86;--mut:#637169}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:#dfe3d6;color:var(--ink);font:15px/1.4 Noto,sans-serif}
+#view{position:relative;overflow:hidden}
+#screen{position:absolute;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#9ccbe8}
+#screen canvas{position:absolute;inset:0;width:100%;height:100%}
+#bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 14px;background:#fffdf7;border-top:1px solid #dcd7c9}
+#bar div{display:flex;gap:5px;align-items:center}
+#bar button{font:15px Noto;padding:6px 13px;border:1px solid #c9c7b5;border-radius:8px;background:#fff;color:inherit;cursor:pointer}
+#bar button[aria-pressed=true]{background:#12806f;border-color:#12806f;color:#fff}
+button:focus-visible{outline:4px solid #3f7be0;outline-offset:3px}
+.page{position:absolute;inset:0}.page[hidden]{display:none}
+.a{position:absolute;display:flex;align-items:center;white-space:pre}
+.ico{background:currentColor;mask:var(--i) center/contain no-repeat;display:block;flex:none}
+
+/* ---- 지금 게임: 씬과 코드의 자리·크기·색 그대로 ---- */
+#now .sheet{position:absolute;left:58px;top:52px;width:620px;height:948px}
+#now .sheet>svg{position:absolute;inset:0;overflow:visible}
+#now button{position:absolute;border:2.5px solid var(--ink);border-radius:9px;box-shadow:3px 4px 0 var(--ink);color:#263b33;padding:0}
+#now button:disabled{opacity:.6}
+.dash{position:absolute;left:44px;width:532px;height:1px;background:repeating-linear-gradient(90deg,#a8ad9c 0 7px,transparent 7px 12px)}
+
+/* ---- 제안: 정산·일시정지 영수증과 같은 종이, 잉크선, 버튼 ---- */
+.slip{position:absolute}.slip>svg{position:absolute;inset:0;overflow:visible}
+.row{position:absolute;left:46px;right:46px;display:flex;align-items:center}
+.rule{position:absolute;left:46px;right:46px;height:2px;background:repeating-linear-gradient(90deg,rgba(38,53,49,.35) 0 8px,transparent 8px 13px)}
+.shop{font:400 21px Han;gap:10px}.shop .no{margin-left:auto;color:var(--mut);font-size:18px}
+.debt{height:76px;border:2.5px solid var(--ink);border-radius:12px;background:var(--yellow);padding:0 22px;justify-content:space-between;font:400 23px Han}
+.debt b{font-weight:400;font-size:44px;line-height:1}.debt small{font-size:26px;margin-left:3px}
+.btn{font:400 29px Han;color:var(--ink);height:80px;border:3px solid var(--ink);border-radius:15px;background:var(--paper);box-shadow:0 5px 0 var(--ink);padding:0 18px 0 24px;gap:14px;cursor:pointer;text-align:left;transition:transform .09s,box-shadow .09s,background .09s}
+.btn i{margin-left:auto;width:46px;height:46px;border-radius:12px;background:var(--ink);display:grid;place-items:center;flex:none}
+.btn i svg{width:25px;height:25px;fill:none;stroke:var(--yellow);stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--ink)}.btn:hover i svg{transform:translateX(3px)}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.go{background:var(--mint)}.btn.go:hover{background:#8ee9d4}
+.btn em{font:400 18px Han;background:var(--yellow);border-radius:9px;padding:4px 11px 5px}
+.btn.small{height:56px;font-size:21px;justify-content:center;padding:0;gap:10px;box-shadow:0 4px 0 var(--ink);background:var(--soft)}
+.btn:disabled{background:#e3e2d0;border-color:#8b9389;box-shadow:none;color:#626f68;cursor:default;transform:none}
+.btn:disabled i{display:none}.btn:disabled em{background:none;font:400 18px Noto;margin-left:auto;padding:0 6px 0 0}
+.logo{position:absolute;overflow:visible;pointer-events:none}.logo text{font-family:Han}
+.place{position:absolute;right:56px;bottom:56px;height:74px;display:flex;align-items:center;gap:14px;padding:0 24px 0 13px;background:var(--paper);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);font:400 24px/1.15 Han}
+.place>span{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--yellow);border:2.5px solid var(--ink)}
+.place small{display:block;font:400 16px/1.3 Noto;color:var(--mut)}
+/* ---- 3안: 강조는 제목과 시작 버튼 둘만. 나머지는 상자 없이 글자와 점선 ---- */
+#three .row{left:50px;right:50px}#three .rule{left:50px;right:50px}
+#three .head{font:20px Noto;color:var(--mut);justify-content:space-between}
+#three .owe{font:21px Noto;justify-content:space-between;align-items:baseline}
+#three .owe b{font:400 40px Han}#three .owe small{font:21px Noto;margin-left:4px}
+/* 네 메뉴는 같은 칸. 민트 칸은 늘 하나: 평소에는 새 배달 시작, 마우스를 올리거나 키로 고르면 그 메뉴로 옮겨 간다 */
+#three button{height:70px;padding:0 24px;border:2.5px solid transparent;border-radius:12px;background:transparent;color:var(--ink);cursor:pointer;font:400 28px Han;letter-spacing:.5px;text-align:left;outline:none;transition:background .1s,border-color .1s}
+#three button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;margin-left:auto;opacity:0;transform:translateX(-8px);transition:transform .12s,opacity .12s}
+#three button span{margin-left:auto;font:20px Noto;letter-spacing:0;color:var(--mut)}#three button span+svg{margin-left:0;width:0;transition:width .12s,margin .12s,opacity .12s}
+#three button.on{background:var(--mint);border-color:var(--ink)}#three button.on svg{opacity:1;transform:none}#three button.on span{color:var(--ink)}#three button.on span+svg{width:26px;margin-left:14px}
+#three button.on:active{background:#66d2b1}
+#three button:disabled{color:#98a097;cursor:default}#three button:disabled span{color:#98a097}#three button:disabled svg{display:none}
+#three .spot{position:absolute;right:64px;bottom:56px;display:flex;align-items:center;gap:12px;padding:12px 22px 12px 16px;background:var(--paper);border:2.5px solid var(--ink);border-radius:12px;font:19px Noto}
+#three .spot b{font:400 21px Han}
+</style>
+</head>
+<body>
+<div id="view"><div id="screen"><canvas id="c"></canvas>
+  <div class="page" id="now"></div><div class="page" id="one"></div><div class="page" id="two"></div><div class="page" id="three"></div>
+</div></div>
+<div id="bar">
+  <div id="ver"><button data-v="now">지금 게임</button><button data-v="one">1안 · 한 장 영수증</button><button data-v="two">2안 · 제목은 밖으로</button><button data-v="three">3안 · 담백하게</button></div>
+  <div id="save"><span>저장 기록</span><button data-v="yes">있음</button><button data-v="no">없음</button></div>
+</div>
+<script type="module">
+import { THREE } from './core.js';
+import { loadMap } from './start-map.js';
+const $ = s => document.querySelector(s), ART = '/Assets/_Game/Art/UI/', INK = '#263531', PAPER = '#fffbed', MINT = '#78dfc8', YELLOW = '#ffda65';
+let ver = 'three', save = 'yes';
+const icon = (name, size, style = '') => `<span class="ico" style="--i:url(${ART + name}.png);width:${size}px;height:${size}px;${style}"></span>`;
+
+/* ---------- 지금 게임 ---------- */
+// 좌표는 Unity 의 왼쪽 위 기준 그대로
+const at = (x, y, w, h, s, size, { c = '#73816a', f = 'Noto', al = 'flex-start' } = {}) => `<span class="a" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;font:${size}px/1 ${f};color:${c};justify-content:${al}">${s}</span>`;
+function now(has) {
+  const D = '#263b33', end = 'flex-end', mid = 'center', teeth = torn(620, 948, 46, 2, 7);
+  return `<div class="sheet"><svg width="620" height="948"><path d="${teeth}" transform="translate(10 12)" fill="${D}" opacity=".19"/><path d="${teeth}" fill="#fffaf0"/></svg>
+  <span class="a" style="left:0;top:34px;width:620px;height:34px;background:${MINT}"></span>
+  <span class="a" style="left:44px;top:39px;color:${D}">${icon('DeliveryIcons/Store', 24)}</span>${at(76, 35, 278, 32, '골목 배달 센터', 16, { c: D })}
+  <span class="a" style="left:480px;top:45px;width:12px;height:12px;border-radius:6px;background:${INK}"></span>${at(498, 35, 78, 32, '영업 중', 13, { c: INK })}
+  ${at(44, 82, 300, 22, 'DELIVERY RECEIPT', 13)}${at(414, 82, 162, 22, 'NO. 0001', 13, { al: end })}${at(44, 132, 390, 28, '배달 시뮬레이터', 15)}
+  ${at(38, 161, 490, 112, '오늘도', 88, { c: D, f: 'Han' })}${at(48, 271, 330, 153, '배달', 126, { c: '#a3e3c2', f: 'Han' })}${at(44, 267, 330, 153, '배달', 126, { c: D, f: 'Han' })}${at(288, 266, 68, 153, '!', 126, { c: '#c98252', f: 'Han' })}
+  <span class="a" style="left:468px;top:272px;width:96px;height:96px;color:#70876b;opacity:.82">${icon('TitleReceipt/Stamp', 96)}</span><span class="a" style="left:498px;top:290px;color:#70876b;opacity:.82">${icon('TitleReceipt/Bag', 35)}</span>${at(476, 327, 80, 22, '배달 대기', 13, { al: mid })}
+  ${at(44, 433, 532, 30, '평범한 골목, 평범하지 않은 배달.', 15)}<span class="dash" style="top:484px"></span>
+  ${at(44, 510, 200, 27, '출발 동네', 15)}${at(254, 510, 322, 27, '명지대', 16, { c: D, al: end })}${at(44, 552, 200, 30, '미납 금액', 15)}${at(264, 542, 312, 47, `182,000<span style="font-size:13px;align-self:center;padding-top:9px"> 원</span>`, 29, { c: D, al: end })}
+  <button style="left:44px;top:610px;width:532px;height:80px;background:${MINT}">${at(18, 23, 30, 25, '01', 13)}${at(59, 13, 396, 45, '새 배달 시작', 29, { c: D, f: 'Han' })}<span class="a" style="left:480px;top:25px">${icon('TitleReceipt/Arrow', 25)}</span></button>
+  <button ${has ? '' : 'disabled'} style="left:44px;top:710px;width:532px;height:80px;background:#fffaf0">${at(18, 23, 30, 25, '02', 13)}${at(59, 8, 396, 45, '이어서 배달', 25, { c: D, f: 'Han' })}${at(59, 43, 390, 23, has ? '마지막 기록 · 3일차' : '저장된 배달 기록이 없어요', 12)}<span class="a" style="left:480px;top:25px">${icon('TitleReceipt/Arrow', 25)}</span></button>
+  <button class="a" style="left:97px;top:847px;width:202px;height:44px;background:#f1f2dd;color:${INK};font:16px Han;justify-content:center;gap:9px;border-radius:12px">${icon('TitleReceipt/Gear', 18)}설정</button>
+  <button class="a" style="left:321px;top:847px;width:202px;height:44px;background:#ff9c86;color:#aa2828;font:16px Han;justify-content:center;gap:9px;border-radius:12px">${icon('TitleReceipt/Exit', 18)}퇴근하기</button></div>
+  <div class="a" style="right:72px;bottom:76px;width:260px;height:80px;background:#fffaf0;border-radius:10px"><span class="a" style="left:14px;top:16px;width:48px;height:48px;border-radius:10px;background:#ffd966;justify-content:center;color:${D}">${icon('TitleReceipt/Pin', 26)}</span>${at(68, 13, 172, 23, '사거리의 아침', 12, { al: mid })}${at(68, 36, 172, 31, '명지대', 19, { c: D, al: mid })}</div>`;
+}
+
+/* ---------- 제안 ---------- */
+function torn(w, h, n, edge = 4, tooth = 10) {
+  const s = (w - 2 * edge) / n, b = edge + tooth; let d = `M${edge} ${b}`;
+  for (let i = 0; i < n; i++) d += `L${edge + (i + .5) * s} ${edge}L${edge + (i + 1) * s} ${b}`;
+  for (let i = n; i > 0; i--) d += `L${edge + i * s} ${h - b}L${edge + (i - .5) * s} ${h - edge}`;
+  return d + `L${edge} ${h - b}Z`;
+}
+const paper = (w, h) => { const d = torn(w, h, Math.round((w - 8) / 16)); return `<svg width="${w}" height="${h}" stroke-linejoin="round" stroke="${INK}" stroke-width="3"><path d="${d}" transform="translate(5 6)" fill="${INK}"/><path d="${d}" fill="${PAPER}"/></svg>`; };
+const ARROW = '<i><svg viewBox="0 0 28 28"><path d="M4 14h19M15 5.5l8.5 8.5-8.5 8.5"/></svg></i>';
+const shop = top => `<div class="row shop" style="top:${top}px">${icon('DeliveryIcons/Store', 30)}골목 배달 센터<span class="no">NO. 0001</span></div>`;
+const debt = top => `<div class="row debt" style="top:${top}px"><span>남은 빚</span><b>182,000<small>원</small></b></div>`;
+const menu = (top, has) => `<button class="row btn go" style="top:${top}px">새 배달 시작${ARROW}</button>
+  <button class="row btn" style="top:${top + 98}px" ${has ? '' : 'disabled'}>이어서 배달<em>${has ? '3일차' : '저장된 기록이 없어요'}</em>${ARROW}</button>
+  <button class="row btn small" style="top:${top + 200}px;right:calc(50% + 8px)">${icon('TitleReceipt/Gear', 26)}설정</button>
+  <button class="row btn small" style="top:${top + 200}px;left:calc(50% + 8px)">${icon('TitleReceipt/Exit', 26)}퇴근하기</button>`;
+const place = `<div class="place"><span>${icon('TitleReceipt/Pin', 26)}</span><div><small>사거리의 아침</small>명지대</div></div>`;
+// 글자: 굵은 잉크 테두리와 아래로 떨어진 잉크 두께
+const word = (s, x, y, size, fill, line, deep) => `<g font-size="${size}" stroke-linejoin="round"><text x="${x}" y="${y + deep}" fill="${INK}" stroke="${INK}" stroke-width="${line}">${s}</text><text x="${x}" y="${y}" fill="${INK}" stroke="${INK}" stroke-width="${line}">${s}</text><text x="${x}" y="${y}" fill="${fill}">${s}</text></g>`;
+
+const one = has => `<div class="slip" style="left:64px;top:94px;width:620px;height:882px">${paper(620, 882)}${shop(40)}<div class="rule" style="top:86px"></div>
+  <svg class="logo" style="left:0;top:0" width="620" height="470"><text x="44" y="194" font-size="90" fill="${INK}">오늘도</text>${word('배달!', 48, 406, 238, YELLOW, 19, 10)}</svg>
+  <div class="rule" style="top:450px"></div>${debt(474)}${menu(574, has)}</div>${place}`;
+const two = has => `<svg class="logo" style="left:64px;top:60px" width="700" height="420"><g transform="rotate(-4 300 200)">${word('오늘도', 18, 152, 122, PAPER, 20, 9)}${word('배달!', 14, 356, 218, YELLOW, 25, 12)}</g></svg>
+  <div class="slip" style="left:64px;top:490px;width:560px;height:500px">${paper(560, 500)}${shop(38)}<div class="rule" style="top:80px"></div>${debt(98)}${menu(194, has)}</div>${place}`;
+
+// 화면 위에서 뽑혀 나온 긴 영수증. 제목 두 줄은 같은 너비로 맞춘 잉크 한 색
+const GO = '<svg viewBox="0 0 28 28"><path d="M4 14h19M15 6l8 8-8 8"/></svg>';
+const three = has => { const w = 560, h = 1024, d = torn(w, h, 34), item = (top, name, more = '', off = '') => `<button class="row" style="top:${top}px" ${off}>${name}${more && `<span>${more}</span>`}${GO}</button>`;
+  return `<div class="slip" style="left:104px;top:-44px;width:${w}px;height:${h}px"><svg width="${w}" height="${h}" stroke-linejoin="round"><path d="${d}" transform="translate(9 11)" fill="${INK}" opacity=".22"/><path d="${d}" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/></svg>
+  <div class="row head" style="top:92px"><span>골목 배달 센터</span><span>NO. 0001</span></div>
+  <svg class="logo" style="left:0;top:0" width="${w}" height="520" fill="${INK}"><text class="fit" data-y="158" data-h="140">오늘도</text><text class="fit" data-y="316" data-h="180">배달!</text></svg>
+  <div class="rule" style="top:548px"></div><div class="row owe" style="top:568px"><span>남은 빚</span><b>182,000<small>원</small></b></div><div class="rule" style="top:646px"></div>
+  <button class="row on" style="top:674px">새 배달 시작${GO}</button>
+  ${item(748, '이어서 배달', has ? '3일차' : '저장된 기록이 없어요', has ? '' : 'disabled')}${item(822, '설정')}${item(896, '퇴근하기')}</div>
+  <div class="spot">${icon('TitleReceipt/Pin', 24)}<span>사거리의 아침</span><b>명지대</b></div>`; };
+// 글자의 실제 모양에 맞춰 두 줄의 좌우 끝과 높이를 맞춘다
+function fitLogo() {
+  const g = document.createElement('canvas').getContext('2d'); g.font = '200px Han';
+  document.querySelectorAll('#three .fit').forEach(t => { const m = g.measureText(t.textContent), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, kx = 460 / w;
+    t.setAttribute('font-size', 200); t.setAttribute('transform', `translate(${50 + m.actualBoundingBoxLeft * kx} ${+t.dataset.y + m.actualBoundingBoxAscent * kx}) scale(${kx})`); t.dataset.real = h * kx; });
+}
+
+/* ---------- 뒤의 동네: 게임 맵 ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, preserveDrawingBuffer: true }); renderer.setSize(1920, 1080, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9ccbe8); scene.fog = new THREE.Fog(0xb9dcee, 60, 150); scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xa79d8c, 1.75));
+const sun = new THREE.DirectionalLight(0xffdcb4, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 190 }); sun.position.set(40, 60, 20); scene.add(sun, sun.target);
+const camera = new THREE.PerspectiveCamera(50, 16 / 9, .1, 400), CAM = [[9, 6.4, -36], [15.5, 3.4, 10]];
+function shoot() { camera.position.set(...CAM[0]); camera.lookAt(...CAM[1]); renderer.render(scene, camera); }
+
+function draw() {
+  const has = save === 'yes'; $('#now').innerHTML = now(has); $('#one').innerHTML = one(has); $('#two').innerHTML = two(has); $('#three').innerHTML = three(has); fitLogo();
+  for (const p of ['now', 'one', 'two', 'three']) $('#' + p).hidden = p !== ver;
+  for (const [id, v] of [['ver', ver], ['save', save]]) document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+}
+function fit() { const v = $('#view'), s = Math.min(v.clientWidth / 1920, v.clientHeight / 1080); Object.assign($('#screen').style, { transform: `scale(${s})`, left: (v.clientWidth - 1920 * s) / 2 + 'px', top: (v.clientHeight - 1080 * s) / 2 + 'px' }); }
+// 올린 메뉴로 민트 칸을 옮기고, 벗어나면 새 배달 시작으로 돌려놓는다
+const mark = b => { const all = [...document.querySelectorAll('#three button')], to = b && !b.disabled ? b : all[0]; all.forEach(x => x.classList.toggle('on', x === to)); };
+$('#three').addEventListener('pointerover', e => mark(e.target.closest('button'))); $('#three').addEventListener('pointerleave', () => mark()); $('#three').addEventListener('focusin', e => mark(e.target));
+$('#ver').onclick = e => { if (e.target.dataset.v) { ver = e.target.dataset.v; draw(); } };
+$('#save').onclick = e => { if (e.target.dataset.v) { save = e.target.dataset.v; draw(); } };
+await Promise.all([document.fonts.load('40px Han', '오늘도배달!'), document.fonts.load('20px Noto', '빚')]);
+new ResizeObserver(fit).observe($('#view')); draw(); fit(); shoot();
+window.S = { CAM, shoot }; scene.add(await loadMap()); shoot(); window.S.ready = true;
+</script>
+</body>
+</html>

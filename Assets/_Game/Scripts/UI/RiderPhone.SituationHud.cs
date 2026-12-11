@@ -45,8 +45,8 @@ namespace DeliveryRider
         private bool hudChasing, hudLate, hudPicked;
         private int hudMeters = -1, hudSeconds = -1, hudPhase = int.MinValue;
 
-        internal (Sprite Food, Sprite Warning, TMP_FontAsset BodyFont) TutorialArt
-            => (SituationIcon(HudIcon.Package), SituationIcon(HudIcon.Alert), font);
+        internal (Sprite Food, Sprite Warning, Sprite Check, TMP_FontAsset BodyFont) TutorialArt
+            => (SituationIcon(HudIcon.Package), SituationIcon(HudIcon.Alert), SituationIcon(HudIcon.Check), font);
 
         private Sprite SituationIcon(HudIcon icon)
         {
