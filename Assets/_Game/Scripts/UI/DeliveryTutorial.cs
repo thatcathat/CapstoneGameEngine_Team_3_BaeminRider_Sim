@@ -16,13 +16,20 @@ namespace DeliveryRider
         private const float ShowDelay = 1f;
         private const float RiseSeconds = 0.38f;
 
-        internal static IEnumerator Show(DeliverySession session)
+        internal static IEnumerator Show(DeliverySession session, bool endless = false)
         {
-            yield return new WaitForSecondsRealtime(ShowDelay);
-            while (session != null && !SceneController.IsLoading && !session.IsSettled && !session.IsEnding
-                && (session.IsPaused || session.IsMapOpen || session.IsOrderViewOpen))
-                yield return null;
-            if (session == null || SceneController.IsLoading || session.IsSettled || session.IsEnding) yield break;
+            if (!endless)
+            {
+                yield return new WaitForSecondsRealtime(ShowDelay);
+                while (session != null && !SceneController.IsLoading && !session.IsSettled && !session.IsEnding
+                    && (session.IsPaused || session.IsMapOpen || session.IsOrderViewOpen))
+                    yield return null;
+            }
+            if (session == null || SceneController.IsLoading || session.IsSettled || session.IsEnding)
+            {
+                if (endless && session != null) session.SetTutorialOpen(false);
+                yield break;
+            }
 
             var area = Rect("DeliveryTutorial", null, Vector2.zero, Vector2.one);
             SceneManager.MoveGameObjectToScene(area.gameObject, session.gameObject.scene);
@@ -58,7 +65,7 @@ namespace DeliveryRider
                 paper.Rules = new[] { FirstRow - 1f, FirstRow + RowStep - 1f, FirstRow + 2f * RowStep - 1f, FirstRow + 3f * RowStep - 1f };
                 paper.RuleSide = SheetSide;
                 paper.raycastTarget = false;
-                var start = BuildPage(sheet, rounded, art.Food, art.Warning, upgradeIcon, art.BodyFont);
+                var start = BuildPage(sheet, rounded, art.Food, art.Warning, upgradeIcon, art.BodyFont, endless ? session : null);
                 start.interactable = false;
                 bool accepted = false;
                 start.onClick.AddListener(() => { if (start.interactable) accepted = true; });
@@ -76,6 +83,7 @@ namespace DeliveryRider
                 start.interactable = true;
                 if (events != null) events.SetSelectedGameObject(start.gameObject);
                 while (!accepted) yield return null;
+                if (endless) session.Progress.ConfirmEndlessGuide();
 
                 if (events != null && events.currentSelectedGameObject == start.gameObject)
                     events.SetSelectedGameObject(null);
@@ -87,6 +95,7 @@ namespace DeliveryRider
                     color.a = 0.55f * alpha;
                     dim.color = color;
                 });
+                if (endless && phone != null) phone.HighlightEndlessDebtOnce();
             }
             finally
             {
@@ -102,12 +111,25 @@ namespace DeliveryRider
             }
         }
 
-        private static Button BuildPage(RectTransform sheet, Sprite rounded, Sprite food, Sprite warning, Sprite upgradeIcon, TMP_FontAsset bodyFont)
+        private static Button BuildPage(RectTransform sheet, Sprite rounded, Sprite food, Sprite warning,
+            Sprite upgradeIcon, TMP_FontAsset bodyFont, DeliverySession endless)
         {
-            Text("Title", sheet, SheetSide, 50f, SheetInner, 72f, "오늘도 배달 가이드!", 53f, CartoonUiStyle.Ink, TextAlignmentOptions.Center);
-            Row(sheet, bodyFont, 0, food, "배달은 빠르게!", "콜을 받고 가게 음식을 손님에게 전달하세요.");
-            Row(sheet, bodyFont, 1, warning, "돌발 상황은 조심!", "배달 도중 예측할 수 없는 일이 생겨요.");
-            Row(sheet, bodyFont, 2, upgradeIcon, "벌어서 업그레이드!", "별점은 장비에, 수익은 빚 갚는 데 쓰세요.");
+            Text("Title", sheet, SheetSide, 50f, SheetInner, 72f,
+                endless != null ? "무한모드 · 오늘의 청구서" : "오늘도 배달 가이드!", 53f, CartoonUiStyle.Ink, TextAlignmentOptions.Center);
+            if (endless != null)
+            {
+                float rate = endless.Economy.EndlessDailyIncreasePercent;
+                Row(sheet, bodyFont, 0, upgradeIcon, $"오늘 갚을 빚 {endless.Progress.EndlessDue:N0}원",
+                    $"내일 {endless.NextEndlessDue:N0}원 · 매일 {rate:0.##}% 증가");
+                Row(sheet, bodyFont, 1, food, "하루 끝에 자동 상환", "수입과 이월금에서 갚고, 남은 돈은 내일로.");
+                Row(sheet, bodyFont, 2, warning, "1원이라도 부족하면 종료", "딱 맞게 갚아도 다음 날로 갈 수 있어요.");
+            }
+            else
+            {
+                Row(sheet, bodyFont, 0, food, "배달은 빠르게!", "콜을 받고 가게 음식을 손님에게 전달하세요.");
+                Row(sheet, bodyFont, 1, warning, "돌발 상황은 조심!", "배달 도중 예측할 수 없는 일이 생겨요.");
+                Row(sheet, bodyFont, 2, upgradeIcon, "벌어서 업그레이드!", "별점은 장비에, 수익은 빚 갚는 데 쓰세요.");
+            }
 
             var plate = Fill("StartDelivery", sheet, Vector2.up, Vector2.up, CartoonUiStyle.Mint, rounded);
             Place(plate.rectTransform, SheetSide, 558f, SheetInner, 74f);

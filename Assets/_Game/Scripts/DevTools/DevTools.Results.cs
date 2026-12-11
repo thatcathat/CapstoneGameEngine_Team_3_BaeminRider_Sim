@@ -17,8 +17,8 @@ namespace DeliveryRider
             GUILayout.BeginHorizontal();
             GUILayout.Label("현금", GUILayout.Width(50));
             GUILayout.TextField(progress != null ? progress.Cash.ToString(CultureInfo.InvariantCulture) : "0");
-            GUILayout.Label("빚", GUILayout.Width(40));
-            GUILayout.TextField(progress != null ? progress.Debt.ToString(CultureInfo.InvariantCulture) : "0");
+            GUILayout.Label(progress?.IsEndless == true ? "오늘 빚" : "빚", GUILayout.Width(52));
+            GUILayout.TextField(progress != null ? progress.DisplayedDebt.ToString(CultureInfo.InvariantCulture) : "0");
             GUILayout.EndHorizontal();
             GUI.enabled = true;
             GUILayout.Label("현금과 빚은 읽기 전용입니다.", note);
@@ -30,8 +30,13 @@ namespace DeliveryRider
             if (GUILayout.Button("다음 날로 (시험)"))
             {
                 stats?.Poll();
+                if (progress.IsEndless && !progress.DayClosed && session.Cash < progress.EndlessDue - progress.Cash)
+                {
+                    if (session.DevOpenSettlementNow()) { SetOpen(false); GUIUtility.ExitGUI(); }
+                    return;
+                }
                 progress.CloseDay(session.Cash, session.CompletedCount, session.Economy != null ? session.Economy.LivingCost : 0);
-                progress.StartNextDay();
+                progress.StartNextDay(session.NextEndlessDue);
                 ReloadForTest(progress);
             }
             GUI.enabled = true;

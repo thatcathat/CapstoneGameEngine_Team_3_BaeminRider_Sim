@@ -38,8 +38,9 @@ namespace DeliveryRider
                 if (button != null) button.onClick.AddListener(PlayUiClick);
             var saved = RunProgress.Load();
             continueGame.interactable = saved != null;
-            continueCaption.text = saved != null ? $"{saved.Day}일차" : "저장된 기록이 없어요";
-            debt.text = $"{(saved != null ? saved.Debt : startingDebt):N0}";
+            continueCaption.text = saved == null ? "저장된 기록이 없어요"
+                : saved.IsEndless ? $"무한모드 {saved.EndlessDay}일차" : $"{saved.Day}일차";
+            debt.text = $"{(saved?.DisplayedDebt ?? startingDebt):N0}";
             settingsButton.onClick.AddListener(ShowSettings);
             settingsClose.onClick.AddListener(CloseModal);
             settingsDone.onClick.AddListener(CloseModal);
@@ -54,12 +55,32 @@ namespace DeliveryRider
             if (background != null) { background.ShotChanged += ShowShot; ShowShot(background.CurrentLabel); }
             settingsPanel.SetActive(false); quitPanel.SetActive(false);
             district.text = SceneController.PlaceName;
-            ApplyTitleReceiptStyle(saved != null);
+            ApplyTitleReceiptStyle(saved != null, saved?.IsEndless == true);
             foreach (var button in new[] { settingsClose, settingsDone, quitCancel, quitConfirm, screenButton, motionButton })
                 CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             ConfigureNavigation(); ResizeReceipt();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(start.gameObject);
         }
+
+#if UNITY_EDITOR
+        // Bake only presentation. No reading saves, wiring runtime listeners, or touching the active EventSystem.
+        public void BakeEditorLayout(Button startButton, Button continueButton, Button quitButton, long startingDebt)
+        {
+            start = startButton;
+            continueGame = continueButton;
+            quit = quitButton;
+            continueGame.interactable = false;
+            continueCaption.text = "저장된 기록이 없어요";
+            debt.text = $"{startingDebt:N0}";
+            settingsPanel.SetActive(false);
+            quitPanel.SetActive(false);
+            ShowDay(1);
+            ApplyTitleReceiptStyle(false, false);
+            // Fixed reference framing for Edit Mode; Play adapts to the real canvas in ResizeReceipt.
+            receipt.localScale = Vector3.one;
+            receipt.anchoredPosition = new Vector2(104f, 44f);
+        }
+#endif
 
         public void ShowDay(int day)
         {

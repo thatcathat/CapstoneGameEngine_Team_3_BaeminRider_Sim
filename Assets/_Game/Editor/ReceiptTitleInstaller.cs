@@ -24,6 +24,27 @@ namespace DeliveryRider.Editor
         [MenuItem("Delivery Rider/Apply Receipt Title")]
         public static void Apply() => Debug.Log(Install());
 
+        [MenuItem("Delivery Rider/Bake Current Title Layout")]
+        public static void BakeCurrentLayout()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (EditorApplication.isPlaying || EditorApplication.isCompiling || scene.isDirty)
+                throw new InvalidOperationException("Save the current scene and stop Play before baking the title.");
+            if (scene.path != TitlePath)
+                scene = EditorSceneManager.OpenScene(TitlePath, OpenSceneMode.Single);
+            var title = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<TitleUI>(true)).Single();
+            var data = new SerializedObject(title);
+            var economy = (DeliveryEconomySettings)data.FindProperty("economy").objectReferenceValue;
+            var view = (TitleReceiptView)data.FindProperty("receiptView").objectReferenceValue;
+            var start = (Button)data.FindProperty("startButton").objectReferenceValue;
+            var resume = (Button)data.FindProperty("continueButton").objectReferenceValue;
+            var quit = (Button)data.FindProperty("quitButton").objectReferenceValue;
+            view.BakeEditorLayout(start, resume, quit, economy != null ? economy.StartingDebt : 0);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save title scene.");
+            Debug.Log("Baked title receipt layout: " + scene.path);
+        }
+
         public static string Install()
         {
             var scene = SceneManager.GetActiveScene();

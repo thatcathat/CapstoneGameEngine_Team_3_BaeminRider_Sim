@@ -214,7 +214,7 @@ namespace DeliveryRider
             if (run != null)
             {
                 c.Row("보유 현금", $"{run.Cash + session.Cash:N0}원", 17f, Faint, false);
-                c.Row("남은 빚", $"{run.Debt:N0}원", 17f, Faint, false);
+                c.Row(run.IsEndless ? "오늘 갚을 빚" : "남은 빚", $"{run.DisplayedDebt:N0}원", 17f, Faint, false);
                 c.Row("별 (특성 포인트)", $"{run.Stars:N0}개 (오늘 +{session.StarsToday})", 17f, Faint, false);
             }
             c.Rule();

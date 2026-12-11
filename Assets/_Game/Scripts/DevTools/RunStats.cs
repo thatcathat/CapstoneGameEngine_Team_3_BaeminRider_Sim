@@ -140,10 +140,12 @@ namespace DeliveryRider
             text.AppendLine($"이번 판: {completed}건 · 평균 {AverageSeconds:0.0}초 · 지각 {LateRatio:P0} · 진행 {pace.PlayedDays:0.00}일");
             text.AppendLine(GrowthLine());
             text.AppendLine($"오늘: {observedDay}일차 · {session.CompletedCount}건 · 수입 {session.Cash:N0}원 · {todayElapsed:0} / {todayLength:0}초");
-            text.AppendLine($"하루 수입 페이스: {pace.DailyIncome:N0}원 · 생활비 뺀 순수입 {pace.DailyNet:N0}원");
+            text.AppendLine(run.IsEndless ? $"하루 수입 페이스: {pace.DailyIncome:N0}원" :
+                $"하루 수입 페이스: {pace.DailyIncome:N0}원 · 생활비 뺀 순수입 {pace.DailyNet:N0}원");
             text.AppendLine($"누적 수입 {income:N0}원 · 실제 경과 {elapsed:0.0}초");
-            text.AppendLine($"현금(오늘 수입 포함) {CashIncludingToday:N0}원 · 빚 {run.Debt:N0}원");
-            text.AppendLine(pace.DailyNet > 0
+            string debtLabel = run.IsEndless ? "오늘 갚을 빚" : "빚";
+            text.AppendLine($"현금(오늘 수입 포함) {CashIncludingToday:N0}원 · {debtLabel} {run.DisplayedDebt:N0}원");
+            if (!run.IsEndless) text.AppendLine(pace.DailyNet > 0
                 ? $"빚 상환 예상: 남은 {pace.Remaining:N0}원 → {pace.DaysLeft:0.0}일 더 · 총 {pace.TotalDays:0.0}일 · 약 {pace.TotalMinutes:0}분"
                 : "빚 상환 예상: 이 페이스로는 못 갚음 (순수입 0 이하)");
             if (rider != null)

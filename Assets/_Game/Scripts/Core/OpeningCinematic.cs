@@ -185,7 +185,9 @@ namespace DeliveryRider
             float alpha = cover != null ? Mathf.MoveTowards(cover.color.a, 0f, Time.unscaledDeltaTime / .25f) : 0f;
             if (alpha <= 0f)
             {
-                if (session != null && session.Progress?.Day == 1
+                if (session != null && session.Progress?.IsEndless == true)
+                    session.TryShowEndlessGuide();
+                else if (session != null && session.Progress?.Day == 1
                     && session.gameObject.scene.path == DestinationGuide.ExpandedScenePath)
                     session.StartCoroutine(FirstRunGuide.AfterPaper(session, newGame));
                 Destroy(gameObject);

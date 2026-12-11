@@ -61,7 +61,7 @@ namespace DeliveryRider
             {
                 var session = root.GetComponentInChildren<DeliverySession>();
                 if (session == null) continue;
-                if (session.Progress == run) Attach(session);
+                if (session.Progress == run && !session.Progress.IsEndless) Attach(session);
                 return;
             }
         }

@@ -44,6 +44,8 @@ namespace DeliveryRider
         [Header("Run economy")]
         [SerializeField, Min(0)] private int startingDebt = 100000;
         [SerializeField, Min(0)] private int livingCost = 5000;
+        [SerializeField, Min(100)] private int endlessInitialCharge = 6000;
+        [SerializeField, Min(0f)] private float endlessDailyIncreasePercent = 15f;
         [Header("Flavour text")]
         [SerializeField] private string[] customerNames = { "민지", "서준", "하은", "도윤", "지아", "시우", "유나", "준호", "수아", "현우" };
         [SerializeField] private string[] foodNames = { "떡볶이", "치킨", "짜장면", "김밥", "곱창", "햄버거", "피자", "국밥" };
@@ -64,6 +66,8 @@ namespace DeliveryRider
             : Tier(distance).reward;
         public int StartingDebt => startingDebt;
         public int LivingCost => livingCost;
+        public float EndlessDailyIncreasePercent => endlessDailyIncreasePercent;
+        public long EndlessCharge(int day) => RunProgress.EndlessCharge(day, endlessInitialCharge, endlessDailyIncreasePercent);
         // Stars, the tree and the vehicles live in GrowthSettings (growth plan v1); money pays only debt and living.
 
         public float TimeLimit(float distance)

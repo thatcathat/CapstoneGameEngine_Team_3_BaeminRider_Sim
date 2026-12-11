@@ -6,8 +6,8 @@ namespace DeliveryRider
 {
     // The title as a long receipt pulled down from above the screen (approved HTML Tools/IncidentViewer/title.html,
     // option 3): the name in plain ink, the debt between two dashed rules and four menu lines, with mint as the only
-    // colour. The scene keeps its texts and buttons; their places and look change here at startup. Places are the
-    // mock's, in reference pixels from the sheet's top left.
+    // colour. The same layout is saved in the scene and refreshed at runtime for the active save.
+    // Places are the mock's reference pixels from the sheet's top left.
     public sealed partial class TitleReceiptView
     {
         private const float SheetWidth = 560f, SheetHeight = 1024f, SheetAbove = 44f, SheetSide = 50f, SheetInner = SheetWidth - 2f * SheetSide;
@@ -17,7 +17,7 @@ namespace DeliveryRider
         private RectTransform locationCard;
         private TMP_Text locationName;
 
-        private void ApplyTitleReceiptStyle(bool hasSave)
+        private void ApplyTitleReceiptStyle(bool hasSave, bool endless)
         {
             receipt.anchorMin = receipt.anchorMax = receipt.pivot = Vector2.up;
             receipt.sizeDelta = new Vector2(SheetWidth, SheetHeight);
@@ -38,9 +38,11 @@ namespace DeliveryRider
 
             // A baseline alignment puts the baseline in the middle of the box, so one box height lines all three up.
             const float box = 80f, top = DebtBaseline - box * 0.5f;
-            debtLabel.text = "남은 빚";
+            debtLabel.text = endless ? "오늘 갚을 빚" : "남은 빚";
             Write(debtLabel, top, box, 21f, CartoonUiStyle.Ink, TextAlignmentOptions.BaselineLeft);
-            var won = Instantiate(debtLabel, receipt);
+            var won = receipt.Find("Won")?.GetComponent<TMP_Text>() ?? Instantiate(debtLabel, receipt);
+            won.gameObject.SetActive(true);
+            Write(won, top, box, 21f, CartoonUiStyle.Ink, TextAlignmentOptions.BaselineRight);
             won.name = "Won";
             won.text = "원";
             won.alignment = TextAlignmentOptions.BaselineRight;
@@ -53,18 +55,21 @@ namespace DeliveryRider
             for (int i = 0; i < lines.Length; i++)
             {
                 PlaceReceiptItem((RectTransform)lines[i].transform, new Vector2(SheetSide, -MenuTop - i * MenuStep), new Vector2(SheetInner, MenuHeight));
-                menu[i] = lines[i].gameObject.AddComponent<TitleMenuRow>();
+                menu[i] = lines[i].GetComponent<TitleMenuRow>() ?? lines[i].gameObject.AddComponent<TitleMenuRow>();
                 bool saved = lines[i] == continueGame;
-                menu[i].Build(arrow, saved ? continueCaption : null, !saved || hasSave, start.gameObject);
+                menu[i].Build(arrow, saved ? continueCaption : null, !saved || hasSave);
             }
             litRow = menu[0];
+            litRow.SetLitImmediately();
             if (keyboardHint != null) keyboardHint.gameObject.SetActive(false);
             StyleLocationCard();
         }
 
         private void BuildPaper()
         {
-            var paper = new GameObject("Receipt Paper", typeof(RectTransform)).AddComponent<TornPaper>();
+            var paper = receipt.Find("Receipt Paper")?.GetComponent<TornPaper>();
+            if (paper == null) paper = new GameObject("Receipt Paper", typeof(RectTransform)).AddComponent<TornPaper>();
+            paper.gameObject.SetActive(true);
             paper.gameObject.layer = receipt.gameObject.layer;
             paper.transform.SetParent(receipt, false);
             paper.transform.SetAsFirstSibling();
@@ -76,7 +81,7 @@ namespace DeliveryRider
             sheet.anchorMin = Vector2.zero;
             sheet.anchorMax = Vector2.one;
             sheet.offsetMin = sheet.offsetMax = Vector2.zero;
-            var shadow = paper.gameObject.AddComponent<Shadow>();
+            var shadow = paper.GetComponent<Shadow>() ?? paper.gameObject.AddComponent<Shadow>();
             var shade = CartoonUiStyle.Ink;
             shade.a = 0.2f;
             shadow.effectColor = shade;
@@ -129,7 +134,8 @@ namespace DeliveryRider
             var events = UnityEngine.EventSystems.EventSystem.current;
             var selected = events != null ? events.currentSelectedGameObject : null;
             if (selected != null && selected.TryGetComponent<TitleMenuRow>(out var row) && row.Available) litRow = row;
-            else if (!ModalOpen && !loading) litRow = menu[0];
+            // Pointer exit and background clicks do not erase the last highlighted menu row.
+            else if (litRow == null || (!ModalOpen && !loading && !litRow.Available)) litRow = menu[0];
             foreach (var line in menu) line.Light(line == litRow);
         }
 

@@ -25,7 +25,7 @@ namespace DeliveryRider
         private float endingAge = -1f, endingVeilFrom;
         private CanvasGroup endingFade;
         private RawImage endingStamp;
-        private TMP_Text[] endingRows;
+        private TMP_Text[] endingRows, endingLabels;
 
         public Canvas SettlementCanvas { get; private set; }
         internal TMP_FontAsset BodyFont => summary.font;
@@ -151,7 +151,7 @@ namespace DeliveryRider
             var area = ((RectTransform)settlementPanel.transform).rect;
             float fit = Mathf.Max(0.1f, ReceiptFit(area.width, area.height));
             cartoonCard.localScale = Vector3.one * fit;
-            if (session.Progress == null || !session.Progress.IsEnded || session.IsPayoff) return;
+            if (session.Progress == null || !session.Progress.IsEnded || session.IsPayoff || session.IsEnding) return;
             // The ending card hangs a little lower, for the stamp on its top edge, and floats up once the view has opened again after the film.
             cartoonCard.anchoredPosition = Vector2.down * (30f * fit);
             if (endingAge < 0f) return;
@@ -197,7 +197,7 @@ namespace DeliveryRider
             if (SettlementCanvas != null && SettlementCanvas.TryGetComponent<GraphicRaycaster>(out var pointer)) pointer.enabled = on;
         }
 
-        // A rounded card with the paid stamp on its top edge, the two figures on dashed lines and one button.
+        // A rounded card with the paid stamp, paired ledger rows and a separate action area.
         private void LayOutEnding(RunProgress run)
         {
             if (endingWaits)
@@ -211,28 +211,29 @@ namespace DeliveryRider
             if (cartoonCard.TryGetComponent<Image>(out var paper)) paper.enabled = true;
             Place(heading, 35f, 140f, 570f, 74f, 56f, TextAlignmentOptions.Center);
             Place(summary, 35f, 221f, 570f, 36f, 25f, TextAlignmentOptions.Center);
-            Place(deliveries, 35f, 462f, 570f, 42f, 30f, TextAlignmentOptions.Center);
+            Place(deliveries, 35f, 410f, 570f, 34f, run.IsEndless ? 28f : 23f, TextAlignmentOptions.Center);
             CartoonUiStyle.Display(deliveries);
             if (endingRows == null)
             {
                 endingRows = new TMP_Text[2];
+                endingLabels = new TMP_Text[2];
                 for (int i = 0; i < endingRows.Length; i++)
                 {
-                    float top = 294f + i * 76f;
-                    var label = Instantiate(summary, cartoonCard);
+                    float top = 272f + i * 64f;
+                    var label = endingLabels[i] = Instantiate(summary, cartoonCard);
                     label.name = "EndingLabel";
                     label.text = i == 0 ? "누적 배달" : "남은 현금";
-                    Place(label, 60f, top, 200f, 62f, 24f, TextAlignmentOptions.MidlineLeft);
+                    Place(label, 60f, top, 200f, 56f, 24f, TextAlignmentOptions.MidlineLeft);
                     var amount = endingRows[i] = Instantiate(heading, cartoonCard);
                     amount.name = "EndingAmount";
-                    Place(amount, 250f, top, 330f, 62f, 34f, TextAlignmentOptions.MidlineRight);
+                    Place(amount, 250f, top, 330f, 56f, 34f, TextAlignmentOptions.MidlineRight);
                     for (int dash = 0; dash < 37; dash++)
                     {
                         var line = new GameObject("Dash", typeof(RectTransform)).AddComponent<Image>();
                         line.transform.SetParent(cartoonCard, false);
                         line.raycastTarget = false;
                         line.color = new Color(CartoonUiStyle.Ink.r, CartoonUiStyle.Ink.g, CartoonUiStyle.Ink.b, .33f);
-                        TopLeft(line.rectTransform, 60f + dash * 14f, top + 63f, 9f, 3f);
+                        TopLeft(line.rectTransform, 60f + dash * 14f, top + 57f, 9f, 3f);
                     }
                 }
                 endingStamp = new GameObject("PaidStamp", typeof(RectTransform)).AddComponent<RawImage>();
@@ -245,8 +246,11 @@ namespace DeliveryRider
                 endingStamp.rectTransform.anchoredPosition = new Vector2(0f, -25f);
                 endingStamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 11f);
             }
-            endingRows[0].text = $"{run.TotalDeliveries:N0}건";
-            endingRows[1].text = $"{run.Cash:N0}원";
+            endingStamp.enabled = !run.IsEndless && endingStamp.texture != null;
+            endingLabels[0].text = run.IsEndless ? "부족액" : "누적 배달";
+            endingLabels[1].text = run.IsEndless ? "버틴 일수" : "남은 현금";
+            endingRows[0].text = run.IsEndless ? $"{run.EndlessShortfall:N0}원" : $"{run.TotalDeliveries:N0}건";
+            endingRows[1].text = run.IsEndless ? $"{run.EndlessDay - 1:N0}일" : $"{run.Cash:N0}원";
             FitReceipt();
         }
 
@@ -292,6 +296,22 @@ namespace DeliveryRider
 
         private void RefreshReceiptLedger(RunProgress run)
         {
+            if (run.IsEndless)
+            {
+                ledgerNames.text = "<line-height=33>오늘 자동 상환\n별\n보유 현금";
+                ledger.text = $"<line-height=33>-{run.EndlessPaid:N0}원\n{run.Stars:N0}개 (오늘 +{session.StarsToday})\n{run.Cash:N0}원";
+                if (run.IsEnded)
+                {
+                    ledgerNames.text += "\n부족액";
+                    ledger.text += $"\n{run.EndlessShortfall:N0}원";
+                }
+                else if (repay == null)
+                {
+                    ledgerNames.text += "\n내일 갚을 빚";
+                    ledger.text += $"\n{session.NextEndlessDue:N0}원";
+                }
+                return;
+            }
             bool borrowed = run.DebtAddedToday > 0;
             string gap = borrowed ? "<line-height=27>" : "<line-height=33>";
             string red = $"<color=#{ColorUtility.ToHtmlStringRGB(LateInk)}>";

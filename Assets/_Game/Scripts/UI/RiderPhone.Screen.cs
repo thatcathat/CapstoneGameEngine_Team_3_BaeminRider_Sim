@@ -8,7 +8,10 @@ namespace DeliveryRider
     {
         // Nullable snapshots distinguish first display from valid zero values.
         private (int day, long cash)? shownWallet;
-        private long? shownDebt;
+        private (bool endless, long amount, bool highlighted)? shownDebt;
+        private bool endlessDebtHintPending;
+        private float endlessDebtHintUntil;
+        internal void HighlightEndlessDebtOnce() => endlessDebtHintPending = true;
         private long? shownStars;
         private (long cash, int count)? shownToday;
         private DeliveryOrderOffer screenOrder;
@@ -54,15 +57,25 @@ namespace DeliveryRider
                     statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
                 }
                 // The stars (growth points) share the line with the debt (Tab phone top row, growth-tree 86e4118).
-                if (shownDebt != run.Debt || shownStars != run.Stars)
+                if (endlessDebtHintPending && (session.IsCallOpen || session.IsOrderViewOpen || session.IsMapOpen))
                 {
-                    shownDebt = run.Debt;
+                    endlessDebtHintPending = false;
+                    endlessDebtHintUntil = Time.unscaledTime + 2.5f;
+                }
+                bool highlighted = run.IsEndless && Time.unscaledTime < endlessDebtHintUntil;
+                var debt = (run.IsEndless, run.DisplayedDebt, highlighted);
+                if (shownDebt != debt || shownStars != run.Stars)
+                {
+                    shownDebt = debt;
                     shownStars = run.Stars;
-                    if (callWalletDebt != null) callWalletDebt.text = $"<size=81%>빚</size> {run.Debt:N0}원";
-                    if (orderWalletDebt != null) orderWalletDebt.text = $"<size=81%>빚</size> {run.Debt:N0}원";
-                    if (mapWalletDebt != null) mapWalletDebt.text = $"<size=81%>빚</size> {run.Debt:N0}원";
+                    string label = run.IsEndless ? "오늘 빚" : "빚";
+                    string wallet = $"<size=81%>{label}</size> {run.DisplayedDebt:N0}원";
+                    if (highlighted) wallet = "<color=#FFE083>" + wallet + "</color>";
+                    if (callWalletDebt != null) callWalletDebt.text = wallet;
+                    if (orderWalletDebt != null) orderWalletDebt.text = wallet;
+                    if (mapWalletDebt != null) mapWalletDebt.text = wallet;
                     foreach (var stars in walletStars) stars.text = $"★ {run.Stars:N0}";
-                    statusRight.text = $"별 {run.Stars:N0}개 · 빚 {run.Debt:N0}원";
+                    statusRight.text = $"별 {run.Stars:N0}개 · {label} {run.DisplayedDebt:N0}원";
                 }
             }
             if (shownToday != (session.Cash, session.CompletedCount))

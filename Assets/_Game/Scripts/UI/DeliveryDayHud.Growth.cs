@@ -99,7 +99,8 @@ namespace DeliveryRider
         {
             var run = session.Progress;
             var settings = session.GrowthSettings;
-            SetText(growthDay, $"배달 일지  /  {run.Day}일차 정산");
+            string day = run.IsEndless ? $"무한 {run.EndlessDay}일차" : $"{run.Day}일차";
+            SetText(growthDay, $"배달 일지  /  {day} 정산");
             SetText(growthStars, $"누적 별 {run.Stars:N0}개 · 오늘 +{session.StarsToday:N0}개");
             SetText(growthPoints, $"남은 특성 포인트 {GrowthTree.RemainingPoints(run, settings):N0}개");
             int tomorrow = session.TomorrowVehicleTier;
@@ -109,7 +110,8 @@ namespace DeliveryRider
             growthReset.interactable = GrowthTree.SpentPoints(run) > 0;
             growthReset.image.color = growthReset.interactable ? new Color32(234, 228, 203, 255) : new Color32(241, 237, 222, 255);
             growthReset.GetComponentInChildren<TMP_Text>().color = growthReset.interactable ? CartoonUiStyle.Ink : CartoonUiStyle.Muted;
-            SetLabel(growthNextDay, $"다음 날 시작 · {run.Day + 1}일차");
+            string nextDay = run.IsEndless ? $"무한 {run.EndlessDay + 1}일차" : $"{run.Day + 1}일차";
+            SetLabel(growthNextDay, $"다음 날 시작 · {nextDay}");
             RefreshVehicleWindow();
         }
 

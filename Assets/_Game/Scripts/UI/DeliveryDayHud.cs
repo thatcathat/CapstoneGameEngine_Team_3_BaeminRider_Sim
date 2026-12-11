@@ -93,8 +93,10 @@ namespace DeliveryRider
             var run = session.Progress;
             long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
             string day = $"{run.Day}일차{(!session.IsSettled && session.TodayVehicleTier > 0 ? " · " + session.VehicleName(session.TodayVehicleTier) : "")}";
-            cashLabel.text = twoLineCash ? $"<size=72%>{day} · 빚 {run.Debt:N0}원</size>\n{cash:N0}원"
-                : $"{day} · 보유 {cash:N0}원 · 빚 {run.Debt:N0}원";
+            if (run.IsEndless) day = $"무한 {run.EndlessDay}일차";
+            string debtLabel = run.IsEndless ? $"오늘 갚을 빚 {run.EndlessDue:N0}원" : $"빚 {run.Debt:N0}원";
+            cashLabel.text = twoLineCash ? $"<size=72%>{day} · {debtLabel}</size>\n{cash:N0}원"
+                : $"{day} · 보유 {cash:N0}원 · {debtLabel}";
             cashLabel.text += $" · 별 {run.Stars:N0}개";
             RefreshClocks();
             if (session.IsSettled && !session.IsPayoff) RefreshSettlement();
@@ -132,8 +134,8 @@ namespace DeliveryRider
         private void RefreshSettlement()
         {
             var run = session.Progress;
-            if (run.IsEnded) { ShowEnding(run); return; }
-            if (heading != null) heading.text = $"{run.Day}일차 배달 정산";
+            if (run.IsEnded && !session.IsEnding) { ShowEnding(run); return; }
+            if (heading != null) heading.text = run.IsEndless ? $"무한 {run.EndlessDay}일차 정산" : $"{run.Day}일차 배달 정산";
             RefreshLedger(run);
             string active = FormatTime((int)Math.Ceiling(session.SettlementElapsedSeconds));
             summary.text = receiptPaper != null
@@ -180,9 +182,13 @@ namespace DeliveryRider
                 var text = new StringBuilder();
                 if (cartoonIncome != null) cartoonIncome.text = $"+{session.Cash:N0}원";
                 else text.Append($"오늘 수익  +{session.Cash:N0}원\n");
-                text.Append($"생활비  -{run.LivingCostPaid:N0}원\n");
+                if (run.IsEndless) text.Append($"오늘 자동 상환  -{run.EndlessPaid:N0}원\n");
+                else text.Append($"생활비  -{run.LivingCostPaid:N0}원\n");
                 if (run.DebtAddedToday > 0) text.Append($"<color=#994D40>생활비 부족분 빚으로  +{run.DebtAddedToday:N0}원</color>\n");
-                text.Append($"\n별 {run.Stars:N0}개 (오늘 +{session.StarsToday})\n보유 현금  {run.Cash:N0}원\n남은 빚  {run.Debt:N0}원");
+                text.Append($"\n별 {run.Stars:N0}개 (오늘 +{session.StarsToday})\n보유 현금  {run.Cash:N0}원\n");
+                if (!run.IsEndless) text.Append($"남은 빚  {run.Debt:N0}원");
+                else if (run.IsEnded) text.Append($"부족액  {run.EndlessShortfall:N0}원");
+                else if (repay == null) text.Append($"내일 갚을 빚  {session.NextEndlessDue:N0}원");
                 ledger.text = text.ToString();
                 if (ledgerNames != null) RefreshReceiptLedger(run);
             }
@@ -197,27 +203,50 @@ namespace DeliveryRider
             }
             if (repay != null)
             {
-                repay.gameObject.SetActive(hasEconomy && run.Debt > 0);
-                repay.interactable = run.CanRepay;
-                SetLabel(repay, run.CanRepay ? $"빚 {run.Debt:N0}원 한 번에 갚기" : $"빚 갚기  ({run.Debt - run.Cash:N0}원 부족)");
+                if (run.IsEndless)
+                {
+                    // In endless mode this slot is a read-only estimate, not a repayment action.
+                    repay.transition = UnityEngine.UI.Selectable.Transition.None;
+                    repay.interactable = false;
+                    if (repay.targetGraphic != null)
+                    {
+                        repay.targetGraphic.color = CartoonUiStyle.SoftPaper;
+                        repay.targetGraphic.raycastTarget = false;
+                    }
+                    repay.gameObject.SetActive(!run.IsEnded);
+                    SetLabel(repay, $"내일 갚을 빚 · {session.NextEndlessDue:N0}원");
+                }
+                else
+                {
+                    repay.gameObject.SetActive(hasEconomy && run.Debt > 0);
+                    repay.interactable = run.CanRepay;
+                    SetLabel(repay, run.CanRepay ? $"빚 {run.Debt:N0}원 한 번에 갚기" : $"빚 갚기  ({run.Debt - run.Cash:N0}원 부족)");
+                }
             }
             replay.gameObject.SetActive(true);
-            SetLabel(replay, $"다음 날  ({run.Day + 1}일차)");
+            SetLabel(replay, run.IsEndless ? $"다음 날  (무한 {run.EndlessDay + 1}일차)" : $"다음 날  ({run.Day + 1}일차)");
             SetLabel(backToTitle, "저장하고 타이틀로");
         }
 
         private void ShowEnding(RunProgress run)
         {
-            if (heading != null) heading.text = "빚을 모두 갚았습니다!";
-            summary.text = $"{run.Day}일 동안 배달해 빚을 청산했습니다.";
-            deliveries.text = cartoonCard != null ? "수고하셨습니다."
-                : $"누적 배달 {run.TotalDeliveries}건\n남은 현금 {run.Cash:N0}원\n\n수고하셨습니다.";
+            bool failed = run.IsEndless;
+            bool existingEndless = !failed && RunProgress.HasEndlessSave;
+            if (heading != null) heading.text = failed ? "게임 오버" : "빚을 모두 갚았습니다!";
+            summary.text = failed ? "오늘 빚을 다 갚지 못했어요." : $"{run.Day}일 동안 배달해 빚을 청산했습니다.";
+            deliveries.text = failed
+                ? (cartoonCard != null ? $"무한모드 배달 {run.EndlessDeliveries:N0}건"
+                    : $"부족액 {run.EndlessShortfall:N0}원\n버틴 일수 {run.EndlessDay - 1:N0}일\n배달 {run.EndlessDeliveries:N0}건")
+                : cartoonCard != null ? (existingEndless ? "무한모드 기록은 타이틀에서 이어 할 수 있어요." : "수고하셨습니다.")
+                    : $"누적 배달 {run.TotalDeliveries}건\n남은 현금 {run.Cash:N0}원\n\n수고하셨습니다.";
             if (ledger != null) ledger.text = "";
             if (ledgerNames != null) ledgerNames.text = "";
             if (receiptPaper != null) receiptPaper.ShowRules = false;
             if (buyInline != null) buyInline.gameObject.SetActive(false);
             if (repay != null) repay.gameObject.SetActive(false);
-            replay.gameObject.SetActive(false);
+            bool canStartEndless = session.CanStartEndless;
+            replay.gameObject.SetActive(canStartEndless);
+            if (canStartEndless) SetLabel(replay, "무한모드 시작");
             previousPage.gameObject.SetActive(false);
             nextPage.gameObject.SetActive(false);
             pageLabel.text = "";
@@ -233,11 +262,21 @@ namespace DeliveryRider
                 deliveries.transform.SetParent(cartoonCard, false);
                 deliveries.gameObject.SetActive(true);
                 LayOutEnding(run);
-                CartoonUiStyle.Box((RectTransform)backToTitle.transform, new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(450f, 66f));
-                backToTitle.GetComponent<UnityEngine.UI.Image>().color = CartoonUiStyle.Mint;
-                var endingButtonLabel = backToTitle.GetComponentInChildren<TMP_Text>(true);
-                endingButtonLabel.fontSize = endingButtonLabel.fontSizeMax = 28f;
-                endingButtonLabel.fontSizeMin = 22f;
+                // Bottom-anchored: the note ends at y=444 from the top, then buttons occupy 468–526 and 546–596.
+                // Leave room for the mint button's outline and shadow within the 20px inter-button gap.
+                StyleEndingButton(backToTitle, 54f, 50f, 24f, canStartEndless ? CartoonUiStyle.Paper : CartoonUiStyle.Mint);
+                if (canStartEndless) StyleEndingButton(replay, 124f, 58f, 28f, CartoonUiStyle.Mint);
+            }
+        }
+
+        private static void StyleEndingButton(UnityEngine.UI.Button button, float bottom, float height, float fontSize, Color color)
+        {
+            CartoonUiStyle.Box((RectTransform)button.transform, new Vector2(.5f, 0f), new Vector2(0f, bottom), new Vector2(450f, height));
+            if (button.targetGraphic != null) button.targetGraphic.color = color;
+            if (button.GetComponentInChildren<TMP_Text>(true) is TMP_Text label)
+            {
+                label.fontSize = label.fontSizeMax = fontSize;
+                label.fontSizeMin = 20f;
             }
         }
 

@@ -6,10 +6,10 @@ using UnityEngine.UI;
 namespace DeliveryRider
 {
     // One line of the title's menu (approved HTML Tools/IncidentViewer/title.html, option 3). All four lines share one
-    // mint box: it sits on the line the mouse or the keys chose, and on "새 배달 시작" otherwise. TitleReceiptView says
-    // which line is lit; the Button keeps its click. Pointing at a line also selects it, so Enter presses the lit one.
+    // mint box: it starts on "새 배달 시작" and stays on the last available line the mouse or navigation chose.
+    // Pointing at a line also selects it, so Enter presses the lit one.
     [RequireComponent(typeof(Button))]
-    public sealed class TitleMenuRow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public sealed class TitleMenuRow : MonoBehaviour, IPointerEnterHandler
     {
         internal const float Inset = 24f, ArrowSize = 26f;
         private const float ArrowGap = 14f, ArrowSlide = 8f, Seconds = 0.1f;
@@ -17,16 +17,13 @@ namespace DeliveryRider
         private Button button;
         private Image plate, arrow;
         private TMP_Text caption;
-        private GameObject home;
         private float lit = -1f;
 
         internal bool Available => button.IsInteractable();
 
-        // home: the line the box goes back to when the pointer leaves.
-        internal void Build(Sprite arrowSprite, TMP_Text note, bool usable, GameObject homeLine)
+        internal void Build(Sprite arrowSprite, TMP_Text note, bool usable)
         {
             button = GetComponent<Button>();
-            home = homeLine;
             caption = note;
             plate = (Image)button.targetGraphic;
             plate.pixelsPerUnitMultiplier = 4f;
@@ -47,7 +44,9 @@ namespace DeliveryRider
             Line(label, 28f, usable ? CartoonUiStyle.Ink : Unavailable, TextAlignmentOptions.MidlineLeft);
             if (caption != null) Line(caption, 20f, usable ? CartoonUiStyle.Muted : Unavailable, TextAlignmentOptions.MidlineRight);
 
-            arrow = new GameObject("Go", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            arrow = transform.Find("Go")?.GetComponent<Image>();
+            if (arrow == null) arrow = new GameObject("Go", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            arrow.gameObject.SetActive(true);
             arrow.gameObject.layer = gameObject.layer;
             arrow.transform.SetParent(transform, false);
             arrow.sprite = arrowSprite;
@@ -72,6 +71,8 @@ namespace DeliveryRider
             text.alignment = align;
             text.raycastTarget = false;
         }
+
+        internal void SetLitImmediately() => Show(1f, Available);
 
         internal void Light(bool on)
         {
@@ -98,12 +99,6 @@ namespace DeliveryRider
         public void OnPointerEnter(PointerEventData data)
         {
             if (button != null && Available && !SceneController.IsLoading) Select(gameObject);
-        }
-
-        public void OnPointerExit(PointerEventData data)
-        {
-            // An opened window has already moved the selection to itself; leave that alone.
-            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == gameObject && Available) Select(home);
         }
 
         private static void Select(GameObject line)

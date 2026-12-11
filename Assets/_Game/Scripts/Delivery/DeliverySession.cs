@@ -192,12 +192,13 @@ namespace DeliveryRider
                 Progress = new RunProgress(1, economy != null ? economy.StartingDebt : 0);
                 if (controller != null) controller.Progress = Progress;
             }
+            Progress.RestoreEndlessDue(economy);
             SetUpGrowth();
             homePosition = player.position;
             CurrentZone = startZone;
             openZones = TodaysZones();
             dayDuration = daySettings != null ? daySettings.DurationSeconds : 300d;
-            if (homeLeaveDistance <= 0f) StartDay();
+            if (homeLeaveDistance <= 0f && !Progress.NeedsEndlessGuide) StartDay();
             FillCandidates(); SelectedOrder = candidates.Count > 0 ? candidates[0] : null;
         }
         private void Start() { ApplyTimeScale(); RefreshBgm(); Notify(); }
@@ -242,7 +243,8 @@ namespace DeliveryRider
         private void Update()
         {
             if (SceneController.IsLoading || IsOpening || IsTutorialOpen) return;
-            if (!HasDayStarted && (player.position - homePosition).sqrMagnitude >= homeLeaveDistance * homeLeaveDistance) StartDay();
+            if (!HasDayStarted && !Progress.NeedsEndlessGuide &&
+                (player.position - homePosition).sqrMagnitude >= homeLeaveDistance * homeLeaveDistance) StartDay();
             RefreshDayPhase();
             if (IsRecoveringFood && awaitingThief && (recoveryTarget == null || !recoveryTarget.gameObject.activeInHierarchy))
                 RequireReplacement(recoveryTarget);
@@ -376,6 +378,7 @@ namespace DeliveryRider
             DayPhase = WorkDayPhase.Settlement;
             SettlementElapsedSeconds = developerShortcut ? dayDuration : HasDayStarted ? Time.timeAsDouble - dayStartedAt : 0d;
             Progress.CloseDay(Cash, CompletedCount, economy != null ? economy.LivingCost : 0);
+            if (Progress.IsEndless && Progress.IsEnded && !Progress.IsEndlessPreview && !developerShortcut) RunProgress.DeleteEndlessSave();
             IsPaused = false;
             IsCallOpen = false;
             mapOpen = false;
@@ -661,7 +664,18 @@ namespace DeliveryRider
         }
 
         private void ApplyTimeScale() => Time.timeScale = IsStreetStopped || IsCallOpen ? 0f : 1f;
-        public void ResumeAfterLoading() { ApplyTimeScale(); RefreshBgm(); Notify(); }
+        public void ResumeAfterLoading()
+        {
+            if (!IsOpening) TryShowEndlessGuide();
+            ApplyTimeScale(); RefreshBgm(); Notify();
+        }
+
+        internal void TryShowEndlessGuide()
+        {
+            if (Progress?.NeedsEndlessGuide != true || SceneController.IsLoading || IsOpening || IsTutorialOpen || IsSettled) return;
+            SetTutorialOpen(true);
+            StartCoroutine(DeliveryTutorial.Show(this, endless: true));
+        }
 
         private void RefreshBgm()
         {
@@ -679,6 +693,7 @@ namespace DeliveryRider
             long debt = Progress.Debt;
             if (!IsSettled || !Progress.TryRepay()) return false;
             RunProgress.DeleteSave();
+            paidCampaignDebt = true;
             IsPayoff = DebtPayoff.Begin(this, debt);
             Notify();
             return true;
@@ -689,6 +704,7 @@ namespace DeliveryRider
         {
             long debt = Progress.Debt;
             if (!IsSettled || IsEnding || !Progress.DevRepay()) return false;
+            IsDevelopmentPayoff = true;
             IsPayoff = DebtPayoff.Begin(this, debt, playOnDevelopmentSave: true);
             Notify();
             return true;
@@ -702,7 +718,27 @@ namespace DeliveryRider
         }
 
         // Closing the settlement screen always saves the start of the next day, whether the player continues or quits.
-        public void ContinueToNextDay() => LeaveSettlement(ESceneType.GameScene);
+        private bool paidCampaignDebt;
+        internal bool IsDevelopmentPayoff { get; private set; }
+        public bool CanStartEndless => (paidCampaignDebt || IsDevelopmentPayoff) && IsSettled && !IsPayoff && !IsEnding &&
+            !leavingScene && economy != null && Progress.IsEnded && !Progress.IsEndless &&
+            !RunProgress.HasEndlessSave;
+
+        public long NextEndlessDue => Progress.IsEndless ? economy.EndlessCharge(Progress.EndlessDay + 1) : 0;
+
+        public void ContinueToNextDay()
+        {
+            if (CanStartEndless)
+            {
+                var controller = SceneController.Instance;
+                if (controller == null || SceneController.IsLoading || !Progress.EnterEndless(economy.EndlessCharge(1), IsDevelopmentPayoff)) return;
+                leavingScene = true;
+                Progress.Save();
+                Time.timeScale = 1f;
+                controller.NextScene(ESceneType.GameScene);
+            }
+            else if (!Progress.IsEnded) LeaveSettlement(ESceneType.GameScene);
+        }
         public void SaveAndLeaveToTitle() => LeaveSettlement(ESceneType.Title);
 
         private void LeaveSettlement(ESceneType destination)
@@ -711,7 +747,7 @@ namespace DeliveryRider
             leavingScene = true;
             if (!Progress.IsEnded)
             {
-                Progress.StartNextDay();
+                Progress.StartNextDay(NextEndlessDue);
                 Progress.Save();
             }
             else if (SceneController.Instance != null) SceneController.Instance.Progress = null;
