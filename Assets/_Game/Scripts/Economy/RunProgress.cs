@@ -88,7 +88,9 @@ namespace DeliveryRider
 
         private const int SaveVersion = 1;
         // The tree layout of the saved ranks (growth tree v2, 12/10). Raising it clears the ranks of older saves only.
-        private const int GrowthVersion = 2;
+        // 3 (12/11): same layout, but a node now needs its linked nodes at full rank, so a tree taken under the old
+        // rule (rank 1 was enough) could break it; those ranks are dropped and the stars give the points back.
+        private const int GrowthVersion = 3;
         // Checks point this elsewhere so they never touch the player's save.
         public static string SaveFileName { get; set; } = "save.json";
         private static string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);

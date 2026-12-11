@@ -26,8 +26,8 @@ namespace DeliveryRider.Editor
         private const string ShotFolder = @"C:\UnityWork\ucheck-logs\shots";
         private const string TestSave = "police_check_save.json", PlayerSave = "save.json";
         // The tree v2 builds GrowthCheck uses (GrowthCheck.Phase2.cs): 무적 질주 is skill 1, 불도저 skill 2.
-        private const string UnstoppableBuild = "phone=3,food=3,getup=3,reach=3,landing=1,escape=1,unstoppable=1";
-        private const string BulldozerBuild = "phone=3,food=3,getup=3,reach=3,power=3,air=3,landing=1,escape=1,unstoppable=1,unstoppable-long=2,"
+        private const string UnstoppableBuild = "phone=3,food=3,getup=3,reach=3,landing=2,escape=3,unstoppable=1";
+        private const string BulldozerBuild = "phone=3,food=3,getup=3,reach=3,power=3,air=3,landing=2,escape=3,unstoppable=1,unstoppable-long=2,"
             + "unstoppable-2=1,tough=2,bulldozer=1";
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 

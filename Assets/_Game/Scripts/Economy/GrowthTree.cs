@@ -2,7 +2,7 @@ using System;
 
 namespace DeliveryRider
 {
-    // Saved by index under RunProgress's growthVersion: a new tree layout raises that version (old ranks are dropped).
+    // Saved by index under RunProgress's growthVersion: a new tree layout or link rule raises that version (old ranks are dropped).
     public enum GrowthNode
     {
         // 1줄 — 기본
@@ -25,8 +25,8 @@ namespace DeliveryRider
 
     // Growth tree v2 (기록/작업물/2026-12-10_성장동선/칸목록_시안_v2.md): one connected tree of five rows, 40 nodes and 87
     // ranks. A star is a point. A row opens once the whole tree holds enough points in the rows above it; a node also
-    // needs the nodes it hangs from (rank 1, or full rank for 폰 끈·밀폐 용기; 도둑 잡기 takes either of its two). Points are
-    // spent and given back one rank at a time on the settlement's tree window; a give-back that would leave a node
+    // needs every node it hangs from at full rank (12/11 user rule: fill the linked nodes before the next one). Points
+    // are spent and given back one rank at a time on the settlement's tree window; a give-back that would leave a node
     // without its link or its row is refused. Resetting the whole tree stays free.
     public static partial class GrowthTree
     {
@@ -36,17 +36,14 @@ namespace DeliveryRider
             public readonly int Row, MaxRank;
             public readonly GrowthNodeKind Kind;
             public readonly string Key, Name;
-            // The nodes above it, joined by lines on the tree window. All of them are needed, or any one with ParentsAny.
+            // The nodes above it, joined by lines on the tree window. Every one of them is needed at full rank.
             public readonly GrowthNode[] Parents;
-            public readonly bool ParentsNeedFull, ParentsAny;
 
-            public NodeInfo(GrowthTheme theme, int row, int maxRank, string key, string name, GrowthNode[] parents,
-                bool parentsNeedFull = false, bool parentsAny = false)
+            public NodeInfo(GrowthTheme theme, int row, int maxRank, string key, string name, GrowthNode[] parents)
             {
                 Theme = theme; Row = row; MaxRank = maxRank; Key = key; Name = name;
                 Kind = theme == GrowthTheme.Skill && SkillKeyOf(key) > 0 ? GrowthNodeKind.Skill : GrowthNodeKind.Plain;
                 Parents = parents ?? Array.Empty<GrowthNode>();
-                ParentsNeedFull = parentsNeedFull; ParentsAny = parentsAny;
             }
         }
 
@@ -65,8 +62,8 @@ namespace DeliveryRider
             new NodeInfo(GrowthTheme.Fight, 0, 3, "power", "강펀치", Top),
             new NodeInfo(GrowthTheme.Use, 0, 3, "air", "공중 조종", Top),
 
-            new NodeInfo(GrowthTheme.Fall, 1, 1, "strap", "폰 끈", Above(GrowthNode.PhoneGuard), parentsNeedFull: true),
-            new NodeInfo(GrowthTheme.Fall, 1, 1, "sealed", "밀폐 용기", Above(GrowthNode.FoodGuard), parentsNeedFull: true),
+            new NodeInfo(GrowthTheme.Fall, 1, 1, "strap", "폰 끈", Above(GrowthNode.PhoneGuard)),
+            new NodeInfo(GrowthTheme.Fall, 1, 1, "sealed", "밀폐 용기", Above(GrowthNode.FoodGuard)),
             new NodeInfo(GrowthTheme.Fall, 1, 2, "landing", "안전 착지", Above(GrowthNode.QuickGetUp)),
             new NodeInfo(GrowthTheme.Use, 1, 3, "redirect", "방향 꺾기", Above(GrowthNode.AirControl)),
             new NodeInfo(GrowthTheme.Fight, 1, 3, "escape", "빠른 탈출", Above(GrowthNode.LongArm)),
@@ -80,7 +77,7 @@ namespace DeliveryRider
             new NodeInfo(GrowthTheme.Fight, 2, 2, "car", "차 쳐내기", Above(GrowthNode.AnimalKnock)),
             new NodeInfo(GrowthTheme.Fall, 2, 3, "tough", "맷집", Above(GrowthNode.SafeLanding)),
             new NodeInfo(GrowthTheme.Use, 2, 3, "boost", "착지 가속", Above(GrowthNode.Redirect)),
-            new NodeInfo(GrowthTheme.Fall, 2, 2, "thief", "도둑 잡기", Above(GrowthNode.SealedBox, GrowthNode.FoodGuard), parentsAny: true),
+            new NodeInfo(GrowthTheme.Fall, 2, 2, "thief", "도둑 잡기", Above(GrowthNode.SealedBox, GrowthNode.FoodGuard)),
 
             new NodeInfo(GrowthTheme.Skill, 3, 1, "bulldozer", "불도저", Above(GrowthNode.Unstoppable)),
             new NodeInfo(GrowthTheme.Skill, 3, 2, "bulldozer-long", "불도저 연장", Above(GrowthNode.Bulldozer)),
@@ -207,16 +204,13 @@ namespace DeliveryRider
 
         private static bool ParentsSatisfied(int[] ranks, GrowthNode node)
         {
-            var info = Info(node);
-            if (info.Parents.Length == 0) return true;
-            foreach (var parent in info.Parents)
-            {
-                bool linked = ranks[(int)parent] >= (info.ParentsNeedFull ? Info(parent).MaxRank : 1);
-                if (linked && info.ParentsAny) return true;
-                if (!linked && !info.ParentsAny) return false;
-            }
-            return !info.ParentsAny;
+            foreach (var parent in Info(node).Parents)
+                if (!LinkFilled(ranks[(int)parent], parent)) return false;
+            return true;
         }
+
+        // A line to the node below counts once this end is at full rank.
+        public static bool LinkFilled(int rank, GrowthNode parent) => rank >= Info(parent).MaxRank;
 
         // Every taken node still has its row and its link.
         private static bool Holds(int[] ranks, GrowthSettings settings)

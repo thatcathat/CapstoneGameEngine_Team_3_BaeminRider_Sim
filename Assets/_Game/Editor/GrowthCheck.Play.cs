@@ -17,7 +17,7 @@ namespace DeliveryRider.Editor
     {
         private const string PresetA = "phone=3,food=3,getup=3,strap=1";
         private const string PresetB = "feet=3,jump=3,reach=3,power=3,air=3,redirect=3,animal=2,car=2";
-        private const string PresetC = "phone=3,food=3,getup=3,feet=1,air=3,landing=1,redirect=3,time=3,boost=3";
+        private const string PresetC = "phone=3,food=3,getup=3,feet=3,air=3,landing=1,redirect=3,time=3,boost=3";
         private static readonly long[] StarsAtStart = { 0, 12, 35, 55 };
         private static readonly float[] SpeedAtStart = { 9f, 15f, 18f, 22f }; // 뚜벅이 9 m/s (user 12/11)
         private static readonly string[] VehicleAtStart = { "뚜벅이", "인라인", "자전거", "오토바이" };
@@ -71,6 +71,8 @@ namespace DeliveryRider.Editor
             var current = UnityEngine.Object.FindFirstObjectByType<DeliverySession>();
             if (controller == null || SceneController.IsLoading || current == null) { Wait(0.5, 180); return; }
             Application.runInBackground = true;
+            // The game caps play at 144 fps (FrameRateCap); these checks step by frames, so they run uncapped like the bots.
+            Application.targetFrameRate = -1;
             RunProgress.SaveFileName = TestSave;
             bool phaseTwoOnly = SessionState.GetBool(PhaseTwoOnlyKey, false);
             controller.Progress = new RunProgress(phaseTwoOnly ? 6 : 3, current.Economy != null ? current.Economy.StartingDebt : 0);
@@ -99,7 +101,7 @@ namespace DeliveryRider.Editor
             var run = session.Progress;
             float feet = session.Growth.RunSpeedScale;
             Check(run.Stars == StarsAtStart[index] && rider.VehicleTier == index && rider.VehicleName == VehicleAtStart[index]
-                && Near(rider.Speed, SpeedAtStart[index] * feet, 0.001f) && Near(feet, index == 3 ? 1.03f : 1f),
+                && Near(rider.Speed, SpeedAtStart[index] * feet, 0.001f) && Near(feet, index == 3 ? 1.09f : 1f),
                 $"{expectDay}일차 시작: 누적 별 {run.Stars} → {rider.VehicleName} {rider.Speed:0.##} m/s (기대 {VehicleAtStart[index]} {SpeedAtStart[index]} × 빠른 발 {feet:0.##})");
             if (index == 1)
             {
@@ -135,7 +137,10 @@ namespace DeliveryRider.Editor
             var run = session.Progress;
             var settings = session.GrowthSettings;
             var hud = UnityEngine.Object.FindFirstObjectByType<DeliveryDayHud>();
-            Check(session.IsSettled && hud != null && !hud.IsGrowthWindowOpen && Click("BuyInline"), $"{expectDay}일차 정산 영수증 → 「특성 트리 · 탈것」 클릭");
+            bool settled = session.IsSettled, closed = hud != null && !hud.IsGrowthWindowOpen;
+            bool clicked = settled && closed && Click("BuyInline");
+            Check(clicked, $"{expectDay}일차 정산 영수증 → 「특성 트리 · 탈것」 클릭"
+                + (clicked ? "" : $" (정산 {settled}, 특성 창 닫힘 {closed}, 버튼 {(GameObject.Find("BuyInline") != null ? "있음" : "없음")})"));
             var window = GameObject.Find("GrowthTreeWindow");
             Check(hud != null && hud.IsGrowthWindowOpen && window != null, "특성 창이 열림");
             string status = window != null ? AllText(window) : "";
@@ -240,8 +245,8 @@ namespace DeliveryRider.Editor
             rider.ReactionChanged -= Record;
             Check(!sawRoll, "안전 착지: 구르기·일어나기 없이 " + string.Join(" → ", states));
             float stagger = session.Growth.SafeLandingStaggerSeconds, slow = session.GrowthSettings.SafeLandingStaggerScale;
-            Check(Near(rider.LandingStagger, slow) && Near(rider.LandingBoost, 1f) && Near(rider.Speed, 22f * 1.03f * slow, 0.01f),
-                $"안전 착지 1: 착지 직후 {stagger:0.#}초 비틀, 최고 속도 ×{rider.LandingStagger:0.##} = {rider.Speed:0.#} m/s (착지 가속은 아직, 빠른 발 ×1.03)");
+            Check(Near(rider.LandingStagger, slow) && Near(rider.LandingBoost, 1f) && Near(rider.Speed, 22f * 1.09f * slow, 0.01f),
+                $"안전 착지 1: 착지 직후 {stagger:0.#}초 비틀, 최고 속도 ×{rider.LandingStagger:0.##} = {rider.Speed:0.#} m/s (착지 가속은 아직, 빠른 발 ×1.09)");
             Next(7, stagger + 0.1, stagger + 2);
         }
 
@@ -249,8 +254,8 @@ namespace DeliveryRider.Editor
         {
             // The day's own hazards still run here: a UFO pull or clinging chickens slow the rider on top of the boost.
             bool slowed = rider.IsUfoPulling || rider.IsChickenClinging;
-            Check(Near(rider.LandingStagger, 1f) && Near(rider.LandingBoost, 1.45f) && (slowed || Near(rider.Speed, 22f * 1.03f * 1.45f, 0.01f)),
-                $"착지 가속 3: 비틀이 끝나면 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s (빠른 발 ×1.03)"
+            Check(Near(rider.LandingStagger, 1f) && Near(rider.LandingBoost, 1.45f) && (slowed || Near(rider.Speed, 22f * 1.09f * 1.45f, 0.01f)),
+                $"착지 가속 3: 비틀이 끝나면 최고 속도 ×{rider.LandingBoost:0.##} = {rider.Speed:0.#} m/s (빠른 발 ×1.09)"
                 + (slowed ? $" [UFO 끌림 {rider.IsUfoPulling}·닭 {rider.IsChickenClinging}로 느려짐, 배율만 확인]" : ""));
             Log($"트리 창·하루 넘김 확인 끝: 통과 {passed}, 실패 {failed}");
             BeginPhaseTwo();

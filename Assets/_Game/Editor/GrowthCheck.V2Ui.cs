@@ -406,7 +406,7 @@ namespace DeliveryRider.Editor
             yield return null;
             bool open = true;
             for (int r = 0; r < captions.Length; r++) open &= !RowCaption(r).Contains("점 더");
-            Check(open, "스킬 셋 빌드(42포인트)는 다섯 줄이 모두 열려 잠김 글자가 없음");
+            Check(open, "스킬 셋 빌드(45포인트)는 다섯 줄이 모두 열려 잠김 글자가 없음");
         }
 
         private static IEnumerator RightClickRefundsOneRank()
@@ -442,15 +442,10 @@ namespace DeliveryRider.Editor
             yield return null;
 
             ClickNode(GrowthNode.Redirect, PointerEventData.InputButton.Right);
-            yield return null;
-            int once = run.GrowthRank(GrowthNode.Redirect);
-            ClickNode(GrowthNode.Redirect, PointerEventData.InputButton.Right);
             yield return 0.05;
             reason = Refusal();
-            Check(once == 2 && run.GrowthRank(GrowthNode.Redirect) == 2 && reason == "5줄이 잠겨요",
-                $"방향 꺾기 3 → 2는 됨, 2 → 1은 5줄 잠금(윗줄 40)이 깨져 거부 「{reason}」");
-            ClickNode(GrowthNode.Redirect, PointerEventData.InputButton.Left);
-            yield return null;
+            Check(run.GrowthRank(GrowthNode.Redirect) == 3 && reason == "「착지 가속」 먼저 내려요",
+                $"착지 가속이 기대는 방향 꺾기 3 → 2도 거부(이어진 칸은 끝까지 찍혀 있어야 함) 「{reason}」");
 
             ClickNode(GrowthNode.FastFeet, PointerEventData.InputButton.Right);
             yield return 0.05;

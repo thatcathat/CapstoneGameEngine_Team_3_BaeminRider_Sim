@@ -7,13 +7,13 @@ namespace DeliveryRider.Editor
     // the skill and move values from the spec, the throw aim of 방향 꺾기, and the tree window's hover text.
     public static partial class GrowthCheck
     {
-        // 무적 질주 hangs from 안전 착지 and 빠른 탈출, which open with 14 points above row 3.
-        private const string UnstoppableBuild = "phone=3,food=3,getup=3,reach=3,landing=1,escape=1,unstoppable=1";
+        // 무적 질주 hangs from 안전 착지 and 빠른 탈출, both at full rank (12/11 rule), and needs 14 points above row 3.
+        private const string UnstoppableBuild = "phone=3,food=3,getup=3,reach=3,landing=2,escape=3,unstoppable=1";
         // 불도저 needs 26 points above row 4; no 빠른 발, so the top speed is the vehicle's.
-        private const string BulldozerBuild = "phone=3,food=3,getup=3,reach=3,power=3,air=3,landing=1,escape=1,unstoppable=1,unstoppable-long=2,"
+        private const string BulldozerBuild = "phone=3,food=3,getup=3,reach=3,power=3,air=3,landing=2,escape=3,unstoppable=1,unstoppable-long=2,"
             + "unstoppable-2=1,tough=2,bulldozer=1";
         // 제트팩 needs 40 points above row 5; 공중 배달 2 is in it for the tree window capture.
-        private const string JetBuild = "phone=3,food=3,getup=3,jump=3,reach=3,power=3,air=3,landing=1,redirect=3,escape=1,animal=2,double=1,"
+        private const string JetBuild = "phone=3,food=3,getup=3,jump=3,reach=3,power=3,air=3,landing=2,redirect=3,escape=3,animal=2,double=1,"
             + "unstoppable=1,unstoppable-long=2,unstoppable-2=1,tough=2,boost=3,bulldozer=1,airdrop=2,jetpack=1";
 
         private static void PhaseTwoLogic(GrowthSettings s)

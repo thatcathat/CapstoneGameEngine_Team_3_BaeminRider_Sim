@@ -40,7 +40,7 @@ namespace DeliveryRider.Editor
                 string json = File.ReadAllText(Path.Combine(Application.persistentDataPath, TestSave));
                 var loaded = RunProgress.Load();
                 Check(loaded != null && loaded.VehicleEquipped == 2 && loaded.VehicleSeen == 3 && json.Contains("\"vehicleEquipped\":2")
-                    && json.Contains("\"growthVersion\":2") && !loaded.CatchUpVehicle(3) && loaded.VehicleEquipped == 2,
+                    && json.Contains("\"growthVersion\":3") && !loaded.CatchUpVehicle(3) && loaded.VehicleEquipped == 2,
                     $"저장 왕복: 장착 자전거(2)·본 탈것 3 그대로, 다시 불러도 오토바이로 안 바뀜 ({loaded?.VehicleEquipped}/{loaded?.VehicleSeen})");
                 File.WriteAllText(Path.Combine(Application.persistentDataPath, TestSave),
                     "{\"version\":1,\"day\":8,\"cash\":100,\"debt\":90000,\"stars\":40,\"totalDeliveries\":20,\"growthVersion\":2,\"growth\":[]}");

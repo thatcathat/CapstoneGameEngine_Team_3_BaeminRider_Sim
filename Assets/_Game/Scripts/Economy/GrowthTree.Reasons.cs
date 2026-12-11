@@ -35,9 +35,11 @@ namespace DeliveryRider
         {
             var names = new System.Collections.Generic.List<string>();
             foreach (var parent in info.Parents)
-                if (run.GrowthRank(parent) < (info.ParentsNeedFull ? Info(parent).MaxRank : 1)) names.Add($"「{Info(parent).Name}」");
-            string full = info.ParentsNeedFull && info.Parents.Length > 0 ? $" {Info(info.Parents[0]).MaxRank}단계" : "";
-            return string.Join(info.ParentsAny ? " 또는 " : "·", names) + full + " 먼저";
+            {
+                var above = Info(parent);
+                if (!LinkFilled(run.GrowthRank(parent), parent)) names.Add($"「{above.Name}」" + (above.MaxRank > 1 ? $" {above.MaxRank}단계" : ""));
+            }
+            return string.Join("·", names) + " 먼저";
         }
     }
 }

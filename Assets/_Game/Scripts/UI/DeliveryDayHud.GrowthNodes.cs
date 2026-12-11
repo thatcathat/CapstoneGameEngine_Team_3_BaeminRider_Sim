@@ -396,7 +396,7 @@ namespace DeliveryRider
             foreach (var (parent, child, link, segments) in growthLinks)
             {
                 bool onPath = inspectPath.Contains(child) && inspectPath.Contains(parent);
-                bool fulfilled = session.Progress.GrowthRank(parent) >= (GrowthTree.Info(child).ParentsNeedFull ? GrowthTree.Info(parent).MaxRank : 1);
+                bool fulfilled = GrowthTree.LinkFilled(session.Progress.GrowthRank(parent), parent);
                 Color ink = onPath && useCompactGrowthHeader ? GrowthNodeView.FocusMint
                     : onPath ? (fulfilled ? DispatchInk : new Color32(63, 130, 111, 255))
                     : fulfilled ? new Color32(106, 126, 110, 255) : LinkOff;
@@ -450,7 +450,7 @@ namespace DeliveryRider
             var parents = new List<string>(info.Parents.Length);
             foreach (var parent in info.Parents) parents.Add(GrowthTree.Info(parent).Name);
             string prerequisites = parents.Count == 0 ? "선행 특성이 없어요" :
-                "선행: " + string.Join(" · ", parents) + (info.ParentsNeedFull ? " (최대 단계)" : "");
+                "선행: " + string.Join(" · ", parents) + " (최대 단계)";
             SetText(growthCondition, prerequisites + (string.IsNullOrEmpty(reason) ? "" : $"\n{reason}"));
             investSelectedTrait.interactable = canSpend;
             DispatchAction(investSelectedTrait, canSpend, canSpend ? DispatchMint : CartoonUiStyle.Muted);
