@@ -14,12 +14,12 @@ namespace DeliveryRider.Editor
     {
         public const string PrefabPath = "Assets/_Game/Prefabs/Hazards/Ufo.prefab";
         private const string Art = "Assets/_Game/Art/Props/Ufo";
-        [MenuItem("Delivery Rider/Apply UFO Hazard (Both Myeongji Scenes)")]
+        [MenuItem("Delivery Rider/Apply UFO Hazard (Game Scene)")]
         public static void ApplyBoth()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Use Edit Mode.");
             CreatePrefab(); RegisterAudio();
-            foreach (var path in GameScenes.Paths.Skip(1))
+            foreach (var path in GameScenes.Paths)
             {
                 var scene = SceneManager.GetSceneByPath(path);
                 bool opened = !scene.IsValid() || !scene.isLoaded;

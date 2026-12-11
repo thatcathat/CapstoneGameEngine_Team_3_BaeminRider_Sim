@@ -82,7 +82,7 @@ namespace DeliveryRider.Editor
 
                 Row("Brand", card, "오늘도 배달!  /  배차 센터", 25f, 0.85f, 0.935f);
                 var title = Row("Heading", card, "배달 준비표", 62f, 0.745f, 0.85f, true);
-                var place = Row("Context", card, "명지대 확장 구역", 30f, 0.695f, 0.75f);
+                var place = Row("Context", card, SceneController.PlaceName, 30f, 0.695f, 0.75f);
                 var gear = Row("Shift", card, "1일차  ·  도보", 37f, 0.569f, 0.65f, true);
                 var cash = Row("Balance", card, "보유 현금  0원   /   누적 별  0개", 24f, 0.495f, 0.559f);
                 Row("ChecklistTitle", card, "오늘의 업무 준비", 27f, 0.385f, 0.445f, true);

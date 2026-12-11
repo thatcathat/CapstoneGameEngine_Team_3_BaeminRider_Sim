@@ -10,12 +10,12 @@ using UnityEngine.SceneManagement;
 
 namespace DeliveryRider.Editor
 {
-    // Edit-mode checks for the zone unlock in both Myeongji scenes: the wall layer and masks, a rider-like and a
+    // Edit-mode checks for the zone unlock in the game scene: the wall layer and masks, a rider-like and a
     // walker-like probe pushed at a real wall, and day by day the calls, hazard counts, open lanes and the
     // closed-zone return point that the runtime code would produce. Throws on a failure; otherwise returns a report.
     public static class ZoneUnlockChecks
     {
-        private static readonly string[] Scenes = { GameScenes.Paths[1], GameScenes.Paths[2] };
+        private static readonly string[] Scenes = GameScenes.Paths;
 
         [MenuItem("Delivery Rider/Checks/Zone Unlock")]
         public static void RunMenu() => Debug.Log(Run());

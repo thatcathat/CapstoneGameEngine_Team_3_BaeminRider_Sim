@@ -16,7 +16,7 @@ namespace DeliveryRider.Editor
     // to tuning.
     public static class DaySkyInstaller
     {
-        private const string SettingsPath = "Assets/_Game/Settings/DaySkySettings.asset";
+        private const string SettingsPath = "Assets/_Game/Settings/MyeongjiExpandedDaySkySettings.asset";
         private const string SkyMaterialPath = "Assets/_Game/Art/Materials/Sky.mat";
         private const string SkyShader = "DeliveryRider/Sky";
         private const string CloudMaterialPath = "Assets/_Game/Art/Materials/Cloud.mat";
@@ -40,10 +40,7 @@ namespace DeliveryRider.Editor
                 : UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
             if (session == null || follow == null || sun == null) throw new InvalidOperationException("The delivery session, follow camera and a directional light are required.");
 
-            const string myeongjiSettingsPath = "Assets/_Game/Settings/MyeongjiDaySkySettings.asset";
-            string activeSettingsPath = scene.path.EndsWith("FourDistrictPrototype_Myeongji.unity")
-                && AssetDatabase.LoadAssetAtPath<DaySkySettings>(myeongjiSettingsPath) != null ? myeongjiSettingsPath : SettingsPath;
-            var settings = AssetDatabase.LoadAssetAtPath<DaySkySettings>(activeSettingsPath);
+            var settings = AssetDatabase.LoadAssetAtPath<DaySkySettings>(SettingsPath);
             if (settings == null)
             {
                 settings = ScriptableObject.CreateInstance<DaySkySettings>();

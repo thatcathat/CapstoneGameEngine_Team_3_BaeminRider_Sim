@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace DeliveryRider.Editor
 {
-    // Day-by-day zone unlock (design doc 11) for the Myeongji scenes: wires the zone map into the session and builds the
+    // Day-by-day zone unlock (design doc 11) for the game scene: wires the zone map into the session and builds the
     // zone walls and barricades from Docs/MapLayout/Myeongji/zones.json. Walls follow every shared zone border, because
     // the rider can cut across the open plots between buildings; barricades only mark where a road meets a wall. The
     // expanded scene has the map zones.json was drawn on and keeps them all; the smaller base map keeps the ones that
@@ -32,7 +32,7 @@ namespace DeliveryRider.Editor
         private const float RoadReach = 1.5f;
         // A road crossing a wall with no barricade this close is listed in the report: the wall still blocks it.
         private const float CrossingCover = 8f;
-        private static readonly string[] Scenes = { GameScenes.Paths[1], GameScenes.Paths[2] };
+        private static readonly string[] Scenes = GameScenes.Paths;
 
         [Serializable] private class Border { public string[] zones; public float[] from, to; }
         [Serializable] private class Spot { public string id, road; public string[] zones; public float[] position, roadDirection; public float span; }
@@ -46,7 +46,7 @@ namespace DeliveryRider.Editor
             Debug.Log(Install(scene));
         }
 
-        // Both Myeongji scenes, then back to the scene that was open.
+        // The game scene, then back to the scene that was open.
         public static string InstallBoth()
         {
             if (EditorApplication.isPlaying || EditorApplication.isCompiling) throw new InvalidOperationException("Use edit mode after compilation.");

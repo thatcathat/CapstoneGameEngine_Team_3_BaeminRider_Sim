@@ -7,20 +7,19 @@ using UnityEngine.UI;
 
 namespace DeliveryRider
 {
-    // Receipt presentation and existing player settings. TitleUI still owns starting, continuing and scene selection.
+    // Receipt presentation and existing player settings. TitleUI still owns starting and continuing.
     public sealed class TitleReceiptView : MonoBehaviour
     {
         [SerializeField] private RectTransform receipt, keyboardHint, canvasArea;
         [SerializeField] private TMP_Text receiptNumber, district, debt, continueCaption, backgroundLabel, dayLabel;
         [SerializeField] private GameObject settingsPanel, quitPanel;
-        [SerializeField] private Button settingsButton, settingsClose, settingsDone, quitCancel, quitConfirm, districtButton, screenButton, motionButton;
-        [SerializeField] private TMP_Text districtChoice, screenChoice, motionChoice;
+        [SerializeField] private Button settingsButton, settingsClose, settingsDone, quitCancel, quitConfirm, screenButton, motionButton;
+        [SerializeField] private TMP_Text screenChoice, motionChoice;
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("volume")] private Slider bgmVolume;
         [SerializeField] private Slider sfxVolume, sensitivity, shake;
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("volumeValue")] private TMP_Text bgmVolumeValue;
         [SerializeField] private TMP_Text sfxVolumeValue, sensitivityValue, shakeValue;
         [SerializeField] private TitleEnvironmentCamera background;
-        private TitleUI owner;
         private Button start, continueGame, quit;
         private bool initialized, loading;
         private Vector2 lastCanvasSize;
@@ -28,14 +27,14 @@ namespace DeliveryRider
         public bool ModalOpen => settingsPanel != null && settingsPanel.activeSelf || quitPanel != null && quitPanel.activeSelf;
         private static void PlayUiClick() => AudioManager.Instance?.PlaySFX("ui_click");
 
-        public void Initialize(TitleUI title, Button startButton, Button continueButton, Button quitButton, long startingDebt)
+        public void Initialize(Button startButton, Button continueButton, Button quitButton, long startingDebt)
         {
             if (initialized) return;
-            initialized = true; owner = title; start = startButton; continueGame = continueButton; quit = quitButton;
+            initialized = true; start = startButton; continueGame = continueButton; quit = quitButton;
             foreach (var button in new[] { continueGame, settingsButton, quit })
                 if (button != null && button.GetComponent<TitleStartHoverAudio>() == null)
                     button.gameObject.AddComponent<TitleStartHoverAudio>();
-            foreach (var button in new[] { settingsButton, settingsClose, settingsDone, districtButton, screenButton, motionButton })
+            foreach (var button in new[] { settingsButton, settingsClose, settingsDone, screenButton, motionButton })
                 if (button != null) button.onClick.AddListener(PlayUiClick);
             var saved = RunProgress.Load();
             continueGame.interactable = saved != null;
@@ -46,7 +45,6 @@ namespace DeliveryRider
             settingsDone.onClick.AddListener(CloseModal);
             quitCancel.onClick.AddListener(CloseModal);
             quitConfirm.onClick.AddListener(() => SceneController.Instance.Quit());
-            districtButton.onClick.AddListener(() => { owner.CycleNeighborhood(); RefreshDistrict(); });
             screenButton.onClick.AddListener(() => { GameSettings.Fullscreen = !GameSettings.Fullscreen; RefreshSettings(); });
             motionButton.onClick.AddListener(() => { if (background != null) background.SetMotion(!background.MotionEnabled); RefreshSettings(); });
             bgmVolume.onValueChanged.AddListener(value => { GameSettings.BgmVolumePercent = Mathf.RoundToInt(value); bgmVolumeValue.text = GameSettings.BgmVolumePercent + "%"; });
@@ -57,9 +55,9 @@ namespace DeliveryRider
             settingsPanel.SetActive(false); quitPanel.SetActive(false);
             ApplyTitleReceiptStyle();
             foreach (var button in new[] { start, continueGame, settingsButton, quit, settingsClose, settingsDone,
-                quitCancel, quitConfirm, districtButton, screenButton, motionButton })
+                quitCancel, quitConfirm, screenButton, motionButton })
                 CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
-            RefreshDistrict(); ConfigureNavigation(); ResizeReceipt();
+            district.text = SceneController.PlaceName; ConfigureNavigation(); ResizeReceipt();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(start.gameObject);
         }
 
@@ -187,12 +185,6 @@ namespace DeliveryRider
         }
 
         private void ShowShot(string label) => backgroundLabel.text = label;
-
-        private void RefreshDistrict()
-        {
-            string name = owner.NeighborhoodName;
-            district.text = name; districtChoice.text = name;
-        }
 
         private void ShowSettings()
         {

@@ -9,12 +9,6 @@ namespace DeliveryRider
     {
         // 하루 3분(180초)으로 일차가 약 13일까지 늘어 개발용 시작 일차도 13까지(2026-12-10). 숫자 1~9는 바로, +/-로 한 칸씩.
         private const int MaxStartDay = 13;
-        private static readonly string[] GameScenes =
-        {
-            "FourDistrictPrototype",
-            "FourDistrictPrototype_Myeongji",
-            "FourDistrictPrototype_MyeongjiExpanded"
-        };
 
         [SerializeField] private Button startButton;
         [SerializeField] private Button continueButton;
@@ -24,7 +18,6 @@ namespace DeliveryRider
         [SerializeField] private DeliveryEconomySettings economy;
         [SerializeField] private TitleReceiptView receiptView;
         private int startDay = 1;
-        private Button mapButton;
 
         private void Awake()
         {
@@ -63,45 +56,11 @@ namespace DeliveryRider
                     else SceneController.Instance.Quit();
                 });
             }
-            if (receiptView != null) receiptView.Initialize(this, startButton, continueButton, quitButton, economy != null ? economy.StartingDebt : 0);
+            if (receiptView != null) receiptView.Initialize(startButton, continueButton, quitButton, economy != null ? economy.StartingDebt : 0);
             RefreshStartDay();
         }
 
         private void Start()
-        {
-            if (receiptView != null) { ConfigureStartAudio(); return; }
-            mapButton = Instantiate(startButton, startButton.transform.parent, false);
-            mapButton.name = "MapSelectButton";
-            mapButton.onClick = new Button.ButtonClickedEvent();
-
-            var rect = (RectTransform)mapButton.transform;
-            CartoonUiStyle.Box(rect, new Vector2(0f, 1f), new Vector2(36f, -500f), new Vector2(528f, 76f));
-            mapButton.GetComponent<Image>().color = CartoonUiStyle.SoftPaper;
-            CartoonUiStyle.Button(mapButton);
-
-            var label = mapButton.GetComponentInChildren<TMP_Text>();
-            label.alignment = TextAlignmentOptions.Center;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 10f;
-            label.fontSizeMax = 23f;
-            if (startDayLabel != null) label.font = startDayLabel.font;
-
-            var controller = SceneController.Instance;
-            int index = System.Array.IndexOf(GameScenes, controller.GameSceneName);
-            string[] names = { "연습 골목", "명지대 앞", "명지대 확장 구역" };
-            void RefreshMapLabel() => label.text = "출발 동네 · " + (index >= 0 && index < names.Length ? names[index] : "우리 동네");
-
-            mapButton.onClick.AddListener(() =>
-            {
-                index = (index + 1) % GameScenes.Length;
-                controller.GameSceneName = GameScenes[index];
-                RefreshMapLabel();
-            });
-            RefreshMapLabel();
-            ConfigureStartAudio();
-        }
-
-        private void ConfigureStartAudio()
         {
             if (startButton != null && startButton.GetComponent<TitleStartHoverAudio>() == null)
                 startButton.gameObject.AddComponent<TitleStartHoverAudio>();
@@ -138,27 +97,9 @@ namespace DeliveryRider
             if (startDayLabel != null) startDayLabel.text = $"새 게임 시작 일차: {startDay}일차   (숫자 1~9, +/-로 {MaxStartDay}일차까지)";
         }
 
-        public string NeighborhoodName
-        {
-            get
-            {
-                int index = System.Array.IndexOf(GameScenes, SceneController.Instance != null ? SceneController.Instance.GameSceneName : "");
-                return index == 0 ? "연습 골목" : index == 1 ? "명지대 앞" : index == 2 ? "명지대 확장 구역" : "우리 동네";
-            }
-        }
-
-        public void CycleNeighborhood()
-        {
-            var controller = SceneController.Instance;
-            if (controller == null) return;
-            int index = System.Array.IndexOf(GameScenes, controller.GameSceneName);
-            controller.GameSceneName = GameScenes[(index + 1) % GameScenes.Length];
-        }
-
         private void SetButtonsInteractable(bool value)
         {
             if (receiptView != null) receiptView.SetLoading(!value);
-            if (mapButton != null) mapButton.interactable = value;
             if (startButton != null) startButton.interactable = value;
             if (continueButton != null) continueButton.interactable = value && RunProgress.HasSave;
         }

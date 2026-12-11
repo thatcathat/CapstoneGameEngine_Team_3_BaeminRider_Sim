@@ -11,11 +11,11 @@ namespace DeliveryRider.Editor
         public static void Apply()
         {
             var prefab = EnsureFormationPrefab();
-            var settings=AssetDatabase.LoadAssetAtPath<HazardSpawnSettings>("Assets/_Game/Settings/MyeongjiHazardSpawnSettings.asset");
+            var settings=AssetDatabase.LoadAssetAtPath<HazardSpawnSettings>("Assets/_Game/Settings/MyeongjiHazardSpawnSettingsExpanded.asset");
             var kinds=settings.Kinds.ToList();var kind=kinds.FirstOrDefault(k=>k.type=="runningcrew");
             if(kind==null){kind=new HazardSpawnSettings.Kind{type="runningcrew",role=HazardRole.Trigger,unlockDay=1,poolSize=4};kinds.Add(kind);}
             kind.prefab=prefab;settings.Configure(kinds.ToArray());EditorUtility.SetDirty(settings);AssetDatabase.SaveAssetIfDirty(settings);
-            foreach(string path in new[]{"Assets/_Game/Settings/MyeongjiHazardCandidatesExpanded.asset","Assets/_Game/Settings/MyeongjiHazardCandidates.asset"})
+            foreach(string path in new[]{"Assets/_Game/Settings/MyeongjiHazardCandidatesExpanded.asset"})
             {
                 var candidates=AssetDatabase.LoadAssetAtPath<HazardCandidates>(path);if(candidates==null)continue;
                 var places=candidates.Candidates.Where(c=>c.type!="runningcrew").ToList();

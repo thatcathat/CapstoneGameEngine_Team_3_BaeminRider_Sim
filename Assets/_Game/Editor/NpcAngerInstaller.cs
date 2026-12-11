@@ -9,17 +9,13 @@ using UnityEngine.SceneManagement;
 namespace DeliveryRider.Editor
 {
     // Angry people (user choice 2026-12-05): fists and NpcAnger on the pedestrian prefab (walkers, fans and the
-    // celebrity all spawn from it), the delivery recipient in both Myeongji scenes made to look like a walker with the
+    // celebrity all spawn from it), the delivery recipient in the game scene made to look like a walker with the
     // same fists and anger, and the two sounds. Safe to run again: parts are found by name and updated, never doubled.
     public static class NpcAngerInstaller
     {
         private const string PedestrianPrefab = "Assets/_Game/Prefabs/Traffic/Pedestrian.prefab";
         private const string AudioSettings = "Assets/_Game/Resources/GameAudioSettings.asset";
-        private static readonly string[] Scenes =
-        {
-            "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity",
-            "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity",
-        };
+        private static readonly string[] Scenes = GameScenes.Paths;
         // The recipient keeps its centre pivot (and its collider, references and door placement); its walker body
         // hangs below it with the feet at the bottom of the capsule.
         private const float RecipientPivot = 0.95f, RecipientHeight = 1.9f, RecipientRadius = 0.3f;
@@ -41,7 +37,6 @@ namespace DeliveryRider.Editor
             return report.Append("Play Mode not started.").ToString();
         }
 
-        // Shared with PedestrianNetworkInstaller.CreatePrefab, so rebuilding the prefab keeps the fists.
         public static NpcAnger AddAngerParts(GameObject root, Transform visual, Renderer body, Renderer head, Material hand, float pivot)
         {
             var left = Hand(visual, "LeftHand", new Vector3(-0.3f, 1.12f, 0.24f), hand);
@@ -153,7 +148,7 @@ namespace DeliveryRider.Editor
             visual.localPosition = Vector3.down * RecipientPivot;
             visual.localRotation = Quaternion.identity;
             visual.localScale = Vector3.one;
-            // Same shapes as PedestrianNetworkInstaller's walker; the coat keeps the recipient's own colour.
+            // Same shapes as the pedestrian prefab's walker; the coat keeps the recipient's own colour.
             var body = Shape(visual, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.75f, 0f), new Vector3(0.5f, 0.75f, 0.5f), coat);
             var head = Shape(visual, "Head", PrimitiveType.Sphere, new Vector3(0f, 1.65f, 0f), Vector3.one * 0.4f, skin);
             Shape(visual, "Face", PrimitiveType.Cube, new Vector3(0f, 1.65f, 0.18f), new Vector3(0.2f, 0.07f, 0.08f), face);

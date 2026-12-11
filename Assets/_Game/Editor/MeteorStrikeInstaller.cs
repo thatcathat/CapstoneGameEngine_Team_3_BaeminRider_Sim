@@ -14,8 +14,6 @@ namespace DeliveryRider.Editor
         private const string SettingsPath = "Assets/_Game/Settings/MeteorStrikeSettings.asset";
         private const string SiteMaterialPath = "Assets/_Game/Art/Props/MeteorSite.mat";
         private const string SkyMaterialPath = "Assets/_Game/Art/Props/MeteorSky.mat";
-        private const string Myeongji = "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity";
-        private const string Expanded = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
 
         [MenuItem("Delivery Rider/Apply Meteor Strikes")]
         public static void Apply()
@@ -24,15 +22,14 @@ namespace DeliveryRider.Editor
             Debug.Log(Install(scene));
         }
 
-        [MenuItem("Delivery Rider/Apply Meteor Strikes (Both Myeongji Scenes)")]
-        // Both Myeongji scenes, then back to the scene that was open.
+        [MenuItem("Delivery Rider/Apply Meteor Strikes (Open Game Scene)")]
+        // Opens the game scene, then goes back to the scene that was open.
         public static void ApplyBoth()
         {
             if (EditorApplication.isPlaying || EditorApplication.isCompiling) throw new InvalidOperationException("Use edit mode after compilation.");
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             string previous = SceneManager.GetActiveScene().path;
-            Debug.Log(Install(EditorSceneManager.OpenScene(Myeongji, OpenSceneMode.Single)));
-            Debug.Log(Install(EditorSceneManager.OpenScene(Expanded, OpenSceneMode.Single)));
+            Debug.Log(Install(EditorSceneManager.OpenScene(GameScenes.Paths[0], OpenSceneMode.Single)));
             if (!Application.isBatchMode && !string.IsNullOrEmpty(previous) && previous != SceneManager.GetActiveScene().path)
                 EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
         }

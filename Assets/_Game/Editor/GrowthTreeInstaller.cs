@@ -7,17 +7,13 @@ using UnityEngine.SceneManagement;
 namespace DeliveryRider.Editor
 {
     // Growth plan v1: creates the growth settings asset (tree points, node values, vehicle ladder) and connects it to the
-    // delivery session of both Myeongji scenes. Running it again changes nothing that is already connected.
+    // delivery session of the game scene. Running it again changes nothing that is already connected.
     public static class GrowthTreeInstaller
     {
         private const string SettingsPath = "Assets/_Game/Settings/GrowthSettings.asset";
-        private static readonly string[] ScenePaths =
-        {
-            "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity",
-            "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity",
-        };
+        private static readonly string[] ScenePaths = GameScenes.Paths;
 
-        [MenuItem("Delivery Rider/Apply Growth Tree (Both Myeongji Scenes)")]
+        [MenuItem("Delivery Rider/Apply Growth Tree (Game Scene)")]
         public static void Apply() => Debug.Log(Install());
 
         // -executeMethod DeliveryRider.Editor.GrowthTreeInstaller.Batch

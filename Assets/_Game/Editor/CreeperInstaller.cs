@@ -16,12 +16,12 @@ namespace DeliveryRider.Editor
         private const string Source = "Assets/_Game/Art/Modeling/Character/Creeper";
         private const string AnimationFolder = "Assets/_Game/Art/Modeling/Animations/Animals/Creeper";
         private static readonly string[] Legs = { "FrontLeft", "BackRight", "FrontRight", "BackLeft" };
-        [MenuItem("Delivery Rider/Apply Creeper Hazard (Both Myeongji Scenes)")]
+        [MenuItem("Delivery Rider/Apply Creeper Hazard (Game Scene)")]
         public static void ApplyBoth()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Use Edit Mode.");
             var prefab = CreatePrefab(); RegisterAudio();
-            foreach (var path in GameScenes.Paths.Skip(1))
+            foreach (var path in GameScenes.Paths)
             {
                 var scene = SceneManager.GetSceneByPath(path); bool opened = !scene.IsValid() || !scene.isLoaded;
                 if (opened) scene = EditorSceneManager.OpenPreviewScene(path);

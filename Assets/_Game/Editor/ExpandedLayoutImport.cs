@@ -28,7 +28,6 @@ namespace DeliveryRider.Editor
         private const string RouteTablePath = "Assets/_Game/Settings/MyeongjiRouteTableExpanded.asset";
         private const string CandidatesPath = "Assets/_Game/Settings/MyeongjiHazardCandidatesExpanded.asset";
         private const string MapImagePath = "Assets/_Game/Art/Myeongji/Map/MyeongjiMap_Expanded.png";
-        private const string SharedMapImagePath = "Assets/_Game/Art/Myeongji/Map/MyeongjiMap.png";
         private const float RoadSurfaceHeight = -0.14f, MainRoadWidth = 5f;
         // The branch counted 60 cars with every zone open; main scales this by the open lane length.
         private const int VehicleCount = 60;
@@ -229,17 +228,10 @@ namespace DeliveryRider.Editor
             return candidates;
         }
 
-        // The wide map gets its own picture, imported like the shared one, so the small scene keeps its map.
+        // The wide map has its own picture (its import settings are kept in its .meta).
         private static void CopyMap(Scene scene, Scene reference, StringBuilder report)
         {
-            var shared = (TextureImporter)AssetImporter.GetAtPath(SharedMapImagePath);
-            var importer = (TextureImporter)AssetImporter.GetAtPath(MapImagePath) ?? throw new InvalidOperationException("Missing " + MapImagePath);
-            var settings = new TextureImporterSettings();
-            shared.ReadTextureSettings(settings);
-            importer.SetTextureSettings(settings);
-            importer.maxTextureSize = shared.maxTextureSize;
-            importer.textureCompression = shared.textureCompression;
-            importer.SaveAndReimport();
+            if (AssetImporter.GetAtPath(MapImagePath) == null) throw new InvalidOperationException("Missing " + MapImagePath);
             var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(MapImagePath);
 
             var view = new SerializedObject(Find<DeliveryMapView>(scene));

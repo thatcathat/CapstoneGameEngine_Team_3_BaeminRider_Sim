@@ -12,8 +12,9 @@ namespace DeliveryRider
     [DefaultExecutionOrder(-200)]
     public sealed class SceneController : MonoBehaviour
     {
-        [SerializeField] private string gameSceneName = "FourDistrictPrototype";
-        public string GameSceneName { get => gameSceneName; set => gameSceneName = value; }
+        // The game has one map (user decision 2026-12-11): a new or continued game always opens this scene.
+        public const string GameSceneName = "FourDistrictPrototype_MyeongjiExpanded";
+        public const string PlaceName = "명지대";
         public static SceneController Instance { get; private set; }
         public static bool IsLoading => Instance != null && Instance.loading;
         public ESceneType currentScene { get; set; } = ESceneType.Title;
@@ -79,7 +80,7 @@ namespace DeliveryRider
         }
         private void UpdateCurrentScene(string name)
         {
-            if (name == gameSceneName) currentScene = ESceneType.GameScene;
+            if (name == GameSceneName) currentScene = ESceneType.GameScene;
             else if (name == "TitleScene") currentScene = ESceneType.Title;
         }
         public void StartNewGame(int startDay, long startingDebt)
@@ -100,7 +101,7 @@ namespace DeliveryRider
         public void NextScene(ESceneType nextScene)
         {
             if (loading) return;
-            requestedScene = nextScene == ESceneType.GameScene ? gameSceneName : "TitleScene";
+            requestedScene = nextScene == ESceneType.GameScene ? GameSceneName : "TitleScene";
             BeginLoading(requestedScene, false); transitionRunning = true;
             if (nextScene == ESceneType.GameScene) ShowKnownShift();
             StartCoroutine(Guard(LoadScene(requestedScene)));
@@ -126,9 +127,7 @@ namespace DeliveryRider
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             BlockNavigation();
             bool game = destination != "TitleScene";
-            string place = destination == "FourDistrictPrototype_MyeongjiExpanded" ? "명지대 확장 구역"
-                : destination == "FourDistrictPrototype_Myeongji" ? "명지대 앞" : "연습 골목";
-            view.Show(game ? place : "오늘도 배달!", game, immediate);
+            view.Show(game ? PlaceName : "오늘도 배달!", game, immediate);
         }
         private IEnumerator LoadScene(string destination)
         {

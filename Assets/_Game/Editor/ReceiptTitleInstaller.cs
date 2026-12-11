@@ -78,7 +78,7 @@ namespace DeliveryRider.Editor
             Label("Tagline",receipt,"평범한 골목, 평범하지 않은 배달.",15,Muted,44,-433,532,30);
             Rule(receipt,484,44,532);
             Label("DistrictLabel",receipt,"출발 동네",15,Muted,44,-510,200,27);
-            fields["district"]=Label("District",receipt,"명지대 확장 구역",16,Ink,254,-510,322,27,TextAlignmentOptions.Right);
+            fields["district"]=Label("District",receipt,SceneController.PlaceName,16,Ink,254,-510,322,27,TextAlignmentOptions.Right);
             Label("DebtLabel",receipt,"미납 금액",15,Muted,44,-552,200,30);
             fields["debt"]=Label("Debt",receipt,"95,000<size=45%> 원</size>",29,Ink,264,-542,312,47,TextAlignmentOptions.Right);
 
@@ -120,12 +120,12 @@ namespace DeliveryRider.Editor
             var badge=Panel("PinPlate",card.transform,CartoonUiStyle.Yellow,false);Box(badge.rectTransform,new Vector2(0,1),new Vector2(14,-14),new Vector2(48,48));
             Icon("Pin",badge.rectTransform,Asset("Pin"),new Vector2(11,-11),new Vector2(26,26),Ink);
             fields["backgroundLabel"]=Label("ShotLabel",card.rectTransform,"사거리의 아침",12,Muted,78,-15,165,23);
-            Label("Location",card.rectTransform,"명지대 앞",19,Ink,78,-40,165,29);
+            Label("Location",card.rectTransform,SceneController.PlaceName,19,Ink,78,-40,165,29);
         }
 
         private static void BuildSettings(RectTransform root,Dictionary<string,Object> fields)
         {
-            var modal=Modal("SettingsPanel",root,new Vector2(620,872),out var card);fields["settingsPanel"]=modal.gameObject;
+            var modal=Modal("SettingsPanel",root,new Vector2(620,810),out var card);fields["settingsPanel"]=modal.gameObject;
             Label("Kicker",card,"골목 배달 센터 / 환경 설정",13,Muted,34,-28,470,25);
             Label("Title",card,"배달 환경 설정",40,Ink,34,-74,530,62,TextAlignmentOptions.Left,true);
             Label("Subtitle",card,"내 페이스대로 준비하고 출발해요.",15,Muted,34,-139,530,28);Rule(card,181,34,552);
@@ -136,8 +136,7 @@ namespace DeliveryRider.Editor
             SliderRow(card,"Shake","흔들림 세기",484,0,100,100,fields,"shake","shakeValue");
             ChoiceRow(card,"Screen","화면 모드","전체 화면",578,fields,"screenButton","screenChoice");
             ChoiceRow(card,"Motion","배경 카메라 이동","켜짐",640,fields,"motionButton","motionChoice");
-            ChoiceRow(card,"District","출발 동네","명지대 확장 구역",702,fields,"districtButton","districtChoice");
-            var done=Button("Done",card,"설정 완료  →",CartoonUiStyle.Mint,24);Box((RectTransform)done.transform,new Vector2(0,1),new Vector2(34,-790),new Vector2(552,56));
+            var done=Button("Done",card,"설정 완료  →",CartoonUiStyle.Mint,24);Box((RectTransform)done.transform,new Vector2(0,1),new Vector2(34,-728),new Vector2(552,56));
             fields["settingsDone"]=done;
             modal.gameObject.SetActive(false);
         }

@@ -3,15 +3,13 @@ using UnityEngine.SceneManagement;
 
 namespace DeliveryRider.Editor
 {
-    // The game scenes the map-independent installers (curved world, developer tools, day sky) may run on. Installers
-    // that place things on a particular map stay tied to that map's scene.
+    // The game scene the installers run on. The game has one map since 2026-12-11 (user decision: the four-district and
+    // small Myeongji scenes were removed); installers that loop over Paths keep working with it.
     public static class GameScenes
     {
         public static readonly string[] Paths =
         {
-            "Assets/_Game/Scenes/FourDistrictPrototype.unity",
-            "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity",
-            "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity",
+            "Assets/_Game/Scenes/" + SceneController.GameSceneName + ".unity",
         };
 
         public static Scene RequireActive()

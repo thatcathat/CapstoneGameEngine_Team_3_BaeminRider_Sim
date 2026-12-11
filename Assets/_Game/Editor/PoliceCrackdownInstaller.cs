@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace DeliveryRider.Editor
 {
     // 경찰 단속: the team's police model and police car (Police.fbx, Car_Police.fbx, police_siren.wav, police_car_hit.wav)
-    // made into a police walker and a police car prefab, the settings asset, and the event in both Myeongji scenes.
+    // made into a police walker and a police car prefab, the settings asset, and the event in the game scene.
     // The baton is a plain dark cylinder in the right hand (team note in ad8689b: "경찰봉은 도형으로").
     public static class PoliceCrackdownInstaller
     {
@@ -22,10 +22,9 @@ namespace DeliveryRider.Editor
         private const string CarPath = "Assets/_Game/Prefabs/Hazards/PoliceCar.prefab";
         private const string BatonMaterial = "Assets/_Game/Art/Materials/PoliceBaton.mat";
         private const string FacePath = "Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf";
-        private static readonly string[] Scenes =
-            { "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity", "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity" };
+        private static readonly string[] Scenes = GameScenes.Paths;
 
-        [MenuItem("Delivery Rider/Apply Police Crackdown (Both Myeongji Scenes)")]
+        [MenuItem("Delivery Rider/Apply Police Crackdown (Game Scene)")]
         public static void Apply() => Debug.Log(Install());
 
         // Batch: ucheck3.sh method DeliveryRider.Editor.PoliceCrackdownInstaller.Batch
@@ -61,7 +60,7 @@ namespace DeliveryRider.Editor
             }
             finally { if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous); }
             AssetDatabase.SaveAssets();
-            return report.Append("Police crackdown (day 1) connected in both Myeongji scenes.").ToString();
+            return report.Append("Police crackdown (day 1) connected in the game scene.").ToString();
         }
 
         private static void BuildOfficerVisual(StringBuilder report)

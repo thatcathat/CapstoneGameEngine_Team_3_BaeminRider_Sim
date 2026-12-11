@@ -289,7 +289,7 @@ namespace DeliveryRider
             if (road == null) return false;
             forward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             if (forward == Vector3.zero) forward = Vector3.forward;
-            // TrafficNetworkInstaller bakes its lanes a quarter of the carriageway width to the right.
+            // Traffic lanes are baked a quarter of the carriageway width to the right.
             origin -= Vector3.Cross(Vector3.up, forward) * (road.HalfWidth * 0.5f);
             if (along < 0f) origin += forward * along;
             return true;

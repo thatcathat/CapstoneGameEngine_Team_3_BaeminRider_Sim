@@ -15,7 +15,7 @@ namespace DeliveryRider.Editor
         private const string Visual = "Assets/_Game/Prefabs/Animals/DinosaurVisual.prefab";
         private const string Controller = "Assets/_Game/Art/Modeling/Animations/Animals/Dinosaur.controller";
         private const string Settings = "Assets/_Game/Settings/DinosaurSettings.asset";
-        [MenuItem("Delivery Rider/Apply Dinosaur Event (Both Myeongji Scenes)")]
+        [MenuItem("Delivery Rider/Apply Dinosaur Event (Game Scene)")]
         public static void Apply() => Debug.Log(InstallBoth());
         public static string InstallBoth()
         {
@@ -27,7 +27,7 @@ namespace DeliveryRider.Editor
             var previous = SceneManager.GetActiveScene();
             try
             {
-                foreach (string path in new[] { "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity", "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity" })
+                foreach (string path in GameScenes.Paths)
                 {
                     var scene = SceneManager.GetSceneByPath(path); bool opened = !scene.isLoaded;
                     if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
@@ -37,7 +37,7 @@ namespace DeliveryRider.Editor
             }
             finally { if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous); }
             AssetDatabase.SaveAssets();
-            return "Dinosaur (day 2), meteor evacuation, audio and accident dev tools connected in both Myeongji scenes.";
+            return "Dinosaur (day 2), meteor evacuation, audio and accident dev tools connected in the game scene.";
         }
         private static void Install(Scene scene, DinosaurSettings settings)
         {

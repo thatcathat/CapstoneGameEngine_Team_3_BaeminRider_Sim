@@ -20,13 +20,12 @@ namespace DeliveryRider.Editor
             public float cruise, acceleration, braking, slope, overtake;
         }
 
-        // Shared with TrafficNetworkInstaller.Vehicle, so rebuilding the prefabs there keeps these values.
+        // Driving values for each traffic prefab in Folder.
         public static readonly Driving[] Values =
         {
             new Driving { name = "Car", cruise = 18f, acceleration = 4.5f, braking = 10f, slope = 13f, overtake = 1f },
             new Driving { name = "Taxi", cruise = 20f, acceleration = 4.5f, braking = 10f, slope = 13f, overtake = 1f },
             new Driving { name = "Van", cruise = 15f, acceleration = 4.5f, braking = 10f, slope = 13f, overtake = 1f },
-            new Driving { name = "Bus", cruise = 12f, acceleration = 2.8f, braking = 7f, slope = 13f, overtake = 0f },
         };
 
         public static Driving For(string name) => Values.First(v => v.name == name);
@@ -157,7 +156,7 @@ namespace DeliveryRider.Editor
             report.Append("car_head_on <- vehicle_hit (pitch 0.8); ");
         }
 
-        // Edit-mode check (2026-12-05): opens both Myeongji scenes without saving them and logs how the lanes pair up, on
+        // Edit-mode check (2026-12-05): opens the game scene without saving it and logs how the lanes pair up, on
         // how many lanes the default values allow a pass (a 21 m/s car right behind a 14 m/s one at the lane start), in
         // the lane or across a straight junction, and how many junction connector pairs may be driven at the same time.
         [MenuItem("Delivery Rider/Check Traffic Overtaking")]
@@ -177,7 +176,7 @@ namespace DeliveryRider.Editor
             float braking = carData.FindProperty("braking").floatValue, length = car.GetComponent<BoxCollider>().size.z;
             try
             {
-                foreach (var scene in new[] { "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity", "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity" })
+                foreach (var scene in GameScenes.Paths)
                 {
                     var opened = EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
                     var network = Object.FindFirstObjectByType<TrafficNetwork>();

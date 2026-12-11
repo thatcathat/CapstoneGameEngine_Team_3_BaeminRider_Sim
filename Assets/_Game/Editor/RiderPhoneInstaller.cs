@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace DeliveryRider.Editor
 {
-    // Puts the rider's phone (RiderPhone, built at runtime) into the Myeongji scenes and switches off the HUD cards it
+    // Puts the rider's phone (RiderPhone, built at runtime) into the game scene and switches off the HUD cards it
     // replaces: the objective card at the top left and the wallet card at the top right (user decision 2026-11-29).
     // The call screen moves onto the phone (GameHud.callsOnPhone), so the big order card opens only for the map (M).
     // The HTML HUD uses a compact day cue and top target arrow; the legacy scene keeps its sundial.
@@ -18,7 +18,7 @@ namespace DeliveryRider.Editor
     {
         private const string FontPath = "Assets/_Game/Art/Fonts/PrototypeKoreanRegular.asset";
         private const string RoundedPath = "Assets/_Game/Art/UI/RoundedCard.png";
-        private static readonly string[] Scenes = { GameScenes.Paths[2], GameScenes.Paths[1] };
+        private static readonly string[] Scenes = GameScenes.Paths;
         // The key prompt at the bottom (Controls) goes too, and is not moved onto the phone (user decision 2026-11-30);
         // the pause menu still lists the keys.
         private static readonly string[] ReplacedHud = { "ObjectiveBarShadow", "ObjectiveBar", "WalletShadow", "Wallet", "Controls" };
@@ -36,7 +36,7 @@ namespace DeliveryRider.Editor
             Debug.Log(Install(scene));
         }
 
-        // Both Myeongji scenes, then back to the scene that was open. An open scene with unsaved changes (the user's
+        // The game scene, then back to the scene that was open. An open scene with unsaved changes (the user's
         // tuning) is installed without saving and no other scene is opened, so nothing of it is lost.
         public static string InstallBoth()
         {

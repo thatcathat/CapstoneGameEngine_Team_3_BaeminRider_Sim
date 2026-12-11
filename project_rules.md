@@ -83,12 +83,11 @@ Assets/
       UI/            HUD, 지도, 정산 화면
       Data/          설정 데이터 타입
     Editor/          에디터 전용 설치기(씬 반영)와 자동 점검
-    Scenes/          TitleScene, FourDistrictPrototype_MyeongjiExpanded(기준 게임 씬, 2026-11-29~), FourDistrictPrototype_Myeongji(작은 명지대 씬, 이전 기준·보존), FourDistrictPrototype(예전 4구역 씬, 보존)
-    Prefabs/         Map(실제 동네), TrafficVan, Hazards/(문·타이어)
+    Scenes/          TitleScene, FourDistrictPrototype_MyeongjiExpanded(유일한 게임 씬, 화면 이름 「명지대」. 2026-12-11 다른 맵 씬과 맵 선택 삭제)
+    Prefabs/         Myeongji/(명지대 맵), Traffic/, Hazards/(문·타이어)
     Settings/        설정 자산(하루·경제·거리표)
     Art/
       Fonts/         한글 TMP 폰트(미리 구운 300자 + 원본 OTF로 그때그때 만드는 보조 폰트)·라이선스
-      Map/           Map 프리팹의 메시·바닥 텍스처
       FourDistrict/  4구역 지형·사건 머티리얼(설치기가 생성)
       Props/         문·타이어·차량 머티리얼
       Roads/         도로·인도·골목·차선 머티리얼

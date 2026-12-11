@@ -13,7 +13,7 @@ namespace DeliveryRider.Editor
     // The branch baked its hazard candidates for its own planner, which moves hydrants and manholes from their spot's
     // centre as it places them and also uses hydrants in alleys. Main's planner places every candidate where it is, so
     // on the wide map hydrants (and the monkeys copied from them) stood 1 m inside the carriageway. This holds the wide
-    // map's candidates to main's own bake rules (HazardSlotInstaller, MusclemanInstaller): hydrants 0.6 m past the
+    // map's candidates to main's own bake rules (the old hazard slot baker, MusclemanInstaller): hydrants 0.6 m past the
     // carriageway on main roads only, alley melon piles just inside the alley edge, doors with a wall behind them,
     // musclemen with nothing solid where they stand, and none of the branch's own types. Changes the candidates asset
     // only; safe to run again.

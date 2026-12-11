@@ -13,10 +13,8 @@ namespace DeliveryRider.Editor
     public static class MusclemanInstaller
     {
         public const string PrefabPath = "Assets/_Game/Prefabs/Hazards/Muscleman.prefab";
-        private const string MyeongjiScene = "Assets/_Game/Scenes/FourDistrictPrototype_Myeongji.unity";
         // Candidates stay this far from the rider's start, shops and doors, sampled this far apart along a sidewalk.
-        // The Myeongji map packs 44 shops and doors into 135 x 119 m, where 10 m around each leaves almost no sidewalk.
-        private const float KeepOut = 10f, Step = 12f, MyeongjiKeepOut = 6f, MyeongjiStep = 6f;
+        private const float KeepOut = 10f, Step = 12f;
 
         [MenuItem("Delivery Rider/Apply Muscleman Hazard")]
         public static void Apply() => ApplyToScene(SceneManager.GetActiveScene());
@@ -52,8 +50,7 @@ namespace DeliveryRider.Editor
             var places = asset.Candidates.Where(c => c.type != "muscleman").ToList();
             int prefix = places.Count == 0 ? 0 : places.Max(c => c.spot) + 1;
             var spots = asset.Spots.Take(prefix).ToList();
-            bool myeongji = scene.path == MyeongjiScene;
-            int count = AppendCandidates(spots, places, session, network, ground, myeongji ? MyeongjiKeepOut : KeepOut, myeongji ? MyeongjiStep : Step);
+            int count = AppendCandidates(spots, places, session, network, ground, KeepOut, Step);
             if (count == 0) throw new InvalidOperationException("No sidewalk candidates with a valid 10 m sidewalk approach and valid left/right corners.");
             asset.Configure(spots.ToArray(), places.ToArray());
             EditorUtility.SetDirty(asset);
