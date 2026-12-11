@@ -67,14 +67,15 @@ namespace DeliveryRider
         public DeliveryStage Stage { get; private set; }
         private bool paused;
         // Loading is a shared pause reason, so existing hazards and timers also stay suspended.
-        public bool IsPaused { get => IsStreetPaused || IsOpening; private set => paused = value; }
+        public bool IsPaused { get => IsStreetPaused || IsOpening || IsTutorialOpen; private set => paused = value; }
         // The opening cinematic holds the day back the same way loading does: no clock, events, calls or input. Only the
         // street (cars, walkers, signals) and the camera keep going; they ask IsStreetPaused.
         public bool IsOpening { get; private set; }
+        internal bool IsTutorialOpen { get; private set; }
         public bool IsStreetPaused => paused || SceneController.IsLoading;
         // The day is settled but its ending cinematic still plays: the street keeps moving and the settlement is not shown yet.
         public bool IsEnding { get; private set; }
-        public bool IsStreetStopped => IsStreetPaused || IsSettled && !IsEnding;
+        public bool IsStreetStopped => IsStreetPaused || IsTutorialOpen || IsSettled && !IsEnding;
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
@@ -212,9 +213,17 @@ namespace DeliveryRider
             Notify();
         }
 
+        internal void SetTutorialOpen(bool open)
+        {
+            if (IsTutorialOpen == open) return;
+            IsTutorialOpen = open;
+            ApplyTimeScale();
+            Notify();
+        }
+
         private void Update()
         {
-            if (SceneController.IsLoading || IsOpening) return;
+            if (SceneController.IsLoading || IsOpening || IsTutorialOpen) return;
             if (!HasDayStarted && (player.position - homePosition).sqrMagnitude >= homeLeaveDistance * homeLeaveDistance) StartDay();
             RefreshDayPhase();
             if (IsRecoveringFood && awaitingThief && (recoveryTarget == null || !recoveryTarget.gameObject.activeInHierarchy))
@@ -542,7 +551,7 @@ namespace DeliveryRider
         public void TogglePause()
         {
             RefreshDayPhase();
-            if (IsSettled || IsOpening) return;
+            if (IsSettled || IsOpening || IsTutorialOpen) return;
             IsPaused = !IsPaused;
             IsPauseSettingsOpen = false;
             ApplyTimeScale();

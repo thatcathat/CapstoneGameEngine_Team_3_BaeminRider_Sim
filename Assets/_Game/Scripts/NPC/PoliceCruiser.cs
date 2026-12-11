@@ -59,6 +59,9 @@ namespace DeliveryRider
             transform.rotation = rotation;
         }
 
+        // Back to its lane as ordinary traffic (a reported crackdown's car driving off).
+        public void Unpark() => Parked = false;
+
         public void Drive(Vector3 goal, float speed, float turnDegrees, bool leaving)
         {
             Parked = false;
