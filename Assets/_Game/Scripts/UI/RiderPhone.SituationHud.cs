@@ -45,11 +45,19 @@ namespace DeliveryRider
         private bool hudChasing, hudLate, hudPicked;
         private int hudMeters = -1, hudSeconds = -1, hudPhase = int.MinValue;
 
+        internal (Sprite Food, Sprite Warning, TMP_FontAsset BodyFont) TutorialArt
+            => (SituationIcon(HudIcon.Package), SituationIcon(HudIcon.Alert), font);
+
+        private Sprite SituationIcon(HudIcon icon)
+        {
+            int index = (int)icon;
+            return situationIcons != null && index < situationIcons.Length ? situationIcons[index] : null;
+        }
+
         private Image HudGlyph(string name, Transform parent, HudIcon icon, Color color)
         {
             var image = Rect(name, parent).gameObject.AddComponent<Image>();
-            int index = (int)icon;
-            image.sprite = situationIcons != null && index < situationIcons.Length ? situationIcons[index] : null;
+            image.sprite = SituationIcon(icon);
             image.preserveAspect = true;
             image.color = color;
             image.raycastTarget = false;

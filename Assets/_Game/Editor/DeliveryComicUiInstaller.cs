@@ -11,7 +11,10 @@ namespace DeliveryRider.Editor
     {
         private const string ScenePath = "Assets/_Game/Scenes/FourDistrictPrototype_MyeongjiExpanded.unity";
         private const string Art = "Assets/_Game/Art/UI/DeliveryComics/";
-        private static readonly string[] Kinds = { "Collision", "Fall", "Melon", "Water", "Chicken", "Pigeon", "Punch", "Truck", "Duck", "Crowd", "Air" };
+        private static readonly string[] Kinds = { "Collision", "Fall", "Melon", "Water", "Chicken", "Pigeon", "Punch", "Truck", "Duck", "Crowd", "Air",
+            "Dinosaur", "Banana", "Dog", "Monkey", "SkyDancer", "Tire" };
+        // The first kinds have three words each; the later ones (user choice 2026-12-11) have one.
+        private const int ThreeWordKinds = 11;
 
         [MenuItem("Delivery Rider/Apply Comic HUD")]
         public static void Apply() => Debug.Log(InstallCurrent());
@@ -26,7 +29,7 @@ namespace DeliveryRider.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save the comic UI.");
-            return "Saved expanded scene: top guide 560x68 at 16px, no compass, event-hit comic reactions only, 33 comic words in 11 groups. No Play mode entered.";
+            return "Saved expanded scene: top guide 560x68 at 16px, no compass, event-hit comic reactions only, 39 comic words in 17 groups. No Play mode entered.";
         }
 
         public static void Configure(RiderPhone phone)
@@ -47,8 +50,8 @@ namespace DeliveryRider.Editor
                 if (enumIndex < 0) throw new InvalidOperationException("Unknown comic kind " + Kinds[i]);
                 kind.enumValueIndex = enumIndex;
                 var variants = set.FindPropertyRelative("variants");
-                variants.arraySize = 3;
-                for (int j = 0; j < 3; j++)
+                variants.arraySize = i < ThreeWordKinds ? 3 : 1;
+                for (int j = 0; j < variants.arraySize; j++)
                 {
                     string path = Art + Kinds[i].ToLowerInvariant() + "_" + (j + 1) + ".png";
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);

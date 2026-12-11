@@ -121,20 +121,19 @@ namespace DeliveryRider
             stamp.localScale = Vector3.one;
             PlayEffect(tearSound, 0.48f);
             leaving = true;
-            yield return FlyOut();
+            yield return FlyReceipt(paper, (RectTransform)group.transform, SetCoverOpacity);
             group.blocksRaycasts = false;
             gameObject.SetActive(false);
         }
 
-        private IEnumerator FlyOut()
+        internal static IEnumerator FlyReceipt(RectTransform paper, RectTransform area, Action<float> coverOpacity = null)
         {
             const float duration = 0.62f;
             var size = paper.rect.size;
-            var page = CapturePrint(size);
+            var page = CapturePrint(paper, area, size);
             ReceiptSheet flight = null;
             try
             {
-                var area = (RectTransform)group.transform;
                 float focal = area.rect.height / (2f * Mathf.Tan(ReceiptSheet.FieldOfView * 0.5f * Mathf.Deg2Rad));
                 float rest = focal / Mathf.Max(1f, size.y);
                 if (page != null)
@@ -177,26 +176,26 @@ namespace DeliveryRider
                         paper.localScale = Vector3.one * (rest / Mathf.Max(0.01f, distance));
                         paper.localRotation = Quaternion.Euler(0f, 0f, -24f * lift);
                     }
-                    SetCoverOpacity(1f - Smooth(0.04f, 0.92f, t));
+                    coverOpacity?.Invoke(1f - Smooth(0.04f, 0.92f, t));
                     yield return null;
                 }
-                SetCoverOpacity(0f);
+                coverOpacity?.Invoke(0f);
             }
             finally
             {
                 if (flight != null)
                 {
                     flight.gameObject.SetActive(false);
-                    Destroy(flight.gameObject);
+                    UnityEngine.Object.Destroy(flight.gameObject);
                 }
                 if (page != null) RenderTexture.ReleaseTemporary(page);
             }
         }
 
-        private RenderTexture CapturePrint(Vector2 size)
+        private static RenderTexture CapturePrint(RectTransform paper, RectTransform area, Vector2 size)
         {
             if (size.x < 1f || size.y < 1f) return null;
-            var printer = new GameObject("Loading receipt printer");
+            var printer = new GameObject("Receipt printer");
             RenderTexture page = null;
             bool captured = false;
             try
@@ -208,13 +207,14 @@ namespace DeliveryRider
                 printCanvas.transform.localPosition = Vector3.forward * 5f;
                 printCanvas.transform.localScale = Vector3.one * 0.01f;
                 printCanvas.renderMode = RenderMode.WorldSpace;
-                printCanvas.additionalShaderChannels = group.GetComponent<Canvas>().additionalShaderChannels;
+                var sourceCanvas = area.GetComponent<Canvas>();
+                if (sourceCanvas != null) printCanvas.additionalShaderChannels = sourceCanvas.additionalShaderChannels;
                 ((RectTransform)printCanvas.transform).sizeDelta = size;
-                var copy = Instantiate(paper, printCanvas.transform, false);
+                var copy = UnityEngine.Object.Instantiate(paper, printCanvas.transform, false);
                 copy.anchorMin = copy.anchorMax = Vector2.one * 0.5f;
                 copy.sizeDelta = size;
                 copy.anchoredPosition = Vector2.zero;
-                foreach (var part in printCanvas.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = gameObject.layer;
+                foreach (var part in printCanvas.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = area.gameObject.layer;
 
                 var eye = new GameObject("Print camera").AddComponent<Camera>();
                 eye.transform.SetParent(printer.transform, false);
@@ -226,7 +226,7 @@ namespace DeliveryRider
                 eye.farClipPlane = 10f;
                 eye.clearFlags = CameraClearFlags.SolidColor;
                 eye.backgroundColor = Color.clear;
-                eye.cullingMask = 1 << gameObject.layer;
+                eye.cullingMask = 1 << area.gameObject.layer;
                 eye.allowHDR = false;
                 var data = eye.GetUniversalAdditionalCameraData();
                 data.renderPostProcessing = data.renderShadows = false;
@@ -246,13 +246,13 @@ namespace DeliveryRider
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"Could not render the loading receipt for flight: {exception.Message}", this);
+                Debug.LogWarning($"Could not render the receipt for flight: {exception.Message}", paper);
                 return null;
             }
             finally
             {
                 printer.SetActive(false);
-                Destroy(printer);
+                UnityEngine.Object.Destroy(printer);
                 if (!captured && page != null) RenderTexture.ReleaseTemporary(page);
             }
         }

@@ -146,7 +146,14 @@ namespace DeliveryRider
         private void FadeBack()
         {
             float alpha = cover != null ? Mathf.MoveTowards(cover.color.a, 0f, Time.unscaledDeltaTime / .25f) : 0f;
-            if (alpha <= 0f) { Destroy(gameObject); return; }
+            if (alpha <= 0f)
+            {
+                if (session != null && session.Progress?.Day == 1
+                    && session.gameObject.scene.path == DestinationGuide.ExpandedScenePath)
+                    session.StartCoroutine(DeliveryTutorial.Show(session));
+                Destroy(gameObject);
+                return;
+            }
             cover.color = new Color(0f, 0f, 0f, alpha);
         }
 

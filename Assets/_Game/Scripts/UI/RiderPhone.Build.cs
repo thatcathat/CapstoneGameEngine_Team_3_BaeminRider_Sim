@@ -217,6 +217,8 @@ namespace DeliveryRider
         }
 
         // The rounded sprite's 48 px corners are scaled to the asked radius.
+        internal Sprite RoundedUiSprite => rounded;
+
         private Image Panel(string name, Transform parent, Color color, float radius, bool applyStyle = true)
         {
             var image = Rect(name, parent).gameObject.AddComponent<Image>();
