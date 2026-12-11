@@ -49,6 +49,7 @@ namespace DeliveryRider
                 continueButton.interactable = RunProgress.HasSave;
                 continueButton.onClick.AddListener(() =>
                 {
+                    AudioManager.Instance?.PlaySFX("title_start_click");
                     SetButtonsInteractable(false);
                     if (!SceneController.Instance.ContinueGame()) SetButtonsInteractable(true);
                 });
