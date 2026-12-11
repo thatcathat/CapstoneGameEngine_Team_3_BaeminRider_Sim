@@ -24,7 +24,7 @@ namespace DeliveryRider
         private RectTransform prepBodyViewport, prepTabIndicator;
         private TornPaper preparationPaper;
         private float prepFadeStart, prepDirection, prepIndicatorFrom, prepIndicatorTo;
-        private bool vehicleTab;
+        private bool vehicleTab, useCompactGrowthHeader;
         private readonly List<(CanvasGroup group, float alpha, bool raycasts, bool interactable)> coveredSettlement
             = new List<(CanvasGroup, float, bool, bool)>();
 
@@ -145,6 +145,7 @@ namespace DeliveryRider
             prepIndicatorFrom = prepTabIndicator.anchoredPosition.x;
             prepIndicatorTo = showVehicles ? 201f : 38f;
             growthTomorrow.gameObject.SetActive(showVehicles);
+            if (useCompactGrowthHeader) growthReset.gameObject.SetActive(!showVehicles);
             prepFadeStart = Time.unscaledTime;
             UpdatePreparationTransition(animate && changed && Application.isPlaying ? 0f : 1f);
             if (showVehicles) OpenVehiclePreview();
@@ -153,6 +154,7 @@ namespace DeliveryRider
 
         private void BuildGrowthWindow()
         {
+            useCompactGrowthHeader = gameObject.scene.path == DestinationGuide.ExpandedScenePath;
             var look = CardLook();
             growthWindow = Panel("GrowthTreeWindow", settlementPanel.transform, Color.clear, null, false);
             var hitPlate = growthWindow.GetComponent<Image>();
@@ -196,17 +198,10 @@ namespace DeliveryRider
 
             growthTreePage = PrepBody("GrowthTraitPage");
             BuildGrowthTree(look);
-            var hint = PrepText("TraitControls", growthTreePage, 14f, false, 0f, 0f, 460f, 16f);
-            hint.text = "왼쪽 클릭 투자 · 오른쪽 클릭 취소";
-            hint.color = CartoonUiStyle.Muted;
-            var legend = PrepText("TreeLegend", growthTreePage, 14f, false, 0f, 18f, 655f, 16f);
-            legend.text = "민트 테두리: 선택 · 녹색 점: 투자 가능 · 회색: 잠김 · 노란 열: 1~3번 키";
-            legend.color = CartoonUiStyle.Muted;
-            var resetNote = PrepText("ResetNote", growthTreePage, 13f, false, 473f, 0f, 265f, 16f);
-            resetNote.text = "특성만 초기화 · 별과 탈것은 유지";
-            resetNote.color = CartoonUiStyle.Muted;
-            resetNote.alignment = TextAlignmentOptions.MidlineRight;
-            growthReset = PrepButton("GrowthReset", growthTreePage, look, 750f, 0f, 140f, 29f, "초기화(무료)");
+            if (!useCompactGrowthHeader) BuildGrowthHelp();
+            growthReset = useCompactGrowthHeader
+                ? PrepButton("GrowthReset", growthWindow, look, 1018f, 103f, 190f, 32f, "특성 초기화(무료)")
+                : PrepButton("GrowthReset", growthTreePage, look, 750f, 0f, 140f, 29f, "초기화(무료)");
             Round(growthReset.image, look, 2f);
             Unframe(growthReset.image);
             var resetBorder = growthReset.GetComponent<Outline>();
@@ -228,6 +223,20 @@ namespace DeliveryRider
             back.onClick.AddListener(CloseGrowthWindow);
             growthNextDay = BottomButton("GrowthNextDay", 932f, 276f, "다음 날 시작", CartoonUiStyle.Mint, look);
             growthNextDay.onClick.AddListener(session.ContinueToNextDay);
+        }
+
+        private void BuildGrowthHelp()
+        {
+            var hint = PrepText("TraitControls", growthTreePage, 14f, false, 0f, 0f, 460f, 16f);
+            hint.text = "왼쪽 클릭 투자 · 오른쪽 클릭 취소";
+            hint.color = CartoonUiStyle.Muted;
+            var legend = PrepText("TreeLegend", growthTreePage, 14f, false, 0f, 18f, 655f, 16f);
+            legend.text = "민트 테두리: 선택 · 녹색 점: 투자 가능 · 회색: 잠김 · 노란 열: 1~3번 키";
+            legend.color = CartoonUiStyle.Muted;
+            var resetNote = PrepText("ResetNote", growthTreePage, 13f, false, 473f, 0f, 265f, 16f);
+            resetNote.text = "특성만 초기화 · 별과 탈것은 유지";
+            resetNote.color = CartoonUiStyle.Muted;
+            resetNote.alignment = TextAlignmentOptions.MidlineRight;
         }
 
         private RectTransform PrepBody(string name)
@@ -252,6 +261,11 @@ namespace DeliveryRider
             TopLeft(card, x, 21f, w, 58f);
             card.GetComponent<Image>().raycastTarget = false;
             Color ink = name == "CumulativeStars" ? new Color32(199, 142, 47, 255) : DispatchInk;
+            if (useCompactGrowthHeader)
+            {
+                Part("LedgerMark", card, null, 0f, 17f, 4f, 24f, 0f).color = ink;
+                return PrepText("Value", card, 19f, true, 15f, 15f, w - 22f, 28f);
+            }
             Part("LedgerMark", card, null, 0f, 8f, 4f, 40f, 0f).color = ink;
             var caption = PrepText("Caption", card, 13f, false, 15f, 5f, w - 22f, 17f);
             caption.text = description;

@@ -7,12 +7,15 @@ namespace DeliveryRider
     public sealed partial class DeliveryDayHud
     {
         // The frame in window pixels (the vehicle window covers the same place).
-        private const float TreeToolbar = 42f, TreeWidth = 890f, TreeHeight = PrepBodyHeight - TreeToolbar;
-        private const float TreeViewportLeft = 9f, TreeViewportTop = 7f, TreeViewportRight = 27f, TreeViewportBottom = 7f;
-        private const float TreeLeft = PrepBodyLeft + TreeViewportLeft, TreeTop = PrepBodyTop + TreeToolbar + TreeViewportTop;
-        private const float TreeViewWidth = TreeWidth - TreeViewportLeft - TreeViewportRight;
-        private const float TreeViewHeight = TreeHeight - TreeViewportTop - TreeViewportBottom;
-        private const float TreeScale = TreeViewWidth / GrowthTreeLayout.Width;
+        private const float TreeWidth = 890f;
+        private const float TreeViewportLeft = 9f, TreeViewportTop = 7f, TreeViewportBottom = 7f;
+        private const float TreeLeft = PrepBodyLeft + TreeViewportLeft;
+        private float TreeToolbar => useCompactGrowthHeader ? 0f : 42f;
+        private float TreeHeight => PrepBodyHeight - TreeToolbar;
+        private float TreeTop => PrepBodyTop + TreeToolbar + TreeViewportTop;
+        private float TreeViewWidth => TreeWidth - TreeViewportLeft - (useCompactGrowthHeader ? 11f : 27f);
+        private float TreeViewHeight => TreeHeight - TreeViewportTop - TreeViewportBottom;
+        private float TreeScale => TreeViewWidth / GrowthTreeLayout.Width;
         // InputSystemUIInputModule sends 6 per wheel tick here (its scrollDeltaPerTick): about 40 px a tick.
         private const float ScrollSensitivity = 7f, ScrollBarWidth = 8f, ScrollBarInset = 8f;
         private static readonly Color ScrollTrack = new Color32(232, 223, 199, 255);
