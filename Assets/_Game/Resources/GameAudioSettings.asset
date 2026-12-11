@@ -294,8 +294,8 @@ MonoBehaviour:
     minimumInterval: 0.2
     persistAcrossScenes: 0
   - id: monkey_jump
-    clip: {fileID: 8300000, guid: 8f81c9bafb400bc4c973f355990daa12, type: 3}
-    volume: 0.8
+    clip: {fileID: 8300000, guid: 14bc26de9bbb5eb42996b3def1b0368d, type: 3}
+    volume: 0.12
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -374,8 +374,8 @@ MonoBehaviour:
     minimumInterval: 0.15
     persistAcrossScenes: 0
   - id: skydancer_hit
-    clip: {fileID: 8300000, guid: 761ad3a9909f9904e8d11ca2b92f5e60, type: 3}
-    volume: 1
+    clip: {fileID: 8300000, guid: 42c7e111aca011f44820b5ebc90774ad, type: 3}
+    volume: 0.2
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -580,4 +580,12 @@ MonoBehaviour:
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: rider_throw
+    clip: {fileID: 8300000, guid: acdd25f3f1ef54149afad97a5a216271, type: 3}
+    volume: 0.32
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0.1
     persistAcrossScenes: 0

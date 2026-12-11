@@ -265,7 +265,8 @@ namespace DeliveryRider
             slot?.CompleteEncounter();
             var direction = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
             // 역이용 (growth tree) turns the throw toward the held keys.
-            rider.TryHazardCrash(this, rider.AimThrow((direction * throwSpeed + Vector3.up * throwLift) * ThrowScale), 0.8f);
+            if (rider.TryHazardCrash(this, rider.AimThrow((direction * throwSpeed + Vector3.up * throwLift) * ThrowScale), 0.8f))
+                AudioManager.Instance?.PlaySFX("rider_throw");
         }
 
         private void Finish()

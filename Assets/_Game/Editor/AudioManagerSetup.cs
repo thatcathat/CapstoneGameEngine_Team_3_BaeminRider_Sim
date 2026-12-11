@@ -110,6 +110,7 @@ namespace DeliveryRider.Editor
             AssignHazard(effects, "cat_ko", "cat_ko", 1f, 0.2f);
             AssignHazard(effects, "monkey_jump", "punch_swing", 0.8f, 0.2f);
             AssignHazard(effects, "monkey_grab", "stun", 0.8f, 0.2f);
+            AssignHazard(effects, "rider_throw", "throw2.mp3", 0.32f, 0.1f);
             AssignHazard(effects, "crowd_cheer", "crowd_cheer", 0.8f, 0.5f);
             AssignHazard(effects, "crowd_ambience", "crowd_cheer2.mp3", 0.03f, 6f);
             AssignHazard(effects, "truck_warning", "truck_horn", 0.65f, 0.5f);

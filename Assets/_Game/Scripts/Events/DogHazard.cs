@@ -297,7 +297,8 @@ namespace DeliveryRider
                 : heading * forward - Vector3.up * vertical;
             ShowRelease();
             // 역이용 (growth tree) turns the throw toward the held keys.
-            rider.CrashFromMonkeyCarry(this, rider.AimThrow(impulse), 0.8f);
+            bool released = rider.CrashFromMonkeyCarry(this, rider.AimThrow(impulse), 0.8f);
+            if (released && !collision) AudioManager.Instance?.PlaySFX("rider_throw");
         }
         private void BeginDizzy() { phase = Phase.Dizzy; timer = dizzySeconds; }
         // 먼저 치기 (growth tree): the rider's punch knocks a barking or charging dog dizzy; it then goes back as after a wall.

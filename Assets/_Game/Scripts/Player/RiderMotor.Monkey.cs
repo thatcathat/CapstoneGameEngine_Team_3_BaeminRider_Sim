@@ -44,15 +44,16 @@ namespace DeliveryRider
             if (source == monkeyOwner) monkeySpeed = Mathf.Max(0f, value);
         }
 
-        public void CrashFromMonkeyCarry(Object source, Vector3 impulse, float recoverySeconds)
+        public bool CrashFromMonkeyCarry(Object source, Vector3 impulse, float recoverySeconds)
         {
             // The catch already succeeded; a lingering post-accident grace period must not swallow its release.
-            if (source != monkeyOwner) return;
+            if (source != monkeyOwner) return false;
             ClearMonkeyCarry();
             lastHazard = source;
             lastHazardHitAt = Time.time;
             ApplyContactCrash(impulse, recoverySeconds, source);
             HazardHit?.Invoke(source);
+            return true;
         }
 
         private void ClearMonkeyCarry()
