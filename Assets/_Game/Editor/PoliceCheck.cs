@@ -665,6 +665,8 @@ namespace DeliveryRider.Editor
                 && UnityEngine.Object.FindFirstObjectByType<DeliverySession>() != null, 180, "장면 준비");
             var current = UnityEngine.Object.FindFirstObjectByType<DeliverySession>();
             Application.runInBackground = true;
+            // The game caps play at 144 fps (FrameRateCap); these checks step by frames, so they run uncapped like the bots.
+            Application.targetFrameRate = -1;
             RunProgress.SaveFileName = TestSave;
             SceneController.Instance.Progress = new RunProgress(day, current.Economy != null ? current.Economy.StartingDebt : 0);
             SceneController.Instance.NextScene(ESceneType.GameScene);
