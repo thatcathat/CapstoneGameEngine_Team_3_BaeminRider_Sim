@@ -184,6 +184,7 @@ namespace DeliveryRider
             objectiveRoot.gameObject.SetActive(false);
             rewardRoot.gameObject.SetActive(false);
             BuildComicEffects();
+            BuildStarAward();
         }
 
         private void AddObjectiveGloss(RectTransform parent, Vector2 inset, float size, float opacity)

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>배달 완료 별 시안</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:"Black Han Sans";src:url(../../Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+:root{--panel:#fffdf7;--ink:#24303a;--mut:#5f6a73;--line:#dcd7c9;--on:#12806f}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:#f3f1ea;color:var(--ink);font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#stage{position:relative;overflow:hidden;background:#9ccbe8}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#fx,#overlay{pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#f3f1ea;font-size:15px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:5px 11px;background:#fff;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #3f7be0;outline-offset:2px}
+.seg{display:flex;gap:4px;align-items:center}.seg>span{color:var(--mut);margin-right:2px}
+#time{flex:1 1 140px;accent-color:var(--on)}#clock{font-variant-numeric:tabular-nums;min-width:76px}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas><div id="overlay"></div><canvas id="fx" role="img" aria-label="배달 완료 때 머리 위에 뜨는 별 미리보기"></canvas><div id="load">모델 불러오는 중</div></div>
+<div id="bar">
+  <div class="seg" id="case"><span>상황</span><button data-v="time">정시 +2</button><button data-v="late">지각 +1</button><button data-v="air">공중 배달</button></div>
+  <div class="seg" id="style"><span>모양</span><button data-v="one">1안 · 별 +2</button><button data-v="each">2안 · 하나씩</button></div>
+  <div class="seg" id="view"><span>보기</span><button data-v="game">게임</button><button data-v="near">가까이</button></div>
+  <button id="sound"></button><button id="replay">처음부터</button><button id="play">멈춤</button>
+  <label class="seg"><span>속도</span><select id="speed"><option value="1">1배</option><option value=".5">0.5배</option><option value=".25">0.25배</option></select></label>
+  <input id="time" type="range" min="0" max="4.4" step="0.0167" value="0" aria-label="재생 위치"><span id="clock"></span>
+</div>
+<script type="module">
+import { Stage, Actor, loadModels, V, lerp, clamp, smooth } from './core.js';
+import { punchNow } from './events-disaster.js';
+const INK = '#263531', PAPER = '#fffbed', YELLOW = '#ffda65', H = 1080, STEP = 1 / 60, DUR = 4.4, DELAY = .32;
+const $ = id => document.getElementById(id), stage = new Stage($('c')), fx = $('fx'), g = fx.getContext('2d');
+const back = k => k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.9 * (k - 1) ** 3 + 1.9 * (k - 1) ** 2;
+const CASES = { time: { stars: 2 }, late: { stars: 1 }, air: { stars: 3 } };
+let tall = 1.95, now = 'time', style = 'one', view = 'game', T = 0, hit = -1, playing = true, speed = 1, acc = 0, last = performance.now(), W = 1920;
+
+/* ---- 소리: 게임의 완료음 위에 얹는 짧은 종소리 ---- */
+let audio, master, done, muted = false;
+function wake() { if (!audio) { audio = new AudioContext(); master = audio.createGain(); master.connect(audio.destination); fetch('/Assets/_Game/Sound/SoundEffect/delivery_complete.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(b => done = b); } audio.resume(); label(); }
+function label() { const live = audio?.state === 'running'; $('sound').textContent = muted ? '소리 꺼짐' : live ? '소리 켜짐' : '눌러서 소리 켜기'; $('sound').setAttribute('aria-pressed', !muted && live); }
+function bell(at, hz, gain) {
+  for (const [k, a, d] of [[1, 1, .55], [2.01, .34, .32], [3.02, .16, .18], [5.4, .07, .07]]) {
+    const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = hz * k; v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(gain * a, at + .004); v.gain.exponentialRampToValueAtTime(.0001, at + d); o.connect(v).connect(master); o.start(at); o.stop(at + d + .02);
+  }
+}
+const NOTES = [2637.02, 3135.96, 4186.01];   // 완료음(솔 도)에 이어지는 미 솔 도
+function ring() {
+  if (muted || audio?.state !== 'running' || !playing) return;
+  const t = audio.currentTime + .01, n = CASES[now].stars;
+  if (done) { const s = audio.createBufferSource(), v = audio.createGain(); s.buffer = done; v.gain.value = 1; s.connect(v).connect(master); s.start(t + .1 / speed); }
+  if (now === 'late') bell(t + DELAY / speed, NOTES[0], .05);
+  else for (let i = 0; i < n; i++) bell(t + (DELAY + gap(i)) / speed, NOTES[i], .07);
+}
+const gap = i => i * .11;
+
+/* ---- 그림 ---- */
+// 폰 상단 바와 같은 노란 단색 별. 길 위에서도 보이게 잉크 테두리를 두른다. turn 은 세로축으로 도는 정도.
+function star(x, y, r, { turn = 0, tilt = 0, alpha = 1 } = {}) {
+  if (r <= .5) return;
+  const P = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .5 : r; P.push([Math.cos(a) * q, Math.sin(a) * q]); }
+  const sx = Math.cos(turn); g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(tilt); g.scale(Math.max(.06, Math.abs(sx)), 1);
+  g.beginPath(); P.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.closePath(); g.lineJoin = 'round'; g.lineWidth = r * .34; g.strokeStyle = INK; g.stroke(); g.fillStyle = YELLOW; g.fill();
+  g.restore();
+}
+function text(s, x, y, size, align = 'left') { g.font = `${size}px "Black Han Sans"`; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = size * .2; g.strokeStyle = INK; g.strokeText(s, x, y); g.fillStyle = PAPER; g.fillText(s, x, y); }
+// 사방으로 튀는 작은 반짝이
+function sparks(x, y, u, n, r) { if (u < 0 || u > .45) return; const k = 1 - (1 - u / .45) ** 3; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + .5, d = r * (.7 + .9 * k), s = 11 * (1 - k) + 1; g.fillStyle = i % 2 ? YELLOW : PAPER; g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); for (let j = 0; j < 8; j++) { const q = j % 2 ? s * .38 : s, b = j * Math.PI / 4; g[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d + Math.cos(b) * q, y + Math.sin(a) * d + Math.sin(b) * q); } g.closePath(); g.stroke(); g.fill(); } }
+function award(x, y, u, n) {
+  const lasts = 1.45 + (n - 1) * .06; if (u < 0 || u > lasts) return;
+  const out = smooth(lasts - .28, lasts, u), z = view === 'near' ? 1.35 : 1; g.save(); g.translate(x, y - 46 * z - 34 * out); g.scale(z, z); g.globalAlpha = 1 - out;
+  if (style === 'one') {
+    const k = back(u / .24), rise = -30 * (1 - (1 - clamp(u / .4)) ** 3), bump = [...Array(n).keys()].reduce((s, i) => { const q = u - gap(i); return i && q > 0 ? s + .24 * Math.exp(-q * 14) : s; }, 0);
+    sparks(-34, rise, u, 7, 46); star(-34, rise, 34 * k * (1 + bump), { turn: (1 - smooth(0, .42, u)) * Math.PI * 2, tilt: -.1 });
+    const shown = 1 + [...Array(n).keys()].filter(i => i && u >= gap(i)).length;
+    if (u > .06) { g.save(); g.translate(8, rise + 4); const q = back((u - .06) / .2) * (1 + bump); g.scale(q, q); text('+' + shown, 0, 0, 62); g.restore(); }
+  } else {
+    const wide = 62;
+    for (let i = 0; i < n; i++) { const q = u - gap(i); if (q < 0) continue; const k = back(q / .22), e = 1 - (1 - clamp(q / .3)) ** 3, tx = (i - (n - 1) / 2) * wide, ty = -34 - (1 - Math.abs(i - (n - 1) / 2) / Math.max(1, n)) * 12; sparks(tx, ty, q, 6, 34); star(lerp(0, tx, e), lerp(26, ty, e), 29 * k, { turn: (1 - smooth(0, .38, q)) * Math.PI * 2, tilt: (i - (n - 1) / 2) * .16 }); }
+    const q = u - gap(n - 1) - .1; if (q > 0) { g.save(); g.translate(0, 26); const s = back(q / .2); g.scale(s, s); text('+' + n, 0, 0, 46, 'center'); g.restore(); }
+  }
+  g.restore();
+}
+function box(x, y, w, h, r, fill) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); g.lineWidth = 3.5; g.strokeStyle = INK; g.stroke(); }
+// 지금 게임의 보상 카드(오른쪽 아래)
+function card(u) {
+  if (u < 0) return; const late = now === 'late', s = clamp(u / .25), n = CASES[now].stars; g.save(); g.translate(W - 24 - 320 * (1 - (1 - s) ** 3), H - 126); box(0, 0, 320, 92, 20, PAPER); g.beginPath(); g.arc(46, 46, 25, 0, 7); g.fillStyle = '#78dfc8'; g.fill(); g.stroke(); g.beginPath(); g.moveTo(35, 47); g.lineTo(43, 55); g.lineTo(58, 38); g.lineWidth = 5; g.lineCap = 'round'; g.stroke();
+  const t = (s, x, y, z, c) => { g.font = `${z}px "Black Han Sans"`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); }; t(late ? '+2,200원' : '+3,700원', 88, 35, 30, INK); t(late ? '지각 보상 지급' : '정시 배달!', 88, 66, 18, '#637169'); t('별 +' + n, 242, 66, 18, INK); g.restore();
+}
+
+/* ---- 장면 ---- */
+function flying(c) {
+  const n = new Actor(c, 'Npc3', { clip: 'Idle_Npc3' }); n.p.set(1.9, 0, 5.4); n.face(V(-.4, 0, -1)); let thrown = false;
+  return (dt, t) => { const r = c.rider; if (!thrown && t > .8) { thrown = true; r.crash(V(0, 11, 7.5)); } if (thrown && hit < 0 && r.bounces + (r.state === 'roll') > 0) strike(); if (r.state === 'up') r.target = V(); };
+}
+function strike() { hit = T; ring(); }
+function load() {
+  T = 0; hit = -1; tall = 1.95;
+  stage.load({ rider: { z: -9 }, now: c => { if (now === 'air') return flying(c); const tick = punchNow(c); return (dt, t) => { tick(dt, t); if (hit < 0 && t > 1.9) strike(); }; } }, 'now');
+  stage.camMode = view === 'near' ? 'rider' : 'game'; Object.assign(stage.orbit, { yaw: Math.PI - .35, pitch: .22, dist: 4.2, lift: 1.5 });
+}
+function step() { T += STEP; stage.step(STEP); }
+function seek(t) { const p = playing; playing = false; load(); while (T < t - 1e-6) step(); playing = p; }
+function paint() {
+  const w = fx.clientWidth, h = fx.clientHeight, q = Math.min(devicePixelRatio, 2); if (!w || !h) return;
+  if (fx.width !== Math.round(w * q) || fx.height !== Math.round(h * q)) { fx.width = Math.round(w * q); fx.height = Math.round(h * q); }
+  const s = fx.height / H; W = fx.width / s; stage.draw(); g.setTransform(s, 0, 0, s, 0, 0); g.clearRect(0, 0, W, H);
+  const p = stage.rider.p, up = ['roll', 'up'].includes(stage.rider.state) ? 1.25 : 1.95; tall = lerp(tall, up, .12); const v = V(p.x, p.y + tall, p.z).project(stage.camera);
+  if (hit >= 0) { card(T - hit - .1); award((v.x + 1) / 2 * W, (1 - v.y) / 2 * H, T - hit - DELAY, CASES[now].stars); }
+}
+function group(id, get, set) { const paintAll = () => document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === get())); $(id).onclick = e => { if (!e.target.dataset.v) return; set(e.target.dataset.v); paintAll(); load(); setPlay(true); }; paintAll(); }
+function setPlay(v) { playing = v; $('play').textContent = v ? '멈춤' : '재생'; last = performance.now(); }
+group('case', () => now, v => now = v); group('style', () => style, v => style = v); group('view', () => view, v => view = v);
+$('replay').onclick = () => { load(); setPlay(true); }; $('play').onclick = () => setPlay(!playing); $('speed').onchange = e => speed = +e.target.value;
+$('sound').onclick = e => { e.stopPropagation(); if (audio?.state === 'running') { muted = !muted; label(); } else { muted = false; wake(); load(); setPlay(true); } };
+$('time').oninput = e => { setPlay(false); seek(+e.target.value); };
+addEventListener('pointerdown', e => { if (e.target.id !== 'sound') wake(); }, true);
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
+  if (playing) { acc += dt * speed; while (acc >= STEP) { step(); acc -= STEP; } if (T >= DUR) load(); }
+  $('time').value = T; $('clock').textContent = `${T.toFixed(1)} / ${DUR.toFixed(1)}초`; label(); paint();
+}
+window.S = { shot(c, s, v, u) { now = c; style = s; view = v; setPlay(false); load(); while (hit < 0 && T < DUR) step(); const to = hit + DELAY + u; while (T < to) step(); paint(); return { T, hit }; } };
+try {
+  await Promise.all([document.fonts.load('40px "Black Han Sans"', '+2별'), loadModels(['Rider', 'Npc3'])]);
+  $('load').remove(); load(); requestAnimationFrame(frame);
+} catch (e) { $('load').textContent = '불러오지 못했습니다: ' + e.message; throw e; }
+</script>
+</body>
+</html>

@@ -32,6 +32,8 @@ namespace DeliveryRider.Editor
             ("ending_clock_fall", "ending_clock_fall", 1f), ("ending_soul", "ending_soul", 1f), ("ending_gun_empty", "ending_gun_empty", 1f),
             ("ending_coin_flick", "ending_coin_flick", 1f), ("ending_coin_head", "ending_coin_head", 1f), ("ending_coin_heap", "ending_coin_heap", 1f),
             ("ending_stamp", "ending_stamp", 1f), ("ending_fall", "ending_fall", 1f),
+            // The stars of a finished delivery (RiderPhone.Stars, Tools/Audio/generate_star_sfx.py).
+            ("star_1", "star_1", .55f), ("star_2", "star_2", .55f), ("star_3", "star_3", .55f),
         };
 
         [MenuItem("Tools/Delivery Rider/Audio/Assign Cinematic Sounds")]

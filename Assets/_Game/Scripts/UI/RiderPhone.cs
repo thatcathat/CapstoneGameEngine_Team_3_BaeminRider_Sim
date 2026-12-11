@@ -111,6 +111,7 @@ namespace DeliveryRider
         {
             DestroyHeld();
             DestroyTailSprite();
+            DestroyStarSprites();
             DestroyCartoonNoteAssets();
             if (worldCamera != null && phoneCamera != null)
                 worldCamera.GetUniversalAdditionalCameraData().cameraStack.Remove(phoneCamera);
@@ -140,7 +141,9 @@ namespace DeliveryRider
                 RefreshSituationHud(dt);
                 Move(dt);
             }
-            RefreshComicEffects(dt, session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsCallOpen || session.IsOrderViewOpen);
+            bool covered = session.IsPaused || session.IsSettled || session.IsMapOpen || session.IsCallOpen || session.IsOrderViewOpen;
+            RefreshComicEffects(dt, covered);
+            RefreshStarAward(dt, covered);
         }
     }
 }
