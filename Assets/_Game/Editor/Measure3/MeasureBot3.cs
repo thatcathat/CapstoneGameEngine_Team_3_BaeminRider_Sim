@@ -83,6 +83,9 @@ namespace DeliveryRider.Editor
         private IEnumerator Body()
         {
             config = MeasureConfig3.FromArgs();
+            // Its own save file, as the editor checks: the player's save.json stays untouched and no opening or day 1
+            // guide window (12/11, it waits for a click) holds the bot back.
+            RunProgress.SaveFileName = "measure_save.json";
             Application.runInBackground = true;
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
