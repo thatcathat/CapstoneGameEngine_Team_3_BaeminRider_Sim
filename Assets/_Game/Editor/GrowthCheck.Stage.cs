@@ -151,8 +151,8 @@ namespace DeliveryRider.Editor
             return cars;
         }
 
-        private static string shotPath;
-        private static bool shotSaved;
+        internal static string shotPath;
+        internal static bool shotSaved;
 
         // A screenshot of the main camera at 1920×1080. Overlay canvases do not reach a camera render, so for the capture
         // only they are drawn by the main camera (camera space): switched one frame ahead so the canvases are rebuilt for
@@ -160,7 +160,7 @@ namespace DeliveryRider.Editor
         // Other sizes (1280×720, 12/11) pin the canvases to that screen instead. With phone, the hand-held phone (its own
         // overlay camera, sized by the 640×480 batch screen otherwise) is drawn alone into a clear picture of the same
         // size and laid over the world shot.
-        private static IEnumerator Capture(string fileName, int width = 1920, int height = 1080, bool phone = false)
+        internal static IEnumerator Capture(string fileName, int width = 1920, int height = 1080, bool phone = false)
         {
             shotSaved = false;
             shotPath = Path.Combine(ShotFolder, fileName);

@@ -77,7 +77,11 @@ namespace DeliveryRider
         public bool IsEnding { get; private set; }
         // The debt is paid and DebtPayoff plays; the ending card waits for it.
         public bool IsPayoff { get; private set; }
-        public bool IsStreetStopped => IsStreetPaused || IsTutorialOpen || IsSettled && !IsEnding;
+        public bool IsStreetStopped => IsStreetPaused || IsTutorialOpen || IsGuideHold || IsSettled && !IsEnding;
+        // A new game's step guide (FirstRunGuide) holds the day the way the call screen does (time stopped, no walking or
+        // looking) while it points at something; only the keys it names still work.
+        public bool IsGuideHold { get; private set; }
+        internal GuideKeys GuideAllows { get; private set; }
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
         // The call screen shares the map panel; IsMapOpen means that panel is shown in either mode.
@@ -167,7 +171,7 @@ namespace DeliveryRider
         private bool awaitingThief;
         public bool IsRecoveringFood => Stage == DeliveryStage.FoodLost;
         public bool IsChasingFood => IsRecoveringFood && recoveryTarget != null;
-        public bool CanMove => !IsPaused && !IsMapOpen && !IsSettled && (rider == null || !rider.IsRecovering);
+        public bool CanMove => !IsPaused && !IsMapOpen && !IsSettled && !IsGuideHold && (rider == null || !rider.IsRecovering);
         public Transform Target => ActiveOrder == null ? null : Stage == DeliveryStage.FoodDropped ? droppedBag.transform : IsChasingFood ? recoveryTarget :
             Stage == DeliveryStage.Pickup || IsRecoveringFood ? ActiveOrder.PickupPoint : ActiveOrder.Recipient.transform;
         public float TargetDistance => Target == null ? 0f : Vector3.Distance(player.position, Target.position);
@@ -224,6 +228,16 @@ namespace DeliveryRider
             ApplyTimeScale();
             Notify();
         }
+
+        internal void SetGuideHold(bool hold, GuideKeys allows = GuideKeys.None)
+        {
+            GuideAllows = hold ? allows : GuideKeys.None;
+            if (IsGuideHold == hold) return;
+            IsGuideHold = hold;
+            ApplyTimeScale();
+            Notify();
+        }
+        private bool GuideRefuses(GuideKeys key) => IsGuideHold && (GuideAllows & key) == 0;
 
         private void Update()
         {
@@ -583,7 +597,7 @@ namespace DeliveryRider
         public void ToggleMap()
         {
             RefreshDayPhase();
-            if (!HasPhone || IsPaused || IsSettled) return;
+            if (!HasPhone || IsPaused || IsSettled || GuideRefuses(GuideKeys.Map)) return;
             if (IsCallOpen) CloseCall();
             mapOpen = !mapOpen;
             if (mapOpen) orderViewOpen = false;
@@ -616,7 +630,7 @@ namespace DeliveryRider
         // the phone up on the current order instead (2026-11-29).
         public void ToggleCall()
         {
-            if (!HasPhone || IsPaused || IsSettled) return;
+            if (!HasPhone || IsPaused || IsSettled || GuideRefuses(GuideKeys.Call)) return;
             if (IsCallOpen) { CloseCall(); return; }
             if (ActiveOrder != null)
             {

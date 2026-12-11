@@ -113,7 +113,7 @@ namespace DeliveryRider
             // While the big map, a pause or the settlement covers the screen the stack fades out and its clocks stop,
             // so what came in meanwhile still gets read.
             // IsMapOpen is also true on the call screen; there the stack stays, listed beside the raised phone.
-            notesHidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !session.IsCallOpen;
+            notesHidden = session.IsPaused || session.IsSettled || session.IsMapOpen && !session.IsCallOpen || FirstRunGuide.HidesNotes;
             if (notesHidden)
             {
                 foreach (var note in noteStack) note.hideAt += dt;
@@ -348,7 +348,8 @@ namespace DeliveryRider
         // head and phone hand on the canvas (from its centre); the layer sits at the head while the phone is in the hand.
         private void LayoutNotes(float held, float dt, Vector2 head, Vector2 hand)
         {
-            noteLayerGroup.alpha = Mathf.MoveTowards(noteLayerGroup.alpha, notesHidden ? 0f : 1f, dt * 6f);
+            // The new-game guide holds time while its card speaks: the notices leave at once then.
+            noteLayerGroup.alpha = FirstRunGuide.HidesNotes ? 0f : Mathf.MoveTowards(noteLayerGroup.alpha, notesHidden ? 0f : 1f, dt * 6f);
             float slot = NoteHeight + noteSpacing, o = outAmount, inHand = 1f - outAmount;
             for (int i = 0; i < noteStack.Count; i++)
             {

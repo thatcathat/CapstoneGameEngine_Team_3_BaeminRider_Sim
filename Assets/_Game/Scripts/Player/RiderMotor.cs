@@ -125,7 +125,7 @@ namespace DeliveryRider
         }
         private Vector3 spawn;
         public Vector2 Look => session.CanMove ? look.ReadValue<Vector2>() : Vector2.zero;
-        public bool CanLook => session != null && !session.IsPaused && !session.IsMapOpen && !session.IsSettled;
+        public bool CanLook => session != null && !session.IsPaused && !session.IsMapOpen && !session.IsSettled && !session.IsGuideHold;
         public bool CameraFrozen => session == null || session.IsStreetPaused || session.IsCallOpen || session.IsSettled;
         public Vector2 CameraLook => CanLook ? look.ReadValue<Vector2>() : Vector2.zero;
         public float HorizontalSpeed => body == null ? 0f : Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude;
@@ -384,6 +384,9 @@ namespace DeliveryRider
             UpdateMoves2();
             UpdateGiant();
             if (session.CanPickup) session.TryPickup();
+            // The new-game guide's deliver step lets only the punch through: it ends the hold and lands this frame.
+            if (session.IsGuideHold && (session.GuideAllows & GuideKeys.Punch) != 0 && punch.WasPressedThisFrame())
+                session.SetGuideHold(false);
             if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
             if (IsUfoPulling) jumpQueued = false;
             else if (session.CanMove && !IsCarried && !spaceUsedForEscape && jump.WasPressedThisFrame()) jumpQueued = true;
@@ -425,15 +428,34 @@ namespace DeliveryRider
 
         // Punches go where the camera looks, so a standing rider can still aim at the recipient.
         private readonly ImpactAttack punchImpact = new ImpactAttack();
+        private Vector3 PunchCenter(out Vector3 forward)
+        {
+            forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
+            forward = forward.sqrMagnitude > 0.001f ? forward.normalized : transform.forward;
+            return body.position + forward * punchReach + Vector3.up * punchHeight;
+        }
+
+        // Would a punch now land on `target` (the same reach as TryPunch)? The new-game guide asks before its deliver step.
+        internal bool PunchReaches(Component target)
+        {
+            if (target == null || body == null || view == null) return false;
+            int count = Physics.OverlapSphereNonAlloc(PunchCenter(out _), PunchRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = punchHits[i] != null ? punchHits[i].GetComponentInParent<IPunchable>() as Component : null;
+                if (hit is RagdollBody limb) hit = limb.Owner;
+                if (hit == target) return true;
+            }
+            return false;
+        }
+
         private void TryPunch()
         {
             // Gliding holds the umbrella in the punching hand (user decision 12/10): no swing, sound or hit until down.
             if (Time.time < nextPunchAt || IsSlipping || IsGliding) return;
             nextPunchAt = Time.time + punchCooldown;
-            var forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
-            forward = forward.sqrMagnitude > 0.001f ? forward.normalized : transform.forward;
+            var center = PunchCenter(out var forward);
             body.MoveRotation(Quaternion.LookRotation(forward));
-            var center = body.position + forward * punchReach + Vector3.up * punchHeight;
             int count = Physics.OverlapSphereNonAlloc(center, PunchRadius, punchHits, punchMask, QueryTriggerInteraction.Ignore);
             punchImpact.Begin();
             int deliveredBefore = session.CompletedCount;
