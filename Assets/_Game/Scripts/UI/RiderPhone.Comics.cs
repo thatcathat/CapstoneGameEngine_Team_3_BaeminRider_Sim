@@ -6,7 +6,7 @@ namespace DeliveryRider
 {
     public sealed partial class RiderPhone
     {
-        private enum ComicKind { Collision, Fall, Melon, Water = 4, Chicken, Pigeon, Punch, Truck, Duck, Crowd, Air }
+        private enum ComicKind { Collision, Fall, Melon, Water = 4, Chicken, Pigeon, Punch, Truck, Duck, Crowd, Air, Dinosaur, Banana, Dog, Monkey, SkyDancer, Tire }
 
         [Serializable]
         private sealed class ComicSet
@@ -39,6 +39,7 @@ namespace DeliveryRider
         private int nextComicFrame;
         private ComicKind lastComicKind;
         private float lastComicAt = float.NegativeInfinity;
+        private bool wasBitten;
 
         private void BuildComicEffects()
         {
@@ -114,6 +115,10 @@ namespace DeliveryRider
         private void RefreshComicEffects(float dt, bool covered)
         {
             if (comicCanvasRect == null) return;
+            // The dinosaur's bite reports no accident (its throw does), so read the carried state instead.
+            bool bitten = rider != null && rider.IsDinosaurCarried;
+            if (bitten && !wasBitten) ShowComic(ComicKind.Dinosaur);
+            wasBitten = bitten;
             if (covered) { ClearComicEffects(); return; }
             Vector2 origin = ComicOrigin();
             foreach (var frame in comicFrames)
@@ -164,16 +169,22 @@ namespace DeliveryRider
             frame.image.color = new Color(1f, 1f, 1f, alpha);
         }
 
-        private static ComicKind ComicForCause(string cause) => cause switch
+        private ComicKind ComicForCause(string cause) => cause switch
         {
             "manhole" => ComicKind.Fall,
             "hydrant" => ComicKind.Water,
-            "melon" or "tire" or "bed" => ComicKind.Melon,
+            "melon" or "bed" => ComicKind.Melon,
+            "tire" => ComicKind.Tire,
+            "banana" => ComicKind.Banana,
             "duck" => ComicKind.Duck,
             "chicken" => ComicKind.Chicken,
             "pigeonflock" => ComicKind.Pigeon,
             "celebrity" => ComicKind.Crowd,
-            "boxercat" or "angry_pedestrian" or "angry_fan" or "angry_celebrity" or "angry_recipient" or "skydancer" => ComicKind.Punch,
+            "boxercat" or "angry_pedestrian" or "angry_fan" or "angry_celebrity" or "angry_recipient" => ComicKind.Punch,
+            "skydancer" => ComicKind.SkyDancer,
+            // The catch has its own word; being thrown off afterwards keeps the shared ones.
+            "dog" when rider.IsMonkeyCarried => ComicKind.Dog,
+            "monkey" when rider.IsMonkeyCarried => ComicKind.Monkey,
             "monkey" => ComicKind.Air,
             "cargo" => ComicKind.Truck,
             _ => ComicKind.Collision
