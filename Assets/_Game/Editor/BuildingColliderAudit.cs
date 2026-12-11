@@ -71,7 +71,10 @@ namespace DeliveryRider.Editor
                                 if (p.y < baseY + 0.3f || p.y > baseY + 2.2f) continue;
                                 wall += share;
                                 var from = p + normal * 0.6f;
-                                if (Physics.Raycast(from, -normal, 1.2f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                                // Blocked by a face there, or the point in front is already inside a solid box (a windscreen set
+                                // back inside a van's box cannot be reached).
+                                if (Physics.Raycast(from, -normal, 1.2f, ~0, QueryTriggerInteraction.Ignore)
+                                    || Physics.CheckSphere(from, 0.05f, ~0, QueryTriggerInteraction.Ignore)) continue;
                                 open += share; openAt += p * share;
                                 if (Reachable(from, middle)) reach += share;
                             }
@@ -89,6 +92,103 @@ namespace DeliveryRider.Editor
             }
             Physics.queriesHitBackfaces = backfaces;
             Debug.Log("[BuildingColliderAudit]\n" + report);
+        }
+
+        // 사용자 12/11 결정: the edge houses of the large map (BoundaryBuildings, no colliders, fronts 1-3 m inside MapBoundary)
+        // get a collider of exactly their shown mesh, like the houses inside the map; the parked van module gets a box of its
+        // body. Run once; anything that already has a collider is skipped.
+        private const string VanPrefab = "Assets/_Game/Prefabs/Myeongji/StreetLife/LivingDetails/Modules/StreetScenes/ParkedNeighborhoodVan.prefab";
+
+        public static void FixEdgeHousesAndVans()
+        {
+            var report = new StringBuilder();
+            var van = PrefabUtility.LoadPrefabContents(VanPrefab);
+            if (van.GetComponentInChildren<Collider>(true) == null)
+            {
+                var b = new Bounds();
+                bool any = false;
+                foreach (var filter in van.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (filter.sharedMesh == null) continue;
+                    var m = filter.sharedMesh.bounds;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var corner = m.center + Vector3.Scale(m.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                        var local = van.transform.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                        if (!any) { b = new Bounds(local, Vector3.zero); any = true; } else b.Encapsulate(local);
+                    }
+                }
+                var box = van.AddComponent<BoxCollider>();
+                box.center = b.center; box.size = b.size;
+                PrefabUtility.SaveAsPrefabAsset(van, VanPrefab);
+                report.AppendLine($"승합차 프리팹: 상자 가운데 {b.center} 크기 {b.size}");
+            }
+            else report.AppendLine("승합차 프리팹: 이미 충돌체 있음");
+            PrefabUtility.UnloadPrefabContents(van);
+            foreach (string path in GameScenes.Paths)
+            {
+                var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                int added = 0;
+                foreach (var root in scene.GetRootGameObjects().Where(r => r.name == "BoundaryBuildings"))
+                    foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (filter.sharedMesh == null || filter.GetComponent<MeshRenderer>() == null || filter.GetComponent<Collider>() != null) continue;
+                        filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+                        added++;
+                    }
+                if (added > 0) { EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); }
+                report.AppendLine($"== {scene.name}: 가장자리 장식 집에 모양 그대로 충돌체 {added}개");
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[BuildingColliderAudit] 충돌체 넣기\n" + report);
+        }
+
+        // After the fix: no pedestrian or traffic path, shop or door point runs into the new colliders.
+        public static void NewCollidersClear()
+        {
+            var report = new StringBuilder();
+            foreach (string path in GameScenes.Paths)
+            {
+                var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                Physics.SyncTransforms();
+                var added = new HashSet<Collider>(Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)
+                    .Where(c => c.transform.root.name == "BoundaryBuildings" || c.name.EndsWith("ParkedNeighborhoodVan")));
+                int vans = added.Count(c => c.name.EndsWith("ParkedNeighborhoodVan"));
+                var hits = new List<string>();
+                void Probe(string what, Vector3 p, float radius)
+                {
+                    var touching = Physics.OverlapCapsule(p + Vector3.up * (radius + 0.1f), p + Vector3.up * 1.6f, radius, ~0, QueryTriggerInteraction.Ignore).Where(added.Contains).ToList();
+                    if (touching.Count > 0) hits.Add($"{what} ({p.x:0.#},{p.z:0.#}) → {string.Join(", ", touching.Select(c => Path(c.transform)))}");
+                }
+                var walks = Object.FindFirstObjectByType<PedestrianNetwork>();
+                var lanes = Object.FindFirstObjectByType<TrafficNetwork>();
+                int squeezed = 0, walled = 0;
+                if (walks != null) for (int i = 0; i < walks.PathCount; i++) for (float d = 0f; d <= walks.Path(i).length; d += 0.5f)
+                {
+                    walks.Sample(i, d, out var p, out var forward);
+                    int before = hits.Count;
+                    Probe($"인도 길 {i}", p, 0.35f);
+                    if (hits.Count == before) continue;
+                    // A walker steps aside within the path's width (half width less 0.35 m): is there a spot that clears everything solid?
+                    float limit = Mathf.Max(0f, walks.Path(i).halfWidth - 0.35f);
+                    var right = Vector3.Cross(Vector3.up, forward).normalized;
+                    bool room = false;
+                    for (float o = -limit; o <= limit + 0.001f && !room; o += 0.1f)
+                    {
+                        var spot = p + right * o;
+                        room = !Physics.OverlapCapsule(spot + Vector3.up * 0.35f, spot + Vector3.up * 1.45f, 0.28f, ~0, QueryTriggerInteraction.Ignore).Any(c => c.attachedRigidbody == null);
+                    }
+                    if (room) squeezed++; else { walled++; hits[hits.Count - 1] += $" [비킬 틈 없음, 길 반폭 {walks.Path(i).halfWidth:0.##}m]"; }
+                }
+                if (squeezed + walled > 0) report.AppendLine($"  인도 위 겹침 중 옆으로 비켜 갈 틈 있음 {squeezed}점, 없음 {walled}점");
+                if (lanes != null) for (int i = 0; i < lanes.PathCount; i++) for (float d = 0f; d <= lanes.Path(i).length; d += 0.5f) { lanes.Sample(i, d, out var p, out _); Probe($"차로 {i}", p, 1.0f); }
+                var session = Object.FindFirstObjectByType<DeliverySession>();
+                if (session != null)
+                    foreach (var point in session.ShopPoints.Concat(session.DoorPoints).Where(x => x != null)) Probe($"가게·문 {point.name}", point.position, 0.6f);
+                report.AppendLine($"== {scene.name}: 새 충돌체 {added.Count}개(승합차 {vans}), 겹침 {hits.Count}곳 (인도 길 {(walks != null ? walks.PathCount : -1)}, 차로 {(lanes != null ? lanes.PathCount : -1)})");
+                foreach (var line in hits.GroupBy(h => h.Split(" → ")[1]).Select(g => $"  {g.Count()}점: {g.First()}")) report.AppendLine(line);
+            }
+            Debug.Log("[BuildingColliderAudit] 길 확인\n" + report);
         }
 
         private static string Path(Transform t)
