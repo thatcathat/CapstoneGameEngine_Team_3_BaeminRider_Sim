@@ -35,6 +35,12 @@ namespace DeliveryRider
         public Transform Crank => crank;
         public Transform PedalLeft => pedalLeft;
 
+        internal Transform PreviewModel(int tier)
+        {
+            var model = tier == Bicycle ? bicycle : tier == Scooter ? scooter : null;
+            return model != null ? model.transform : null;
+        }
+
         internal void HideForCinematicCopy()
         {
             if (bicycle != null) bicycle.SetActive(false);

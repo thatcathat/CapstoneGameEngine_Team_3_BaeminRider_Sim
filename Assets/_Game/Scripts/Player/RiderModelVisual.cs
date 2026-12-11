@@ -48,6 +48,9 @@ namespace DeliveryRider
         public Transform PhoneGrip => phoneGrip;
         // The model's root, its pivot at the feet: the bulldozer's giant body scales it (RiderMotor.Giant.cs).
         public Transform ModelRoot => feetSpace;
+        internal Renderer[] PreviewSkates => skateParts;
+        internal Transform PreviewVehicle(int tier) => vehicle != null ? vehicle.PreviewModel(tier) : null;
+
         private int Ride => vehicle == null ? -1 : vehicle.Riding == RiderVehicleVisual.Bicycle ? Bike
             : vehicle.Riding == RiderVehicleVisual.Scooter ? Scooter : -1;
 

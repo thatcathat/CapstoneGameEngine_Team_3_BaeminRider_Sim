@@ -71,13 +71,14 @@ namespace DeliveryRider
             if (repay != null) repay.onClick.AddListener(() => session.TryRepayDebt());
         }
         private void OnEnable() { session.Changed += Refresh; GrowthCallouts.Shown += ShowCallout; Refresh(); }
-        private void OnDisable() { session.Changed -= Refresh; GrowthCallouts.Shown -= ShowCallout; ClearCallouts(); }
+        private void OnDisable() { session.Changed -= Refresh; GrowthCallouts.Shown -= ShowCallout; ClearCallouts(); ReleaseVehicleTurntable(); ReleaseInlineThumbnail(); }
         private void Update()
         {
             RefreshClocks();
             RefreshSkillHud();
             RefreshVehicleKey();
             RefreshReceipt();
+            UpdateVehicleTurntable();
             // The window follows a resized screen while it is open.
             if (IsGrowthWindowOpen) { FitGrowthWindow(); AnimateVehicleNewTag(); }
         }
