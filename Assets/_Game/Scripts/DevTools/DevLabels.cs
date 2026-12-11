@@ -117,6 +117,7 @@ namespace DeliveryRider
             { "BoxerCatHazard.chaseSpeed", "추격 속도 (m/s)" },
             { "BoxerCatHazard.circleSpeed", "선회 속도 (m/s)" },
             { "BoxerCatHazard.attackApproachSpeed", "공격 접근 속도 (m/s)" },
+            { "BoxerCatHazard.attackStartDistance", "펀치 준비 거리 (m)" },
             { "BoxerCatHazard.retreatSpeed", "후퇴 속도 (m/s)" },
             { "disappearAfterTurn", "코너 후 사라지는 시간" }, { "runnerHeight", "키" }, { "runnerRadius", "몸 반경" },
             { "shoveSpeed", "밀치는 속도" }, { "pedestrianLift", "행인 띄움" },

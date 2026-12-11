@@ -750,15 +750,16 @@ MonoBehaviour:
   - {fileID: 8821020463103514718}
   - {fileID: 961896896751430723}
   detectionRadius: 10
-  leash: 20
-  attackRange: 2.0217392
-  chaseSpeed: 6
-  circleSpeed: 3
-  attackApproachSpeed: 15.3
-  retreatSpeed: 3.6
-  attackDelay: {x: 0.06521739, y: 0}
+  leash: 30
+  attackRange: 3
+  attackStartDistance: 1
+  chaseSpeed: 7
+  circleSpeed: 2
+  attackApproachSpeed: 16
+  retreatSpeed: 3
+  attackDelay: {x: 0, y: 0}
   windup: 0.3
-  strikeDuration: 0.15
+  strikeDuration: 0
   recovery: 0.8
   strikeForward: 11
   strikeUp: 5.5
