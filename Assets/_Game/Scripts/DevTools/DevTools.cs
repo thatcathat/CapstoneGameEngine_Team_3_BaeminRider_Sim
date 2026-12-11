@@ -268,6 +268,7 @@ namespace DeliveryRider
         {
             for (int i = 0; i < values.Count; i++)
                 if (values[i].PropertyPath.StartsWith("chancePerDay.", System.StringComparison.Ordinal)
+                    || values[i].PropertyPath.StartsWith("followUpChancePerDay.", System.StringComparison.Ordinal)
                     || values[i].PropertyPath.StartsWith("strikeWindow.", System.StringComparison.Ordinal))
                     values[i] = values[i].Converted(values[i].Label + " (%)", raw => raw * 100f, percent => percent / 100f, 0f, 100f);
         }

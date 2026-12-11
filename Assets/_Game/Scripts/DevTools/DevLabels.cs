@@ -121,6 +121,8 @@ namespace DeliveryRider
             { "FoodThief.speedMultiplier", "비행 속도 (기본 달리기 대비)" },
             { "PigeonSnatchHazard.flyPastDistance", "비둘기 빗나감 통과 거리(m)" }, { "PigeonSnatchHazard.aimLeadSeconds", "비둘기 진행 방향 예측(초)" },
             { "MeteorStrikeSettings.unlockDay", "첫 등장 일차" }, { "MeteorStrikeSettings.chancePerDay", "일차별 등장 확률" },
+            { "MeteorStrikeSettings.followUpChancePerDay", "일차별 두 번째 낙하 확률" },
+            { "MeteorStrikeSettings.minimumStrikeGap", "최소 낙하 간격(초)" },
             { "MeteorStrikeSettings.evacuationRadius", "운석 경고 대피 반경(m)" },
             { "TrafficPedestrian.evacuationSpeed", "사건 대피 달리기 속도(m/s)" }, { "TrafficCar.evacuationSpeedScale", "사건 대피 속도 배율" },
             { "DinosaurSettings.unlockDay", "공룡 첫 등장 일차" }, { "DinosaurSettings.startAfterSeconds", "공룡 등장 대기(초)" },

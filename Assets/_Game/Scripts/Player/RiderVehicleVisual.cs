@@ -35,6 +35,12 @@ namespace DeliveryRider
         public Transform Crank => crank;
         public Transform PedalLeft => pedalLeft;
 
+        internal void HideForCinematicCopy()
+        {
+            if (bicycle != null) bicycle.SetActive(false);
+            if (scooter != null) scooter.SetActive(false);
+        }
+
         private void Awake()
         {
             if (motor == null) motor = GetComponentInParent<RiderMotor>();

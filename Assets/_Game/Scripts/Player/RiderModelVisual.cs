@@ -51,6 +51,13 @@ namespace DeliveryRider
         private int Ride => vehicle == null ? -1 : vehicle.Riding == RiderVehicleVisual.Bicycle ? Bike
             : vehicle.Riding == RiderVehicleVisual.Scooter ? Scooter : -1;
 
+        internal void HideSkatesForCinematicCopy()
+        {
+            if (skateParts != null)
+                foreach (var part in skateParts) if (part != null) part.enabled = false;
+            if (inlineAlignment != null) inlineAlignment.localPosition = inlineRestPosition;
+        }
+
         private void OnEnable()
         {
             ResetMotion();

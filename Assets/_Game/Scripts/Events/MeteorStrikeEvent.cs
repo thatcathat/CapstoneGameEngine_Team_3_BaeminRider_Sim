@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    // Stages 1-5 of the meteor strikes (design doc 8.9): picks a three- or four-way junction, schedules one strike a
+    // Stages 1-5 of the meteor strikes (design doc 8.9): picks a three- or four-way junction, schedules a chain of strikes for the
     // day, warns by phone, then spawns the site, closes the junction to traffic and hits the rider. The phone map reads
     // the marked footprint; the developer tools can also start the warning at once. Every number here is a test value.
     public sealed class MeteorStrikeEvent : MonoBehaviour
@@ -50,8 +50,20 @@ namespace DeliveryRider
         private System.Random random;
         private int day;
         private bool rolled;
-        private bool willStrike;
-        private double strikeAt;
+        private readonly List<double> scheduled = new List<double>(5);
+        private int nextStrike;
+        private double lastImpactElapsed = double.NegativeInfinity;
+        private bool HasPendingStrike => nextStrike < scheduled.Count;
+        private readonly List<LandedSite> landed = new List<LandedSite>(5);
+        private struct LandedSite
+        {
+            public MeteorSite site;
+            public MeteorCloudPuffs clouds;
+            public MeteorImpactVisual impact;
+            public MeteorAftermathVisual aftermath;
+        }
+
+        private double NextImpactTime => Math.Max(scheduled[nextStrike], lastImpactElapsed + settings.MinimumStrikeGap);
         private double impactAt;
         private float evacuationLingerUntil, warningEvacuationRadius;
         private bool urgentWarning;
@@ -85,14 +97,37 @@ namespace DeliveryRider
         // The phone map marks the site as soon as the warning fixes it, and reads the site's tested blocked polygon after
         // impact. Both disappear when the day resets or the warning is cancelled.
         public bool IsWarning => warningActive;
-        public bool HasMapMark => warningActive || siteObject != null;
-        public Vector3 MapCentre => siteObject != null ? siteObject.Centre : siteCentre;
+        public bool HasMapMark => MapMarkCount > 0;
+        public int MapMarkCount => landed.Count + (warningActive || siteObject != null ? 1 : 0);
+        public int MapRevision { get; private set; }
+        public Vector3 MapCentre => warningActive || siteObject != null || landed.Count == 0
+            ? siteCentre : landed[landed.Count - 1].site.Centre;
+
+        public Vector3 MapMarkCentre(int index) => index < landed.Count ? landed[index].site.Centre : siteCentre;
+        public bool IsWarningMark(int index) => warningActive && index == landed.Count;
+        private IReadOnlyList<Vector2> MapMarkFootprint(int index)
+            => index < landed.Count ? landed[index].site.BlockedFootprint : MapFootprint;
+
+        internal bool MapContains(Vector2 point)
+        {
+            for (int i = 0; i < MapMarkCount; i++)
+                if (MeteorFootprint.Contains(point, MapMarkFootprint(i))) return true;
+            return false;
+        }
+
+        internal bool MapCrosses(Vector2 from, Vector2 to)
+        {
+            for (int i = 0; i < MapMarkCount; i++)
+                if (MeteorFootprint.Crosses(from, to, MapMarkFootprint(i))) return true;
+            return false;
+        }
         public IReadOnlyList<Vector2> MapFootprint
         {
             get
             {
                 if (siteObject != null) return siteObject.BlockedFootprint;
-                return warningActive ? siteMapFootprint : Array.Empty<Vector2>();
+                if (warningActive) return siteMapFootprint;
+                return landed.Count > 0 ? landed[landed.Count - 1].site.BlockedFootprint : Array.Empty<Vector2>();
             }
         }
         public int ClosedTrafficPaths => traffic != null ? traffic.ClosedPathCount : 0;
@@ -117,15 +152,18 @@ namespace DeliveryRider
                 if (!session.HasDayStarted) return $"{today}일차 · 하루 시작 전";
                 if (!rolled) return $"{today}일차 · 오늘 낙하 판정 전";
                 float chance = settings.ChanceForDay(today);
+                if (HasPendingStrike)
+                {
+                    double left = Math.Max(0d, NextImpactTime - session.DayElapsedSeconds);
+                    return $"{today}일차 · 낙하 {strikesToday}회 · 다음 낙하 {left:0}초 뒤";
+                }
                 if (strikesToday > 0)
                 {
-                    int closed = traffic != null ? traffic.ClosedPathCount : 0;
-                    return $"{today}일차 · 낙하함: {DescribeSite()} · 통제 경로 {closed}개";
+                    string reason = string.IsNullOrEmpty(lastFailure) ? "" : $" · {lastFailure}";
+                    return $"{today}일차 · 낙하 {strikesToday}회 · 통제 경로 {ClosedTrafficPaths}개{reason}";
                 }
                 if (attemptedToday) return $"{today}일차 · 오늘은 낙하 없음 ({lastFailure})";
-                if (!willStrike) return $"{today}일차 · 오늘은 낙하 없음 ({chance * 100f:0}%)";
-                double left = Math.Max(0d, strikeAt - session.DayElapsedSeconds);
-                return $"{today}일차 · 다음 낙하 {left:0}초 뒤 ({chance * 100f:0}%)";
+                return $"{today}일차 · 오늘은 낙하 없음 ({chance * 100f:0}%)";
             }
         }
 
@@ -173,9 +211,21 @@ namespace DeliveryRider
                 if (session.HasDayStarted && !session.IsDayClosed && !session.IsSettled) Roll();
                 return;
             }
-            if (!willStrike || attemptedToday || strikesToday >= settings.MaxPerDay) return;
-            if (session.IsDayClosed || session.IsSettled) return;
-            if (session.DayElapsedSeconds >= strikeAt - settings.WarningSeconds) BeginWarning(strikeAt);
+            if (!HasPendingStrike || sitePreparation != null || strikesToday >= settings.MaxPerDay) return;
+            if (session.IsDayClosed || session.IsSettled) { StopSchedule(); return; }
+            double elapsed = session.DayElapsedSeconds;
+            double when = NextImpactTime;
+            double lateLimit = settings.StrikeWindow.y * session.DayLengthSeconds;
+            if (Math.Max(when, elapsed + settings.WarningSeconds) > lateLimit)
+            {
+                StopSchedule("전반부에 남은 경고 시간이 부족합니다.");
+                return;
+            }
+            if (elapsed >= when - settings.WarningSeconds)
+            {
+                nextStrike++;
+                BeginWarning(when);
+            }
         }
 
         private void ResetDay(int today)
@@ -184,7 +234,9 @@ namespace DeliveryRider
             if (evacuation != null) evacuation.Clear();
             day = today;
             rolled = false;
-            willStrike = false;
+            scheduled.Clear();
+            nextStrike = 0;
+            lastImpactElapsed = double.NegativeInfinity;
             attemptedToday = false;
             strikesToday = 0;
             warningActive = false;
@@ -194,28 +246,53 @@ namespace DeliveryRider
             impactAt = 0d;
             lastFailure = "";
             ClearSite();
+            ClearLandedSites();
             if (traffic != null) traffic.ClearMeteorClosure();
             siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
+            MapRevision++;
         }
 
         private void Roll()
         {
             rolled = true;
-            if (strikesToday >= settings.MaxPerDay) { willStrike = false; return; }
-            float chance = settings.ChanceForDay(day);
-            if (chance <= 0f) { willStrike = false; return; }
-            willStrike = random.NextDouble() < chance;
-            if (!willStrike) return;
             var window = settings.StrikeWindow;
-            strikeAt = Mathf.Lerp(window.x, window.y, (float)random.NextDouble()) * session.DayLengthSeconds;
+            double earliest = Math.Max(window.x * session.DayLengthSeconds, session.DayElapsedSeconds + settings.WarningSeconds);
+            double latest = window.y * session.DayLengthSeconds;
+            BuildSchedule(scheduled, random, settings.MaxPerDay, earliest, latest,
+                Math.Max(settings.MinimumStrikeGap, settings.WarningSeconds), settings.ChanceForDay(day), settings.FollowUpChanceForDay(day));
+        }
+
+        internal static void BuildSchedule(List<double> times, System.Random rng, int maxCount,
+            double earliest, double latest, double gap, double firstChance, double repeatChance)
+        {
+            times.Clear();
+            if (maxCount < 1 || earliest > latest || firstChance <= 0d || rng.NextDouble() >= firstChance) return;
+            int count = 1;
+            while (count < maxCount && earliest + count * gap <= latest && repeatChance > 0d && rng.NextDouble() < repeatChance)
+            {
+                count++;
+                repeatChance *= 0.5d;
+            }
+            // Sort random offsets inside the remaining slack, then insert the required gaps.
+            double slack = Math.Max(0d, latest - earliest - (count - 1) * gap);
+            for (int i = 0; i < count; i++) times.Add(rng.NextDouble() * slack);
+            times.Sort();
+            for (int i = 0; i < count; i++) times[i] += earliest + i * gap;
+        }
+
+        private void StopSchedule(string reason = "")
+        {
+            nextStrike = scheduled.Count;
+            lastFailure = reason;
         }
 
         // Developer tools: start the warning now, whatever the day, time or delivery stage.
         public bool StrikeNow()
         {
             if (!enabled || !isActiveAndEnabled || session.Progress == null) return false;
-            if (warningActive) { lastFailure = "이미 경고 중입니다."; return false; }
-            if (strikesToday >= settings.MaxPerDay) { lastFailure = "오늘 이미 낙하했습니다."; return false; }
+            if (warningActive || sitePreparation != null) { lastFailure = "이미 경고 또는 지형 준비 중입니다."; return false; }
+            if (strikesToday >= settings.MaxPerDay) { lastFailure = "오늘 최대 낙하 횟수에 도달했습니다."; return false; }
+            StopSchedule();
             BeginWarning(session.DayElapsedSeconds + settings.WarningSeconds);
             if (!warningActive) return false;
             Debug.Log($"Meteor warning (dev tools): {DescribeSite()}.", this);
@@ -226,39 +303,37 @@ namespace DeliveryRider
         private void BeginWarning(double when)
         {
             rolled = true;
+            ArchiveCurrentSite();
             if (!TryFindCandidate(out var site, out string reason))
             {
                 attemptedToday = true;
-                willStrike = false;
-                lastFailure = reason;
+                StopSchedule(reason);
                 Debug.Log("Meteor strike skipped: " + reason, this);
                 return;
             }
             evacuationLingerUntil = 0f;
             attemptedToday = true;
-            willStrike = false;
             lastFailure = "";
             siteArms = site.arms;
             siteCentre = site.centre;
             siteFootprint = site.footprint;
             siteMapFootprint = MeteorSite.BlockedOutline(site.footprint, settings.FootprintMargin);
-            // Only one site is retained. Repeated developer strikes must snapshot the restored ground, not an older
-            // site's temporary clones, and must also stop any preparation still finishing after that strike.
-            ClearSite();
-            ClearCloudVisual();
             ground = new MeteorGround(siteCentre, settings.GroundMask);
             var cloudObject = new GameObject("MeteorClouds");
             cloudVisual = cloudObject.AddComponent<MeteorCloudPuffs>();
             cloudVisual.Initialize(settings, ground, siteCentre, siteMapFootprint);
             // Natural strikes use the day schedule, but a developer warning can start before departure.
             // Share one scaled-time deadline with the visual, HUD and sound; pauses stop them together.
-            impactAt = Time.timeAsDouble + Math.Max(0d, when - session.DayElapsedSeconds);
+            impactAt = Time.timeAsDouble + Math.Max(settings.WarningSeconds, when - session.DayElapsedSeconds);
             warningActive = true;
+            MapRevision++;
             warningEvacuationRadius = Mathf.Max(settings.EvacuationRadius, FootprintRadius() + 3f);
             urgentWarning = false;
             evacuation.Set(siteCentre, Vector3.zero, 0f, warningEvacuationRadius, urgent: false);
             CreateWarningVisual();
-            sitePreparation = StartCoroutine(PrepareSite());
+            var preparation = StartCoroutine(PrepareSite());
+            if (!warningActive) return; // Preparation can fail before its first yield.
+            sitePreparation = preparation;
             PlayWarningSound();
             Announced?.Invoke(BuildWarningText(Mathf.CeilToInt(WarningRemainingSeconds)));
             Debug.Log($"Meteor warning: {DescribeSite()} · impact in {WarningRemainingSeconds:0.0}s.", this);
@@ -277,6 +352,8 @@ namespace DeliveryRider
             warningActive = false;
             ClearWarningVisual();
             strikesToday++;
+            lastImpactElapsed = session.DayElapsedSeconds;
+            MapRevision++;
             SpawnImpactEffects();
             int closedPaths = traffic != null ? traffic.CloseAt(siteCentre) : -1;
             if (closedPaths < 0) Debug.LogWarning("Meteor traffic closure: no traffic junction at the site.", this);
@@ -362,7 +439,8 @@ namespace DeliveryRider
             ClearSite();
             impactAt = 0d;
             siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
-            lastFailure = reason;
+            StopSchedule(reason);
+            MapRevision++;
             Debug.Log("Meteor warning cancelled: " + reason, this);
         }
 
@@ -451,7 +529,14 @@ namespace DeliveryRider
                     if (evacuation != null) evacuation.Clear();
                     ClearCloudVisual();
                     ClearSite();
-                    if (traffic != null) traffic.ClearMeteorClosure();
+                    siteFootprint = siteMapFootprint = Array.Empty<Vector2>();
+                    StopSchedule("지형 준비에 실패해 남은 낙하를 취소했습니다.");
+                    MapRevision++;
+                    if (traffic != null)
+                    {
+                        traffic.ClearMeteorClosure();
+                        foreach (var previous in landed) traffic.CloseAt(previous.site.Centre);
+                    }
                 }
                 Debug.LogException(failure, this);
             }
@@ -464,6 +549,34 @@ namespace DeliveryRider
             siteObject = preparedSite;
             preparedSite = null;
             if (siteObject != null) siteObject.Show();
+        }
+
+        private void ArchiveCurrentSite()
+        {
+            if (siteObject == null) return;
+            landed.Add(new LandedSite { site = siteObject, clouds = cloudVisual, impact = impactVisual, aftermath = aftermathVisual });
+            siteObject = null;
+            cloudVisual = null;
+            impactVisual = null;
+            aftermathVisual = null;
+        }
+
+        private void ClearLandedSites()
+        {
+            // Later craters can snapshot another crater's edited road mesh. Restore newest to oldest.
+            for (int i = landed.Count - 1; i >= 0; i--)
+            {
+                var saved = landed[i];
+                if (saved.site != null)
+                {
+                    saved.site.Release();
+                    Destroy(saved.site.gameObject);
+                }
+                if (saved.clouds != null) { saved.clouds.gameObject.SetActive(false); Destroy(saved.clouds.gameObject); }
+                if (saved.impact != null) Destroy(saved.impact.gameObject);
+                if (saved.aftermath != null) Destroy(saved.aftermath.gameObject);
+            }
+            landed.Clear();
         }
 
         private void ClearSite()
@@ -492,6 +605,7 @@ namespace DeliveryRider
             ClearImpactVisual();
             ClearCloudVisual();
             ClearSite();
+            ClearLandedSites();
             if (traffic != null) traffic.ClearMeteorClosure();
         }
 
@@ -509,7 +623,7 @@ namespace DeliveryRider
                 var footprint = BuildFootprint(junction);
                 if (footprint == null) continue;
                 var blockedFootprint = MeteorSite.BlockedOutline(footprint, settings.FootprintMargin);
-                if (!KeepsPlacesReachable(centre, blockedFootprint)) continue;
+                if (OverlapsLandedSite(blockedFootprint) || !KeepsPlacesReachable(centre, blockedFootprint)) continue;
                 candidates.Add(new Candidate { arms = arms, centre = centre, footprint = footprint });
             }
             if (candidates.Count == 0)
@@ -526,6 +640,25 @@ namespace DeliveryRider
             site = candidates[0];
             reason = "";
             return true;
+        }
+
+        private bool OverlapsLandedSite(IReadOnlyList<Vector2> polygon)
+        {
+            foreach (var saved in landed)
+            {
+                var previous = saved.site.BlockedFootprint;
+                if (previous.Count > 0 && MeteorFootprint.Contains(previous[0], polygon)) return true;
+                for (int i = 0; i < polygon.Count; i++)
+                    if (MeteorFootprint.Crosses(polygon[i], polygon[(i + 1) % polygon.Count], previous)) return true;
+            }
+            return false;
+        }
+
+        private bool CrossesLandedSite(Vector2 a, Vector2 b)
+        {
+            foreach (var saved in landed)
+                if (MeteorFootprint.Crosses(a, b, saved.site.BlockedFootprint)) return true;
+            return false;
         }
 
         private bool ClearOfOrder(Vector3 centre)
@@ -680,11 +813,11 @@ namespace DeliveryRider
         private bool KeepsPlacesReachable(Vector3 centre, Vector2[] footprint)
         {
             var map = LoadGraph();
-            if (map == null) return AllPlacesReachable(null, null, null, footprint);
+            if (map == null) return landed.Count == 0 && AllPlacesReachable(null, null, null, footprint);
             if (!GraphCovers(map, centre) || !GraphMatchesRoads(map))
             {
                 WarnGraphOnce();
-                return AllPlacesReachable(null, null, null, footprint);
+                return landed.Count == 0 && AllPlacesReachable(null, null, null, footprint);
             }
 
             // Traffic closures stop cars entering a junction; they do not add walls along the approach roads.
@@ -694,6 +827,7 @@ namespace DeliveryRider
             {
                 var edge = map.edges[i];
                 blocked[i] = MeteorFootprint.Crosses(map.nodes[edge.a], map.nodes[edge.b], footprint)
+                    || CrossesLandedSite(map.nodes[edge.a], map.nodes[edge.b])
                     || CrossesClosedZone(map.nodes[edge.a], map.nodes[edge.b]);
             }
 
@@ -704,7 +838,7 @@ namespace DeliveryRider
             // A rider already in the warning area may leave it during the warning. Validate the remaining network
             // from its nearest open edge, rather than forbidding strikes that could actually hit the rider.
             bool escaping = MeteorFootprint.Contains(from, footprint);
-            if (!escaping && !ConnectorOpen(from, entry, footprint)) return false;
+            if (CrossesLandedSite(from, entry) || (!escaping && MeteorFootprint.Crosses(from, entry, footprint))) return false;
             var seen = new bool[map.nodes.Length];
             var queue = new Queue<int>();
             var startEdge = map.edges[start];
@@ -724,6 +858,8 @@ namespace DeliveryRider
                     queue.Enqueue(other);
                 }
             }
+            if (landed.Count > 0 && session.ActiveOrder != null && session.Target != null
+                && !ReachesPoint(map, blocked, seen, session.Target.position, footprint)) return false;
             return AllPlacesReachable(map, blocked, seen, footprint);
         }
 
@@ -760,8 +896,8 @@ namespace DeliveryRider
             return ConnectorOpen(flat, approach, footprint) && (seen[chosen.a] || seen[chosen.b]);
         }
 
-        private static bool ConnectorOpen(Vector2 from, Vector2 to, Vector2[] footprint)
-            => !MeteorFootprint.Crosses(from, to, footprint);
+        private bool ConnectorOpen(Vector2 from, Vector2 to, Vector2[] footprint)
+            => !MeteorFootprint.Crosses(from, to, footprint) && !CrossesLandedSite(from, to);
 
         private static int NearestOpenEdge(GraphData map, bool[] blocked, Vector2 point, out Vector2 projected)
         {
