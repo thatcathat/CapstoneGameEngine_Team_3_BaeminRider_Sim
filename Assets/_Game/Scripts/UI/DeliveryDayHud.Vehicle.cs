@@ -18,6 +18,7 @@ namespace DeliveryRider
         private TMP_Text previewName, previewSpeed, previewDelta, previewFeedback, vehicleNext, vehicleCount;
         private RawImage selectedVehicleImage;
         private const int VehiclePreviewLayer = 31;
+        private static readonly int PreviewIdleState = Animator.StringToHash("Base Layer.Idle");
         private static readonly Vector3 VehiclePreviewOrigin = new Vector3(0f, -256f, 0f);
         private Camera vehiclePreviewCamera;
         private Shader riderPreviewShader;
@@ -25,7 +26,6 @@ namespace DeliveryRider
         private RenderTexture inlineThumbnail;
         private bool inlineThumbnailAttempted;
         private Transform vehicleTurntable;
-        private readonly List<MeshRenderer> vehiclePreviewEyes = new List<MeshRenderer>();
         private RenderTexture vehiclePreviewTexture;
         private readonly List<Object> vehiclePreviewAssets = new List<Object>();
         private int turntableTier = -1;
@@ -438,10 +438,7 @@ namespace DeliveryRider
 
             if (inlineListImage != null && !inlineThumbnailAttempted) CaptureInlineThumbnail();
             if (vehicleTurntable != null)
-            {
                 vehicleTurntable.Rotate(Vector3.up, 32f * Time.unscaledDeltaTime, Space.World);
-                UpdateVehiclePreviewEyes();
-            }
         }
 
         private void EnsureVehicleTurntable(int tier)
@@ -468,16 +465,13 @@ namespace DeliveryRider
             var shader = riderPreview ? GetRiderPreviewShader() : Shader.Find("Universal Render Pipeline/Unlit");
             if (rider == null || shader == null) return;
 
-            var bicycle = rider.PreviewVehicle(RiderVehicleVisual.Bicycle);
-            var scooter = rider.PreviewVehicle(RiderVehicleVisual.Scooter);
-            var source = riderPreview ? rider.ModelRoot : rider.PreviewVehicle(tier);
+            var source = riderPreview ? BuildIdlePreviewSource(rider) : rider.PreviewVehicle(tier);
             if (source == null) return;
 
             var model = new GameObject("Vehicle Turntable").transform;
             model.SetPositionAndRotation(VehiclePreviewOrigin, Quaternion.identity);
             vehicleTurntable = model;
-            var materials = new Dictionary<(Material source, bool eyes), Material>();
-            var skates = rider.PreviewSkates;
+            var materials = new Dictionary<Material, Material>();
             var renderers = source.GetComponentsInChildren<Renderer>(true);
             var toModel = Quaternion.Inverse(source.rotation);
             Bounds bounds = default;
@@ -487,13 +481,9 @@ namespace DeliveryRider
                 foreach (var renderer in renderers)
                 {
                     if (renderer == null) continue;
-                    bool eyes = riderPreview && renderer.name == "Eyes";
                     if (riderPreview)
                     {
-                        bool isSkate = skates != null && System.Array.IndexOf(skates, renderer) >= 0;
-                        if (isSkate || (!eyes && (!renderer.enabled || !renderer.gameObject.activeInHierarchy)) ||
-                            (bicycle != null && renderer.transform.IsChildOf(bicycle)) ||
-                            (scooter != null && renderer.transform.IsChildOf(scooter))) continue;
+                        if (renderer.name == "Eyes" || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
                     }
 
                     Mesh mesh;
@@ -515,14 +505,12 @@ namespace DeliveryRider
                     var filter = part.GetComponent<MeshFilter>();
                     filter.sharedMesh = mesh;
                     var face = part.GetComponent<MeshRenderer>();
-                    if (eyes) vehiclePreviewEyes.Add(face);
                     var slots = renderer.sharedMaterials;
                     for (int i = 0; i < slots.Length; i++)
                     {
                         var original = slots[i];
                         if (original == null) continue;
-                        var key = (original, eyes);
-                        if (!materials.TryGetValue(key, out var material))
+                        if (!materials.TryGetValue(original, out var material))
                         {
                             if (riderPreview)
                             {
@@ -535,21 +523,13 @@ namespace DeliveryRider
                                 }
                                 if (original.HasProperty("_BaseColor"))
                                     material.SetColor("_BaseColor", original.GetColor("_BaseColor"));
-                                if (eyes)
-                                {
-                                    // Draw the source eye surface at its original position after the face.
-                                    material.SetFloat("_PreviewZTest", (float)CompareFunction.Always);
-                                    material.SetFloat("_PreviewZWrite", 0f);
-                                    material.SetFloat("_PreviewCull", (float)CullMode.Off);
-                                    material.renderQueue = (int)RenderQueue.Transparent + 1;
-                                }
                             }
                             else
                             {
                                 material = new Material(shader);
                                 material.CopyMatchingPropertiesFromMaterial(original);
                             }
-                            materials.Add(key, material);
+                            materials.Add(original, material);
                             vehiclePreviewAssets.Add(material);
                         }
                         slots[i] = material;
@@ -558,6 +538,11 @@ namespace DeliveryRider
                     if (hasMesh) bounds.Encapsulate(face.bounds);
                     else { bounds = face.bounds; hasMesh = true; }
                 }
+            }
+            if (riderPreview)
+            {
+                source.gameObject.SetActive(false);
+                Destroy(source.gameObject);
             }
             if (!hasMesh)
             {
@@ -572,16 +557,56 @@ namespace DeliveryRider
             vehiclePreviewTexture = CreateVehiclePreviewTexture(384, 240);
             vehiclePreviewCamera = CreateVehiclePreviewCamera(VehiclePreviewOrigin, Mathf.Max(0.1f, bounds.extents.magnitude));
             vehiclePreviewCamera.targetTexture = vehiclePreviewTexture;
-            UpdateVehiclePreviewEyes();
             vehiclePreviewCamera.enabled = true;
         }
 
-        private void UpdateVehiclePreviewEyes()
+        private Transform BuildIdlePreviewSource(RiderModelVisual rider)
         {
-            if (vehiclePreviewEyes.Count == 0) return;
-            // Source eyes face +Z. The overlay must disappear before the head turns away.
-            bool forward = Vector3.Dot(vehicleTurntable.forward, -vehiclePreviewCamera.transform.forward) > 0.5f;
-            foreach (var eye in vehiclePreviewEyes) eye.enabled = forward;
+            var original = rider.GetComponent<Animator>();
+            var originalRoot = rider.ModelRoot;
+            if (original == null || original.runtimeAnimatorController == null || originalRoot == null) return null;
+
+            var stage = new GameObject("Idle Pose Capture").transform;
+            stage.position = VehiclePreviewOrigin;
+            stage.gameObject.SetActive(false);
+            var copy = Instantiate(original.gameObject, stage, false);
+            copy.transform.SetLocalPositionAndRotation(
+                Quaternion.Inverse(originalRoot.rotation) * (original.transform.position - originalRoot.position),
+                Quaternion.Inverse(originalRoot.rotation) * original.transform.rotation);
+            copy.transform.localScale = original.transform.lossyScale;
+
+            foreach (var part in copy.GetComponentsInChildren<Transform>(true))
+            {
+                if (part.name is "BackpackAnchor" or "PhoneGrip" or "JetpackSocket" or "UmbrellaSocket"
+                    or "Vehicle_Bicycle" or "Vehicle_Scooter" or "Wheel")
+                    part.gameObject.SetActive(false);
+            }
+            var scripts = copy.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = scripts.Length - 1; i >= 0; i--)
+                if (scripts[i] != null) DestroyImmediate(scripts[i]);
+            foreach (var joint in copy.GetComponentsInChildren<Joint>(true)) DestroyImmediate(joint);
+            foreach (var shape in copy.GetComponentsInChildren<Collider>(true)) DestroyImmediate(shape);
+            foreach (var mass in copy.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(mass);
+            DistanceAnimation.RestoreCopiedVisuals(copy);
+            foreach (var part in copy.GetComponentsInChildren<Renderer>(true))
+                part.gameObject.layer = VehiclePreviewLayer;
+
+            var animator = copy.GetComponent<Animator>();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            stage.gameObject.SetActive(true);
+            animator.Rebind();
+            if (!animator.HasState(0, PreviewIdleState))
+            {
+                stage.gameObject.SetActive(false);
+                Destroy(stage.gameObject);
+                return null;
+            }
+
+            for (int layer = 1; layer < animator.layerCount; layer++) animator.SetLayerWeight(layer, 0f);
+            animator.Play(PreviewIdleState, 0, 0f);
+            animator.Update(0f);
+            return stage;
         }
 
         private Shader GetRiderPreviewShader()
@@ -796,7 +821,6 @@ namespace DeliveryRider
             }
             foreach (var asset in vehiclePreviewAssets) Destroy(asset);
             vehiclePreviewAssets.Clear();
-            vehiclePreviewEyes.Clear();
             vehicleTurntable = null;
             vehiclePreviewCamera = null;
             vehiclePreviewTexture = null;
