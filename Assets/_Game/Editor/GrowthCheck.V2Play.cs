@@ -48,6 +48,8 @@ namespace DeliveryRider.Editor
         private static IEnumerator FreshCall()
         {
             yield return Settle(false);
+            // 맷집 lets manholes and hydrants launch the rider (12/11): wait it out so one by the pickup cannot.
+            yield return WaitFor(() => !rider.IsTough, 4, "맷집 끝", soft: true);
             if (session.ActiveOrder != null)
             {
                 if (session.Stage != DeliveryStage.Carrying) yield return TakeOrder();
@@ -527,6 +529,8 @@ namespace DeliveryRider.Editor
             yield return Settle();
             yield return LaunchUp();
             yield return WaitFor(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering, 6, "일어남");
+            // Past the second after getting up in which nothing takes the rider (every build), with 맷집 3 still on.
+            yield return 1.1;
             bool toughNow = rider.IsTough;
             int manholeMark = riderStates.Count;
             var hole = Spawn<GroundContactHazard>("Manhole.prefab", RiderFeet, Quaternion.LookRotation(spotForward));
@@ -536,6 +540,8 @@ namespace DeliveryRider.Editor
             Check(toughNow && ThrownSince(manholeMark), "맷집 중에도 맨홀은 밟힘: 터지면서 날아오름 (실제 맨홀)"
                 + $" (맷집 {toughNow}, 맨홀 터짐 {burst}, 지금 {rider.ReactionState}, 안 맞음 {rider.ToughBlocks})");
             yield return WaitFor(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering, 8, "일어남", soft: true);
+            // That landing starts 맷집 again: let it end so the next launch is not refused.
+            yield return WaitFor(() => !rider.IsTough, 4, "맷집 끝", soft: true);
             ClearStaged();
 
             GrowthTree.DevApply("anger=1");

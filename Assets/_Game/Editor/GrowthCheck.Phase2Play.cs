@@ -210,7 +210,8 @@ namespace DeliveryRider.Editor
             foreach (var anger in UnityEngine.Object.FindObjectsByType<NpcAnger>(FindObjectsSortMode.None))
                 if (anger != null && anger.IsAngry) anger.Calm();
             yield return WaitFor(() => rider.ReactionState == RiderReactionState.Normal && !rider.IsRecovering && !rider.IsCarried, 8, "일어나기", soft: true);
-            if (lastWaitTimedOut) { Tap(Key.R); yield return 0.5; }
+            // Stuck: the Esc menu's 긴급 탈출 (the R key was taken out 12/11).
+            if (lastWaitTimedOut) { rider.EmergencyEscape(); yield return 0.5; }
             yield return EnsurePhone();
             yield return EnsureFood();
             if (toSpot) Teleport(spotFeet, spotForward);
