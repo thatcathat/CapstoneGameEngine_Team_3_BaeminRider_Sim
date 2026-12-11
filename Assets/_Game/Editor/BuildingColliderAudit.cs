@@ -48,9 +48,9 @@ namespace DeliveryRider.Editor
                     string top = renderer.transform.root.name;
                     if (top.Contains("Distant") || top.Contains("Vista")) continue;
                     var mesh = filter.sharedMesh; var t = renderer.transform; var v = mesh.vertices; var tris = mesh.triangles;
-                    // From the ground under it, so a tree crown or sign up in the air is not read as wall at the rider's height.
-                    float baseY = Physics.Raycast(new Vector3(bounds.center.x, bounds.min.y + 0.05f, bounds.center.z), Vector3.down, out var ground, 50f, ~0, QueryTriggerInteraction.Ignore)
-                        ? Mathf.Min(bounds.min.y, ground.point.y) : bounds.min.y;
+                                        // The lowest face under it, so a crown over a trunk or a box on a roof is measured from the street.
+                    var under = Physics.RaycastAll(new Vector3(bounds.center.x, bounds.min.y + 0.05f, bounds.center.z), Vector3.down, 50f, ~0, QueryTriggerInteraction.Ignore);
+                    float baseY = under.Length > 0 ? Mathf.Min(bounds.min.y, under.Min(h => h.point.y)) : bounds.min.y;
                     float wall = 0f, open = 0f, reach = 0f;
                     var openAt = Vector3.zero;
                     for (int i = 0; i + 2 < tris.Length; i += 3)
@@ -143,6 +143,57 @@ namespace DeliveryRider.Editor
             Debug.Log("[BuildingColliderAudit] 충돌체 넣기\n" + report);
         }
 
+        // 사용자 12/11 「줄기만 가는 기둥 넣기」: the street-life trees (DetailedTreeBody, in the six Tree_* prefabs and as the
+        // curb trees' body inside the district prefabs) get a thin capsule over the trunk only, up to 2.6 m; crowns, tree
+        // beds and the other street props stay decoration. Tree_* first, so the districts' copies of them already have it.
+        private const string StreetLife = "Assets/_Game/Prefabs/Myeongji/StreetLife";
+        private const string TrunkMesh = "Assets/_Game/Art/Myeongji/TreeDetails/Meshes/DetailedTreeBody.asset";
+
+        public static void FixStreetTrees()
+        {
+            var report = new StringBuilder();
+            var trunk = AssetDatabase.LoadAssetAtPath<Mesh>(TrunkMesh);
+            var v = trunk.vertices;
+            float low = v.Min(x => x.y), top = v.Max(x => x.y);
+            // Measured where the mesh is cut at chest height (1.2 m), where the trunk is plain: the foot flares out into roots.
+            float cut = low + 1.2f;
+            var tris = trunk.triangles;
+            var section = new List<Vector3>();
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    Vector3 a = v[tris[i + e]], b = v[tris[i + (e + 1) % 3]];
+                    if ((a.y - cut) * (b.y - cut) < 0f) section.Add(Vector3.Lerp(a, b, (cut - a.y) / (b.y - a.y)));
+                }
+            var middle = new Vector3(section.Average(x => x.x), 0f, section.Average(x => x.z));
+            var spread = section.Select(x => new Vector2(x.x - middle.x, x.z - middle.z).magnitude).OrderBy(x => x).ToArray();
+            float radius = Mathf.Clamp(spread[(int)(spread.Length * 0.9f)], 0.1f, 0.35f);
+            float height = Mathf.Max(radius * 2f, Mathf.Min(2.6f, top - low));
+            report.AppendLine($"줄기 모양: 1.2m 단면 점 {section.Count}개, 가운데 ({middle.x:0.##},{middle.z:0.##}), 반지름 {radius:0.##}m(가장 먼 점 {spread[spread.Length - 1]:0.##}m), 높이 {height:0.#}m (모형 높이 {top - low:0.#}m)");
+            var paths = AssetDatabase.FindAssets("t:Prefab", new[] { StreetLife + "/TreeDetails" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(x => x)
+                .Concat(AssetDatabase.FindAssets("t:Prefab", new[] { StreetLife + "/LivingDetails/Districts" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(x => x)).ToList();
+            foreach (string path in paths)
+            {
+                var root = PrefabUtility.LoadPrefabContents(path);
+                int added = 0, had = 0;
+                foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh == trunk))
+                {
+                    var capsule = filter.GetComponent<CapsuleCollider>();
+                    if (capsule == null && filter.GetComponent<Collider>() != null) { had++; continue; }
+                    if (capsule != null && !PrefabUtility.IsAddedComponentOverride(capsule) && PrefabUtility.IsPartOfPrefabInstance(capsule)) { had++; continue; }
+                    if (capsule == null) capsule = filter.gameObject.AddComponent<CapsuleCollider>();
+                    capsule.direction = 1; capsule.radius = radius; capsule.height = height;
+                    capsule.center = new Vector3(middle.x, low + height * 0.5f, middle.z);
+                    added++;
+                }
+                if (added > 0) PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+                if (added + had > 0) report.AppendLine($"  {System.IO.Path.GetFileNameWithoutExtension(path)}: 넣음 {added}, 이미 있음 {had}");
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[BuildingColliderAudit] 가로수 줄기\n" + report);
+        }
+
         // After the fix: no pedestrian or traffic path, shop or door point runs into the new colliders.
         public static void NewCollidersClear()
         {
@@ -151,9 +202,11 @@ namespace DeliveryRider.Editor
             {
                 var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
                 Physics.SyncTransforms();
+                var trunk = AssetDatabase.LoadAssetAtPath<Mesh>(TrunkMesh);
+                bool Tree(Collider c) => c is CapsuleCollider && c.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh == trunk;
                 var added = new HashSet<Collider>(Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)
-                    .Where(c => c.transform.root.name == "BoundaryBuildings" || c.name.EndsWith("ParkedNeighborhoodVan")));
-                int vans = added.Count(c => c.name.EndsWith("ParkedNeighborhoodVan"));
+                    .Where(c => c.transform.root.name == "BoundaryBuildings" || c.name.EndsWith("ParkedNeighborhoodVan") || Tree(c)));
+                int vans = added.Count(c => c.name.EndsWith("ParkedNeighborhoodVan")), trees = added.Count(Tree);
                 var hits = new List<string>();
                 void Probe(string what, Vector3 p, float radius)
                 {
@@ -181,11 +234,11 @@ namespace DeliveryRider.Editor
                     if (room) squeezed++; else { walled++; hits[hits.Count - 1] += $" [비킬 틈 없음, 길 반폭 {walks.Path(i).halfWidth:0.##}m]"; }
                 }
                 if (squeezed + walled > 0) report.AppendLine($"  인도 위 겹침 중 옆으로 비켜 갈 틈 있음 {squeezed}점, 없음 {walled}점");
-                if (lanes != null) for (int i = 0; i < lanes.PathCount; i++) for (float d = 0f; d <= lanes.Path(i).length; d += 0.5f) { lanes.Sample(i, d, out var p, out _); Probe($"차로 {i}", p, 1.0f); }
+                if (lanes != null) for (int i = 0; i < lanes.PathCount; i++) for (float d = 0f; d <= lanes.Path(i).length; d += 0.5f) { lanes.Sample(i, d, out var p, out _); Probe($"차로 {i}", p, 1.3f); }
                 var session = Object.FindFirstObjectByType<DeliverySession>();
                 if (session != null)
                     foreach (var point in session.ShopPoints.Concat(session.DoorPoints).Where(x => x != null)) Probe($"가게·문 {point.name}", point.position, 0.6f);
-                report.AppendLine($"== {scene.name}: 새 충돌체 {added.Count}개(승합차 {vans}), 겹침 {hits.Count}곳 (인도 길 {(walks != null ? walks.PathCount : -1)}, 차로 {(lanes != null ? lanes.PathCount : -1)})");
+                report.AppendLine($"== {scene.name}: 새 충돌체 {added.Count}개(승합차 {vans}, 가로수 {trees}), 겹침 {hits.Count}곳 (인도 길 {(walks != null ? walks.PathCount : -1)}, 차로 {(lanes != null ? lanes.PathCount : -1)})");
                 foreach (var line in hits.GroupBy(h => h.Split(" → ")[1]).Select(g => $"  {g.Count()}점: {g.First()}")) report.AppendLine(line);
             }
             Debug.Log("[BuildingColliderAudit] 길 확인\n" + report);
