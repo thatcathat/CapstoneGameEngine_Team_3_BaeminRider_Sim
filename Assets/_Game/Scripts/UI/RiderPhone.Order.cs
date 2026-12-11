@@ -17,18 +17,24 @@ namespace DeliveryRider
         private static readonly Color DoneGray = new Color32(218, 231, 206, 255);
         private RectTransform orderPanel, orderMap;
         private TMP_Text orderTitle, orderPay, orderDistance, orderClock;
+        private TMP_Text orderWalletDay, orderWalletCash, orderWalletDebt, orderSummary, orderTimerCaption;
         private Image clockChip;
         private OrderStep pickupStep, deliverStep;
 
         private sealed class OrderStep
         {
-            public Image dot;
+            public Image dot, plate;
             public TMP_Text number, title, detail;
         }
 
         private void BuildOrder()
         {
             orderPanel = Rect("Order", screenRoot);
+            if (usePortraitCallCards)
+            {
+                BuildPortraitOrder();
+                return;
+            }
             Place(orderPanel, Vector2.zero, Vector2.one, new Vector2(18f, 18f), new Vector2(-18f, -222f));
             orderTitle = Label("Title", orderPanel, 22f, Ink, true, TextAlignmentOptions.MidlineLeft);
             Place(orderTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -40f), new Vector2(-136f, 0f));
@@ -57,6 +63,80 @@ namespace DeliveryRider
             Place(clockChip.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-150f, 14f), new Vector2(-16f, 54f));
             orderClock = Label("Clock", clockChip.rectTransform, 18f, Ink, true, TextAlignmentOptions.Center);
             Stretch(orderClock.rectTransform, 2f);
+        }
+
+        private void BuildPortraitOrder()
+        {
+            Place(orderPanel, Vector2.zero, Vector2.one, new Vector2(18f, 18f), new Vector2(-18f, -18f));
+            (orderWalletDay, orderWalletCash, orderWalletDebt) = BuildPhoneWallet(orderPanel);
+
+            var heading = Panel("OrderHeading", orderPanel, new Color32(255, 237, 187, 255), 18f, applyStyle: false);
+            Band(heading.rectTransform, 63f, 126f);
+            CartoonUiStyle.Frame(heading, false, 2f);
+            orderTitle = CallLabel("Title", heading.rectTransform, 27f, TextAlignmentOptions.MidlineLeft,
+                new Vector2(0.055f, 0.48f), new Vector2(0.575f, 0.91f));
+            orderSummary = CallLabel("OrderSummary", heading.rectTransform, 18f, TextAlignmentOptions.MidlineLeft,
+                new Vector2(0.055f, 0.13f), new Vector2(0.575f, 0.46f));
+            CartoonUiStyle.Display(orderSummary);
+            clockChip = CallPanel("OrderClock", heading.rectTransform, Mint, 16f,
+                new Vector2(0.60f, 0.14f), new Vector2(0.955f, 0.86f), true);
+            var timer = HudGlyph("Timer", clockChip.rectTransform, HudIcon.Timer, Ink);
+            SetCallBox(timer.rectTransform, new Vector2(0.11f, 0.55f), new Vector2(0.25f, 0.84f));
+            orderTimerCaption = CallLabel("TimerCaption", clockChip.rectTransform, 15f, TextAlignmentOptions.Center,
+                new Vector2(0.26f, 0.52f), new Vector2(0.93f, 0.93f));
+            orderClock = CallLabel("Timer", clockChip.rectTransform, 27f, TextAlignmentOptions.Center,
+                new Vector2(0.07f, 0.04f), new Vector2(0.93f, 0.54f));
+
+            pickupStep = BuildPortraitOrderStep("1", 207f);
+            deliverStep = BuildPortraitOrderStep("2", 311f);
+
+            var mapCard = Panel("MapCard", orderPanel, SoftGray, 16f);
+            Band(mapCard.rectTransform, 419f, 330f);
+            orderMap = MapPicture(mapCard.rectTransform);
+
+            var info = Panel("Info", orderPanel, ScreenColor, 16f);
+            Band(info.rectTransform, 765f, 85f);
+            var rewardCapsule = CallPanel("OrderReward", info.rectTransform, new Color32(251, 231, 179, 255), 13f,
+                new Vector2(0.035f, 0.19f), new Vector2(0.56f, 0.81f));
+            var coin = NoteDecoration("Coin", rewardCapsule.rectTransform, callCoinSprite);
+            coin.preserveAspect = true;
+            SetCallBox(coin.rectTransform, new Vector2(0.045f, 0.22f), new Vector2(0.18f, 0.78f));
+            orderPay = CallLabel("Reward", rewardCapsule.rectTransform, 21f, TextAlignmentOptions.MidlineLeft,
+                new Vector2(0.21f, 0.05f), new Vector2(0.96f, 0.95f));
+            orderDistance = CallLabel("Distance", info.rectTransform, 18f, TextAlignmentOptions.Center,
+                new Vector2(0.58f, 0.12f), new Vector2(0.96f, 0.88f));
+
+            var close = Panel("TabClose", orderPanel, SoftGray, 14f, applyStyle: false);
+            Place(close.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(-91f, 8f), new Vector2(91f, 59f));
+            CartoonUiStyle.Frame(close, false, 2f);
+            var tab = CallPanel("TabKey", close.rectTransform, ScreenColor, 8f,
+                new Vector2(0.08f, 0.17f), new Vector2(0.39f, 0.83f));
+            var key = CallLabel("KeyLabel", tab.rectTransform, 17f, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            CartoonUiStyle.Display(key);
+            key.text = "Tab";
+            var closeLabel = CallLabel("CloseLabel", close.rectTransform, 17f, TextAlignmentOptions.Center,
+                new Vector2(0.42f, 0f), new Vector2(0.93f, 1f));
+            closeLabel.text = "으로 닫기";
+        }
+
+        private OrderStep BuildPortraitOrderStep(string number, float top)
+        {
+            var plate = Panel("OrderStep" + number, orderPanel, ScreenColor, 17f, applyStyle: false);
+            Band(plate.rectTransform, top, 92f);
+            CartoonUiStyle.Frame(plate, false, 2f);
+            var step = new OrderStep { plate = plate };
+            step.dot = Panel("StepBadge", plate.rectTransform, Mint, 12f, applyStyle: false);
+            Place(step.dot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(14f, -23f), new Vector2(60f, 23f));
+            CartoonUiStyle.Frame(step.dot, false, 1.5f);
+            step.number = CallLabel("Number", step.dot.rectTransform, 21f, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            step.number.text = number;
+            step.title = CallLabel("Title", plate.rectTransform, 22f, TextAlignmentOptions.MidlineLeft,
+                new Vector2(0.19f, 0.48f), new Vector2(0.96f, 0.91f));
+            step.detail = CallLabel("Detail", plate.rectTransform, 16f, TextAlignmentOptions.MidlineLeft,
+                new Vector2(0.19f, 0.09f), new Vector2(0.96f, 0.48f), false);
+            return step;
         }
 
         private OrderStep MakeStep(RectTransform parent, int row, string number)
@@ -98,7 +178,13 @@ namespace DeliveryRider
             if (shownOrderDetails != details)
             {
                 shownOrderDetails = details;
-                orderTitle.text = $"배달 중 #{order.Number:000} · {order.FoodName}";
+                if (orderSummary == null) orderTitle.text = $"배달 중 #{order.Number:000} · {order.FoodName}";
+                else
+                {
+                    orderTitle.text = stage == DeliveryStage.FoodDropped || session.IsChasingFood ? "음식 회수"
+                        : fetching ? "음식 수령" : "손님에게 전달";
+                    orderSummary.text = order.FoodName;
+                }
 
                 pickupStep.title.text = session.IsRecoveringFood && !session.IsChasingFood ? $"{order.RestaurantName}에서 다시 받기" : $"{order.RestaurantName}에서 음식 받기";
                 pickupStep.detail.text = fetching ? $"{ZoneLabel(order.PickupZone)} · 가게에 가면 자동으로 받아요" : "받았어요";
@@ -119,7 +205,10 @@ namespace DeliveryRider
                 string goal = fetching ? "가게" : stage == DeliveryStage.FoodDropped ? "음식" : session.IsChasingFood ? "도둑" : "손님";
                 orderDistance.text = $"{goal}까지 {meters}m";
             }
+            var timerMode = shownOrderTimer?.mode;
             RefreshTimer(orderClock, clockChip, CartoonUiStyle.Paper, ref shownOrderTimer, ref orderTimerColor);
+            if (orderTimerCaption != null && timerMode != shownOrderTimer?.mode)
+                orderTimerCaption.text = !session.HasPickedUp ? "배달 제한" : session.IsOrderLate ? "지각 시간" : "남은 시간";
         }
 
         private enum StepState { Done, Current, Next }
@@ -129,6 +218,11 @@ namespace DeliveryRider
             step.dot.color = state == StepState.Current ? Mint : state == StepState.Done ? DoneGray : Color.white;
             step.number.color = state == StepState.Current ? Ink : Muted;
             step.title.color = state == StepState.Current ? Ink : Muted;
+            if (step.plate != null)
+            {
+                step.plate.color = state == StepState.Current ? new Color32(222, 247, 239, 255) : ScreenColor;
+                step.detail.color = state == StepState.Current ? Ink : Muted;
+            }
         }
     }
 }

@@ -36,6 +36,21 @@ namespace DeliveryRider
                 if (shownWallet != (run.Day, cash))
                 {
                     shownWallet = (run.Day, cash);
+                    if (callWalletDay != null)
+                    {
+                        callWalletDay.text = $"{run.Day}일차";
+                        callWalletCash.text = $"보유 {cash:N0}원";
+                    }
+                    if (orderWalletDay != null)
+                    {
+                        orderWalletDay.text = $"{run.Day}일차";
+                        orderWalletCash.text = $"보유 {cash:N0}원";
+                    }
+                    if (mapWalletDay != null)
+                    {
+                        mapWalletDay.text = $"{run.Day}일차";
+                        mapWalletCash.text = $"보유 {cash:N0}원";
+                    }
                     statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
                 }
                 // The stars (growth points) share the line with the debt (Tab phone top row, growth-tree 86e4118).
@@ -43,6 +58,9 @@ namespace DeliveryRider
                 {
                     shownDebt = run.Debt;
                     shownStars = run.Stars;
+                    if (callWalletDebt != null) callWalletDebt.text = $"빚 {run.Debt:N0}원";
+                    if (orderWalletDebt != null) orderWalletDebt.text = $"빚 {run.Debt:N0}원";
+                    if (mapWalletDebt != null) mapWalletDebt.text = $"빚 {run.Debt:N0}원";
                     statusRight.text = $"별 {run.Stars:N0}개 · 빚 {run.Debt:N0}원";
                 }
             }

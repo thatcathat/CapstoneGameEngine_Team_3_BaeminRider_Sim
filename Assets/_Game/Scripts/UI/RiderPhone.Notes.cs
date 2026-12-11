@@ -283,7 +283,7 @@ namespace DeliveryRider
 
         private void DestroyCartoonNoteAssets()
         {
-            foreach (var sprite in new[] { noticeTailSprite, noticeGlossSprite, noticeSunSprite, noticePhoneSprite, noticeRobotSprite })
+            foreach (var sprite in new[] { noticeTailSprite, noticeGlossSprite, noticeSunSprite, noticePhoneSprite, noticeRobotSprite, callMegaphoneSprite, callCoinSprite, callBadgeGlossSprite })
             {
                 if (sprite == null) continue;
                 Destroy(sprite.texture);

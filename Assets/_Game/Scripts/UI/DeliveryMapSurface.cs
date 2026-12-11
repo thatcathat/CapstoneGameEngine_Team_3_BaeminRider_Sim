@@ -363,9 +363,9 @@ namespace DeliveryRider
             Refresh();
         }
 
-        public void SetCallMapExpanded(bool expanded)
+        public void SetCallMapExpanded(bool expanded, bool returnsToList = false)
         {
-            callMapSizeCaption.text = expanded ? "작은 지도" : "큰 지도";
+            callMapSizeCaption.text = expanded ? (returnsToList ? "콜 목록" : "작은 지도") : "큰 지도";
             FitAll();
         }
 
