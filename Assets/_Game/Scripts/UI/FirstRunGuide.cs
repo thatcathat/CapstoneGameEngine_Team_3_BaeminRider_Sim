@@ -134,7 +134,7 @@ namespace DeliveryRider
                     HideBand();
                     session.SetGuideHold(true, GuideKeys.Punch);
                     var recipient = session.ActiveOrder.Recipient;
-                    Card("Deliver", "왼클릭으로 등을 때려 배달하세요", "F 키로도 때릴 수 있어요.", null, Where.Auto, key: "클릭", world: recipient.transform);
+                    Card("Deliver", "왼클릭으로 때려 배달하세요", "F 키로도 때릴 수 있어요.", null, Where.Auto, key: "클릭", world: recipient.transform);
                     // RiderMotor lets go on the punch itself (GuideKeys.Punch).
                     while (session.IsGuideHold) { if (Gone) { Finish(); yield break; } yield return null; }
                     HideCard();
@@ -158,7 +158,7 @@ namespace DeliveryRider
             if (session.ActiveOrder == null) return "Tab으로 다음 콜을 받으세요";
             switch (session.Stage)
             {
-                case DeliveryStage.Carrying: return "손님에게 가서 등을 때려 전달하세요";
+                case DeliveryStage.Carrying: return "손님에게 가서 때려 전달하세요";
                 case DeliveryStage.FoodDropped: return "떨어진 음식을 주우세요";
                 case DeliveryStage.FoodLost: return session.IsChasingFood ? "도둑을 때려 음식을 되찾으세요" : "가게로 가서 음식을 다시 받으세요";
                 default: return "가게로 가서 음식을 받으세요";
@@ -275,7 +275,9 @@ namespace DeliveryRider
             if (phone == null) return null;
             foreach (var text in phone.GetComponentsInChildren<TMPro.TMP_Text>())
             {
-                if (!text.text.Contains("Tab")) continue;
+                // Labels the call list builds while it is open carry no text yet (12/11: Tab, Tab, Tab, then a call
+                // stopped the guide here).
+                if (text.text == null || !text.text.Contains("Tab")) continue;
                 for (var up = text.transform; up != null && up.parent != null; up = up.parent)
                     if (up.parent.name == "Notes") return up as RectTransform;
             }
