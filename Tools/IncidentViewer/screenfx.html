@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화면 연출 시안</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:"Black Han Sans";src:url(../../Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+:root{--bg:#f3f1ea;--panel:#fffdf7;--ink:#24303a;--mut:#5f6a73;--line:#dcd7c9;--on:#12806f;--onbg:#dff1ec}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-columns:264px minmax(0,1fr);background:var(--bg);color:var(--ink);font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px 10px}
+h1{font-size:16px;margin:0 8px 4px}h2{font-size:12px;color:var(--mut);margin:10px 8px 2px;font-weight:600}
+button,select{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:7px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+#list button{display:block;width:100%;text-align:left;padding:4px 8px}
+#list button:hover{background:#efebdf}#list button[aria-current=true]{background:var(--onbg);color:#0c5b4f;font-weight:700}
+#about{margin:14px 4px 4px;padding:11px 12px;background:#f6f2e6;border-radius:9px;font-size:13px}
+#about b{display:block;color:var(--mut);font-weight:600}#about div{margin:1px 0 8px}#about ul{padding-left:16px;margin:2px 0 0}#about li{margin:3px 0}#about p{color:var(--mut);margin:8px 0 0}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;height:100vh}
+#stage{position:relative;overflow:hidden;background:#9ccbe8}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#fx,#overlay{pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:15px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+#bar button,#bar select{border-color:var(--line);padding:5px 11px;background:#fff}
+#bar button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+.seg{display:flex;gap:4px;align-items:center}.seg>span,.seg label{color:var(--mut);margin-right:2px}
+#time{flex:1 1 160px;accent-color:var(--on)}#power{width:96px;accent-color:var(--on)}#clock,#pw{font-variant-numeric:tabular-nums;min-width:40px}
+@media(max-width:820px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line);padding:8px}h1,h2,#about p{display:none}#about{margin:6px 0 0;padding:7px 10px;display:grid;grid-template-columns:auto 1fr;gap:0 10px}#about div,#about ul{margin:0}#list{display:flex;overflow:auto}#list button{width:auto;white-space:nowrap}main{height:auto;min-height:0}}
+</style>
+</head>
+<body>
+<aside><h1>화면 연출 시안</h1><nav id="list"></nav><section id="about"></section></aside>
+<main>
+  <div id="stage"><canvas id="c"></canvas><div id="overlay"></div><canvas id="fx" role="img" aria-label="상황별 화면 연출 미리보기"></canvas><div id="load">모델 불러오는 중</div></div>
+  <div id="bar">
+    <div class="seg" id="ver"><button data-v="now">지금 게임</button><button data-v="after">제안</button></div>
+    <div class="seg" id="style"><span>비네팅</span><button data-v="toon">만화 단색</button><button data-v="soft">부드럽게</button></div>
+    <div class="seg"><label for="power">세기</label><input id="power" type="range" min="0" max="1.4" step=".1" value="1"><span id="pw">100%</span></div>
+    <div class="seg" id="marks"></div>
+    <button id="replay">처음부터</button><button id="play">멈춤</button>
+    <div class="seg"><label for="speed">속도</label><select id="speed"><option value="1">1배</option><option value=".5">0.5배</option><option value=".25">0.25배</option></select></div>
+    <input id="time" type="range" min="0" max="5" step="0.0167" value="0" aria-label="재생 위치"><span id="clock"></span>
+  </div>
+</main>
+<script type="module">
+import { Stage, loadModels, V } from './core.js';
+import { SCENES } from './screenfx-scenes.js';
+import * as A from './screenfx-art.js';
+const $ = id => document.getElementById(id), stage = new Stage($('c')), fx = $('fx'), g = fx.getContext('2d'), STEP = 1 / 60;
+let cur, T = 0, m, on = true, soft = true, k = .4, playing = true, speed = 1, acc = 0, last = performance.now(), W = 1920;
+
+// 멈칫(stop)과 느려짐(rate)은 장면 시간만 늦춘다. 같은 순서로 다시 돌리면 늘 같은 그림이 나온다.
+function load() {
+  T = 0; m = { at: {}, until: 0, slow: [1, 0], mark(n) { this.at[n] = T; }, stop(s) { if (on) this.until = T + s; }, rate(r, s) { if (on) this.slow = [r, T + s]; } };
+  stage.load({ rider: cur.rider, now: c => cur.scene(c, m) }, 'now');
+}
+function step() { T += STEP; if (T >= m.until) stage.step(STEP * (T < m.slow[1] ? m.slow[0] : 1)); }
+function seek(t) { load(); while (T < t - 1e-6) step(); }
+function seekMark([, name, after]) { if (!name) return seek(after); load(); while (!(name in m.at) && T < cur.dur) step(); const to = m.at[name] + after; while (T < to) step(); }
+function at(p, up = 0) { const v = V(p.x, p.y + up, p.z).project(stage.camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * A.H }; }
+
+function paint() {
+  const w = fx.clientWidth, h = fx.clientHeight, q = Math.min(devicePixelRatio, 2); if (!w || !h) return;
+  if (fx.width !== Math.round(w * q) || fx.height !== Math.round(h * q)) { fx.width = Math.round(w * q); fx.height = Math.round(h * q); }
+  const s = fx.height / A.H; W = fx.width / s; stage.draw(); g.setTransform(s, 0, 0, s, 0, 0); g.clearRect(0, 0, W, A.H);
+  const r = at(stage.rider.p, 1), look = { sat: 1, bright: 1, contrast: 1 }, cam = { roll: 0, zoom: 1, y: 0 };
+  cur.fx({
+    g, W, t: T, on, k, m, at, rx: r.x, ry: r.y, look, cam, since: n => n in m.at ? T - m.at[n] : -1,
+    rim: o => { if (k > 0) A.rim(g, W, { t: T, soft, ...o, depth: o.depth * (.35 + .65 * k), alpha: Math.min(1, o.alpha * Math.min(1.15, k)) }); },
+    hud: o => { const z = Math.min(1, (W - 40) / 980); g.save(); g.scale(z, z); A.hud(g, W / z, o); g.restore(); },
+  });
+  const roll = cam.roll * k, y = cam.y * k, zoom = 1 + (cam.zoom - 1) * k + Math.abs(roll) * .02 + Math.abs(y) / 500;
+  $('c').style.transform = `translateY(${y * h / A.H}px) rotate(${roll}deg) scale(${zoom})`;
+  $('c').style.filter = `saturate(${look.sat}) brightness(${look.bright}) contrast(${1 + (look.contrast - 1) * k})`;
+}
+
+const press = (box, v) => document.querySelectorAll(`#${box} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+function setPlay(v) { playing = v; $('play').textContent = v ? '멈춤' : '재생'; last = performance.now(); }
+function version(v) { on = v === 'after'; press('ver', v); }
+function style(v) { soft = v === 'soft'; press('style', v); }
+function power(v) { k = v; $('power').value = v; $('pw').textContent = Math.round(v * 100) + '%'; }
+let group;
+for (const e of SCENES) {
+  if (e.group !== group) { const h = document.createElement('h2'); h.textContent = group = e.group; $('list').append(h); }
+  const b = document.createElement('button'); b.textContent = e.name; b.dataset.id = e.id; b.onclick = () => open(e.id); $('list').append(b);
+}
+function open(id) {
+  cur = SCENES.find(e => e.id === id) || SCENES[0]; history.replaceState(0, '', '#' + cur.id);
+  document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-current', b.dataset.id === cur.id));
+  $('about').innerHTML = `<b>지금 게임</b><div>${cur.now}</div><b>더할 것</b><ul>${cur.add.map(a => `<li>${a}</li>`).join('')}</ul>${cur.note ? `<p>${cur.note}</p>` : ''}`;
+  $('marks').replaceChildren(...cur.marks.map(x => { const b = document.createElement('button'); b.textContent = x[0]; b.onclick = () => { setPlay(false); seekMark(x); }; return b; }));
+  $('time').max = cur.dur; load(); setPlay(true);
+}
+$('ver').onclick = e => { if (e.target.dataset.v) { version(e.target.dataset.v); load(); setPlay(true); } };
+$('style').onclick = e => { if (e.target.dataset.v) style(e.target.dataset.v); };
+$('power').oninput = e => power(+e.target.value);
+$('replay').onclick = () => { load(); setPlay(true); };
+$('play').onclick = () => setPlay(!playing);
+$('speed').onchange = e => speed = +e.target.value;
+$('time').oninput = e => { setPlay(false); seek(+e.target.value); };
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.matches('select,input,button')) { e.preventDefault(); setPlay(!playing); } });
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (playing) { acc += dt * speed; while (acc >= STEP) { step(); acc -= STEP; } if (T >= cur.dur) load(); }
+  $('time').value = T; $('clock').textContent = `${T.toFixed(1)} / ${cur.dur.toFixed(1)}초`; paint();
+}
+version('after'); style('soft'); power(.4);
+window.S = { SCENES, shot(id, mark, o = {}) { version(o.on === false ? 'now' : 'after'); style(o.toon ? 'toon' : 'soft'); power(o.k ?? .4); open(id); setPlay(false); if (typeof mark === 'number') seekMark(cur.marks[mark]); else seek(mark.t); paint(); return { T, at: m.at }; } };
+try {
+  await Promise.all([document.fonts.load('40px "Black Han Sans"', '지각'), loadModels(['Rider', 'Npc1', 'Npc2', 'Npc3', 'Npc4', 'Npc5', 'Monkey', 'Tire', 'Box', 'Car_Npc1', 'Car_Npc2'], (n, all) => $('load').textContent = `모델 불러오는 중 ${n}/${all}`)]);
+  $('load').remove(); open(location.hash.slice(1)); requestAnimationFrame(frame);
+} catch (e) { $('load').textContent = '불러오지 못했습니다: ' + e.message; throw e; }
+</script>
+</body>
+</html>
