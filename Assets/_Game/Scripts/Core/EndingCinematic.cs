@@ -51,6 +51,7 @@ namespace DeliveryRider
         private Quaternion startRotation;
         private float startFov, startYaw, turn, reach = 1f, time, skipTime = -1f, nextHideAt;
         private bool landed;
+        private readonly CinematicSounds sounds = new CinematicSounds((3.5f, "day_paper_fly"), (Landing, "day_paper_slap"));
 
         // As the day settles. False when there is nothing to play it with: the settlement then opens at once.
         public static bool Begin(DeliverySession session, bool playOnDevelopmentSave = false)
@@ -112,6 +113,13 @@ namespace DeliveryRider
                 if (skipTime < 0f && time > .3f && time < Landing && SkipPressed()) skipTime = 0f;
                 if (skipTime >= 0f) skipTime += step;
                 cover.color = new Color(0f, 0f, 0f, Mathf.Clamp01(skipTime / SkipFadeSeconds));
+                if (skipTime < 0f)
+                {
+                    sounds.Play(time);
+                    // The day's music plays on through the rise; the result track comes in as the receipt hits.
+                    if (time >= Landing) AudioManager.Instance?.PlayBGM("BGM_result");
+                }
+                else if (skipTime >= SkipFadeSeconds) sounds.Skip();
                 if (time >= Settled || skipTime >= SkipFadeSeconds) Land();
             }
             else if (cover != null)

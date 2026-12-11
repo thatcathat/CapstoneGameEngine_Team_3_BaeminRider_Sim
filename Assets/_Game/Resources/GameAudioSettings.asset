@@ -30,7 +30,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: BGM_title
     clip: {fileID: 8300000, guid: 1113c02910419364c9321930968fa5c8, type: 3}
-    volume: 0.192
+    volume: 0.12
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -38,7 +38,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: BGM_Ingame
     clip: {fileID: 8300000, guid: 3b9c8743cb22ce94f84c0db3493224c5, type: 3}
-    volume: 0.12
+    volume: 0.192
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -595,5 +595,389 @@ MonoBehaviour:
     pitch: 1
     minDistance: 3
     maxDistance: 28
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_yell
+    clip: {fileID: 8300000, guid: 00e9aa45386655a478d1273c41dfa5fd, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_yell_2
+    clip: {fileID: 8300000, guid: 6f2be90d1bbe25148ae03031387d5474, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_pigeons
+    clip: {fileID: 8300000, guid: 3165dd1e7532a9c4085507cbc11aa8b5, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_stomp
+    clip: {fileID: 8300000, guid: 3d5b153747f2e17458286c42f4c1d26a, type: 3}
+    volume: 0.7
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_boom
+    clip: {fileID: 8300000, guid: deee469d6698081459d0a9a18734aa4a, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_paper
+    clip: {fileID: 8300000, guid: 827fea1c7455b1f46a485c27f9727f83, type: 3}
+    volume: 0.07
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_count
+    clip: {fileID: 8300000, guid: 3e89637eead015d4cba175e0895354c4, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_alarm
+    clip: {fileID: 8300000, guid: df26e719e3b80d94a9b5f60424589c8c, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_piggy
+    clip: {fileID: 8300000, guid: 499193d8c890fae49830fb869085e2cd, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_coin
+    clip: {fileID: 8300000, guid: 0fed6073db3ed084bb5870498113039f, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_shout
+    clip: {fileID: 8300000, guid: 582c22dc090b9b2429a79eb9eeb5b95a, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_shine
+    clip: {fileID: 8300000, guid: e1ab8f0df4a5c134db59ac5edf5431ed, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_bag_lift
+    clip: {fileID: 8300000, guid: bce21c33ac7a45440a5c9326c7dbc827, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_bag_on
+    clip: {fileID: 8300000, guid: 26cef32994ba5d54c97c8640600adabe, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_proud
+    clip: {fileID: 8300000, guid: e99fe13e91bf1584aa2872f38b4b9234, type: 3}
+    volume: 0.6
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_door
+    clip: {fileID: 8300000, guid: 7fed49012b78f9648aa75028c0948d01, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: opening_run
+    clip: {fileID: 8300000, guid: 7e246b62c144446458acd255274f74c1, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_birds
+    clip: {fileID: 8300000, guid: cc9eeef7b043c194bb7cb2f77e35216c, type: 3}
+    volume: 0.5
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_breeze
+    clip: {fileID: 8300000, guid: 0e26321e9c9a43a429f3dd71f4abf431, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_door_open
+    clip: {fileID: 8300000, guid: 923fc8def7ce32c44a634a18cb4ba70b, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_door_close
+    clip: {fileID: 8300000, guid: 297c6411a13e7a24c9b56f06cc69e327, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_floor
+    clip: {fileID: 8300000, guid: 270f50256f03c33498be7b55842972b9, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_street_1
+    clip: {fileID: 8300000, guid: bb0900f32302dbd44926bcb14450e7e7, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_street_2
+    clip: {fileID: 8300000, guid: b882af8bda80be3419f75c5f44a8f72a, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_wind
+    clip: {fileID: 8300000, guid: 925d602c56abb2e47ae54acabeabdc85, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_paper_fly
+    clip: {fileID: 8300000, guid: 36b39e37b34e25f41bd9ee6fdc6128dc, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: day_paper_slap
+    clip: {fileID: 8300000, guid: d5f03a45c0e7d3948a00d59bc3bbde0f, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_street_mid_1
+    clip: {fileID: 8300000, guid: bb0900f32302dbd44926bcb14450e7e7, type: 3}
+    volume: 0.65
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_street_mid_2
+    clip: {fileID: 8300000, guid: b882af8bda80be3419f75c5f44a8f72a, type: 3}
+    volume: 0.65
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_street_far_1
+    clip: {fileID: 8300000, guid: bb0900f32302dbd44926bcb14450e7e7, type: 3}
+    volume: 0.35
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: step_street_far_2
+    clip: {fileID: 8300000, guid: b882af8bda80be3419f75c5f44a8f72a, type: 3}
+    volume: 0.35
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_receipt_tear
+    clip: {fileID: 8300000, guid: 04cf343551011ca45bcdeb89d95a1b7a, type: 3}
+    volume: 0.12
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_clock_tick
+    clip: {fileID: 8300000, guid: 3e89637eead015d4cba175e0895354c4, type: 3}
+    volume: 0.8
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_foot_tap
+    clip: {fileID: 8300000, guid: 3d9d936a932cb1e43885017abead7235, type: 3}
+    volume: 0.5
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_notice
+    clip: {fileID: 8300000, guid: fdbd0d126495a194e807fea71e8a97ba, type: 3}
+    volume: 0.6
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_fanfare
+    clip: {fileID: 8300000, guid: 5a6be0002d308f2489cb139466f1f2fc, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_glint
+    clip: {fileID: 8300000, guid: 9873b2cdf1561cd47b342fa3cfa1fba9, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_gun_spin
+    clip: {fileID: 8300000, guid: b685765feaf266d4686ca78bcb0364fd, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_gun_cock
+    clip: {fileID: 8300000, guid: 0dc21ebaf300df14cb2fd7316489c611, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_money
+    clip: {fileID: 8300000, guid: 295b79531c3fde7469c7f213de2058e0, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_clock_fall
+    clip: {fileID: 8300000, guid: 2951ad2ea3a88d44896f2e383ebcca89, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_soul
+    clip: {fileID: 8300000, guid: 5f11ea5d948fd67439d043d439b24d80, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_gun_empty
+    clip: {fileID: 8300000, guid: 1312d0887ad83fc46be09bf6194936d1, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_coin_flick
+    clip: {fileID: 8300000, guid: 79535200b2332f5478415f239f5c85fc, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_coin_head
+    clip: {fileID: 8300000, guid: 946a2a6772fda8342a08d0a2a5e5679e, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_coin_heap
+    clip: {fileID: 8300000, guid: 707872b5b9c93ce43a93e8b0214dc726, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_stamp
+    clip: {fileID: 8300000, guid: 4ccbf49a07fd2474aa9eae7f9d57db59, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
+    minimumInterval: 0
+    persistAcrossScenes: 0
+  - id: ending_fall
+    clip: {fileID: 8300000, guid: 84ed1b4f52f182441a595c6087e7fdb0, type: 3}
+    volume: 1
+    pitch: 1
+    minDistance: 2
+    maxDistance: 35
     minimumInterval: 0
     persistAcrossScenes: 0

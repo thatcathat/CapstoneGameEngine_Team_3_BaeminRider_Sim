@@ -62,6 +62,12 @@ namespace DeliveryRider
         private float time, skipTime = -1f;
         private bool walking, finished, fromBlack;
         private DebtPrologue prologue;
+        // The steps are where the walking model's feet come down.
+        private readonly CinematicSounds sounds = new CinematicSounds(
+            (0f, "day_birds"), (.45f, "day_door_open"),
+            (1.48f, "step_floor"), (1.9f, "step_floor"), (2.3f, "step_floor"), (2.72f, "step_floor"), (3.1f, "day_door_close"),
+            (3.14f, "step_street_1"), (3.56f, "step_street_2"), (3.96f, "step_street_1"), (4.38f, "step_street_2"),
+            (4.78f, "step_street_1"), (5.2f, "step_street_2"), (5.62f, "step_street_1"), (6.04f, "step_street_2"), (6.44f, "step_street_1"));
 
         private float Length => pathLength[pathLength.Length - 1];
         private float WalkSeconds => Length / WalkSpeed + WalkRamp;
@@ -111,6 +117,8 @@ namespace DeliveryRider
         {
             if (finished) { FadeBack(); return; }
             if (walker == null || cover == null) return;
+            // The day's music starts with the first picture, the prologue's if there is one, and plays on into the game.
+            if (time == 0f && !SceneController.IsLoading) AudioManager.Instance?.PlayBGM("BGM_Ingame");
             if (prologue != null)
             {
                 HideHud();
@@ -135,8 +143,9 @@ namespace DeliveryRider
                 {
                     skipTime += Time.unscaledDeltaTime;
                     cover.color = new Color(0f, 0f, 0f, Mathf.Clamp01(skipTime / SkipFadeSeconds));
-                    if (skipTime >= SkipFadeSeconds) { Finish(); return; }
+                    if (skipTime >= SkipFadeSeconds) { sounds.Skip(); Finish(); return; }
                 }
+                else sounds.Play(time);
             }
             HideHud();
             PoseWalker();
