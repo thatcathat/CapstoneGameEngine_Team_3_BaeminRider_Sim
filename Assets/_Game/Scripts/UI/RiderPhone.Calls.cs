@@ -215,7 +215,9 @@ namespace DeliveryRider
 
         private (TMP_Text Day, TMP_Text Cash, TMP_Text Debt) BuildPhoneWallet(RectTransform parent, float height = 51f, float textSize = 18f)
         {
-            var wallet = Panel("Wallet", parent, SoftGray, 12f, applyStyle: false);
+            // Day, money, debt and stars matter most, so they stand out light on ink in the headline face (user 12/11).
+            var wallet = Panel("Wallet", parent, Ink, 12f, applyStyle: false);
+            textSize *= 1.16f;
             Band(wallet.rectTransform, 0f, height);
             var day = CallLabel("ShiftDay", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
                 new Vector2(0.018f, 0f), new Vector2(0.165f, 1f));
@@ -223,9 +225,14 @@ namespace DeliveryRider
                 new Vector2(0.175f, 0f), new Vector2(0.505f, 1f));
             var debt = CallLabel("WalletDebt", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
                 new Vector2(0.513f, 0f), new Vector2(0.82f, 1f));
-            walletStars.Add(CallLabel("WalletStars", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
-                new Vector2(0.828f, 0f), new Vector2(0.98f, 1f)));
-            var dividerColor = new Color32(194, 200, 181, 255);
+            var stars = CallLabel("WalletStars", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
+                new Vector2(0.828f, 0f), new Vector2(0.98f, 1f));
+            walletStars.Add(stars);
+            foreach (var cell in new[] { day, cash, debt, stars }) CartoonUiStyle.Display(cell);
+            day.color = cash.color = CartoonUiStyle.Paper;
+            debt.color = new Color32(255, 171, 152, 255);
+            stars.color = CartoonUiStyle.Yellow;
+            var dividerColor = new Color32(90, 108, 101, 255);
             CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.168f, 0.25f), new Vector2(0.174f, 0.75f));
             CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.506f, 0.25f), new Vector2(0.512f, 0.75f));
             CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.821f, 0.25f), new Vector2(0.827f, 0.75f));

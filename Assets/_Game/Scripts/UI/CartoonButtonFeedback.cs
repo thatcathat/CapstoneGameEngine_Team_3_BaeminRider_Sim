@@ -23,6 +23,9 @@ namespace DeliveryRider
         private bool pressed, pointerOver, focused;
         private int pointerReleaseFrame = -1;
         private Style style;
+        // A link's arrow that leans left while the link is hot.
+        internal RectTransform Nudge { get; set; }
+        private float nudge;
 
         internal static void Configure(Button button, Style style)
         {
@@ -76,6 +79,12 @@ namespace DeliveryRider
                 float goal = !available ? 0f : pressed ? Press : hot ? Lift : 0f;
                 SetPaper(available ? Mathf.MoveTowards(paperOffset, goal, (pressed || paperOffset < 0f ? Lift - Press : Lift) * Time.unscaledDeltaTime / MotionSeconds) : 0f);
                 return;
+            }
+            if (Nudge != null)
+            {
+                float lean = Mathf.MoveTowards(nudge, hot ? -Lift : 0f, Lift * Time.unscaledDeltaTime / MotionSeconds);
+                Nudge.anchoredPosition += Vector2.right * (lean - nudge);
+                nudge = lean;
             }
             if (hot && mark == null) BuildMark();
             if (mark != null && mark.gameObject.activeSelf != hot) mark.gameObject.SetActive(hot);

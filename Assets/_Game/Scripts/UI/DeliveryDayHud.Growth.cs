@@ -16,7 +16,8 @@ namespace DeliveryRider
         private static readonly Color QuietRule = new Color32(188, 184, 162, 255);
         private static readonly Color DispatchInk = new Color32(30, 97, 78, 255);
         private static readonly Color DispatchMint = new Color32(102, 210, 177, 255);
-        private static Sprite dispatchArrow, dispatchDisc, departureTicket;
+        private static readonly Color ActionGrey = new Color32(139, 147, 137, 255);
+        private static Sprite plusGlyph, checkGlyph, backGlyph, dispatchDisc, departureTicket;
         private RectTransform growthWindow, growthTreePage;
         private TMP_Text growthDay, growthStars, growthPoints, growthTomorrow;
         private GameObject growthTomorrowDisplay;
@@ -359,13 +360,13 @@ namespace DeliveryRider
                 stub.color = Color.clear;
                 for (int i = 0; i < 6; i++)
                     Part("Perforation", stub.transform, null, 0f, 5f + i * 7f, 1.4f, 3.5f, 0f).color = DispatchInk;
-                DrawArrow(stub.transform, 11f, 24f, 18f, false, CartoonUiStyle.Ink);
+                DrawArrow(stub.transform, 11f, 24f, 18f, CartoonUiStyle.Ink);
             }
             else
             {
                 DispatchLink(button);
-                SetDispatchLabel(button, 35f, 8f, TextAlignmentOptions.MidlineLeft);
-                DrawArrow(button.transform, 1f, 24f, 24f, true, CartoonUiStyle.Ink);
+                SetDispatchLabel(button, 42f, 8f, TextAlignmentOptions.MidlineLeft);
+                BackTile(button, look);
             }
             CartoonUiStyle.Box((RectTransform)button.transform, Vector2.zero, new Vector2(left, 29f), new Vector2(width, 48f));
             SetLabel(button, label);
@@ -450,29 +451,107 @@ namespace DeliveryRider
             rect.offsetMax = new Vector2(-right, 0f);
         }
 
+        // The main action of a page (invest, equip): a rounded card with an ink edge, like the trait cards. It lies flat
+        // and grey while it cannot be used. Its corners are set once, by ActionShape.
         private static void DispatchAction(Button button, bool actionable, Color fill)
         {
             var face = button.image;
             Unframe(face);
-            face.sprite = dispatchArrow != null ? dispatchArrow : dispatchArrow = CreateDispatchSprite(true);
-            face.type = Image.Type.Simple;
-            face.color = actionable ? fill : Color.clear;
+            face.color = actionable ? fill : new Color32(227, 226, 208, 255);
             var outline = face.GetComponent<Outline>();
             if (outline != null)
             {
-                outline.enabled = actionable;
-                outline.effectDistance = new Vector2(1.2f, 1.2f);
-                outline.effectColor = DispatchInk;
+                outline.enabled = true;
+                outline.effectDistance = Vector2.one * (actionable ? 2.3f : 1.6f);
+                outline.effectColor = actionable ? CartoonUiStyle.Ink : ActionGrey;
             }
             foreach (var effect in face.GetComponents<Shadow>())
                 if (effect.GetType() == typeof(Shadow))
                 {
                     effect.enabled = actionable;
-                    effect.effectColor = DispatchInk;
-                    effect.effectDistance = new Vector2(0f, -3f);
+                    effect.effectColor = CartoonUiStyle.Ink;
+                    effect.effectDistance = new Vector2(0f, -3.4f);
                 }
             var label = button.GetComponentInChildren<TMP_Text>(true);
             label.color = actionable ? CartoonUiStyle.Ink : fill;
+        }
+
+        private static void ActionShape(Button button, Image look) => Round(button.image, look, 9f);
+
+        // The small ink tile left of the invest label: + while a point can be spent, a check at the last rank.
+        private static Image ActionTile(Button button, Image look)
+        {
+            var tile = Part("ActionTile", button.transform, look, 0f, 7f, 21f, 21f, 6f);
+            StrokeGlyph(tile.transform, 4f, 13f).name = "Glyph";
+            return tile;
+        }
+
+        private static void SetActionTile(Button button, Image tile, bool actionable, bool finished)
+        {
+            bool shown = actionable || finished;
+            tile.gameObject.SetActive(shown);
+            SetDispatchLabel(button, shown ? 30f : 0f, 0f, TextAlignmentOptions.Center);
+            if (!shown) return;
+            tile.color = actionable ? CartoonUiStyle.Ink : ActionGrey;
+            var glyph = tile.transform.GetChild(0).GetComponent<Image>();
+            glyph.sprite = actionable ? PlusGlyph : CheckGlyph;
+            glyph.color = actionable ? CartoonUiStyle.Yellow : CartoonUiStyle.Paper;
+            // Tile and label stay centred together.
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            float width = ((RectTransform)button.transform).sizeDelta.x;
+            tile.rectTransform.anchoredPosition = new Vector2(Mathf.Max(6f, (width - 30f - label.preferredWidth) * 0.5f), -7f);
+        }
+
+        // "Back" reads as a key: a yellow tile with a thick round arrow that leans left under the pointer.
+        private static void BackTile(Button button, Image look)
+        {
+            var tile = Part("BackTile", button.transform, look, 2f, 9f, 28f, 28f, 7.5f);
+            tile.color = CartoonUiStyle.Yellow;
+            CartoonUiStyle.Frame(tile, true, 2.3f);
+            foreach (var effect in tile.GetComponents<Shadow>())
+                if (effect.GetType() == typeof(Shadow)) effect.effectDistance = new Vector2(0f, -2.7f);
+            var arrow = StrokeGlyph(tile.transform, 4.5f, 19f);
+            arrow.sprite = BackGlyph;
+            arrow.color = CartoonUiStyle.Ink;
+            button.GetComponent<CartoonButtonFeedback>().Nudge = arrow.rectTransform;
+        }
+
+        private static Image StrokeGlyph(Transform tile, float inset, float size) => Part("Arrow", tile, null, inset, inset, size, size, 0f);
+
+        private static Sprite PlusGlyph => plusGlyph != null ? plusGlyph : plusGlyph = CreateStrokes("Plus", 0.22f,
+            new Vector2(.5f, .15f), new Vector2(.5f, .85f), new Vector2(.15f, .5f), new Vector2(.85f, .5f));
+        private static Sprite CheckGlyph => checkGlyph != null ? checkGlyph : checkGlyph = CreateStrokes("Check", 0.22f,
+            new Vector2(.15f, .475f), new Vector2(.4f, .225f), new Vector2(.4f, .225f), new Vector2(.85f, .75f));
+        private static Sprite BackGlyph => backGlyph != null ? backGlyph : backGlyph = CreateStrokes("Back arrow", 0.18f,
+            new Vector2(.86f, .5f), new Vector2(.17f, .5f), new Vector2(.47f, .8f), new Vector2(.17f, .5f), new Vector2(.17f, .5f), new Vector2(.47f, .2f));
+
+        // A white square sprite of round-ended strokes. Each pair of points is one stroke, 0 to 1 with y up.
+        private static Sprite CreateStrokes(string name, float thickness, params Vector2[] points)
+        {
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true)
+            {
+                name = name, hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear
+            };
+            var pixels = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                var at = new Vector2(x + .5f, y + .5f) / n;
+                float near = float.MaxValue;
+                for (int i = 0; i < points.Length; i += 2)
+                {
+                    Vector2 way = points[i + 1] - points[i], from = at - points[i];
+                    near = Mathf.Min(near, (from - way * Mathf.Clamp01(Vector2.Dot(from, way) / way.sqrMagnitude)).magnitude);
+                }
+                pixels[y * n + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(n * (thickness * .5f - near) + .5f)));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(true, true);
+            var sprite = Sprite.Create(tex, new Rect(0f, 0f, n, n), Vector2.one * .5f);
+            sprite.name = name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            return sprite;
         }
 
         // A tear-off departure ticket: both side notches cut through the material, not the label or click target.
@@ -505,16 +584,16 @@ namespace DeliveryRider
 
         private static void DispatchDisc(Image image)
         {
-            image.sprite = dispatchDisc != null ? dispatchDisc : dispatchDisc = CreateDispatchSprite(false);
+            image.sprite = dispatchDisc != null ? dispatchDisc : dispatchDisc = CreateDisc();
             image.type = Image.Type.Simple;
         }
 
-        private static Sprite CreateDispatchSprite(bool arrow)
+        private static Sprite CreateDisc()
         {
             const int n = 96;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
             {
-                name = arrow ? "Dispatch directional label" : "Dispatch ink spot",
+                name = "Dispatch ink spot",
                 hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
             };
             var pixels = new Color32[n * n];
@@ -522,8 +601,7 @@ namespace DeliveryRider
             for (int x = 0; x < n; x++)
             {
                 float u = (x + .5f) / n, v = (y + .5f) / n;
-                float edge = arrow ? Mathf.Min(u - .012f, .996f - .35f * Mathf.Abs(v - .5f) - u)
-                    : .493f - new Vector2(u - .5f, v - .5f).magnitude;
+                float edge = .493f - new Vector2(u - .5f, v - .5f).magnitude;
                 byte alpha = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(n * edge + .5f));
                 pixels[y * n + x] = new Color32(255, 255, 255, alpha);
             }
@@ -535,9 +613,9 @@ namespace DeliveryRider
             return sprite;
         }
 
-        private static void DrawArrow(Transform parent, float x, float y, float length, bool left, Color color)
+        private static void DrawArrow(Transform parent, float x, float y, float length, Color color)
         {
-            float a = left ? x + length : x, b = left ? x : x + length;
+            float a = x, b = x + length;
             float wing = (b - a) * .44f;
             Segment((RectTransform)parent, new Vector2(a, y), new Vector2(b, y), 2.2f).color = color;
             Segment((RectTransform)parent, new Vector2(b - wing, y - 5f), new Vector2(b, y), 2.2f).color = color;

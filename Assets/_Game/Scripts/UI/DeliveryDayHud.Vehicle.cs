@@ -291,6 +291,7 @@ namespace DeliveryRider
             }
             previewFeedback.color = new Color32(34, 101, 81, 255);
             equipPreview = PrepButton("EquipSelectedVehicle", detail, look, 16f, 369f, 420f, 42f, "장착하기");
+            ActionShape(equipPreview, look);
             equipPreview.onClick.AddListener(EquipSelectedPreview);
 
             var settings = session.GrowthSettings;

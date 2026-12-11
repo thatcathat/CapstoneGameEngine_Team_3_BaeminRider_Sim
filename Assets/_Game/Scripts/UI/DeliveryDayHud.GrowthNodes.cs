@@ -28,6 +28,7 @@ namespace DeliveryRider
         private GrowthIconSet traitDetailIcons;
         private readonly HashSet<GrowthNode> inspectPath = new HashSet<GrowthNode>();
         private Button investSelectedTrait;
+        private Image investTile;
         private ScrollRect traitEffectScroll;
         private TMP_Text traitEffectCue;
         private GrowthNode selectedTrait = GrowthNode.FastFeet;
@@ -451,6 +452,7 @@ namespace DeliveryRider
             investSelectedTrait.interactable = canSpend;
             DispatchAction(investSelectedTrait, canSpend, canSpend ? DispatchMint : CartoonUiStyle.Muted);
             SetLabel(investSelectedTrait, canSpend ? "1포인트 투자" : rank >= info.MaxRank ? "최대 단계" : "지금 투자할 수 없어요");
+            SetActionTile(investSelectedTrait, investTile, canSpend, !canSpend && rank >= info.MaxRank);
         }
 
         private void BuildGrowthPopups(Image look)
@@ -517,6 +519,8 @@ namespace DeliveryRider
             // The concrete refusal (「「인간 볼링」 2단계·「퇴치 수당」 3단계 먼저」) under 「선행: …」 shrinks to fit between the rules.
             growthCondition.fontSizeMin = 11f;
             investSelectedTrait = PrepButton("InvestSelectedTrait", detail, look, 12f, 377f, 245f, 35f, "1포인트 투자");
+            ActionShape(investSelectedTrait, look);
+            investTile = ActionTile(investSelectedTrait, look);
             LedgerRule(detail, 12f, 369f, 245f);
             investSelectedTrait.onClick.AddListener(() => SpendFromTree(nodeViews[(int)selectedTrait]));
             if (useCompactGrowthHeader)

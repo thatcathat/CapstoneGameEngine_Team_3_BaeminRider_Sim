@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UI 다듬기 시안</title>
+<style>
+@font-face{font-family:Han;src:url(/Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+@font-face{font-family:Noto;src:url(/Assets/_Game/Art/Fonts/NotoSansKR-Regular.otf)}
+:root{--ink:#263531;--paper:#fffbed;--mint:#66d2b1;--yellow:#ffda65}
+*{box-sizing:border-box}body{margin:0;background:#e9e6d8;color:var(--ink);font:15px/1.5 Noto,sans-serif}
+main{max-width:1500px;margin:auto;padding:20px}
+h2{font:400 21px Han;margin:0}section{margin-bottom:34px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:12px}
+.set{display:flex;gap:5px;align-items:center}
+.set button{font:15px Noto;padding:6px 12px;border:1px solid #b9b9a6;border-radius:8px;background:#fffdf5;color:inherit;cursor:pointer}
+.set button[aria-pressed=true]{background:#14806a;border-color:#14806a;color:#fff}
+button:focus-visible{outline:3px solid #3f7be0;outline-offset:3px}
+/* 실제 게임 화면 사진 위에, 바꾸는 부분만 같은 크기로 덮는다 */
+.fit{overflow:hidden;border-radius:10px}.shot{position:relative;transform-origin:0 0}.shot img{display:block}
+.shot.now>:not(img){display:none}
+#grow{width:1842px;height:979px}#phone{width:509px;height:1075px}
+.patch{position:absolute;background:#fffaed}
+.invest{position:absolute;left:1421px;top:758px;width:364px;height:60px;border:3.5px solid var(--ink);border-radius:16px;background:var(--mint);box-shadow:0 5px 0 var(--ink);color:var(--ink);font:400 27px Han;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:13px;cursor:pointer;transition:transform .09s,box-shadow .09s,background .09s}
+.invest i{width:31px;height:31px;border-radius:9px;background:var(--ink);display:grid;place-items:center}
+.invest svg{width:19px;height:19px;stroke:var(--yellow);stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.invest:hover{background:#7ae0c1;transform:translateY(-1px);box-shadow:0 6px 0 var(--ink)}
+.invest:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.invest:disabled{background:#e3e2d0;border-color:#8b9389;box-shadow:none;color:#626f68;cursor:default;transform:none;font-size:22px}
+.invest:disabled i{background:#8b9389}.invest:disabled svg{stroke:#fffbed}.invest.no i{display:none}
+.back{position:absolute;left:37px;top:893px;height:54px;border:0;background:none;padding:0 12px 0 0;display:flex;align-items:center;gap:15px;font:400 27px Han;letter-spacing:.5px;color:var(--ink);cursor:pointer}
+.back i{width:48px;height:48px;border:3.5px solid var(--ink);border-radius:14px;background:var(--yellow);box-shadow:0 4px 0 var(--ink);display:grid;place-items:center;transition:transform .09s,box-shadow .09s}
+.back svg{width:28px;height:28px;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none;transition:transform .12s}
+.back:hover svg{transform:translateX(-3px)}.back:active i{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+/* 핸드폰 상단 바: 자리·칸 너비·높이는 지금 그대로 */
+.wallet{position:absolute;left:45px;top:68px;width:422px;height:51px;transform-origin:0 0;transform:skewY(-.95deg);border-radius:13px;font:400 21px Han}
+.wallet span{position:absolute;top:0;height:100%;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.wallet b{font-weight:400;display:flex;align-items:center;gap:5px;transform-origin:center}
+.wallet em{font:normal 400 17px Han}
+.wallet u{position:absolute;top:25%;height:50%;width:2px;border-radius:1px}
+.wallet svg{width:20px;height:20px}
+.light{background:#fffdf4;box-shadow:inset 0 0 0 3px var(--ink)}
+.light em{color:#56645d}.light u{background:#c2c8b5}.light .debt{color:#b5331f}.light .debt em{color:#b5331f}
+.light path{fill:#ffc933;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
+.dark{background:var(--ink);color:#fffbed}.dark em{color:#c9d6cd}.dark u{background:#5a6c65}
+.dark .debt,.dark .debt em{color:#ffab98}.dark .star{color:var(--yellow)}.dark path{fill:var(--yellow)}
+.phones{display:flex;flex-wrap:wrap;gap:24px}.phones figure{margin:0}.phones figcaption{font:400 17px Han;margin-bottom:6px}
+.phones figcaption{line-height:24px}.phones .fit{width:min(440px,calc(100vw - 40px))}
+</style></head><body><main>
+<section><div class="bar"><h2>특성 화면</h2>
+<div class="set" id="ver"><button data-v="now">지금</button><button data-v="new">수정</button></div>
+<div class="set" id="state"><span>투자 버튼 상태</span><button data-v="ok">투자 가능</button><button data-v="no">투자 불가</button><button data-v="max">최대 단계</button></div></div>
+<div class="fit"><div class="shot" id="grow"><img src="ui-polish/growth.png" alt="특성 화면">
+<div class="patch" style="left:1412px;top:753px;width:385px;height:76px"></div>
+<div class="patch" style="left:34px;top:888px;width:270px;height:66px"></div>
+<button class="invest"><i></i><span></span></button>
+<button class="back"><i><svg viewBox="0 0 28 28"><path d="M24 14H5M13 5.5 4.5 14l8.5 8.5"/></svg></i>정산으로 돌아가기</button>
+</div></div></section>
+<section><div class="bar"><h2>핸드폰 상단 바</h2>
+<div class="set" id="sum"><span>금액</span><button data-v="s">지금 화면</button><button data-v="l">큰 금액</button></div></div>
+<div class="phones" id="phones"></div></section>
+</main><script>
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s);
+const PLUS='<svg viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></svg>',CHECK='<svg viewBox="0 0 20 20"><path d="m3 10.5 5 5L17 5"/></svg>';
+const STAR='<svg viewBox="0 0 24 24"><path d="m12 1.8 3.1 6.7 7.2.9-5.3 5 1.4 7.2L12 18l-6.4 3.6L7 14.4l-5.3-5 7.2-.9z"/></svg>';
+const CELLS=[[.018,.165],[.175,.505],[.513,.82],[.828,.98]],LINES=[.168,.506,.821];
+function wallet(kind,big){const v=big?['27일차','1,284,500원','1,000,000원','128']:['5일차','45,600원','100,000원','30'];
+ const t=[v[0],`<em>보유</em>${v[1]}`,`<em>빚</em>${v[2]}`,STAR+v[3]];
+ return `<div class="wallet ${kind}">`+CELLS.map(([a,b],i)=>`<span class="${['','','debt','star'][i]}" style="left:${a*100}%;width:${(b-a)*100}%"><b>${t[i]}</b></span>`).join('')+LINES.map(x=>`<u style="left:${x*100}%"></u>`).join('')+'</div>';}
+function phones(big){$('#phones').innerHTML=[['지금',''],['1안 · 밝은 바','light'],['2안 · 진한 바','dark']].map(([n,k])=>`<figure><figcaption>${n}</figcaption><div class="fit"><div class="shot" id="phone"><img src="ui-polish/phone.png" alt="핸드폰 화면">${k?'<div class="patch" style="left:44px;top:64px;width:424px;height:54px;transform:skewY(-.95deg);transform-origin:0 0"></div>'+wallet(k,big):''}</div></div></figure>`).join('');fit();
+ all('.wallet span').forEach(s=>{const b=s.firstChild,r=(s.clientWidth-2)/b.offsetWidth;if(r<1)b.style.transform=`scale(${r})`;});}
+function state(v){const b=$('.invest');b.disabled=v!=='ok';b.className='invest '+v;b.children[0].innerHTML=v==='max'?CHECK:PLUS;b.children[1].textContent={ok:'1포인트 투자',no:'지금 투자할 수 없어요',max:'최대 단계'}[v];}
+function fit(){all('.fit').forEach(f=>{const s=f.firstElementChild,k=f.clientWidth/s.offsetWidth;s.style.transform=`scale(${k})`;f.style.height=s.offsetHeight*k+'px';});}
+function group(id,first,run){const go=v=>{all(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));run(v);};all(`#${id} button`).forEach(b=>b.onclick=()=>go(b.dataset.v));go(first);}
+document.fonts.load('20px Han').then(()=>{group('ver','new',v=>$('#grow').classList.toggle('now',v==='now'));group('state','ok',state);group('sum','s',v=>phones(v==='l'));});
+addEventListener('resize',fit);
+</script></body></html>

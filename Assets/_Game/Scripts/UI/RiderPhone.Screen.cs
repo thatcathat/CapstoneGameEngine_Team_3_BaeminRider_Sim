@@ -39,17 +39,17 @@ namespace DeliveryRider
                     if (callWalletDay != null)
                     {
                         callWalletDay.text = $"{run.Day}일차";
-                        callWalletCash.text = $"보유 {cash:N0}원";
+                        callWalletCash.text = $"<size=81%><color=#C9D6CD>보유</color></size> {cash:N0}원";
                     }
                     if (orderWalletDay != null)
                     {
                         orderWalletDay.text = $"{run.Day}일차";
-                        orderWalletCash.text = $"보유 {cash:N0}원";
+                        orderWalletCash.text = $"<size=81%><color=#C9D6CD>보유</color></size> {cash:N0}원";
                     }
                     if (mapWalletDay != null)
                     {
                         mapWalletDay.text = $"{run.Day}일차";
-                        mapWalletCash.text = $"보유 {cash:N0}원";
+                        mapWalletCash.text = $"<size=81%><color=#C9D6CD>보유</color></size> {cash:N0}원";
                     }
                     statusLeft.text = $"{run.Day}일차 · 보유 {cash:N0}원";
                 }
@@ -58,9 +58,9 @@ namespace DeliveryRider
                 {
                     shownDebt = run.Debt;
                     shownStars = run.Stars;
-                    if (callWalletDebt != null) callWalletDebt.text = $"빚 {run.Debt:N0}원";
-                    if (orderWalletDebt != null) orderWalletDebt.text = $"빚 {run.Debt:N0}원";
-                    if (mapWalletDebt != null) mapWalletDebt.text = $"빚 {run.Debt:N0}원";
+                    if (callWalletDebt != null) callWalletDebt.text = $"<size=81%>빚</size> {run.Debt:N0}원";
+                    if (orderWalletDebt != null) orderWalletDebt.text = $"<size=81%>빚</size> {run.Debt:N0}원";
+                    if (mapWalletDebt != null) mapWalletDebt.text = $"<size=81%>빚</size> {run.Debt:N0}원";
                     foreach (var stars in walletStars) stars.text = $"★ {run.Stars:N0}";
                     statusRight.text = $"별 {run.Stars:N0}개 · 빚 {run.Debt:N0}원";
                 }
