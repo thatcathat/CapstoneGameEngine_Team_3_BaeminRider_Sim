@@ -639,12 +639,19 @@ namespace DeliveryRider.Editor
             Check(left == 1 && second.ChainBursts == 1,
                 $"인간 볼링 2: 터진 맨홀이 띄운 행인이 이어서 떨어진 자리의 맨홀도 터뜨림 (첫 맨홀 뒤 남은 연결 {left}, 두 번째 맨홀 {(second.ChainBursts > 0 ? "터짐" : "안 터짐")})");
 
-            // A car: the walker is thrown at a moving car's bonnet.
+            // A car: the walker is thrown at a moving car's bonnet. Only what is near the rider takes hits and throws
+            // (7ef9dfe, DistanceSimulationSettings: full detail within 70 m), so the nearest moving cars are tried, within
+            // 50 m; a car farther off never reacts.
             TrafficCar target = null;
             person = NearestWalker(spotFeet, person);
-            foreach (var car in LiveCars())
+            var cars = LiveCars();
+            var riderAt = rider.transform.position;
+            cars.Sort((a, b) => Flat(a.transform.position - riderAt).sqrMagnitude.CompareTo(Flat(b.transform.position - riderAt).sqrMagnitude));
+            foreach (var car in cars)
             {
-                if (person == null) break;
+                if (person == null || car == null) break;
+                float away = Flat(car.transform.position - rider.transform.position).magnitude;
+                if (away > NearCarRange) { Log($"인간 볼링 2: {NearCarRange:0}m 안에 달리는 차 없음 (가장 가까운 남은 차 {away:0}m)"); break; }
                 var start = car.transform.position;
                 yield return 0.15;
                 if (car == null || car.IsWrecked || Flat(car.transform.position - start).magnitude < 0.5f) continue;
@@ -653,7 +660,8 @@ namespace DeliveryRider.Editor
                 var body = person.GetComponent<Rigidbody>();
                 body.position = front;
                 person.transform.position = front;
-                person.ReceivePunch(-ahead);
+                bool punched = person.ReceivePunch(-ahead);
+                Log($"인간 볼링 2: 라이더에서 {away:0}m 달리는 차 앞 4.5m에 행인, 주먹 {punched}");
                 target = car;
                 yield return WaitFor(() => car.IsWrecked, 1.5, "차 날아감", soft: true);
                 break;
@@ -661,6 +669,8 @@ namespace DeliveryRider.Editor
             Check(target != null && target.IsWrecked && target.ChainLinksLeft == 1,
                 $"인간 볼링 2: 날린 행인이 달려오는 차에 부딪히자 차가 날아감, 차가 연결 1개를 더 가짐 ({(target != null ? target.ChainLinksLeft.ToString() : "-")}) (실제 차·행인)");
         }
+
+        private const float NearCarRange = 50f;
 
         // The walker is punched (the call the rider's punch makes) along its walk, at a real manhole 1.7 m ahead.
         private static GroundContactHazard PunchIntoManhole(TrafficPedestrian person)
@@ -700,6 +710,9 @@ namespace DeliveryRider.Editor
             Check(session.DevCloseDayNow(), "6일차를 끝냄 (거대화한 채, 특성 창 캡처)");
             yield return null;
             yield return null;
+            // The receipt can take a few frames to put its button up (12/11 full run: 「BuyInline 버튼 없음」 two frames
+            // after the day closed); days 3–5 wait 0.6 s here.
+            yield return WaitFor(() => GameObject.Find("BuyInline") != null, 3, "정산 영수증 단추", soft: true);
             Check(Click("BuyInline"), "정산 영수증 → 「특성 트리 · 탈것」 클릭");
             yield return WaitFor(() => dayHud.IsGrowthWindowOpen, 3, "특성 창");
             CheckGiantAfterDayEnd();
