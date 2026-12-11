@@ -24,6 +24,7 @@ namespace DeliveryRider
             var instance = Object.Instantiate(prefab);
             instance.name = PrefabName;
             SceneManager.MoveGameObjectToScene(instance, scene);
+            DistantBackdropMerge.Merge(instance);
         }
     }
 }
