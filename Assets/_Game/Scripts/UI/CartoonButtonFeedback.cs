@@ -21,6 +21,7 @@ namespace DeliveryRider
         private Vector2 rest, shadowRest;
         private float paperOffset, shadowOffset;
         private bool pressed, pointerOver, focused;
+        private int pointerReleaseFrame = -1;
         private Style style;
 
         internal static void Configure(Button button, Style style)
@@ -30,6 +31,11 @@ namespace DeliveryRider
             if (feedback == null) feedback = button.gameObject.AddComponent<CartoonButtonFeedback>();
             feedback.style = style;
         }
+
+        // The UI input module sends PointerUp before the Button invokes its click callback.
+        internal static bool WasPointerClick(Button source)
+            => source != null && source.TryGetComponent<CartoonButtonFeedback>(out var feedback)
+                && feedback.pointerReleaseFrame == Time.frameCount;
 
         protected override void Awake() { base.Awake(); rect = (RectTransform)transform; button = GetComponent<Button>(); }
 
@@ -48,7 +54,9 @@ namespace DeliveryRider
 
         public void OnPointerUp(PointerEventData data)
         {
-            if (data.button == PointerEventData.InputButton.Left) ReleasePress();
+            if (data.button != PointerEventData.InputButton.Left) return;
+            if (pressed) pointerReleaseFrame = Time.frameCount;
+            ReleasePress();
         }
 
         public void OnPointerExit(PointerEventData data)
@@ -142,6 +150,7 @@ namespace DeliveryRider
         {
             base.OnDisable();
             pointerOver = focused = false;
+            pointerReleaseFrame = -1;
             ReleasePress();
             SetPaper(0f);
             if (mark != null) mark.gameObject.SetActive(false);

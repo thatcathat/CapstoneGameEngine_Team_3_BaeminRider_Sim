@@ -46,6 +46,7 @@ namespace DeliveryRider
         private void OpenGrowthWindow()
         {
             if (!session.IsSettled || session.IsEnding || session.Progress.IsEnded) return;
+            bool fromPointer = CartoonButtonFeedback.WasPointerClick(buyInline);
             bool first = growthWindow == null;
             if (first) BuildGrowthWindow();
             growthWindow.gameObject.SetActive(true);
@@ -55,10 +56,11 @@ namespace DeliveryRider
             SetPreparationTab(vehicleTab, false);
             if (first) ScrollTreeToTop();
             if (UnityEngine.EventSystems.EventSystem.current != null)
-                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject((vehicleTab ? growthVehicle : growthTreeTab).gameObject);
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(fromPointer ? null
+                    : (vehicleTab ? growthVehicle : growthTreeTab).gameObject);
         }
 
-        private void CloseGrowthWindow()
+        private void CloseGrowthWindow(bool fromPointer = false)
         {
             bool wasOpen = IsGrowthWindowOpen;
             HideGrowthPopups();
@@ -66,7 +68,8 @@ namespace DeliveryRider
             CoverSettlement(false);
             if (wasOpen && settlementPanel.activeInHierarchy && buyInline != null && buyInline.gameObject.activeInHierarchy
                 && UnityEngine.EventSystems.EventSystem.current != null)
-                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(buyInline.gameObject);
+                // A mouse click should not leave the restored button looking permanently hovered.
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(fromPointer ? null : buyInline.gameObject);
         }
 
         private void CoverSettlement(bool cover)
@@ -221,7 +224,7 @@ namespace DeliveryRider
             BuildVehicleWindow();
 
             var back = BottomButton("GrowthBackToSettlement", 32f, 256f, "정산으로 돌아가기", CartoonUiStyle.Paper, look);
-            back.onClick.AddListener(CloseGrowthWindow);
+            back.onClick.AddListener(() => CloseGrowthWindow(CartoonButtonFeedback.WasPointerClick(back)));
             growthNextDay = BottomButton("GrowthNextDay", 932f, 276f, "다음 날 시작", CartoonUiStyle.Mint, look);
             growthNextDay.onClick.RemoveListener(PlayResultClick);
             growthNextDay.onClick.AddListener(PlayNextDayClick);
