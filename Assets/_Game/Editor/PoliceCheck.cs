@@ -224,9 +224,16 @@ namespace DeliveryRider.Editor
             GrowthTree.DevApply(BulldozerBuild);
             yield return 0.2;
             rider.DevFillSkills();
+            // The rider goes to the walker, not the walker to the rider: a walker moved off its path steps back onto it at
+            // its next physics step, and some runs that came before the bulldozer's reach was tested (12/11, about half the runs).
+            var thrown = NearestWalker(openZoneOnly: true);
+            if (thrown != null)
+            {
+                var toward = Flat(thrown.transform.position - rider.transform.position).normalized;
+                Teleport(thrown.transform.position - toward * 1.2f, toward);
+                yield return 0.1;
+            }
             bool used = rider.TryUseSkill(GrowthNode.Bulldozer);
-            var thrown = NearestWalker();
-            if (thrown != null) Place(thrown, rider.transform.position + Flat(Camera.main.transform.forward).normalized * 0.9f);
             yield return Until(() => thrown == null || thrown.IsFlying, 1.5, "불도저에 행인이 날아감");
             Check(used && thrown != null && thrown.IsFlying && police.MisdeedsToday == counted + 1 && !police.IsActive,
                 $"ReportOnMisdeed: 도미노 없는 불도저로 행인을 날려도 걸릴 짓 (날아감 {thrown?.IsFlying}, 때린 횟수 {counted}→{police.MisdeedsToday}, 쉬는 시간이라 안 옴 {!police.IsActive})");
@@ -266,11 +273,12 @@ namespace DeliveryRider.Editor
             yield return Away();
         }
 
-        private static TrafficPedestrian NearestWalker()
+        private static TrafficPedestrian NearestWalker(bool openZoneOnly = false)
         {
             TrafficPedestrian walker = null;
             foreach (var person in UnityEngine.Object.FindObjectsByType<TrafficPedestrian>(FindObjectsSortMode.None))
-                if (person.Police == null && !person.IsFlying && !person.IsCelebrity && person.isActiveAndEnabled && (walker == null
+                if (person.Police == null && !person.IsFlying && !person.IsCelebrity && person.isActiveAndEnabled
+                    && (!openZoneOnly || session.ZoneMap == null || session.IsZoneOpen(session.ZoneMap.ZoneAt(person.transform.position))) && (walker == null
                     || (person.transform.position - rider.transform.position).sqrMagnitude < (walker.transform.position - rider.transform.position).sqrMagnitude))
                     walker = person;
             return walker;
