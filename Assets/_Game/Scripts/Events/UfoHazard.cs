@@ -264,7 +264,8 @@ namespace DeliveryRider
             float light = phase == Phase.Arrival ? 0.2f : phase == Phase.Leaving ? 0f : 1f;
             if (phase == Phase.Releasing) light *= 0.45f + 0.55f * Mathf.Sin(elapsed * 55f);
             float capture = phase == Phase.Searching ? pullProgress : phase == Phase.Lifting || phase == Phase.Transporting || phase == Phase.Releasing ? 1f : 0f;
-            visual.Pose(ship, floor, currentBeamRadius, Mathf.Clamp01(light), capture);
+            var audioPosition = phase is Phase.Lifting or Phase.Transporting or Phase.Releasing ? rider.transform.position : floor;
+            visual.Pose(ship, floor, currentBeamRadius, Mathf.Clamp01(light), capture, audioPosition);
             visual.Show(phase switch
             {
                 Phase.Searching => UfoVisual.Stage.Searching,

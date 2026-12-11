@@ -11,6 +11,7 @@ namespace DeliveryRider
         public static AudioManager Instance { get; private set; }
         public static AudioManager Singleton => Instance;
         [SerializeField] private GameAudioSettings settings;
+        public GameAudioSettings Settings => settings;
 
         private readonly Dictionary<string, GameAudioSettings.Sound> bgm = new();
         private readonly Dictionary<string, GameAudioSettings.Sound> sfx = new();
@@ -20,6 +21,7 @@ namespace DeliveryRider
         private readonly string[] musicIds = new string[2];
         private AudioSource[] effects;
         private float[] effectVolumes;
+        private string[] effectIds;
         private bool[] persistentEffects;
         private int target = -1;
         private float fadeElapsed, fadeDuration, bgmVolume, sfxVolume;
@@ -62,6 +64,7 @@ namespace DeliveryRider
             for (int i = 0; i < music.Length; i++) music[i] = CreateSource("BGM " + i, true);
             effects = new AudioSource[settings.SfxChannels];
             effectVolumes = new float[effects.Length];
+            effectIds = new string[effects.Length];
             persistentEffects = new bool[effects.Length];
             for (int i = 0; i < effects.Length; i++) effects[i] = CreateSource("SFX " + i, false);
             initialized = true;
@@ -76,6 +79,51 @@ namespace DeliveryRider
                 if (entry == null || string.IsNullOrWhiteSpace(entry.Id)) continue;
                 if (!map.TryAdd(entry.Id, entry)) Debug.LogWarning($"AudioManager: duplicate {category} ID '{entry.Id}'. First entry wins.", settings);
             }
+        }
+
+        public void RefreshSettings()
+        {
+            if (!initialized || settings == null) return;
+            bgm.Clear(); sfx.Clear(); warned.Clear();
+            Register(settings.Bgm, bgm, "BGM"); Register(settings.Sfx, sfx, "SFX");
+            for (int i = 0; i < music.Length; i++)
+            {
+                var source = music[i];
+                if (string.IsNullOrEmpty(musicIds[i]) || source.clip == null) continue;
+                if (!bgm.TryGetValue(musicIds[i], out var sound) || sound.Clip == null)
+                {
+                    source.Stop(); source.clip = null; musicIds[i] = null; weights[i] = 0;
+                    if (target == i) target = -1;
+                    continue;
+                }
+                bool playing = source.isPlaying;
+                if (source.clip != sound.Clip) { source.clip = sound.Clip; if (playing) source.Play(); }
+                source.pitch = sound.Pitch; source.outputAudioMixerGroup = settings.BgmOutput;
+                clipVolumes[i] = sound.Volume;
+            }
+            for (int i = 0; i < effects.Length; i++)
+            {
+                var source = effects[i];
+                if (string.IsNullOrEmpty(effectIds[i])) continue;
+                if (!sfx.TryGetValue(effectIds[i], out var sound) || sound.Clip == null)
+                {
+                    source.Stop(); source.clip = null; effectIds[i] = null; effectVolumes[i] = 0;
+                    continue;
+                }
+                bool playing = source.isPlaying;
+                if (source.clip != sound.Clip) { source.clip = sound.Clip; if (playing) source.Play(); }
+                source.pitch = sound.Pitch;
+                source.minDistance = sound.MinDistance; source.maxDistance = sound.MaxDistance;
+                source.outputAudioMixerGroup = settings.SfxOutput;
+                effectVolumes[i] = sound.Volume; persistentEffects[i] = sound.PersistAcrossScenes;
+            }
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                var request = pending[i];
+                if (!sfx.TryGetValue(request.Sound.Id, out var sound) || sound.Clip == null) { pending.RemoveAt(i); continue; }
+                request.Sound = sound; pending[i] = request;
+            }
+            GameSettings.ApplyAudioVolume();
         }
 
         private AudioSource CreateSource(string label, bool isMusic)
@@ -102,6 +150,12 @@ namespace DeliveryRider
             if (!string.IsNullOrEmpty(id) && map.TryGetValue(id, out var sound) && sound.Clip != null) return sound;
             if (warned.Add(id ?? "<null>")) Debug.LogWarning($"AudioManager: missing ID or clip '{id}'. Assign it in GameAudioSettings.", settings);
             return null;
+        }
+
+        public bool TryGetSfxSettings(string id, out GameAudioSettings.Sound sound)
+        {
+            sound = null;
+            return initialized && !string.IsNullOrEmpty(id) && sfx.TryGetValue(id, out sound) && sound?.Clip != null;
         }
 
         public void PlayBGM(string id, float fadeSeconds = -1)
@@ -189,6 +243,7 @@ namespace DeliveryRider
                 source.pitch = sound.Pitch;
                 source.clip = sound.Clip;
                 effectVolumes[i] = sound.Volume;
+                effectIds[i] = sound.Id;
                 persistentEffects[i] = sound.PersistAcrossScenes;
                 source.volume = sound.Volume * sfxVolume;
                 source.mute = muted;
@@ -217,6 +272,7 @@ namespace DeliveryRider
             pending.Clear();
             if (effects == null) return;
             foreach (var source in effects) { source.Stop(); source.clip = null; }
+            System.Array.Clear(effectIds, 0, effectIds.Length);
         }
 
         public float BgmVolume => GameSettings.BgmVolumePercent / 100f;
@@ -256,7 +312,7 @@ namespace DeliveryRider
             nextEffectAt.Clear();
             if (effects == null) return;
             for (int i = 0; i < effects.Length; i++)
-                if (!persistentEffects[i]) { effects[i].Stop(); effects[i].clip = null; }
+                if (!persistentEffects[i]) { effects[i].Stop(); effects[i].clip = null; effectIds[i] = null; }
         }
         private void OnDisable()
         {

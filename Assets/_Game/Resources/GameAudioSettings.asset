@@ -63,7 +63,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: delivery_complete
     clip: {fileID: 8300000, guid: faf81615d4904004b8da52723a1dd5de, type: 3}
-    volume: 0.5
+    volume: 0.55
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -103,7 +103,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: vehicle_hit
     clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
-    volume: 0.7
+    volume: 0.6
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -111,7 +111,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: chicken_chase
     clip: {fileID: 8300000, guid: c8a2aa4b7c8928240b5f6f96876898f0, type: 3}
-    volume: 1
+    volume: 0.8
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -135,7 +135,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: duck_cross
     clip: {fileID: 8300000, guid: 7c97c017b53403048a54749489df3686, type: 3}
-    volume: 0.065
+    volume: 0.05
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -159,7 +159,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: hydrant_spray
     clip: {fileID: 8300000, guid: 69afc4ad750282740a21c111a71bee12, type: 3}
-    volume: 1
+    volume: 0.7
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -175,7 +175,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: melon_hit
     clip: {fileID: 8300000, guid: db127d412dbc510459acc9229dc71316, type: 3}
-    volume: 1
+    volume: 0
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -231,7 +231,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: muscleman_notice
     clip: {fileID: 8300000, guid: fdbd0d126495a194e807fea71e8a97ba, type: 3}
-    volume: 1
+    volume: 0.8
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -255,7 +255,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: cat_ready
     clip: {fileID: 8300000, guid: ed57b85a82f75a641bece8f22c474593, type: 3}
-    volume: 0.09
+    volume: 0.05
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -287,7 +287,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: cat_ko
     clip: {fileID: 8300000, guid: 8a1e3158ac144ec46b831f0b2b9b4b38, type: 3}
-    volume: 1
+    volume: 0.5
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -327,7 +327,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: truck_warning
     clip: {fileID: 8300000, guid: 06447b3b28abc2e44980b29d87e94b36, type: 3}
-    volume: 0.65
+    volume: 0.4
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -375,7 +375,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: skydancer_hit
     clip: {fileID: 8300000, guid: 42c7e111aca011f44820b5ebc90774ad, type: 3}
-    volume: 0.2
+    volume: 0.15
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -383,7 +383,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: car_head_on
     clip: {fileID: 8300000, guid: d578ed0433bdee545b02e3f84db504fc, type: 3}
-    volume: 1
+    volume: 0.8
     pitch: 0.8
     minDistance: 2
     maxDistance: 35
@@ -439,7 +439,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: ufo_arrive
     clip: {fileID: 8300000, guid: 543b7ec78e3912941b12a59c252c972b, type: 3}
-    volume: 0.65
+    volume: 0.1
     pitch: 1
     minDistance: 5
     maxDistance: 45
@@ -447,7 +447,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: ufo_capture
     clip: {fileID: 8300000, guid: ea5667724df4ead4cbd42dba6ed89bc9, type: 3}
-    volume: 0.65
+    volume: 0.1
     pitch: 1
     minDistance: 5
     maxDistance: 45
@@ -455,7 +455,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: ufo_release
     clip: {fileID: 8300000, guid: ab160b3bd04a79b4a9385cad81adeb1d, type: 3}
-    volume: 0.65
+    volume: 0.1
     pitch: 1
     minDistance: 5
     maxDistance: 45
@@ -463,7 +463,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: creeper_fuse
     clip: {fileID: 8300000, guid: 7d0aa12b6dcdba54f97546cc8bf4a803, type: 3}
-    volume: 0.6
+    volume: 0.1
     pitch: 1
     minDistance: 3
     maxDistance: 18
@@ -471,7 +471,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: creeper_explode
     clip: {fileID: 8300000, guid: 9e0bbcef6370f9e4ca66545c09040881, type: 3}
-    volume: 0.85
+    volume: 0.15
     pitch: 1
     minDistance: 3
     maxDistance: 45
@@ -535,7 +535,7 @@ MonoBehaviour:
     persistAcrossScenes: 0
   - id: title_start_click
     clip: {fileID: 8300000, guid: 6c25e829f926266498dbe3e14b130d6d, type: 3}
-    volume: 0.07
+    volume: 0.035
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -543,7 +543,7 @@ MonoBehaviour:
     persistAcrossScenes: 1
   - id: title_start_hover
     clip: {fileID: 8300000, guid: 1fb788abcd8180c43ad1ec8e213e8216, type: 3}
-    volume: 0.3
+    volume: 0.15
     pitch: 1
     minDistance: 2
     maxDistance: 35
@@ -582,10 +582,18 @@ MonoBehaviour:
     minimumInterval: 0
     persistAcrossScenes: 0
   - id: rider_throw
-    clip: {fileID: 8300000, guid: acdd25f3f1ef54149afad97a5a216271, type: 3}
-    volume: 0.32
+    clip: {fileID: 8300000, guid: 2bfdfc3bba90ca841b323a3338b105ab, type: 3}
+    volume: 0.025
     pitch: 1
     minDistance: 2
     maxDistance: 35
     minimumInterval: 0.1
+    persistAcrossScenes: 0
+  - id: ufo_pull
+    clip: {fileID: 8300000, guid: 8660f1813169a9b49b0f110136322dbd, type: 3}
+    volume: 0.07
+    pitch: 1
+    minDistance: 3
+    maxDistance: 28
+    minimumInterval: 0
     persistAcrossScenes: 0

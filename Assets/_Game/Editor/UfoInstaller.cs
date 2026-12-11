@@ -185,7 +185,13 @@ namespace DeliveryRider.Editor
             var settings = Resources.Load<GameAudioSettings>(AudioManager.SettingsResource);
             if (settings == null) throw new InvalidOperationException("Audio settings missing.");
             var data = new SerializedObject(settings); var sounds = data.FindProperty("sfx");
-            foreach (var item in new[] { (id: "ufo_arrive", low: 650f, high: 180f), (id: "ufo_capture", low: 180f, high: 850f), (id: "ufo_release", low: 900f, high: 120f) })
+            foreach (var item in new[]
+            {
+                (id: "ufo_arrive", low: 650f, high: 180f, volume: .65f, min: 5f, max: 45f, interval: .2f),
+                (id: "ufo_capture", low: 180f, high: 850f, volume: .65f, min: 5f, max: 45f, interval: .2f),
+                (id: "ufo_release", low: 900f, high: 120f, volume: .65f, min: 5f, max: 45f, interval: .2f),
+                (id: "ufo_pull", low: 220f, high: 220f, volume: .35f, min: 3f, max: 28f, interval: 0f)
+            })
             {
                 bool exists = false;
                 for (int i = 0; i < sounds.arraySize; i++) if (sounds.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == item.id) exists = true;
@@ -193,9 +199,10 @@ namespace DeliveryRider.Editor
                 var clip = Tone(item.id, item.low, item.high);
                 var entry = sounds.GetArrayElementAtIndex(sounds.arraySize++);
                 entry.FindPropertyRelative("id").stringValue = item.id; entry.FindPropertyRelative("clip").objectReferenceValue = clip;
-                entry.FindPropertyRelative("volume").floatValue = 0.65f; entry.FindPropertyRelative("pitch").floatValue = 1f;
-                entry.FindPropertyRelative("minDistance").floatValue = 5f; entry.FindPropertyRelative("maxDistance").floatValue = 45f;
-                entry.FindPropertyRelative("minimumInterval").floatValue = 0.2f;
+                entry.FindPropertyRelative("volume").floatValue = item.volume; entry.FindPropertyRelative("pitch").floatValue = 1f;
+                entry.FindPropertyRelative("minDistance").floatValue = item.min; entry.FindPropertyRelative("maxDistance").floatValue = item.max;
+                entry.FindPropertyRelative("minimumInterval").floatValue = item.interval;
+                entry.FindPropertyRelative("persistAcrossScenes").boolValue = false;
             }
             data.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssetIfDirty(settings);
         }

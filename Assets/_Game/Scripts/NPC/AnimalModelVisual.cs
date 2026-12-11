@@ -17,6 +17,7 @@ namespace DeliveryRider
         private Vector3 previous;
         private double previousPhysicsTime;
         private float sampledSpeed;
+        private float? movementSpeed;
         private bool started, moving, forced, forcedMoving;
         private DistanceAnimation simulation;
         internal void SetSimulation(DistanceAnimation value) => simulation = value;
@@ -26,6 +27,7 @@ namespace DeliveryRider
         public void SetMoving(bool value) { forced = true; forcedMoving = value; }
         public void SetAlwaysMoving(bool value) => alwaysMoving = value;
         public void UseAutomaticMovement() => forced = false;
+        internal void SetMovementSpeed(float speed) => movementSpeed = speed;
         public void SetPhase(float value) => phaseOffset = Mathf.Repeat(value, 1f);
         private void OnEnable()
         {
@@ -71,7 +73,7 @@ namespace DeliveryRider
                 previous = position;
                 previousPhysicsTime = physicsTime;
             }
-            float speed = sampledSpeed;
+            float speed = movementSpeed ?? sampledSpeed;
             bool next = alwaysMoving || (forced ? forcedMoving : speed > 0.08f);
             animator.speed = alwaysMoving || forced || !next ? 1f : Mathf.Clamp(speed / Mathf.Max(0.1f, referenceSpeed), 0.5f, 1.8f);
             if (!started || moving != next)

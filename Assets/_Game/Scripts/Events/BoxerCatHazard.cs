@@ -5,6 +5,11 @@ namespace DeliveryRider
 {
     public sealed partial class BoxerCatHazard : MonoBehaviour, IPlacedHazard, IPunchable, IWorldImpactReceiver, ISimulationPriority
     {
+        private const float WanderRadius = 3f;
+        private const float WanderArrivalDistance = 0.08f;
+        private const float WanderRetryDelay = 0.5f;
+        private const int WanderTargetAttempts = 8;
+        private const float ObstacleClearance = 0.05f;
         private SimulationUpdateGate simulation;
         private float simulationStep;
         bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Wander && phase != Phase.Rest;
@@ -32,7 +37,8 @@ namespace DeliveryRider
         private DeliverySession session;
         private RoadNetwork ground;
         private RiderMotor rider;
-        private Vector3 home, wanderTarget, strikeDirection;
+        private Vector3 home, strikeDirection;
+        private Vector3? wanderTarget;
         private Phase phase;
         private float timer, wait = -1f, wanderTime, orbitSign, recoveryGrace;
         private int hits, hand;
@@ -83,6 +89,7 @@ namespace DeliveryRider
         }
         private void RefreshModel()
         {
+            restModel?.SetMovementSpeed(phase == Phase.Wander ? moveVelocity.magnitude : 0f);
             if (restModel == null || modelVisual == null) return;
             float rise = phase == Phase.Rise ? 1f - Mathf.Clamp01(timer / 0.8f) : 1f;
             bool ordinary = phase == Phase.Wander || phase == Phase.Rest || phase == Phase.Rise && rise < 0.5f;
@@ -100,6 +107,8 @@ namespace DeliveryRider
             hopTime = 0f;
             trafficContactAt.Clear();
             moveVelocity = Vector3.zero;
+            wanderTarget = null;
+            wanderTime = 0f;
             ScheduleDirectionChange();
             obstacleTurnTimer = 0f;
             if (visuals != null) visuals.localPosition = Vector3.zero;
@@ -113,9 +122,10 @@ namespace DeliveryRider
             if (hits >= 3) ResetCat();
             return true;
         }
-        private bool Clear(Vector3 direction, float distance)
+        private bool Clear(Vector3 direction, float distance, bool includeZoneBarriers = false)
         {
-            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 0.65f, 0.25f, direction, obstacles, distance, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
+            int mask = includeZoneBarriers ? Physics.AllLayers : HazardPhysics.Everything;
+            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 0.65f, 0.25f, direction, obstacles, distance, mask, QueryTriggerInteraction.Ignore);
             if (count == obstacles.Length) return false;
             for (int i = 0; i < count; i++)
             {
@@ -125,7 +135,38 @@ namespace DeliveryRider
             }
             return true;
         }
-        private void Move(Vector3 target, float speed, bool orbit, bool curve = true)
+        private Vector3? PickWanderTarget()
+        {
+            for (int i = 0; i < WanderTargetAttempts; i++)
+            {
+                var offset = Random.insideUnitCircle * WanderRadius;
+                var candidate = home + new Vector3(offset.x, 0f, offset.y);
+                var delta = Flat(candidate - transform.position);
+                float distance = delta.magnitude;
+                if (distance > WanderArrivalDistance && Clear(delta / distance, distance + ObstacleClearance, includeZoneBarriers: true))
+                    return candidate;
+            }
+            return null;
+        }
+        private void TickWander(float dt)
+        {
+            wanderTime -= dt;
+            if (wanderTime <= 0f)
+            {
+                moveVelocity = Vector3.zero;
+                wanderTarget = PickWanderTarget();
+                wanderTime = wanderTarget.HasValue ? Random.Range(2f, 4f) : WanderRetryDelay;
+            }
+            if (wanderTarget is not Vector3 target || Flat(target - transform.position).sqrMagnitude <= WanderArrivalDistance * WanderArrivalDistance)
+            {
+                moveVelocity = Vector3.zero;
+                return;
+            }
+            if (Move(target, 1f, false, wandering: true)) return;
+            wanderTarget = null;
+            wanderTime = WanderRetryDelay;
+        }
+        private bool Move(Vector3 target, float speed, bool orbit, bool curve = true, bool wandering = false)
         {
             var delta = Flat(target - transform.position);
             var direction = delta.normalized;
@@ -140,9 +181,10 @@ namespace DeliveryRider
             bool braking = desiredVelocity.sqrMagnitude < moveVelocity.sqrMagnitude || Vector3.Dot(desiredVelocity, moveVelocity) < 0f;
             moveVelocity = Vector3.MoveTowards(moveVelocity, desiredVelocity, (braking ? deceleration : acceleration) * simulationStep);
             float step = moveVelocity.magnitude * simulationStep;
-            if (step < 0.00001f) return;
+            if (wandering) step = Mathf.Min(step, delta.magnitude);
+            if (step < 0.00001f) return true;
             var travelDirection = moveVelocity.normalized;
-            if (!Clear(travelDirection, step + 0.05f))
+            if (!Clear(travelDirection, step + ObstacleClearance, includeZoneBarriers: wandering))
             {
                 // A collision stops travel immediately, but only one direction reversal is allowed per cooldown.
                 moveVelocity = Vector3.zero;
@@ -151,11 +193,12 @@ namespace DeliveryRider
                     ReverseDirection();
                     obstacleTurnTimer = obstacleTurnCooldown;
                 }
-                return;
+                return false;
             }
             var next = transform.position + travelDirection * step;
             transform.position = ground != null ? ground.OnGround(next, 0f) : next;
             if (!orbit) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(travelDirection), 1f - Mathf.Exp(-10f * simulationStep));
+            return true;
         }
         private void ScheduleDirectionChange() => directionTimer = Random.Range(Mathf.Max(0.1f, directionChangeSeconds.x), Mathf.Max(directionChangeSeconds.x, directionChangeSeconds.y));
         private void ReverseDirection()
@@ -209,14 +252,16 @@ namespace DeliveryRider
             simulationStep = dt;
             if (Time.time < hitStaggerUntil)
             {
+                wanderTarget = null;
+                wanderTime = 0f;
                 Move(transform.position + hitPush, hitPush.magnitude, false);
                 return;
             }
             if (phase != Phase.Rest && evacuation.TryMove(this, session, transform.position, home, leash, out var refuge, out bool fleeing))
             {
                 if (fleeing) { phase = Phase.Wander; wait = -1f; Pose(0f); }
-                wanderTarget = refuge;
-                wanderTime = 0.4f;
+                wanderTarget = null;
+                wanderTime = 0f;
                 Move(refuge, 3f, false);
                 return;
             }
@@ -231,9 +276,7 @@ namespace DeliveryRider
             }
             if (phase == Phase.Wander)
             {
-                wanderTime -= dt;
-                if (wanderTime <= 0f) { var p = Random.insideUnitCircle * 3f; wanderTarget = home + new Vector3(p.x, 0f, p.y); wanderTime = Random.Range(2f, 4f); }
-                Move(wanderTarget, 1f, false);
+                TickWander(dt);
                 if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
                 return;
             }

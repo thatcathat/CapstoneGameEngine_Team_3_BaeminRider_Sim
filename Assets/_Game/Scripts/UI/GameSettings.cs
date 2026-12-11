@@ -142,7 +142,7 @@ namespace DeliveryRider
             AudioManager.Instance?.ApplyChannelVolumes(bgmGain, sfxGain);
         }
 
-        internal static void GetAudioVolumes(out float bgmGain, out float sfxGain, out float masterGain)
+        public static void GetAudioVolumes(out float bgmGain, out float sfxGain, out float masterGain)
         {
             Load();
             bgmGain = bgmReference * bgmPercent / DefaultAudioPercent;

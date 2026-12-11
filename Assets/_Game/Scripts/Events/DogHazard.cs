@@ -246,7 +246,9 @@ namespace DeliveryRider
                     retiring = true;
                     distance = 0f; transform.position = p; previousRider = rider.transform.position;
                     rider.SetMonkeyCarrySpeed(this, Mathf.Min(chargeSpeed, carryDistance / dt));
-                    phase = Phase.Carry; passed = true; return;
+                    phase = Phase.Carry; passed = true;
+                    AudioManager.Instance?.PlaySFX("monkey_grab");
+                    return;
                 }
             }
             transform.position = Ground(start + heading * clear);
