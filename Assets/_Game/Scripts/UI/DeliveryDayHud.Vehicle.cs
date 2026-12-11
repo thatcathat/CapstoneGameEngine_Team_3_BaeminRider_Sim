@@ -299,6 +299,7 @@ namespace DeliveryRider
             {
                 int index = tier;
                 var card = PanelButton("Vehicle" + tier, growthVehicleWindow, look);
+                CartoonButtonFeedback.Configure(card, CartoonButtonFeedback.Style.Legacy);
                 if (useCompactGrowthHeader)
                 {
                     StyleVehicleCapsule(card.image, look, 15f);

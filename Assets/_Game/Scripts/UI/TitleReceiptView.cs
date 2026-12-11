@@ -56,6 +56,9 @@ namespace DeliveryRider
             if (background != null) { background.ShotChanged += ShowShot; ShowShot(background.CurrentLabel); }
             settingsPanel.SetActive(false); quitPanel.SetActive(false);
             ApplyTitleReceiptStyle();
+            foreach (var button in new[] { start, continueGame, settingsButton, quit, settingsClose, settingsDone,
+                quitCancel, quitConfirm, districtButton, screenButton, motionButton })
+                CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             RefreshDistrict(); ConfigureNavigation(); ResizeReceipt();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(start.gameObject);
         }

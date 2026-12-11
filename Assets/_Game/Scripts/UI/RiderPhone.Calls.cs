@@ -434,6 +434,7 @@ namespace DeliveryRider
             Stretch(text.rectTransform, 0f);
             CartoonUiStyle.Display(text);
             CartoonUiStyle.Button(button);
+            CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             return button;
         }
 

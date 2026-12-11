@@ -13,13 +13,14 @@ namespace DeliveryRider
         private SimulationUpdateGate simulation;
         private float simulationStep;
         bool ISimulationPriority.RequiresFullSimulation => phase != Phase.Wander && phase != Phase.Rest;
-        private enum Phase { Wander, Rise, Approach, Circle, KeepDistance, AttackApproach, Windup, Strike, Recover, Rest }
+        private enum Phase { Wander, Rise, Approach, Circle, KeepDistance, AttackApproach, Windup, Strike, Recover, Interrupted, Rest }
         [SerializeField] private Transform torso, head, leftHand, rightHand;
         [SerializeField] private CharacterModelVisual modelVisual;
         [SerializeField] private AnimalModelVisual restModel;
         private Vector3 boxerScale = Vector3.one;
         [SerializeField] private GameObject[] gloves;
         [SerializeField] private float detectionRadius = 5f, leash = 20f, attackRange = 1.3f;
+        [SerializeField, Min(0.1f)] private float attackStartDistance = 1f;
         [SerializeField, Min(0f)] private float chaseSpeed = 4.5f, circleSpeed = 3f, attackApproachSpeed = 15.3f, retreatSpeed = 3.6f;
         [SerializeField] private Vector2 attackDelay = new Vector2(0.6f, 1.8f);
         [SerializeField] private float windup = 0.45f, strikeDuration = 0.15f, recovery = 0.8f;
@@ -126,6 +127,13 @@ namespace DeliveryRider
             {
                 knockedOutAt = Time.time;
                 ResetCat();
+            }
+            else if (phase is Phase.AttackApproach or Phase.Windup or Phase.Strike)
+            {
+                phase = Phase.Interrupted;
+                timer = recovery;
+                wait = -1f;
+                moveVelocity = Vector3.zero;
             }
             return true;
         }
@@ -306,7 +314,8 @@ namespace DeliveryRider
             else if (phase == Phase.AttackApproach)
             {
                 if (recoveryGrace > 0f) { phase = SelectFootwork(distance); return; }
-                if (distance > attackRange)
+                float startDistance = Mathf.Min(attackStartDistance, attackRange);
+                if (distance > startDistance)
                 {
                     var direction = toward.normalized;
                     moveVelocity = direction * Mathf.Max(0f, Vector3.Dot(moveVelocity, direction));
@@ -315,7 +324,7 @@ namespace DeliveryRider
                         phase = SelectFootwork(distance);
                         return;
                     }
-                    if (Flat(rider.transform.position - transform.position).magnitude > attackRange) return;
+                    if (Flat(rider.transform.position - transform.position).magnitude > startDistance) return;
                 }
                 moveVelocity = Vector3.zero;
                 phase = Phase.Windup;
@@ -337,6 +346,7 @@ namespace DeliveryRider
                 TickFootwork(distance, toward);
                 if (timer <= 0f) phase = SelectFootwork(distance);
             }
+            else if (phase == Phase.Interrupted && timer <= 0f) phase = SelectFootwork(distance);
         }
         private Phase SelectFootwork(float distance)
         {

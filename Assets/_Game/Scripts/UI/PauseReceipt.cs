@@ -217,7 +217,12 @@ namespace DeliveryRider
                 c.Row("별 (특성 포인트)", $"{run.Stars:N0}개 (오늘 +{session.StarsToday})", 17f, Faint, false);
             }
             c.Rule();
-            if (useExpandedReceipt) c.Space(18f);
+            if (useExpandedReceipt)
+            {
+                BuildControls(c);
+                c.Rule();
+                c.Space(18f);
+            }
             c.Button(useExpandedReceipt ? "Esc를 눌러 계속 배달" : "계속 배달하기  Esc", Mint, Ink, 54f, () => session.TogglePause());
             // 긴급 탈출 (2026-12-11): stuck, or the phone or food fell out of reach. Esc only (the R key was removed).
             var rider = session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
@@ -274,13 +279,28 @@ namespace DeliveryRider
             c.Slider("배경 음악", null, 0, 100, 1, GameSettings.BgmVolumePercent, v => $"{v}%", v => GameSettings.BgmVolumePercent = v);
             c.Slider("효과음", null, 0, 100, 1, GameSettings.SfxVolumePercent, v => $"{v}%", v => GameSettings.SfxVolumePercent = v);
             c.Rule();
+            if (!useExpandedReceipt)
+            {
+                BuildControls(c);
+                c.Rule();
+            }
+            c.Button(useExpandedReceipt ? "Esc를 눌러 돌아가기" : "돌아가기  Esc", Gray, Ink, 48f, () => session.SetPauseSettingsOpen(false));
+            return c.Height;
+        }
+
+        private void BuildControls(Column c)
+        {
             c.Text("조작 키", 16f, Faint, false, TextAlignmentOptions.Left);
             string faint = ColorUtility.ToHtmlStringRGB(Faint);
             for (int i = 0; i < Keys.GetLength(0); i += 2)
-                c.Row($"<b>{Keys[i, 0]}</b>  <color=#{faint}>{Keys[i, 1]}</color>", $"<b>{Keys[i + 1, 0]}</b>  <color=#{faint}>{Keys[i + 1, 1]}</color>", 17f, Ink, false, true);
-            c.Rule();
-            c.Button(useExpandedReceipt ? "Esc를 눌러 돌아가기" : "돌아가기  Esc", Gray, Ink, 48f, () => session.SetPauseSettingsOpen(false));
-            return c.Height;
+                c.Row(ControlLabel(i), ControlLabel(i + 1), 17f, Ink, false, true);
+
+            string ControlLabel(int index)
+            {
+                string key = Keys[index, 0];
+                string description = useExpandedReceipt && key == "R" ? "라이더/핸드폰 위치 초기화" : Keys[index, 1];
+                return $"<b>{key}</b>  <color=#{faint}>{description}</color>";
+            }
         }
 
         private void ToTitle()
@@ -407,6 +427,7 @@ namespace DeliveryRider
                     onClick();
                 });
                 CartoonUiStyle.Button(button);
+                CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
                 Label(rect, label, 19f, ink, true, TextAlignmentOptions.Center);
             }
 

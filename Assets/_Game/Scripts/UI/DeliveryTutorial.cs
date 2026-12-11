@@ -123,6 +123,7 @@ namespace DeliveryRider
             var button = plate.gameObject.AddComponent<Button>();
             button.targetGraphic = plate;
             CartoonUiStyle.Button(button);
+            CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             Text("StartLabel", plate.rectTransform, new Vector2(0.06f, 0.04f), new Vector2(0.94f, 0.96f),
                 "배달 시작!", 28f, CartoonUiStyle.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
             return button;

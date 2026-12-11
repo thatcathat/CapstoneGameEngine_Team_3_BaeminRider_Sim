@@ -614,6 +614,7 @@ namespace DeliveryRider
         {
             var plate = Plate(name, transform, CartoonUiStyle.Paper); Box(plate.rectTransform, anchor, at, size);
             plate.raycastTarget = true; var button = plate.gameObject.AddComponent<Button>(); button.targetGraphic = plate; button.onClick.AddListener(action);
+            CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             var label = Text("Label", plate.transform, 12f, TextAlignmentOptions.Center); label.text = caption; Stretch(label.rectTransform);
             return label;
         }
