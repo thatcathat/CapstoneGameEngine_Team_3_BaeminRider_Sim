@@ -4,6 +4,9 @@ Shader "DeliveryRider/Vehicle Preview"
     {
         [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
+        [HideInInspector] _PreviewZTest("Depth Test", Float) = 4
+        [HideInInspector] _PreviewZWrite("Depth Write", Float) = 1
+        [HideInInspector] _PreviewCull("Face Culling", Float) = 2
     }
 
     SubShader
@@ -12,7 +15,9 @@ Shader "DeliveryRider/Vehicle Preview"
         Pass
         {
             Tags { "LightMode" = "UniversalForwardOnly" }
-            ZWrite On
+            ZTest [_PreviewZTest]
+            ZWrite [_PreviewZWrite]
+            Cull [_PreviewCull]
 
             HLSLPROGRAM
             #pragma vertex Vertex

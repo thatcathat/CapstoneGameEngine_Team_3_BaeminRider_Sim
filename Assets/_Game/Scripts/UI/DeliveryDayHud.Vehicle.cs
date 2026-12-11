@@ -25,6 +25,7 @@ namespace DeliveryRider
         private RenderTexture inlineThumbnail;
         private bool inlineThumbnailAttempted;
         private Transform vehicleTurntable;
+        private readonly List<MeshRenderer> vehiclePreviewEyes = new List<MeshRenderer>();
         private RenderTexture vehiclePreviewTexture;
         private readonly List<Object> vehiclePreviewAssets = new List<Object>();
         private int turntableTier = -1;
@@ -204,6 +205,14 @@ namespace DeliveryRider
         {
             Round(image, look, radius);
             Unframe(image);
+            foreach (var shadow in image.GetComponents<Shadow>())
+            {
+                if (shadow.GetType() != typeof(Shadow)) continue;
+                shadow.effectColor = new Color32(58, 75, 65, 49);
+                shadow.effectDistance = new Vector2(0f, -2.2f);
+                shadow.enabled = true;
+                break;
+            }
             var outline = image.GetComponent<Outline>();
             outline.effectColor = VehicleCardStroke;
             outline.effectDistance = Vector2.one * 1.6f;
@@ -389,24 +398,31 @@ namespace DeliveryRider
                 var walkRule = Part("WalkDivider", growthVehicleWindow, null, VehicleListLeft + 13f, 75f, VehicleListWidth - 26f, 1f, 0f);
                 walkRule.color = new Color32(182, 182, 166, 255);
             }
-            float progressTop = vehicleRows.Count * VehiclePitch + 6f;
+            float progressTop = useCompactGrowthHeader
+                ? (vehicleRows.Count - 1) * VehiclePitch + VehicleRowHeight + 7f
+                : vehicleRows.Count * VehiclePitch + 6f;
+            float progressHeight = useCompactGrowthHeader ? PrepBodyHeight - progressTop - 7f : 106f;
+            float labelTop = useCompactGrowthHeader ? (progressHeight - 45f) * 0.5f : 5f;
             var progress = Panel("VehicleUnlockProgress", growthVehicleWindow, Color.clear, null, false);
             progress.GetComponent<Image>().raycastTarget = false;
-            TopLeft(progress, VehicleListLeft, progressTop, VehicleListWidth, 106f);
-            vehicleNext = PrepText("Next", progress, 17f, true, 12f, 5f, VehicleListWidth - 165f, 27f);
-            vehicleCount = PrepText("ProgressCount", progress, 17f, true, VehicleListWidth - 145f, 5f, 130f, 27f);
+            TopLeft(progress, VehicleListLeft, progressTop, VehicleListWidth, progressHeight);
+            vehicleNext = PrepText("Next", progress, 17f, true, 12f, labelTop, VehicleListWidth - 165f, 27f);
+            vehicleCount = PrepText("ProgressCount", progress, 17f, true, VehicleListWidth - 145f, labelTop, 130f, 27f);
             vehicleCount.alignment = TextAlignmentOptions.MidlineRight;
             vehicleCount.color = DispatchInk;
             const float trackWidth = VehicleListWidth - 26f;
-            var track = Part("NextBar", progress, null, 13f, 39f, trackWidth, 11f, 0f);
+            var track = Part("NextBar", progress, null, 13f, labelTop + 34f, trackWidth, 11f, 0f);
             track.color = new Color32(227, 222, 200, 255);
             vehicleTrack = track.rectTransform;
             vehicleBarFill = Bar(vehicleTrack, DispatchMint);
             for (int i = 1; i < 10; i++)
                 Part("LedgerTick", vehicleTrack, null, i * trackWidth / 10f - 1f, 0f, 2f, 11f, 0f).color = CartoonUiStyle.Paper;
-            var rule = PrepText("UnlockRule", progress, 15f, false, 12f, 64f, VehicleListWidth - 24f, 34f);
-            rule.text = "누적 별로 해금 · 특성 포인트를 사용해도 줄지 않아요";
-            rule.color = CartoonUiStyle.Muted;
+            if (!useCompactGrowthHeader)
+            {
+                var rule = PrepText("UnlockRule", progress, 15f, false, 12f, 64f, VehicleListWidth - 24f, 34f);
+                rule.text = "누적 별로 해금 · 특성 포인트를 사용해도 줄지 않아요";
+                rule.color = CartoonUiStyle.Muted;
+            }
 
             growthVehicleWindow.gameObject.SetActive(false);
         }
@@ -421,7 +437,10 @@ namespace DeliveryRider
 
             if (inlineListImage != null && !inlineThumbnailAttempted) CaptureInlineThumbnail();
             if (vehicleTurntable != null)
+            {
                 vehicleTurntable.Rotate(Vector3.up, 32f * Time.unscaledDeltaTime, Space.World);
+                UpdateVehiclePreviewEyes();
+            }
         }
 
         private void EnsureVehicleTurntable(int tier)
@@ -456,13 +475,11 @@ namespace DeliveryRider
             var model = new GameObject("Vehicle Turntable").transform;
             model.SetPositionAndRotation(VehiclePreviewOrigin, Quaternion.identity);
             vehicleTurntable = model;
-            var materials = new Dictionary<Material, Material>();
+            var materials = new Dictionary<(Material source, bool eyes), Material>();
             var skates = rider.PreviewSkates;
             var renderers = source.GetComponentsInChildren<Renderer>(true);
             var toModel = Quaternion.Inverse(source.rotation);
             Bounds bounds = default;
-            Bounds? headBounds = null;
-            var eyeParts = new List<MeshFilter>();
             bool hasMesh = false;
             if (renderers != null)
             {
@@ -473,7 +490,7 @@ namespace DeliveryRider
                     if (riderPreview)
                     {
                         bool isSkate = skates != null && System.Array.IndexOf(skates, renderer) >= 0;
-                        if (isSkate || !renderer.enabled || !renderer.gameObject.activeInHierarchy ||
+                        if (isSkate || (!eyes && (!renderer.enabled || !renderer.gameObject.activeInHierarchy)) ||
                             (bicycle != null && renderer.transform.IsChildOf(bicycle)) ||
                             (scooter != null && renderer.transform.IsChildOf(scooter))) continue;
                     }
@@ -497,14 +514,14 @@ namespace DeliveryRider
                     var filter = part.GetComponent<MeshFilter>();
                     filter.sharedMesh = mesh;
                     var face = part.GetComponent<MeshRenderer>();
-                    if (eyes) eyeParts.Add(filter);
-                    if (riderPreview && renderer.name == "Head") headBounds = face.bounds;
+                    if (eyes) vehiclePreviewEyes.Add(face);
                     var slots = renderer.sharedMaterials;
                     for (int i = 0; i < slots.Length; i++)
                     {
                         var original = slots[i];
                         if (original == null) continue;
-                        if (!materials.TryGetValue(original, out var material))
+                        var key = (original, eyes);
+                        if (!materials.TryGetValue(key, out var material))
                         {
                             if (riderPreview)
                             {
@@ -517,13 +534,21 @@ namespace DeliveryRider
                                 }
                                 if (original.HasProperty("_BaseColor"))
                                     material.SetColor("_BaseColor", original.GetColor("_BaseColor"));
+                                if (eyes)
+                                {
+                                    // Draw the source eye surface at its original position after the face.
+                                    material.SetFloat("_PreviewZTest", (float)CompareFunction.Always);
+                                    material.SetFloat("_PreviewZWrite", 0f);
+                                    material.SetFloat("_PreviewCull", (float)CullMode.Off);
+                                    material.renderQueue = (int)RenderQueue.Transparent + 1;
+                                }
                             }
                             else
                             {
                                 material = new Material(shader);
                                 material.CopyMatchingPropertiesFromMaterial(original);
                             }
-                            materials.Add(original, material);
+                            materials.Add(key, material);
                             vehiclePreviewAssets.Add(material);
                         }
                         slots[i] = material;
@@ -540,85 +565,22 @@ namespace DeliveryRider
                 return;
             }
 
-            if (riderPreview && headBounds.HasValue && eyeParts.Count > 0)
-                AddPreviewEyes(model, headBounds.Value, eyeParts, shader);
             Vector3 offset = bounds.center - VehiclePreviewOrigin;
             foreach (Transform part in model) part.localPosition -= offset;
             model.rotation = Quaternion.Euler(0f, 25f, 0f);
             vehiclePreviewTexture = CreateVehiclePreviewTexture(384, 240);
             vehiclePreviewCamera = CreateVehiclePreviewCamera(VehiclePreviewOrigin, Mathf.Max(0.1f, bounds.extents.magnitude));
             vehiclePreviewCamera.targetTexture = vehiclePreviewTexture;
+            UpdateVehiclePreviewEyes();
             vehiclePreviewCamera.enabled = true;
         }
 
-        private void AddPreviewEyes(Transform model, Bounds head, List<MeshFilter> eyeParts, Shader shader)
+        private void UpdateVehiclePreviewEyes()
         {
-            Bounds? left = null, right = null;
-
-            void AddPoint(Vector3 point)
-            {
-                bool isLeft = point.x < head.center.x;
-                var side = (isLeft ? left : right) ?? new Bounds(point, Vector3.zero);
-                side.Encapsulate(point);
-                if (isLeft) left = side;
-                else right = side;
-            }
-
-            foreach (var filter in eyeParts)
-            {
-                var mesh = filter.sharedMesh;
-                if (mesh.isReadable)
-                {
-                    foreach (var vertex in mesh.vertices) AddPoint(filter.transform.TransformPoint(vertex));
-                }
-                else
-                {
-                    // Imported static meshes may not expose vertices at runtime.
-                    var extent = filter.GetComponent<MeshRenderer>().bounds;
-                    if (extent.min.x < head.center.x && extent.max.x > head.center.x)
-                    {
-                        AddPoint(new Vector3(Mathf.Lerp(extent.min.x, head.center.x, 0.25f), extent.center.y, extent.max.z));
-                        AddPoint(new Vector3(Mathf.Lerp(extent.max.x, head.center.x, 0.25f), extent.center.y, extent.max.z));
-                    }
-                    else AddPoint(new Vector3(extent.center.x, extent.center.y, extent.max.z));
-                }
-            }
-
-            Bounds Mirror(Bounds eye)
-            {
-                var center = eye.center;
-                center.x = 2f * head.center.x - center.x;
-                return new Bounds(center, eye.size);
-            }
-
-            if (!left.HasValue && right.HasValue) left = Mirror(right.Value);
-            if (!right.HasValue && left.HasValue) right = Mirror(left.Value);
-            if (!left.HasValue || !right.HasValue) return;
-
-            var material = new Material(shader);
-            material.SetColor("_BaseColor", new Color32(26, 26, 25, 255));
-            vehiclePreviewAssets.Add(material);
-
-            void CreateEye(Bounds eye)
-            {
-                var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                marker.name = "Rider Preview Eye";
-                marker.layer = VehiclePreviewLayer;
-                var collider = marker.GetComponent<Collider>();
-                collider.enabled = false;
-                Destroy(collider);
-                marker.transform.SetParent(model, false);
-                // Align to the visible face of the source eye surface, with a small clearance.
-                marker.transform.position = new Vector3(eye.center.x, eye.center.y, eye.max.z + head.size.x * 0.007f);
-                marker.transform.localScale = new Vector3(
-                    Mathf.Clamp(eye.size.x * 0.46f, head.size.x * 0.044f, head.size.x * 0.09f),
-                    Mathf.Clamp(eye.size.y * 0.70f, head.size.x * 0.064f, head.size.x * 0.12f),
-                    head.size.x * 0.025f);
-                marker.GetComponent<MeshRenderer>().sharedMaterial = material;
-            }
-
-            CreateEye(left.Value);
-            CreateEye(right.Value);
+            if (vehiclePreviewEyes.Count == 0) return;
+            // Source eyes face +Z. The overlay must disappear before the head turns away.
+            bool forward = Vector3.Dot(vehicleTurntable.forward, -vehiclePreviewCamera.transform.forward) > 0.5f;
+            foreach (var eye in vehiclePreviewEyes) eye.enabled = forward;
         }
 
         private Shader GetRiderPreviewShader()
@@ -833,6 +795,7 @@ namespace DeliveryRider
             }
             foreach (var asset in vehiclePreviewAssets) Destroy(asset);
             vehiclePreviewAssets.Clear();
+            vehiclePreviewEyes.Clear();
             vehicleTurntable = null;
             vehiclePreviewCamera = null;
             vehiclePreviewTexture = null;
