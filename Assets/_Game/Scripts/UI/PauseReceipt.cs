@@ -41,7 +41,7 @@ namespace DeliveryRider
             { "Tab", "콜 · 주문" }, { "M", "지도" }, { "R", "안전한 곳으로" }, { "Esc", "일시정지" },
         };
         private const int Shown = 5;
-        private const float Side = 34f, Teeth = 8f;
+        private const float Side = 34f, Teeth = 8f, ReceiptBottomPadding = 24f;
 
         private Canvas canvas;
         private CanvasGroup group;
@@ -49,13 +49,14 @@ namespace DeliveryRider
         private RectTransform slot, card, front, back;
         private Sprite teethSprite, dashSprite;
         private float shown, shownVelocity, turn, frontHeight, backHeight;
-        private bool wasPaused, confirmingQuit;
+        private bool wasPaused, confirmingQuit, useExpandedReceipt;
         private int uiLayer;
 
         private void Awake()
         {
             if (session == null) session = FindFirstObjectByType<DeliverySession>();
             uiLayer = LayerMask.NameToLayer("UI");
+            useExpandedReceipt = gameObject.scene.path == DestinationGuide.ExpandedScenePath;
             Build();
         }
 
@@ -153,7 +154,7 @@ namespace DeliveryRider
             Clear(back);
             frontHeight = BuildFront(new Column(this, front));
             backHeight = BuildBack(new Column(this, back));
-            float height = Mathf.Max(frontHeight, backHeight) + belowScreen + 24f;
+            float height = Mathf.Max(frontHeight, backHeight) + belowScreen + ReceiptBottomPadding;
             slot.sizeDelta = new Vector2(paperWidth, height);
             Paper(front);
             Paper(back);
@@ -185,6 +186,7 @@ namespace DeliveryRider
 
         private float BuildFront(Column c)
         {
+            if (useExpandedReceipt && confirmingQuit) return BuildQuitFront(c);
             var run = session.Progress;
             int day = run != null ? run.Day : 1;
             float share = session.HasDayStarted && session.DayLengthSeconds > 0d ? (float)(session.DayElapsedSeconds / session.DayLengthSeconds) : 0f;
@@ -215,14 +217,39 @@ namespace DeliveryRider
                 c.Row("별 (특성 포인트)", $"{run.Stars:N0}개 (오늘 +{session.StarsToday})", 17f, Faint, false);
             }
             c.Rule();
-            c.Button("계속 배달하기  Esc", Mint, Ink, 54f, () => session.TogglePause());
+            if (useExpandedReceipt) c.Space(18f);
+            c.Button(useExpandedReceipt ? "Esc를 눌러 계속 배달" : "계속 배달하기  Esc", Mint, Ink, 54f, () => session.TogglePause());
+            if (useExpandedReceipt) c.Space(9f);
             c.Button("설정", Gray, Ink, 48f, () => session.SetPauseSettingsOpen(true));
+            if (useExpandedReceipt) c.Space(9f);
             if (confirmingQuit)
                 c.TwoButtons("정말 나가기", Warn, WarnInk, ToTitle, "취소", Gray, Ink, () => { confirmingQuit = false; Rebuild(); });
             else
                 c.Button("타이틀로", PaperColor, Ink, 44f, () => { confirmingQuit = true; Rebuild(); });
-            c.Text("타이틀로 가면 오늘 하루는 처음부터 다시 해요", 15f, Faint, false, TextAlignmentOptions.Center);
+            if (!useExpandedReceipt)
+                c.Text("타이틀로 가면 오늘 하루는 처음부터 다시 해요", 15f, Faint, false, TextAlignmentOptions.Center);
             return c.Height;
+        }
+
+        private float BuildQuitFront(Column c)
+        {
+            float visibleHeight = Mathf.Max(frontHeight, backHeight) + ReceiptBottomPadding;
+            int firstBand = front.childCount;
+            c.Text("타이틀로 가면 오늘 하루는 처음부터 다시 해요.", 21f, Ink, false, TextAlignmentOptions.Center);
+            c.Text("정말 나갈까요?", 28f, Ink, true, TextAlignmentOptions.Center);
+            c.Space(16f);
+            c.TwoButtons("나가기", Warn, WarnInk, ToTitle, "취소", Gray, Ink,
+                () => { confirmingQuit = false; Rebuild(); });
+            var first = (RectTransform)front.GetChild(firstBand);
+            var last = (RectTransform)front.GetChild(front.childCount - 1);
+            float blockCenter = (first.anchoredPosition.y + last.anchoredPosition.y - last.sizeDelta.y) * 0.5f;
+            float offset = -visibleHeight * 0.5f - blockCenter;
+            for (int i = firstBand; i < front.childCount; i++)
+            {
+                var band = (RectTransform)front.GetChild(i);
+                band.anchoredPosition += Vector2.up * offset;
+            }
+            return frontHeight;
         }
 
         private float BuildBack(Column c)
@@ -244,7 +271,7 @@ namespace DeliveryRider
             for (int i = 0; i < Keys.GetLength(0); i += 2)
                 c.Row($"<b>{Keys[i, 0]}</b>  <color=#{faint}>{Keys[i, 1]}</color>", $"<b>{Keys[i + 1, 0]}</b>  <color=#{faint}>{Keys[i + 1, 1]}</color>", 17f, Ink, false, true);
             c.Rule();
-            c.Button("돌아가기  Esc", Gray, Ink, 48f, () => session.SetPauseSettingsOpen(false));
+            c.Button(useExpandedReceipt ? "Esc를 눌러 돌아가기" : "돌아가기  Esc", Gray, Ink, 48f, () => session.SetPauseSettingsOpen(false));
             return c.Height;
         }
 
@@ -293,6 +320,8 @@ namespace DeliveryRider
             public float Height { get; private set; } = Teeth + 22f;
 
             public Column(PauseReceipt owner, RectTransform side) { this.owner = owner; this.side = side; }
+
+            public void Space(float height) => Height += height;
 
             private RectTransform Band(string name, float height)
             {
@@ -398,19 +427,22 @@ namespace DeliveryRider
             {
                 var head = Band("Setting", 17f * 1.6f);
                 Label(head, name, 17f, Ink, true, TextAlignmentOptions.Left);
-                var shownValue = Label(head, show(value), 17f, Ink, false, TextAlignmentOptions.Right);
-                var badge = owner.Rect("ValueBadge", head).gameObject.AddComponent<Image>();
-                badge.sprite = owner.rounded;
-                badge.type = Image.Type.Sliced;
-                badge.pixelsPerUnitMultiplier = 48f / 6f;
-                badge.color = CartoonUiStyle.Yellow;
-                badge.raycastTarget = false;
-                badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = badge.rectTransform.pivot = new Vector2(1f, 0.5f);
-                badge.rectTransform.sizeDelta = new Vector2(76f, 30f);
-                badge.rectTransform.anchoredPosition = Vector2.zero;
-                badge.transform.SetAsFirstSibling();
-                shownValue.rectTransform.offsetMax = new Vector2(-8f, 0f);
-                CartoonUiStyle.Frame(badge, false, 1.5f);
+                var shownValue = Label(head, show(value), 17f, Ink, owner.useExpandedReceipt, TextAlignmentOptions.Right);
+                if (!owner.useExpandedReceipt)
+                {
+                    var badge = owner.Rect("ValueBadge", head).gameObject.AddComponent<Image>();
+                    badge.sprite = owner.rounded;
+                    badge.type = Image.Type.Sliced;
+                    badge.pixelsPerUnitMultiplier = 48f / 6f;
+                    badge.color = CartoonUiStyle.Yellow;
+                    badge.raycastTarget = false;
+                    badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = badge.rectTransform.pivot = new Vector2(1f, 0.5f);
+                    badge.rectTransform.sizeDelta = new Vector2(76f, 30f);
+                    badge.rectTransform.anchoredPosition = Vector2.zero;
+                    badge.transform.SetAsFirstSibling();
+                    shownValue.rectTransform.offsetMax = new Vector2(-8f, 0f);
+                    CartoonUiStyle.Frame(badge, false, 1.5f);
+                }
                 if (note != null) Text(note, 14f, Faint, false, TextAlignmentOptions.Left);
                 var band = Band("Slider", 28f);
                 var slider = band.gameObject.AddComponent<UnityEngine.UI.Slider>();
