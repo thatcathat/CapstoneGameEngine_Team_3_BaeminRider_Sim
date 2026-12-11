@@ -75,6 +75,8 @@ namespace DeliveryRider
         public bool IsStreetPaused => paused || SceneController.IsLoading;
         // The day is settled but its ending cinematic still plays: the street keeps moving and the settlement is not shown yet.
         public bool IsEnding { get; private set; }
+        // The debt is paid and DebtPayoff plays; the ending card waits for it.
+        public bool IsPayoff { get; private set; }
         public bool IsStreetStopped => IsStreetPaused || IsTutorialOpen || IsSettled && !IsEnding;
         // The pause receipt turned over to its settings side; Esc turns it back before it resumes the game.
         public bool IsPauseSettingsOpen { get; private set; }
@@ -657,10 +659,29 @@ namespace DeliveryRider
         // in DeliverySession.Growth.
         public bool TryRepayDebt()
         {
+            long debt = Progress.Debt;
             if (!IsSettled || !Progress.TryRepay()) return false;
             RunProgress.DeleteSave();
+            IsPayoff = DebtPayoff.Begin(this, debt);
             Notify();
             return true;
+        }
+
+        // Developer tools: the ending without having earned it. The save file stays.
+        internal bool DevPayOff()
+        {
+            long debt = Progress.Debt;
+            if (!IsSettled || IsEnding || !Progress.DevRepay()) return false;
+            IsPayoff = DebtPayoff.Begin(this, debt, playOnDevelopmentSave: true);
+            Notify();
+            return true;
+        }
+
+        internal void EndPayoff()
+        {
+            if (!IsPayoff) return;
+            IsPayoff = false;
+            Notify();
         }
 
         // Closing the settlement screen always saves the start of the next day, whether the player continues or quits.
@@ -669,7 +690,7 @@ namespace DeliveryRider
 
         private void LeaveSettlement(ESceneType destination)
         {
-            if (!IsSettled || leavingScene) return;
+            if (!IsSettled || IsPayoff || leavingScene) return;
             leavingScene = true;
             if (!Progress.IsEnded)
             {

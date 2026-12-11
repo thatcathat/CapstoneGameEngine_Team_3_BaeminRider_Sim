@@ -54,6 +54,13 @@ namespace DeliveryRider
             return true;
         }
 
+        // Developer tools: pays whatever is owed, even without the money for it.
+        internal bool DevRepay()
+        {
+            if (Cash < Debt) Cash = Debt;
+            return TryRepay();
+        }
+
         public void StartNextDay()
         {
             if (!DayClosed || IsEnded) return;

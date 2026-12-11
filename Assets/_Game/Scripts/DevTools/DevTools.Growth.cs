@@ -59,6 +59,19 @@ namespace DeliveryRider
             GUIUtility.ExitGUI();
         }
 
+        private void DrawPayoffShortcut()
+        {
+            bool previous = GUI.enabled;
+            var run = session != null ? session.Progress : null;
+            GUI.enabled = previous && run != null && !run.IsEnded && run.Debt > 0 && session.IsSettled && !session.IsEnding;
+            bool clicked = GUILayout.Button("빚 갚고 엔딩 보기 (시험 · 정산 화면에서)");
+            GUI.enabled = previous;
+            if (!clicked) return;
+            status = session.DevPayOff() ? "돈이 모자라도 빚을 갚고 엔딩을 시작했습니다. 저장파일은 그대로입니다." : "지금은 엔딩을 볼 수 없습니다.";
+            SetOpen(false);
+            GUIUtility.ExitGUI();
+        }
+
         // Star row under the title on every tab, so testers get points without scrolling the results tab.
         private void DrawStarBar()
         {

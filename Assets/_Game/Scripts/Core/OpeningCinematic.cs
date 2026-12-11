@@ -16,10 +16,13 @@ namespace DeliveryRider
     public sealed class OpeningCinematic : MonoBehaviour
     {
         public const string OpenHouseName = "Open house";
-        private const string HouseName = "C_Expanded_039", OpenHouseMesh = "StartHomeOpenDoor";
+        internal const string HouseName = "C_Expanded_039";
+        private const string OpenHouseMesh = "StartHomeOpenDoor";
         // Metres from the scene's start point; x grows out of the door toward the road (world -x), z along the road.
         private static readonly Vector3 Origin = new Vector3(-72.41f, 0f, -107f);
         private static readonly Vector2 HouseMiddle = new Vector2(-2.4f, -8.5f);
+        // The ground under the middle of the rider's house.
+        internal static Vector3 HouseGround => World(HouseMiddle.x, 0f, HouseMiddle.y);
         private const float FloorHeight = .14f, DoorX = 2.41f, HingeZ = -6.73f, DoorWidth = 1.8f, DoorOpenDegrees = 88f;
         private static readonly Vector2[] Walk =
         {
@@ -345,7 +348,7 @@ namespace DeliveryRider
             // Everything of the house hangs on one point in its middle, on the ground: the prologue makes it jump from there.
             home = new GameObject("Home").transform;
             home.SetParent(transform, false);
-            home.position = World(HouseMiddle.x, 0f, HouseMiddle.y);
+            home.position = HouseGround;
             var open = new GameObject(OpenHouseName);
             open.layer = house.gameObject.layer;
             open.transform.SetParent(home, false);

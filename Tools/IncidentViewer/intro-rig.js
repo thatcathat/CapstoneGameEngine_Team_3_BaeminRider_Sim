@@ -24,6 +24,13 @@ export class Rig {
     a.p.copy(p); a.o.rotation.y = yaw; a.body.position.y = lift; a.body.rotation.set(pitch, 0, roll); a.body.scale.set(sx, sy, sx); this.head.scale.setScalar(1); a.o.updateWorldMatrix(true, true);
     this.f = V(Math.sin(yaw), 0, Math.cos(yaw)); this.side = V(this.f.z, 0, -this.f.x); return this;
   }
+  // 지금 자세에 다른 동작의 자세를 w 만큼 섞는다(begin 바로 다음)
+  mixIn(clip, time, w) {
+    if (w <= 0) return this; const a = this.a; if (!this.all) { this.all = []; a.o.traverse(o => { if (o.isBone) this.all.push(o); }); }
+    const from = this.all.map(b => [b.quaternion.clone(), b.position.clone()]); a.mixer.stopAllAction(); const c = a.clips.find(c => c.name.includes(clip)); this.len = c.duration; this.act = a.mixer.clipAction(c); this.act.play(); this.clip = clip;
+    this.act.time = ((time % this.len) + this.len) % this.len; a.mixer.update(0); this.all.forEach((b, i) => { b.quaternion.copy(from[i][0].slerp(b.quaternion, w)); b.position.lerpVectors(from[i][1], b.position, w); });
+    this.base = this.bones.map(b => b.quaternion.clone()); this.clip = null; a.o.updateWorldMatrix(true, true); return this;
+  }
   tilt(b, axis, angle) { const p = turnOf(b.parent); b.quaternion.premultiply(p.clone().invert().multiply(new Q().setFromAxisAngle(axis, angle)).multiply(p)); b.updateWorldMatrix(false, true); return this; }
   aim(b, child, dir, w = 1) {
     const d = at(child).sub(at(b)).normalize(), q = new Q().slerp(new Q().setFromUnitVectors(d, dir.clone().normalize()), w), p = turnOf(b.parent);

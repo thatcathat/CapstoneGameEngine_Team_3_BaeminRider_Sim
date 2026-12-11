@@ -8,8 +8,6 @@ namespace DeliveryRider
 {
     // The prologue's set and its props, built while the loading screen still covers everything. Outside is the town
     // itself; the room wears the house's colours and holds furniture the game already has.
-    // Places and turns are written as in Tools/IncidentViewer/intro-set.js, whose z points at the viewer; Along and Turn
-    // are the only places that mirror them into Unity.
     public sealed partial class DebtPrologue
     {
         private sealed class Hopper
@@ -20,138 +18,24 @@ namespace DeliveryRider
             public float reach, late;
         }
 
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), BaseMapId = Shader.PropertyToID("_BaseMap");
-        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), EmissionMapId = Shader.PropertyToID("_EmissionMap");
-        private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness"), MetallicId = Shader.PropertyToID("_Metallic");
         private static readonly Color WindowGlow = new Color32(255, 194, 97, 255);
         private const float PaperWidth = .82f, PaperLength = .9676f;
         private const int PaperRows = 24;
 
-        private readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
-        private readonly Dictionary<uint, Material> paints = new Dictionary<uint, Material>();
+        private Vector3 Place(float x, float y, float z) => transform.position + Along(x, y, z);
+        private Vector3 Street(float x, float y, float z) => middle + StreetWay(x, y, z + StreetLine);
+
         private readonly List<Hopper> hoppers = new List<Hopper>();
-        private readonly Transform[] bells = new Transform[2];
         private readonly SpriteRenderer[] strokes = new SpriteRenderer[12];
-        private Shader lit;
-        private Transform street, room, bulb, door, clock, longHand, shortHand, hammer, pig, coin, paperRoll;
+        private Transform street, room, bulb, door, pig, paperRoll;
         private Material windowLight;
         private Light lamp;
-        private SpriteRenderer rays;
         private Mesh paper;
         private MeshRenderer paperView;
         private Vector3[] paperPoints;
         private Vector2[] paperUvs;
         private TextMeshPro paperTitle, paperAmount, paperUnit;
         private long shownAmount = -1;
-
-        // ---- From the preview's right-handed space to Unity's
-        private static Vector3 Along(float x, float y, float z) => new Vector3(x, y, -z);
-        private Vector3 Place(float x, float y, float z) => transform.position + Along(x, y, z);
-        // The street scene faces the house front, which looks along the world's -x.
-        private static Vector3 StreetWay(float x, float y, float z) => new Vector3(-z, y, -x);
-        private Vector3 Street(float x, float y, float z) => middle + StreetWay(x, y, z + StreetLine);
-        private static Quaternion Turn(float x, float y, float z) => Spin(x, Vector3.left) * Spin(y, Vector3.down) * Spin(z, Vector3.forward);
-        private static Quaternion Spin(float radians, Vector3 axis) => Quaternion.AngleAxis(radians * Mathf.Rad2Deg, axis);
-
-        // ---- Shapes and paints
-        private static Color32 Hex(uint color) => new Color32((byte)(color >> 16), (byte)(color >> 8), (byte)color, 255);
-
-        private Material Paint(uint color)
-        {
-            if (!paints.TryGetValue(color, out var material)) paints[color] = material = NewPaint(Hex(color), 0f, null);
-            return material;
-        }
-
-        private Material NewPaint(Color color, float glow, Texture2D picture)
-        {
-            var material = Keep(new Material(lit) { name = "Prologue paint" });
-            material.SetColor(BaseColorId, color);
-            material.SetFloat(SmoothnessId, .1f);
-            material.SetFloat(MetallicId, 0f);
-            if (picture != null) material.SetTexture(BaseMapId, picture);
-            if (glow <= 0f) return material;
-            material.EnableKeyword("_EMISSION");
-            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            material.SetColor(EmissionId, color.linear * glow);
-            if (picture != null) material.SetTexture(EmissionMapId, picture);
-            return material;
-        }
-
-        // Shines by itself, whatever the light.
-        private Material Bright(uint color)
-        {
-            var material = NewPaint(Hex(color), 1f, null);
-            material.SetColor(BaseColorId, Color.black);
-            return material;
-        }
-
-        private T Keep<T>(T item) where T : UnityEngine.Object { made.Add(item); return item; }
-
-        private static Transform Group(Transform parent, string label, float x, float y, float z)
-        {
-            var group = new GameObject(label).transform;
-            group.SetParent(parent, false);
-            group.localPosition = Along(x, y, z);
-            return group;
-        }
-
-        private static Transform Shape(PrimitiveType type, Transform parent, Vector3 size, float x, float y, float z, Material material, bool shadow)
-        {
-            var part = GameObject.CreatePrimitive(type);
-            DestroyImmediate(part.GetComponent<Collider>()); // Only to be seen.
-            Dress(part.GetComponent<MeshRenderer>(), material, shadow);
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = Along(x, y, z);
-            part.transform.localScale = size;
-            return part.transform;
-        }
-
-        private static void Dress(MeshRenderer view, Material material, bool shadow)
-        {
-            view.sharedMaterial = material;
-            view.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
-            view.lightProbeUsage = LightProbeUsage.Off;
-            view.reflectionProbeUsage = ReflectionProbeUsage.Off;
-        }
-
-        private static Transform Box(Transform parent, float w, float h, float d, float x, float y, float z, Material material, bool shadow = true)
-            => Shape(PrimitiveType.Cube, parent, new Vector3(w, h, d), x, y, z, material, shadow);
-        private Transform Box(Transform parent, float w, float h, float d, float x, float y, float z, uint color, bool shadow = true)
-            => Box(parent, w, h, d, x, y, z, Paint(color), shadow);
-        private Transform Ball(Transform parent, Vector3 size, float x, float y, float z, Material material)
-            => Shape(PrimitiveType.Sphere, parent, size, x, y, z, material, true);
-
-        private Transform Tube(Transform parent, float foot, float top, float height, float x, float y, float z, uint color, bool shadow = true)
-            => Solid(parent, "Tube", Keep(IncidentFx.BuildTube(24, 1, foot, top, height, true)), x, y, z, Paint(color), shadow);
-
-        private static Transform Solid(Transform parent, string label, Mesh mesh, float x, float y, float z, Material material, bool shadow)
-        {
-            var part = Group(parent, label, x, y, z);
-            part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            Dress(part.gameObject.AddComponent<MeshRenderer>(), material, shadow);
-            return part;
-        }
-
-        // Pixels counted from the top left, as on the preview's canvas.
-        private Texture2D Picture(int width, int height, Func<int, int, Color32> pixel)
-        {
-            var picture = Keep(new Texture2D(width, height, TextureFormat.RGBA32, true)
-                { name = "Prologue picture", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, hideFlags = HideFlags.DontSave });
-            var pixels = new Color32[width * height];
-            for (int y = 0; y < height; y++)
-            for (int x = 0; x < width; x++) pixels[(height - 1 - y) * width + x] = pixel(x, y);
-            picture.SetPixels32(pixels);
-            picture.Apply(true, true);
-            return picture;
-        }
-
-        // An unlit see-through picture, one metre wide before scaling.
-        private SpriteRenderer Cutout(Transform parent, string label, Texture2D picture)
-        {
-            var view = Group(parent, label, 0f, 0f, 0f).gameObject.AddComponent<SpriteRenderer>();
-            view.sprite = Keep(Sprite.Create(picture, new Rect(0f, 0f, picture.width, picture.height), Vector2.one * .5f, picture.width, 0, SpriteMeshType.FullRect));
-            return view;
-        }
 
         private Transform Hop(Transform part, float reach = 1f, float late = 0f)
         {
@@ -292,33 +176,9 @@ namespace DeliveryRider
         private void BuildProps()
         {
             BuildPaper();
-            clock = Group(room, "Alarm clock", 0f, 0f, 0f);
-            Tube(clock, .3f, .3f, .16f, 0f, 0f, 0f, 0xd8452f).localRotation = Turn(0f, 0f, Mathf.PI / 2f);
-            var face = Cutout(clock, "Face", Picture(256, 256, (x, y) =>
-            {
-                var at = new Vector2(x - 127.5f, y - 127.5f);
-                float step = Mathf.PI / 6f, hour = Mathf.Round(Mathf.Atan2(at.x, -at.y) / step);
-                var mark = new Vector2(Mathf.Sin(hour * step), -Mathf.Cos(hour * step)) * 98f;
-                float size = Mathf.RoundToInt(hour) % 3 == 0 ? 12f : 6f;
-                Color color = Color.Lerp(Hex(0x23303a), Hex(0xfffdf5), Mathf.Clamp01((at - mark).magnitude - size));
-                color.a = Mathf.Clamp01(127f - at.magnitude);
-                return color;
-            })).transform;
-            face.localPosition = Along(.085f, 0f, 0f);
-            face.localRotation = Turn(0f, Mathf.PI / 2f, 0f);
-            face.localScale = Vector3.one * .51f;
-            longHand = Group(clock, "Long hand", .095f, 0f, 0f);
-            Box(longHand, .012f, .2f, .025f, 0f, .1f, 0f, 0x23303a, false);
-            shortHand = Group(clock, "Short hand", .095f, 0f, 0f);
-            Box(shortHand, .012f, .13f, .035f, 0f, .065f, 0f, 0x23303a, false);
-            for (int i = 0; i < bells.Length; i++)
-            {
-                int side = i * 2 - 1;
-                bells[i] = Ball(clock, new Vector3(.26f, .2f, .26f), 0f, .28f, side * .17f, Paint(0xf0c04a));
-                bells[i].localRotation = Turn(side * .55f, 0f, 0f);
-                Tube(clock, .025f, .025f, .14f, 0f, -.3f, side * .16f, 0x555555).localRotation = Turn(-side * .5f, 0f, 0f);
-            }
-            hammer = Box(clock, .04f, .13f, .04f, 0f, .36f, 0f, 0x555555);
+            BuildClock(room);
+            BuildCoin(room);
+            BuildRays(room);
 
             pig = Group(room, "Piggy bank", 0f, 0f, 0f);
             const uint pink = 0xf2a0b0;
@@ -332,17 +192,6 @@ namespace DeliveryRider
                 Ball(pig, Vector3.one * .036f, -.18f, .06f, side * .077f, Paint(0x222222));
             }
             Box(pig, .1f, .012f, .02f, 0f, .168f, 0f, 0x7a3d4a, false);
-            coin = Group(room, "Last coin", 0f, 0f, 0f);
-            Tube(coin, .085f, .085f, .022f, 0f, 0f, 0f, 0xe9a552).localRotation = Turn(Mathf.PI / 2f, 0f, 0f);
-            Tube(coin, .06f, .06f, .028f, 0f, 0f, 0f, 0xf6c987).localRotation = Turn(Mathf.PI / 2f, 0f, 0f);
-
-            rays = Cutout(room, "Rays", Picture(512, 512, (x, y) =>
-            {
-                var at = new Vector2(x - 255.5f, y - 255.5f);
-                float part = Mathf.Repeat(Mathf.Atan2(at.y, at.x), 2f * Mathf.PI / 14f), far = at.magnitude / 256f;
-                float edge = Mathf.Clamp01(Mathf.Min(part, .24f - part) * at.magnitude + .5f);
-                return new Color(1f, Mathf.Lerp(.94f, .88f, far), Mathf.Lerp(.67f, .47f, far), .95f * Mathf.Clamp01(1f - far) * edge);
-            }));
         }
 
         private void BuildPaper()

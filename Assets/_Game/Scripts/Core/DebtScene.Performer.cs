@@ -2,12 +2,12 @@ using UnityEngine;
 
 namespace DeliveryRider
 {
-    public sealed partial class DebtPrologue
+    public abstract partial class DebtScene
     {
         // A copy of a game model acting on the stage: a moment of one of its own clips, and on top of it hands and feet
         // brought to a place, the head nodding and the back bending (Tools/IncidentViewer/intro-rig.js). Limb 0 is the
         // left one, 1 the right one. Positive angles lean, nod and turn the way they do in the preview.
-        private sealed class Performer
+        protected sealed class Performer
         {
             public struct Limb { public int side; public Transform upper, lower, end, toe; }
 
@@ -17,12 +17,15 @@ namespace DeliveryRider
             public Vector3 forward, left;
             private readonly Transform root, body;
             private readonly Animator animator;
+            private readonly Quaternion stage; // Yaws and ways count from the set it stands on.
             private readonly Transform[] bones;
             private readonly Quaternion[] sampled;
-            private readonly Quaternion headFrame;
             private readonly float reach;
             private readonly Renderer[] parts;
             private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+            private readonly Transform[] skeleton;
+            private readonly Quaternion[] otherTurns;
+            private readonly Vector3[] otherPlaces;
             private int state;
             private float clipSeconds = 1f;
 
@@ -31,6 +34,7 @@ namespace DeliveryRider
             {
                 this.root = root;
                 this.body = body;
+                stage = root.parent.rotation;
                 Strip(model);
                 model.SetActive(true);
                 root.gameObject.SetActive(true);
@@ -60,12 +64,14 @@ namespace DeliveryRider
                     bones[6 + i * 6] = legs[i].lower;
                     bones[7 + i * 6] = legs[i].end;
                 }
+                skeleton = animator.GetComponentsInChildren<Transform>(true);
+                otherTurns = new Quaternion[skeleton.Length];
+                otherPlaces = new Vector3[skeleton.Length];
                 sampled = new Quaternion[bones.Length];
                 for (int i = 0; i < bones.Length; i++) sampled[i] = bones[i].localRotation;
                 Begin(IdleState, 0f, root.position, 0f);
                 hip = legs[0].upper.position.y - root.position.y;
                 reach = Vector3.Distance(arms[0].upper.position, arms[0].lower.position) + Vector3.Distance(arms[0].lower.position, arms[0].end.position);
-                headFrame = Quaternion.Inverse(head.rotation) * root.rotation;
             }
 
             // Only the look and the animation stay.
@@ -85,12 +91,33 @@ namespace DeliveryRider
             public void Begin(int clip, float seconds, Vector3 position, float yaw, float lift = 0f, float pitch = 0f, float roll = 0f, float wide = 1f, float tall = 1f)
             {
                 for (int i = 0; i < bones.Length; i++) bones[i].localRotation = sampled[i];
-                forward = Along(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
-                left = Along(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
+                forward = stage * Along(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+                left = stage * Along(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
                 root.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
                 body.localPosition = Vector3.up * lift;
                 body.localRotation = Spin(pitch, Vector3.right) * Spin(-roll, Vector3.forward);
                 body.localScale = new Vector3(wide, tall, wide);
+                Sample(clip, seconds);
+                for (int i = 0; i < bones.Length; i++) sampled[i] = bones[i].localRotation;
+                head.localScale = Vector3.one;
+            }
+
+            // Right after Begin: that much of another clip's pose in place of the first one's.
+            public void MixIn(int clip, float seconds, float share)
+            {
+                if (share <= 0f) return;
+                for (int i = 1; i < skeleton.Length; i++) { otherTurns[i] = skeleton[i].localRotation; otherPlaces[i] = skeleton[i].localPosition; }
+                Sample(clip, seconds);
+                for (int i = 1; i < skeleton.Length; i++)
+                {
+                    skeleton[i].localRotation = Quaternion.Slerp(otherTurns[i], skeleton[i].localRotation, share);
+                    skeleton[i].localPosition = Vector3.Lerp(otherPlaces[i], skeleton[i].localPosition, share);
+                }
+                for (int i = 0; i < bones.Length; i++) sampled[i] = bones[i].localRotation;
+            }
+
+            private void Sample(int clip, float seconds)
+            {
                 if (state != clip)
                 {
                     state = clip;
@@ -101,8 +128,6 @@ namespace DeliveryRider
                 }
                 animator.Play(clip, 0, Mathf.Repeat(seconds / clipSeconds, 1f));
                 animator.Update(0f);
-                for (int i = 0; i < bones.Length; i++) sampled[i] = bones[i].localRotation;
-                head.localScale = Vector3.one;
             }
 
             // The preview turns counter-clockwise about its axes; mirrored into Unity that is the negative angle.
@@ -138,7 +163,7 @@ namespace DeliveryRider
             public void Arm(int i, float outward, float up, float ahead, float weight = 1f)
                 => Hand(i, arms[i].upper.position + (left * (arms[i].side * outward) + Vector3.up * up + forward * ahead) * reach, weight);
 
-            public void Foot(int i, Vector3 target) => Reach(legs[i], target, forward + left * (legs[i].side * .15f));
+            public void Foot(int i, Vector3 target, float weight = 1f) => Reach(legs[i], target, forward + left * (legs[i].side * .15f), weight);
 
             public void Kneel()
             {
@@ -151,11 +176,25 @@ namespace DeliveryRider
                 }
             }
 
-            public Vector3 HeadWay(float x, float y, float z) => head.rotation * headFrame * new Vector3(-x, y, z);
+            // The head bone's own axes look straight out of the face (at rest it stands exactly as the model does). An idle
+            // clip must not set this: the rider's starts with the head tipped back.
+            public Vector3 HeadWay(float x, float y, float z) => head.rotation * new Vector3(-x, y, z);
             public Vector3 OnHead(float x, float y, float z) => head.position + HeadWay(x, y, z) * head.localScale.x;
 
-            // Blood rushes to the face and hands.
-            public void Redden(float share)
+            // A prop built to face the viewer, worn on the head; leaning forward by tilt.
+            public Quaternion HeadTurn(float tilt = 0f) => head.rotation * Quaternion.AngleAxis(180f, Vector3.up) * Turn(tilt, 0f, 0f);
+
+            // Stands with the toes pointing along way.
+            public void Toes(int i, Vector3 way, float weight = 1f) { if (legs[i].toe != null) Aim(legs[i].end, legs[i].toe, way, weight); }
+
+            // Shows or hides one part of the model, such as the eyes under another pair.
+            public void ShowPart(string label, bool shown)
+            {
+                foreach (var part in parts) if (part != null && part.name == label && part.enabled != shown) part.enabled = shown;
+            }
+
+            // Blood rushes to the face and hands, or leaves them.
+            public void Redden(float share, float pale = 0f)
             {
                 foreach (var part in parts)
                 {
@@ -165,7 +204,7 @@ namespace DeliveryRider
                     {
                         if (skins[i] == null || !skins[i].name.StartsWith("Skin") || !skins[i].HasProperty(BaseColorId)) continue;
                         block.Clear();
-                        block.SetColor(BaseColorId, Color.Lerp(skins[i].GetColor(BaseColorId), new Color(1f, .23f, .13f), share));
+                        block.SetColor(BaseColorId, Color.Lerp(Color.Lerp(skins[i].GetColor(BaseColorId), new Color(1f, .23f, .13f), share), new Color(.81f, .84f, .89f), pale));
                         part.SetPropertyBlock(block, i);
                     }
                 }

@@ -18,8 +18,17 @@ namespace DeliveryRider
         private TMP_Text ledgerNames;
         private readonly List<RectTransform> receiptButtons = new List<RectTransform>();
         private float receiptPoppedAt = -1f;
+        // The ending card (user-approved HTML 「빚을 다 갚은 엔딩」): its size, and how it floats up after the film.
+        private static readonly Vector2 EndingCard = new Vector2(640f, 650f);
+        private const float EndingWait = 1.25f, EndingRise = .8f, EndingVeil = .28f, DroppedReceipt = 1300f;
+        private bool endingWaits;
+        private float endingAge = -1f, endingVeilFrom;
+        private CanvasGroup endingFade;
+        private RawImage endingStamp;
+        private TMP_Text[] endingRows;
 
         public Canvas SettlementCanvas { get; private set; }
+        internal TMP_FontAsset BodyFont => summary.font;
 
         private void BuildReceipt()
         {
@@ -139,9 +148,105 @@ namespace DeliveryRider
         {
             if (receiptPaper == null) return;
             var area = ((RectTransform)settlementPanel.transform).rect;
-            cartoonCard.localScale = Vector3.one * Mathf.Max(0.1f, ReceiptFit(area.width, area.height))
-                // The debt-free ending is a smaller card, shown nearer.
-                * (session.Progress != null && session.Progress.IsEnded ? 1.4f : 1f);
+            float fit = Mathf.Max(0.1f, ReceiptFit(area.width, area.height));
+            cartoonCard.localScale = Vector3.one * fit;
+            if (session.Progress == null || !session.Progress.IsEnded || session.IsPayoff) return;
+            // The ending card hangs a little lower, for the stamp on its top edge, and floats up once the view has opened again after the film.
+            cartoonCard.anchoredPosition = Vector2.down * (30f * fit);
+            if (endingAge < 0f) return;
+            float k = Mathf.Clamp01((endingAge - EndingWait) / EndingRise), left = (1f - k) * (1f - k) * (1f - k);
+            cartoonCard.anchoredPosition += Vector2.down * (90f * left * fit);
+            cartoonCard.localScale = Vector3.one * (fit * (1f - .05f * left));
+            endingFade.alpha = Mathf.SmoothStep(0f, 1f, k / .6f);
+            endingFade.blocksRaycasts = k > .6f;
+            SetVeil(EndingVeil * Mathf.SmoothStep(0f, 1f, k));
+        }
+
+        private void SetVeil(float alpha)
+        {
+            if (!settlementPanel.TryGetComponent<Image>(out var background)) return;
+            var color = background.color;
+            color.a = alpha;
+            background.color = color;
+        }
+
+        // The debt is paid: the receipt falls away, 0 to 1, and the panel stays closed until the ending card.
+        internal void DropReceipt(float share)
+        {
+            if (!settlementPanel.activeSelf) return;
+            if (!endingWaits)
+            {
+                endingWaits = true;
+                endingVeilFrom = settlementPanel.TryGetComponent<Image>(out var background) ? background.color.a : 0f;
+                SetReceiptButtons(false);
+            }
+            var area = ((RectTransform)settlementPanel.transform).rect;
+            cartoonCard.anchoredPosition = Vector2.down * (share * share * DroppedReceipt * ReceiptFit(area.width, area.height));
+            cartoonCard.localRotation = Quaternion.Euler(0f, 0f, -7f * share);
+            SetVeil(endingVeilFrom * (1f - share));
+            if (share < 1f) return;
+            settlementPanel.SetActive(false);
+            cartoonCard.anchoredPosition = Vector2.zero;
+            cartoonCard.localRotation = Quaternion.identity;
+            SetReceiptButtons(true);
+        }
+
+        private void SetReceiptButtons(bool on)
+        {
+            if (SettlementCanvas != null && SettlementCanvas.TryGetComponent<GraphicRaycaster>(out var pointer)) pointer.enabled = on;
+        }
+
+        // A rounded card with the paid stamp on its top edge, the two figures on dashed lines and one button.
+        private void LayOutEnding(RunProgress run)
+        {
+            if (endingWaits)
+            {
+                endingWaits = false;
+                endingAge = 0f;
+                if (!cartoonCard.TryGetComponent(out endingFade)) endingFade = cartoonCard.gameObject.AddComponent<CanvasGroup>();
+            }
+            cartoonCard.sizeDelta = EndingCard;
+            if (receiptPaper != null) receiptPaper.gameObject.SetActive(false);
+            if (cartoonCard.TryGetComponent<Image>(out var paper)) paper.enabled = true;
+            Place(heading, 35f, 140f, 570f, 74f, 56f, TextAlignmentOptions.Center);
+            Place(summary, 35f, 221f, 570f, 36f, 25f, TextAlignmentOptions.Center);
+            Place(deliveries, 35f, 462f, 570f, 42f, 30f, TextAlignmentOptions.Center);
+            CartoonUiStyle.Display(deliveries);
+            if (endingRows == null)
+            {
+                endingRows = new TMP_Text[2];
+                for (int i = 0; i < endingRows.Length; i++)
+                {
+                    float top = 294f + i * 76f;
+                    var label = Instantiate(summary, cartoonCard);
+                    label.name = "EndingLabel";
+                    label.text = i == 0 ? "누적 배달" : "남은 현금";
+                    Place(label, 60f, top, 200f, 62f, 24f, TextAlignmentOptions.MidlineLeft);
+                    var amount = endingRows[i] = Instantiate(heading, cartoonCard);
+                    amount.name = "EndingAmount";
+                    Place(amount, 250f, top, 330f, 62f, 34f, TextAlignmentOptions.MidlineRight);
+                    for (int dash = 0; dash < 37; dash++)
+                    {
+                        var line = new GameObject("Dash", typeof(RectTransform)).AddComponent<Image>();
+                        line.transform.SetParent(cartoonCard, false);
+                        line.raycastTarget = false;
+                        line.color = new Color(CartoonUiStyle.Ink.r, CartoonUiStyle.Ink.g, CartoonUiStyle.Ink.b, .33f);
+                        TopLeft(line.rectTransform, 60f + dash * 14f, top + 63f, 9f, 3f);
+                    }
+                }
+                endingStamp = new GameObject("PaidStamp", typeof(RectTransform)).AddComponent<RawImage>();
+                endingStamp.transform.SetParent(cartoonCard, false);
+                endingStamp.raycastTarget = false;
+                endingStamp.texture = Resources.Load<Texture2D>("Prologue/Paid");
+                endingStamp.enabled = endingStamp.texture != null;
+                CartoonUiStyle.Box(endingStamp.rectTransform, new Vector2(.5f, 1f), Vector2.zero, Vector2.one * 190f);
+                endingStamp.rectTransform.pivot = Vector2.one * .5f;
+                endingStamp.rectTransform.anchoredPosition = new Vector2(0f, -25f);
+                endingStamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 11f);
+            }
+            endingRows[0].text = $"{run.TotalDeliveries:N0}건";
+            endingRows[1].text = $"{run.Cash:N0}원";
+            FitReceipt();
         }
 
         // Size of the receipt on a screen (or canvas) of this size, as a share of its 1080-high layout.
@@ -151,6 +256,8 @@ namespace DeliveryRider
         private void RefreshReceipt()
         {
             if (receiptPaper == null || !settlementPanel.activeSelf) return;
+            // As the film's own clock: a slow frame must not skip part of the way.
+            if (endingAge >= 0f) endingAge += Mathf.Min(Time.unscaledDeltaTime, .05f);
             FitReceipt();
             if (receiptPoppedAt < 0f) return;
             bool done = true;

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>빚을 다 갚은 엔딩</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:"Black Han Sans";src:url(../../Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+@font-face{font-family:"Noto KR";src:url(../../Assets/_Game/Art/Fonts/NotoSansKR-Regular.otf)}
+:root{--bg:#f3f1ea;--panel:#fffdf7;--ink:#24303a;--mut:#5d6870;--line:#dcd7c9;--on:#12806f}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:14px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#stage{position:relative;overflow:hidden;background:#0d0f12}
+#c,#words,#iris{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#words img{position:absolute;left:0;top:0;opacity:0}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:15px}
+/* 게임 화면의 글과 카드는 1080 높이 기준으로 그려 함께 줄인다 */
+#ui{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;color:#263531;font-family:"Black Han Sans"}
+#ui>*{position:absolute;visibility:hidden}
+#veil{position:absolute;inset:0;background:#1c212b;opacity:0;pointer-events:none}
+.game{position:absolute;display:grid;place-items:center;border:2.5px solid #263531;border-radius:12px;box-shadow:3px 4px 0 #263531;background:#fffbed;color:#263531;font-family:"Black Han Sans";line-height:1;padding:0;white-space:nowrap;cursor:default;transition:translate .08s,box-shadow .08s}
+button.game{pointer-events:auto;cursor:pointer}button.game:hover{translate:-1px -2px;box-shadow:4px 6px 0 #263531}button.game:active{translate:3px 4px;box-shadow:0 0 0 #263531}
+button.game:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#settle{width:760px;height:990px;left:-380px;top:-495px}#settle canvas{width:760px;height:990px}
+#repay{background:#78dfc8;animation:ask 1.1s ease-in-out infinite}@keyframes ask{50%{scale:1.04}}
+#debt{width:430px;left:-215px;top:-520px;padding:22px 26px 26px;text-align:center;background:#fffaf0;border:3px solid #23303a;box-shadow:5px 7px 0 #23303a55;transform-origin:50% 0}
+#debt small{display:block;font-size:30px;line-height:1}#debt hr{border:0;border-top:4px dashed #23303a;margin:14px 0}#debt b{display:block;font-weight:400;font-size:66px;line-height:1;color:#d8352a;font-variant-numeric:tabular-nums}
+#stamp{position:absolute;left:86%;top:82%;width:180px;height:180px;margin:-90px;border:10px solid #d8352a;border-radius:50%;display:grid;place-items:center;font-size:68px;color:#d8352a;background:#fffaf0e6;outline:4px solid #d8352a;outline-offset:-20px}
+#skip{left:0;top:0;font:24px "Noto KR";color:#fff;text-shadow:0 2px 4px #000a;white-space:nowrap}
+#card{width:640px;height:650px;left:-320px;top:-325px;border-radius:26px;background:#fffbed;border:4px solid #263531;box-shadow:8px 10px 0 #263531}
+#card p{position:absolute;left:0;right:0;margin:0;text-align:center;line-height:1.3}
+#card .mark{position:absolute;left:50%;top:-74px;width:190px;height:190px;margin-left:-95px;border-radius:50%;border:11px solid #d8352a;background:#fffbed;display:grid;place-items:center;font-size:74px;color:#d8352a;rotate:-11deg;outline:4px solid #d8352a;outline-offset:-22px}
+#card .row{position:absolute;left:60px;right:60px;height:66px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px dashed #26353155;font-size:34px}#card .row span{font:24px "Noto KR";color:#637169}
+#bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+#bar button,select{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}
+#bar button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+#bar button[aria-current=true]{background:var(--on);border-color:var(--on);color:#fff}
+#flow,#chapters{display:flex;flex-wrap:wrap;gap:4px;align-items:center;flex-basis:100%}#flow i{color:var(--mut);font-style:normal}#flow button{font-weight:700}
+.seg{display:flex;gap:4px;align-items:center;color:var(--mut)}
+#time{flex:1 1 140px;min-width:90px;accent-color:var(--on)}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas><div id="words"></div><div id="veil"></div>
+  <div id="ui">
+    <div id="settle"><button id="repay" class="game"></button></div>
+    <div id="debt"><small>남은 빚</small><hr><b></b><div id="stamp">완납</div></div>
+    <div id="skip">아무 키나 누르면 건너뜁니다</div>
+    <div id="card"><div class="mark">완납</div><p style="top:140px;font-size:56px">빚을 모두 갚았습니다!</p><p id="days" style="top:222px;font:25px 'Noto KR';color:#637169"></p>
+      <div class="row" style="top:290px"><span>누적 배달</span><em id="count" style="font-style:normal"></em></div><div class="row" style="top:366px"><span>남은 현금</span><em id="cash" style="font-style:normal"></em></div><p style="top:462px;font-size:30px">수고하셨습니다.</p>
+      <button id="title" class="game" style="left:91px;top:536px;width:450px;height:66px;font-size:28px;background:#78dfc8">타이틀로</button></div>
+  </div>
+  <div id="iris"></div><div id="load">불러오는 중</div></div>
+<div id="bar"><div id="flow"><button data-v="settle">1. 정산 영수증</button><i>→ 빚 갚기를 누르면 →</i><button data-v="film">2. 엔딩 연출</button><i>→ 끝나거나 건너뛰면 →</i><button data-v="card">3. 엔딩 카드</button><i>→ 타이틀로</i></div>
+  <div id="chapters"></div>
+  <button id="replay">연출 처음부터</button><button id="play">멈춤</button>
+  <input id="time" type="range" min="0" step="0.0167" value="0" aria-label="재생 위치">
+  <div class="seg"><label for="speed">속도</label><select id="speed"><option value="1">1배</option><option value=".5">0.5배</option><option value=".25">0.25배</option></select></div>
+</div>
+<script type="module">
+import { loadModels, lerp, clamp, smooth } from './core.js';
+import { Payoff, CUT, DURATION, CHAPTERS, WORDS, STAMP, owed } from './payoff.js';
+import { word } from './payoff-set.js';
+import { Receipt, DAY, BUTTONS, won } from './end-receipt.js';
+// 보기용 값. 게임에서는 실제 일차·빚·현금·누적 배달 수를 읽는다.
+Object.assign(DAY, { day: 7, debt: 100000, cash: 128500, living: 5000 }); const DELIVERIES = 46;
+const $ = id => document.getElementById(id), view = new Payoff($('c')); let mode = 'settle', playing = true, speed = 1, last = performance.now(), ready = false, paying = 0, opened = 0, words, marks;
+const show = (id, on) => $(id).style.visibility = on ? 'visible' : 'hidden', setPlay = v => { playing = v; $('play').textContent = v ? '멈춤' : '재생'; last = performance.now(); };
+const go = (m, t) => { mode = m; paying = 0; opened = performance.now(); view.t = t ?? (m === 'card' ? CUT.end : 0); setPlay(true); }, jump = t => go('film', t);
+function build() {
+  const r = new Receipt(); $('settle').prepend(r.canvas); // 빚 갚기 말고 다른 버튼은 지금 게임 그대로라 그림만 보인다
+  for (const [name, text, x, y, w, h, size] of BUTTONS) if (name === 'repay') { Object.assign($('repay').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', fontSize: size + 'px' }); $('repay').textContent = `빚 ${won(DAY.debt)} 한 번에 갚기`; }
+  $('days').textContent = `${DAY.day}일 동안 배달해 빚을 청산했습니다.`; $('count').textContent = `${DELIVERIES}건`; $('cash').textContent = won(DAY.cash - DAY.debt);
+  words = WORDS.map(([t, text, x, y, s, r]) => { const im = new Image(); im.src = word(text); im.alt = ''; $('words').append(im); return { im, t, x, y, s: s * 1.15, r }; });
+  marks = CHAPTERS.map(([name, t]) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => jump(t); $('chapters').append(b); return b; }); $('time').max = CUT.end;
+}
+function debt(t) {
+  const on = mode === 'film' && t > CUT.fire - .25 && t < CUT.leave + .5; show('debt', on); if (!on) return;
+  const inn = smooth(CUT.fire - .25, CUT.fire + .05, t), big = smooth(CUT.paid + .1, CUT.paid + .5, t), out = smooth(CUT.leave - .15, CUT.leave + .35, t), a = t - STAMP, n = owed(t, DAY.debt), tick = t > CUT.fire && t < CUT.daze ? Math.sin(t * 60) * 1.4 : 0;
+  $('debt').querySelector('b').textContent = won(n); $('debt').style.transform = `translate(${tick - big * 260}px,${lerp(-300, 0, inn) + big * 300 - out * 900}px) rotate(${lerp(1.5, -3, big) + (a > 0 ? 3 * Math.exp(-a * 8) * Math.sin(a * 30) : 0)}deg) scale(${lerp(.82, 1.5, big)})`;
+  const k = clamp(a / .13); $('stamp').style.opacity = a > 0 ? clamp(k * 2) : 0; $('stamp').style.transform = `rotate(-14deg) scale(${lerp(3, 1, k * k) * (1 + .1 * Math.exp(-Math.max(0, a - .13) * 9) * Math.sin(Math.max(0, a - .13) * 34))})`;
+}
+function draw() {
+  const now = performance.now(); let t = view.t;
+  if (mode === 'film' && t >= CUT.end) { mode = 'card'; opened = now; }
+  const W = $('stage').clientWidth, H = $('stage').clientHeight, k = Math.min(H / 1080, W / 800); $('ui').style.transform = `scale(${k})`;
+  // 정산 화면의 배경은 같은 노을 풍경이다(주인공과 할아버지는 아직 없다)
+  const still = mode === 'settle'; if (still) { view.t = CUT.end + 1; view.still = true; } else view.still = false; view.draw(); if (still) view.t = 0;
+  for (const w of words) { // 게임의 의성어와 같은 튀어나오는 동작
+    const a = (t - w.t) / .95, on = mode === 'film' && a >= 0 && a < 1; w.im.style.opacity = on ? Math.min(clamp(a / .04), clamp((1 - a) / .25)) : 0; if (!on) continue;
+    const p = a < .12 ? lerp(.35, 1.16, a / .12) : a < .25 ? lerp(1.16, .96, (a - .12) / .13) : a < .4 ? lerp(.96, 1, (a - .25) / .15) : lerp(1, 1.06, (a - .4) / .6), q = H / 1080, iw = w.im.naturalWidth * q * w.s;
+    w.im.style.width = iw + 'px'; w.im.style.transform = `translate(${W / 2 + w.x * W / 2 - iw / 2}px,${H / 2 - w.y * H / 2 - 146 * q * w.s}px) rotate(${w.r}deg) scale(${p})`;
+  }
+  debt(t);
+  const leave = paying ? clamp((now - paying) / 600) : 0; show('settle', still); $('settle').style.transform = `translateY(${leave ** 2 * 1300}px) rotate(${leave * 7}deg)`; if (leave >= 1) return go('film');
+  const c = mode === 'card' ? clamp((now - opened - 1250) / 800) : 0, rest = (1 - c) ** 3; show('card', c > 0); $('card').style.opacity = smooth(0, .6, c); $('card').style.transform = `translateY(${30 + 90 * rest}px) scale(${1 - .05 * rest})`; $('veil').style.opacity = still ? .25 * (1 - leave) : mode === 'card' ? .28 * c : 0;
+  show('skip', mode === 'film' && t > .6 && t < 4); $('skip').style.transform = `translate(${W / 2 / k - 360}px,${H / 2 / k - 64}px)`; $('skip').style.opacity = .9 * smooth(.6, 1, t) * (1 - smooth(3.5, 4, t));
+  const i = still ? 1 - smooth(.35, 1, leave) : view.iris, [x, y] = still ? [.5, .5] : view.irisAt, r = i * Math.hypot(W, H); $('iris').style.background = i > .995 ? 'none' : `radial-gradient(circle at ${x * 100}% ${y * 100}%,transparent ${r}px,#0d0f12 ${r + 2}px)`;
+  $('time').value = mode === 'card' ? CUT.end : t; const n = mode === 'film' ? CHAPTERS.findLastIndex(c => t >= c[1]) : -1; marks.forEach((b, j) => b.setAttribute('aria-current', j === n)); document.querySelectorAll('#flow button').forEach(b => b.setAttribute('aria-current', b.dataset.v === mode));
+}
+$('repay').onclick = () => { if (!paying) paying = performance.now(); }; $('title').onclick = () => go('settle'); $('flow').onclick = e => { if (e.target.dataset.v) go(e.target.dataset.v); };
+$('replay').onclick = () => jump(0); $('play').onclick = () => setPlay(!playing); $('time').oninput = e => { mode = 'film'; setPlay(false); view.t = Math.min(+e.target.value, CUT.end - .01); }; $('speed').onchange = e => speed = +e.target.value;
+addEventListener('keydown', e => { if (!ready || mode !== 'film' || e.target.matches('button,select,input') || e.ctrlKey || e.altKey || e.metaKey || view.t < .3) return; e.preventDefault(); go('card'); });
+$('stage').onclick = e => { if (ready && mode === 'film' && view.t > .3 && !e.target.closest('button')) go('card'); };
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; if (!ready) return; if (playing && mode !== 'settle') view.t = Math.min(view.t + dt * speed, mode === 'card' ? 1e4 : CUT.end); draw(); }
+window.V = { view, go, at(t) { mode = t >= CUT.end ? 'card' : 'film'; opened = 0; setPlay(false); view.t = t; draw(); } };
+try { await Promise.all([document.fonts.load('40px "Black Han Sans"', '빚갚'), document.fonts.load('20px "Noto KR"', '가')]); await loadModels(['Rider_Default', 'Npc3', 'Pigeon'], (n, all) => $('load').textContent = `불러오는 중 ${n}/${all}`); await view.build(); build(); $('load').remove(); ready = true; go('settle'); requestAnimationFrame(frame); }
+catch (e) { $('load').textContent = '불러오지 못했습니다: ' + e.message; throw e; }
+</script>
+</body>
+</html>

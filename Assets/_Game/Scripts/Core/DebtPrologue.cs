@@ -10,11 +10,10 @@ namespace DeliveryRider
     // door, where OpeningCinematic takes over. Presentation only, at the rider's real house in the town, which stands
     // still meanwhile: the house itself jumps with the shouts, and the room stands in its place, behind its front door. Every picture is worked out from the time alone, with the preview's numbers. OpeningCinematic makes
     // it, steps it after the sky and the game camera, and removes it.
-    public sealed partial class DebtPrologue : MonoBehaviour
+    public sealed partial class DebtPrologue : DebtScene
     {
-        // From the middle of the house: the room's own middle, and how far out the preview's street scene has its z = 0.
+        // From the middle of the house: the room's own middle.
         private static readonly Vector3 RoomPlace = new Vector3(-1.76f, .14f, 2.02f);
-        private const float StreetLine = 8.08f;
         // The window the shouting comes from, upstairs right, as the street scene counts.
         private const float LoudX = 2.75f, LoudY = 4.7f, LoudZ = -2.3f;
         private const string TallNeighbour = "C_Expanded_003";
@@ -23,40 +22,28 @@ namespace DeliveryRider
         private const float SkipFadeSeconds = .18f;
         private static readonly float[] Yells = { .45f, 1.15f, 1.85f }, Stomps = { 3.15f, 3.6f, 4.05f, 4.95f };
         private static readonly float[] FirstStomps = { 3.15f, 3.6f, 4.05f }, Slam = { 4.95f }, Shoves = { 8.95f, 10.2f }, Outburst = { 13.45f }, Loaded = { Wear + 1.5f };
-        private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle"), RunState = Animator.StringToHash("Base Layer.Run"), FlyState = Animator.StringToHash("Base Layer.Move");
-        private static readonly Color Dust = new Color32(236, 228, 210, 255);
+        private static readonly int RunState = Animator.StringToHash("Base Layer.Run"), FlyState = Animator.StringToHash("Base Layer.Move");
 
-        // A comic sound: when, its picture, its place on screen (centre 0, edges 1), size and tilt.
-        private struct Word { public float start, x, y, size, tilt; public string picture; public RawImage view; }
         private readonly Word[] words =
         {
-            new Word { start = 4.95f, picture = "Boom", x = -.1f, y = .38f, size = 1.35f, tilt = -7f },
-            new Word { start = 9.6f, picture = "Ring", x = .34f, y = .5f, size = .95f, tilt = -6f },
-            new Word { start = 12.55f, picture = "Coin", x = .3f, y = .3f, size = .85f, tilt = -6f },
+            new Word { start = 4.95f, picture = "Boom", width = 230f, x = -.1f, y = .38f, size = 1.35f, tilt = -7f },
+            new Word { start = 9.6f, picture = "Ring", width = 602f, x = .34f, y = .5f, size = .95f, tilt = -6f },
+            new Word { start = 12.55f, picture = "Coin", width = 466f, x = .3f, y = .3f, size = .85f, tilt = -6f },
         };
 
-        private Camera lens;
         private Light sun;
-        private CurvedWorld bend;
-        private IncidentFx fx;
         private Transform home;
         private Vector3 middle;
         private MeshRenderer house;
         private Material[] houseSkins;
         private Renderer neighbour;
-        private readonly List<Renderer> movedAside = new List<Renderer>();
         private bool asideDone;
         private Performer elder, hero;
         private readonly Transform[] birds = new Transform[3];
         private Transform deliveryBag;
-        private RectTransform screen;
-        private PrologueIris iris;
-        private Image cover;
         private long debt;
-        private Vector3 lensPosition, bagSize;
-        private Quaternion lensRotation;
-        private float lensFov, lensNear;
-        private float time, lean, skipTime = -1f;
+        private Vector3 bagSize;
+        private float lean, skipTime = -1f;
         private bool ready;
 
         // Behind the loading cover. The rider's model is copied from one whose scripts are already gone. Null when
@@ -76,20 +63,14 @@ namespace DeliveryRider
             prologue.middle = home.position;
             prologue.house = house;
             prologue.houseSkins = house.sharedMaterials;
-            prologue.lens = lens;
             prologue.sun = sky.Sun;
             prologue.lit = shader;
             prologue.debt = debt;
-            prologue.lensPosition = lens.transform.position;
-            prologue.lensRotation = lens.transform.rotation;
-            prologue.lensFov = lens.fieldOfView;
-            prologue.lensNear = lens.nearClipPlane;
             try
             {
+                prologue.lens = lens;
                 prologue.Build(elderModel, riderModel);
-                // Flat meanwhile: the world's bend would move the shapes but not the flat pictures and letters on them.
-                prologue.bend = lens.GetComponent<CurvedWorld>();
-                if (prologue.bend != null) prologue.bend.enabled = false;
+                prologue.TakeLens();
                 prologue.ready = true;
                 return prologue;
             }
@@ -99,20 +80,6 @@ namespace DeliveryRider
                 Destroy(prologue.gameObject);
                 return null;
             }
-        }
-
-        // The old man of the streets (Npc3). The town's people are loaded with the scene, so no link of its own is needed.
-        private static GameObject FindElder()
-        {
-            GameObject found = null;
-            foreach (var model in Resources.FindObjectsOfTypeAll<CharacterRagdoll>())
-            {
-                if (!HasController(model, "Npc3")) continue;
-                found = model.gameObject;
-                // The untouched prefab rather than someone already walking about.
-                if (!found.scene.IsValid()) break;
-            }
-            return found;
         }
 
         private static GameObject FindPigeon()
@@ -127,20 +94,14 @@ namespace DeliveryRider
             return found;
         }
 
-        private static bool HasController(Component model, string name)
-        {
-            var animator = model.GetComponentInChildren<Animator>(true);
-            return animator != null && animator.runtimeAnimatorController != null && animator.runtimeAnimatorController.name == name;
-        }
-
         private void Build(GameObject elderModel, GameObject riderModel)
         {
             fx = IncidentFx.For(this);
             BuildStreet();
             BuildRoom();
             BuildProps();
-            elder = Cast("Grandfather", elderModel);
-            hero = Cast("Rider", riderModel, true);
+            elder = Cast("Grandfather", elderModel, transform, copy => copy.transform.localScale = Vector3.one);
+            hero = Cast("Rider", riderModel, transform, TakeBag);
             var pigeon = FindPigeon();
             for (int i = 0; pigeon != null && i < birds.Length; i++)
             {
@@ -155,32 +116,16 @@ namespace DeliveryRider
             BuildScreen();
         }
 
-        private static GameObject Copy(GameObject model, Transform parent)
+        // The very bag the rider carries in the game, with its colours and stripe.
+        private void TakeBag(GameObject rider)
         {
-            var copy = Instantiate(model, parent, false);
-            copy.transform.localPosition = Vector3.zero;
-            return copy;
-        }
-
-        private Performer Cast(string label, GameObject model, bool withBag = false)
-        {
-            var root = Group(transform, label, 0f, 0f, 0f);
-            root.gameObject.SetActive(false); // The copy's scripts are removed before any of them can start.
-            var body = Group(root, "Body", 0f, 0f, 0f);
-            var copy = Copy(model, body);
-            if (withBag)
-            {
-                // The very bag the rider carries in the game, with its colours and stripe.
-                foreach (var part in copy.GetComponentsInChildren<Transform>(true)) if (part.name == "FoodBag") { deliveryBag = part; break; }
-                if (deliveryBag == null) throw new System.InvalidOperationException("The rider model has no FoodBag.");
-                deliveryBag.SetParent(room, true);
-                deliveryBag.gameObject.SetActive(true);
-                bagSize = deliveryBag.localScale;
-                Performer.Strip(deliveryBag.gameObject);
-                foreach (var view in deliveryBag.GetComponentsInChildren<Renderer>(true)) { view.enabled = true; view.forceRenderingOff = false; }
-            }
-            else copy.transform.localScale = Vector3.one;
-            return new Performer(root, body, copy);
+            foreach (var part in rider.GetComponentsInChildren<Transform>(true)) if (part.name == "FoodBag") { deliveryBag = part; break; }
+            if (deliveryBag == null) throw new System.InvalidOperationException("The rider model has no FoodBag.");
+            deliveryBag.SetParent(room, true);
+            deliveryBag.gameObject.SetActive(true);
+            bagSize = deliveryBag.localScale;
+            Performer.Strip(deliveryBag.gameObject);
+            foreach (var view in deliveryBag.GetComponentsInChildren<Renderer>(true)) { view.enabled = true; view.forceRenderingOff = false; }
         }
 
         // Steps and shows one frame, after the sky and the game camera have set theirs. False once it is over.
@@ -226,20 +171,11 @@ namespace DeliveryRider
             along.y = to.y = 0f;
             float k = Mathf.Clamp01(Vector3.Dot(to, along) / along.sqrMagnitude);
             if ((to - along * k).sqrMagnitude > clear * clear) return;
-            foreach (var part in item.GetComponentsInChildren<Renderer>())
-            {
-                if (part.forceRenderingOff) continue;
-                part.forceRenderingOff = true;
-                movedAside.Add(part);
-            }
+            HideAll(item);
         }
-
-        private static bool SkipPressed() => Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame
-            || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 
         private void OnDestroy()
         {
-            foreach (var part in movedAside) if (part != null) part.forceRenderingOff = false;
             if (neighbour != null) neighbour.forceRenderingOff = false;
             if (house != null) house.sharedMaterials = houseSkins;
             if (home != null)
@@ -247,13 +183,8 @@ namespace DeliveryRider
                 home.localScale = Vector3.one;
                 home.gameObject.SetActive(true);
             }
-            foreach (var item in made) if (item != null) Destroy(item);
-            if (lens == null) return;
-            if (bend != null) bend.enabled = true;
-            lens.transform.SetPositionAndRotation(lensPosition, lensRotation);
-            lens.fieldOfView = lensFov;
-            lens.nearClipPlane = lensNear;
-            if (!SceneController.IsLoading) Time.timeScale = 1f;
+            Release();
+            if (lens != null && !SceneController.IsLoading) Time.timeScale = 1f;
         }
 
         // DaySky writes the same values every frame, so the town has its own light back once this stops. The street keeps
@@ -269,9 +200,6 @@ namespace DeliveryRider
         }
 
         // ---- Timing
-        private static float Smooth(float from, float to, float value) => IncidentFx.Smooth(from, to, value);
-        // Up between the first two times, down again between the last two.
-        private static float Window(float a, float b, float c, float d, float value) => Smooth(a, b, value) * (1f - Smooth(c, d, value));
         private static float Pulse(float[] beats, float at, float fade)
         {
             float sum = 0f;
@@ -283,43 +211,6 @@ namespace DeliveryRider
             float sum = 0f;
             foreach (float beat in beats) if (at >= beat) sum += Mathf.Exp(-(at - beat) * fade) * Mathf.Cos((at - beat) * speed);
             return sum;
-        }
-        private static float Overshoot(float k) => k <= 0f ? 0f : k >= 1f ? 1f : 1f + 2.7f * Mathf.Pow(k - 1f, 3f) + 1.7f * (k - 1f) * (k - 1f);
-        private static float Mix(float a, float b, float k) => Mathf.LerpUnclamped(a, b, k);
-
-        // ---- Marks and dust, drawn by the event effects for this frame only
-        private void Mark(IncidentFx.Look look, Vector3 position, float size, float turn = 0f, float alpha = 1f)
-        {
-            if (fx == null || size < .001f || alpha < .01f) return;
-            fx.Emit(look, new IncidentFx.Particle
-            {
-                position = position, size = Vector3.one * size, color = new Color(1f, 1f, 1f, alpha), angle = turn,
-                life = IncidentFx.Life.Once, facing = IncidentFx.Facing.Camera, ignoreDistanceCulling = true
-            });
-        }
-
-        private void Puff(Vector3 position, float size, float age, Color color, Quaternion turn)
-        {
-            if (fx == null) return;
-            fx.Emit(IncidentFx.Look.Puff, new IncidentFx.Particle
-            {
-                position = position, size = Vector3.one * (size * IncidentFx.Size(IncidentFx.Life.Puff, age)), color = color.linear, rotation = turn,
-                life = IncidentFx.Life.Once, facing = IncidentFx.Facing.Fixed, ignoreDistanceCulling = true
-            });
-        }
-
-        // Dust that rose at start; every piece keeps its own path.
-        private void Smoke(float start, Vector3 centre, int count, float spread, float size, float life = .8f, Vector3 drift = default)
-        {
-            float k = (time - start) / life;
-            if (k < 0f || k >= 1f) return;
-            for (int i = 0; i < count; i++)
-            {
-                float R(int salt) => Mathf.Repeat(Mathf.Sin(start * 977f + i * 12.9898f + salt * 78.233f) * 43758.5453f, 1f);
-                float angle = i / (float)count * 2f * Mathf.PI + R(0), far = spread * (.5f + R(1) * .6f) * (1f - Mathf.Pow(1f - k, 3f));
-                var place = centre + new Vector3(Mathf.Cos(angle) * far, .06f + R(2) * .25f * spread * k, Mathf.Sin(angle) * far) + drift * k;
-                Puff(place, size * (.6f + R(3) * .6f), k, Dust, Quaternion.Euler(R(4) * 360f, R(5) * 360f, 0f));
-            }
         }
 
         // ---- 1: shouting heard from the street
@@ -503,11 +394,7 @@ namespace DeliveryRider
             clock.position = elder.arms[1].end.position + elder.forward * .16f + Vector3.up * .08f;
             clock.localRotation = Turn(Mathf.Sin(time * 60f) * .12f, yaw - Mathf.PI / 2f, Mathf.Sin(time * 53f) * .05f);
             clock.localScale = Vector3.one * Mathf.Max(.01f, size);
-            longHand.localRotation = Turn(-time * 14f, 0f, 0f);
-            shortHand.localRotation = Turn(-time * 1.6f, 0f, 0f);
-            hammer.localPosition = Along(0f, .36f, Mathf.Sin(time * 90f) * .06f);
-            for (int i = 0; i < bells.Length; i++)
-                bells[i].localPosition = Along(0f, .28f + Mathf.Abs(Mathf.Sin(time * 60f + i)) * .02f, (i * 2 - 1) * .17f);
+            RunClock(time);
         }
 
         // The receipt unrolls while its amount runs up to the whole debt.
@@ -720,79 +607,23 @@ namespace DeliveryRider
             shake *= GameSettings.ShakeScale;
             from += (sideways * Mathf.Sin(t * 113f) + Vector3.up * Mathf.Sin(t * 157f + 1f)) * shake;
             lens.transform.SetPositionAndRotation(transform.position + from, Quaternion.LookRotation(to - from));
-            lens.nearClipPlane = .05f;
-            // A narrow window still shows both sides of each picture.
-            lens.fieldOfView = lens.aspect < 1.5f ? 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * 1.5f / lens.aspect) : fov;
+            SetFov(fov);
         }
 
         // ---- On the screen: comic sounds, the circle that opens and closes, and the black a skip passes through
         private void BuildScreen()
         {
-            var root = new GameObject("Prologue screen", typeof(RectTransform), typeof(Canvas));
-            root.transform.SetParent(transform, false);
-            var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 95;
-            screen = (RectTransform)root.transform;
-            for (int i = 0; i < words.Length; i++)
-            {
-                var picture = Resources.Load<Texture2D>("Prologue/" + words[i].picture);
-                if (picture == null) { Debug.LogWarning("Prologue word picture is missing: " + words[i].picture, this); continue; }
-                words[i].view = Layer<RawImage>("Word");
-                words[i].view.texture = picture;
-                words[i].view.enabled = false;
-            }
-            iris = Layer<PrologueIris>("Iris");
-            iris.color = Color.black;
-            Fill(iris.rectTransform);
-            cover = Layer<Image>("Cover");
-            cover.color = Color.clear;
-            Fill(cover.rectTransform);
-        }
-
-        private T Layer<T>(string label) where T : MaskableGraphic
-        {
-            var graphic = new GameObject(label, typeof(RectTransform)).AddComponent<T>();
-            graphic.transform.SetParent(screen, false);
-            graphic.raycastTarget = false;
-            return graphic;
-        }
-
-        private static void Fill(RectTransform area)
-        {
-            area.anchorMin = Vector2.zero;
-            area.anchorMax = Vector2.one;
-            area.offsetMin = area.offsetMax = Vector2.zero;
+            BuildWords("Prologue screen", 95, words);
+            BuildCovers();
         }
 
         private void ShowScreen()
         {
-            var area = screen.rect;
-            foreach (var word in words)
-            {
-                if (word.view == null) continue;
-                float k = (time - word.start) / .95f;
-                // Pops like the game's comic words, and never outlives its scene.
-                word.view.enabled = k >= 0f && k < 1f && !(word.start < Bill && time >= Bill);
-                if (!word.view.enabled) continue;
-                float pop = k < .12f ? Mix(.35f, 1.16f, k / .12f) : k < .25f ? Mix(1.16f, .96f, (k - .12f) / .13f) : k < .4f ? Mix(.96f, 1f, (k - .25f) / .15f) : Mix(1f, 1.06f, (k - .4f) / .6f);
-                var rect = word.view.rectTransform;
-                // Drawn for a 1080 high screen; every picture was made 292 high.
-                float height = 292f * word.size * 1.15f * area.height / 1080f;
-                rect.sizeDelta = new Vector2(height * WordAspect(word.picture), height);
-                rect.anchoredPosition = new Vector2(word.x * area.width, word.y * area.height) * .5f;
-                rect.localRotation = Quaternion.Euler(0f, 0f, -word.tilt);
-                rect.localScale = Vector3.one * pop;
-                word.view.color = new Color(1f, 1f, 1f, Mathf.Min(Mathf.Clamp01(k / .04f), Mathf.Clamp01((1f - k) / .25f)));
-            }
+            // A word never outlives its scene.
+            foreach (var word in words) ShowWord(word, !(word.start < Bill && time >= Bill));
             float open = Smooth(0f, .35f, time) * (1f - Smooth(End - .75f, End - .05f, time));
-            var middle = time < Rage ? new Vector3(.5f, .5f) : lens.WorldToViewportPoint(hero.spine.position);
-            iris.Set(new Vector2(middle.x - .5f, middle.y - .5f) * area.size, open * area.size.magnitude, area.size.magnitude * 2f);
-            iris.enabled = open < .995f;
+            ShowIris(open, time < Rage ? new Vector3(.5f, .5f) : lens.WorldToViewportPoint(hero.spine.position));
             cover.color = new Color(0f, 0f, 0f, Mathf.Clamp01(skipTime / SkipFadeSeconds));
         }
-
-        // The import may round a picture's size to powers of two, so its drawn shape is kept here.
-        private static float WordAspect(string picture) => (picture == "Boom" ? 230f : picture == "Ring" ? 602f : 466f) / 292f;
     }
 }

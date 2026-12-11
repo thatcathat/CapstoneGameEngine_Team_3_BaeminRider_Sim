@@ -83,7 +83,8 @@ namespace DeliveryRider
         private void Refresh()
         {
             lastDayPhase = lastOrderSeconds = -1;
-            settlementPanel.SetActive(session.IsSettled && !session.IsEnding);
+            // Paying the debt off leaves the receipt as it is while it drops away; the card opens when that scene is over.
+            if (!session.IsPayoff) settlementPanel.SetActive(session.IsSettled && !session.IsEnding);
             var run = session.Progress;
             long cash = session.IsSettled ? run.Cash : run.Cash + session.Cash;
             string day = $"{run.Day}일차{(!session.IsSettled && session.TodayVehicleTier > 0 ? " · " + session.VehicleName(session.TodayVehicleTier) : "")}";
@@ -91,7 +92,7 @@ namespace DeliveryRider
                 : $"{day} · 보유 {cash:N0}원 · 빚 {run.Debt:N0}원";
             cashLabel.text += $" · 별 {run.Stars:N0}개";
             RefreshClocks();
-            if (session.IsSettled) RefreshSettlement();
+            if (session.IsSettled && !session.IsPayoff) RefreshSettlement();
             RefreshGrowth();
         }
 
@@ -204,7 +205,8 @@ namespace DeliveryRider
         {
             if (heading != null) heading.text = "빚을 모두 갚았습니다!";
             summary.text = $"{run.Day}일 동안 배달해 빚을 청산했습니다.";
-            deliveries.text = $"누적 배달 {run.TotalDeliveries}건\n남은 현금 {run.Cash:N0}원\n\n수고하셨습니다.";
+            deliveries.text = cartoonCard != null ? "수고하셨습니다."
+                : $"누적 배달 {run.TotalDeliveries}건\n남은 현금 {run.Cash:N0}원\n\n수고하셨습니다.";
             if (ledger != null) ledger.text = "";
             if (ledgerNames != null) ledgerNames.text = "";
             if (receiptPaper != null) receiptPaper.ShowRules = false;
@@ -217,19 +219,15 @@ namespace DeliveryRider
             SetLabel(backToTitle, "타이틀로");
             if (cartoonCard != null)
             {
-                cartoonCard.sizeDelta = new Vector2(640f, 650f);
                 cartoonLedgerPanel.SetActive(false);
                 cartoonResultsPanel.SetActive(false);
-                cartoonEndingMark.SetActive(true);
+                if (cartoonEndingMark != null) cartoonEndingMark.SetActive(false); // The paid stamp takes its place.
                 var kicker = cartoonCard.Find("CartoonKicker");
                 if (kicker != null) kicker.gameObject.SetActive(false);
                 heading.alignment = summary.alignment = deliveries.alignment = TextAlignmentOptions.Center;
-                CartoonUiStyle.Box(heading.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -134f), new Vector2(570f, 70f));
-                CartoonUiStyle.Box(summary.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -220f), new Vector2(560f, 60f));
                 deliveries.transform.SetParent(cartoonCard, false);
                 deliveries.gameObject.SetActive(true);
-                deliveries.fontSize = 24f;
-                CartoonUiStyle.Box(deliveries.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -300f), new Vector2(550f, 150f));
+                LayOutEnding(run);
                 CartoonUiStyle.Box((RectTransform)backToTitle.transform, new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(450f, 66f));
                 backToTitle.GetComponent<UnityEngine.UI.Image>().color = CartoonUiStyle.Mint;
                 var endingButtonLabel = backToTitle.GetComponentInChildren<TMP_Text>(true);
