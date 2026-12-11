@@ -627,6 +627,10 @@ namespace DeliveryRider.Editor
             if (traffic == null || car == null) { Check(false, $"LaunchedCruiserNotRespawnedAsCivilian: 경찰차 없음 ({police.Status})"); yield break; }
             launchedCruiser = car;
             int before = FleetBooks(traffic);
+            // TryThrow only throws within 70 m of the rider: stand 25 m from the car first.
+            var toCar = Flat(car.transform.position - rider.transform.position).normalized;
+            Teleport(car.transform.position - toCar * 25f, toCar);
+            yield return 0.1;
             var away = Flat(car.transform.position - rider.transform.position).normalized;
             bool thrown = car.TryThrow(away * 6f + Vector3.up * 8f, UnityEngine.Random.onUnitSphere * 3f);
             yield return 0.3;
@@ -737,6 +741,7 @@ namespace DeliveryRider.Editor
             var ahead = Flat(Camera.main.transform.forward).normalized;
             var fist = rider.FistCenter(ahead);
             Place(target, new Vector3(fist.x, rider.GetComponent<CapsuleCollider>().bounds.min.y, fist.z));
+            yield return 0.05; // a target left far away has its collision off until the next physics tick (DistanceSimulation)
             typeof(RiderMotor).GetMethod("TryPunch", Hidden).Invoke(rider, null);
             yield return 0.1;
         }
