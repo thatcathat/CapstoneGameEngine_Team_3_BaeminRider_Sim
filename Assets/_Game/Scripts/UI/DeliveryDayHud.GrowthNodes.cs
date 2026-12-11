@@ -290,12 +290,8 @@ namespace DeliveryRider
 
         private string TraitSpendWarning(GrowthNode node)
         {
-            var run = session.Progress;
-            string reason = GrowthTree.SpendRefusal(run, session.GrowthSettings, node);
-            if (!useCompactGrowthHeader || reason == null) return reason;
-            if (run.GrowthRank(node) < GrowthTree.Info(node).MaxRank && !GrowthTree.ParentsSatisfied(run, node))
-                return "상위 노드를 해금해야 해요";
-            return reason;
+            // The concrete reason (「「빠른 기상」 3단계 먼저」, 「윗줄 5포인트 더」) in the compact footer too (user 12/11).
+            return GrowthTree.SpendRefusal(session.Progress, session.GrowthSettings, node);
         }
 
         private void SpendFromTree(GrowthNodeView view)
@@ -518,6 +514,8 @@ namespace DeliveryRider
             growthCondition.color = CartoonUiStyle.Muted;
             growthCondition.alignment = useCompactGrowthHeader ? TextAlignmentOptions.Left : TextAlignmentOptions.TopLeft;
             growthCondition.textWrappingMode = TextWrappingModes.Normal;
+            // The concrete refusal (「「인간 볼링」 2단계·「퇴치 수당」 3단계 먼저」) under 「선행: …」 shrinks to fit between the rules.
+            growthCondition.fontSizeMin = 11f;
             investSelectedTrait = PrepButton("InvestSelectedTrait", detail, look, 12f, 377f, 245f, 35f, "1포인트 투자");
             LedgerRule(detail, 12f, 369f, 245f);
             investSelectedTrait.onClick.AddListener(() => SpendFromTree(nodeViews[(int)selectedTrait]));

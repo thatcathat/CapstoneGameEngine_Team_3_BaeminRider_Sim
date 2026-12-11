@@ -181,17 +181,31 @@ namespace DeliveryRider.Editor
             bool phoneOpened = !session.IsCallOpen && !session.IsOrderViewOpen;
             if (phoneOpened) session.ToggleCall();
             yield return 0.4;
-            var bar = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                .FirstOrDefault(t => t.isActiveAndEnabled && (t.text ?? "").StartsWith("별 ") && t.text.Contains("빚 "));
-            yield return Capture("phone_stars.png");
-            if (bar == null)
+            // Since 12/11 (ojs96 5bf9e6d) an open call or order hides that bar and the wallet band on top says the day,
+            // cash and debt; the stars sit at the band's end as 「★ 39」 (user 12/11). Each band showing: all four cells
+            // drawn whole inside their boxes. Shots with the phone at 1920×1080 and 1280×720.
+            string starLabel = $"★ {session.Progress.Stars:N0}";
+            var onScreen = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Where(t => t.isActiveAndEnabled).ToList();
+            var bar = onScreen.FirstOrDefault(t => (t.text ?? "").StartsWith("별 ") && t.text.Contains("빚 "));
+            bool barShown = bar != null && Drawn(bar);
+            var bands = onScreen.Where(t => t.name == "WalletStars").Select(t => t.transform.parent).Distinct().ToList();
+            var bandText = new List<string>();
+            bool bandsFit = bands.Count > 0;
+            foreach (var band in bands)
             {
-                // Since 12/11 (ojs96 5bf9e6d) an open call or order hides that bar; say what the phone shows in its place.
-                var wallet = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                    .Where(t => t.isActiveAndEnabled && (t.name == "ShiftDay" || t.name == "WalletCash" || t.name == "WalletDebt")).Select(t => t.text);
-                Log($"Tab 폰(콜 {session.IsCallOpen}, 주문 {session.IsOrderViewOpen}): 별 줄 없음, 위 지갑 줄 「{string.Join(" | ", wallet)}」");
+                var cells = new[] { "ShiftDay", "WalletCash", "WalletDebt", "WalletStars" }.Select(n => band.Find(n)?.GetComponent<TMP_Text>()).ToArray();
+                bool fit = cells.All(c => c != null && c.isActiveAndEnabled && Drawn(c) && c.textBounds.size.x <= c.rectTransform.rect.width + 0.5f);
+                bandsFit &= fit && cells[3].text == starLabel;
+                bandText.Add($"{band.parent?.name} 「{string.Join(" | ", cells.Select(c => c != null ? $"{c.text}({c.fontSize:0.#})" : "없음"))}」{(fit ? "" : " 넘침")}");
             }
-            Check(bar != null && Drawn(bar) && shotSaved, $"Tab 폰 위 줄: 「{bar?.text}」 (글자 크기 {bar?.fontSize:0}): {shotPath}");
+            yield return Capture("phone_stars.png", phone: true);
+            bool wideSaved = shotSaved;
+            string widePath = shotPath;
+            yield return Capture("phone_stars_1280.png", 1280, 720, phone: true);
+            Check((barShown || bandsFit) && wideSaved && shotSaved,
+                $"Tab 폰 위 줄 별(콜 {session.IsCallOpen}, 주문 {session.IsOrderViewOpen}, 기대 「{starLabel}」): "
+                + (barShown ? $"상태 줄 「{bar.text}」 " : "") + string.Join(", ", bandText) + $": {widePath} · {shotPath}");
             if (phoneOpened && (session.IsCallOpen || session.IsOrderViewOpen)) session.ToggleCall();
             yield return 0.2;
         }
@@ -316,6 +330,11 @@ namespace DeliveryRider.Editor
 
             int expected = 0, found = 0;
             float thinnest = float.MaxValue;
+            // The lines' thickness (user 12/11: ojs96's TreeLinkThickness 4 kept, about 2-3 px on screen): every piece,
+            // measured in screen pixels, is that setting through the tree's scale, rounded to whole pixels (at least 1).
+            float setting = Convert.ToSingle(typeof(DeliveryDayHud).GetField("TreeLinkThickness",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetRawConstantValue() ?? 0f);
+            float thinnestPx = float.MaxValue, thickestPx = 0f, worstPx = 0f, designPx = 0f;
             var badLinks = new StringBuilder();
             var crossing = new StringBuilder();
             for (int i = 0; i < rects.Length; i++)
@@ -354,6 +373,18 @@ namespace DeliveryRider.Editor
                         ends.Add(p);
                         ends.Add(q);
                         thinnest = Mathf.Min(thinnest, thick);
+                        var canvas = segment.canvas != null ? segment.canvas.rootCanvas : null;
+                        if (canvas != null)
+                        {
+                            var root = (RectTransform)canvas.transform;
+                            float px = breadth * root.InverseTransformVector(rect.TransformVector(wide ? Vector3.up : Vector3.right)).magnitude * canvas.scaleFactor;
+                            float treeUnit = root.InverseTransformVector(rect.parent.TransformVector(Vector3.right)).magnitude;
+                            designPx = setting * treeUnit * canvas.scaleFactor;
+                            float expect = segment.name == "LinkSegment" ? Mathf.Max(1f, Mathf.Round(designPx)) : px;
+                            thinnestPx = Mathf.Min(thinnestPx, px);
+                            thickestPx = Mathf.Max(thickestPx, px);
+                            worstPx = Mathf.Max(worstPx, Mathf.Abs(px - expect));
+                        }
                         square &= Mathf.Abs(way.x) < 0.001f || Mathf.Abs(way.y) < 0.001f;
                         if (sameRow) under &= Mathf.Max(p.y, q.y) <= from.y + 0.5f;
                         var body = Rect.MinMaxRect(Mathf.Min(p.x, q.x) - thick * 0.5f, Mathf.Min(p.y, q.y) - thick * 0.5f,
@@ -375,9 +406,10 @@ namespace DeliveryRider.Editor
             var links = GameObject.Find($"GrowthLink_{GrowthNode.PhoneGuard}_{GrowthNode.PhoneStrap}")?.transform.parent;
             var guardCard = NodeObject(GrowthNode.PhoneGuard).transform;
             bool behind = links != null && links.parent == guardCard.parent && links.GetSiblingIndex() < guardCard.GetSiblingIndex();
-            // 굵기는 승재 12/11 준비 화면 디자인(선 6, 화면에서 약 4.2) 그대로 (user 12/11).
-            Check(crossing.Length == 0 && thinnest >= 4f && behind,
-                $"선 굵기 {thinnest:0.0}(준비 화면에서 ≥4), 칸 뒤에 그림 {behind}, 어떤 선도 다른 칸 위를 지나지 않음(칸에 가려지는 선 없음)" + (crossing.Length > 0 ? ": " + crossing : ""));
+            Check(crossing.Length == 0 && setting > 0f && thinnestPx >= 1f && worstPx < 0.05f && behind,
+                $"선 굵기: 설정 {setting:0.#}(트리 px) → 지금 화면 {designPx:0.00}px를 정수로 = {Mathf.Max(1f, Mathf.Round(designPx)):0}px,"
+                + $" 잰 굵기 {thinnestPx:0.00}~{thickestPx:0.00}px(어긋남 {worstPx:0.00}, 창 단위 {thinnest:0.0}),"
+                + $" 칸 뒤에 그림 {behind}, 어떤 선도 다른 칸 위를 지나지 않음(칸에 가려지는 선 없음)" + (crossing.Length > 0 ? ": " + crossing : ""));
             var frameColor = window.Find("PreparationBody/GrowthTraitPage/Tree")?.GetComponent<Image>()?.color ?? Color.white;
             var offLine = GameObject.Find($"GrowthLink_{GrowthNode.KnockPay}_{GrowthNode.SpinPunch}")?.GetComponentInChildren<Image>();
             float offContrast = offLine != null ? Contrast(offLine.color, frameColor) : 0f;
@@ -502,13 +534,23 @@ namespace DeliveryRider.Editor
             ClickNode(GrowthNode.SpinPunch, PointerEventData.InputButton.Left);
             yield return 0.05;
             reason = Refusal();
-            // Since 12/11 (ojs96) the footer says only 「상위 노드를 해금해야 해요」; the cards it waits for are named in the
-            // detail panel, which shows the clicked card (「선행: 인간 볼링 · 퇴치 수당」).
+            // The footer says the tree's own reason (user 12/11: not 「상위 노드를 해금해야 해요」): the row points still
+            // missing, or the cards above it waits for, by name and rank (「「인간 볼링」 2단계·「퇴치 수당」 먼저」).
             var detail = TreeWindow().Find("PreparationBody/GrowthTraitPage/TraitDetail");
             string condition = StripTags(detail?.Find("Condition")?.GetComponent<TMP_Text>()?.text ?? "").Replace("\n", " / ");
-            bool named = reason.Contains("인간 볼링") || condition.Contains("인간 볼링") && AllText(detail?.gameObject).Contains("회전 주먹");
-            Check(run.GrowthRank(GrowthNode.SpinPunch) == 0 && reason.Length > 0 && named,
-                $"이어진 윗칸이 없는 회전 주먹 왼쪽 클릭 → 거부 「{reason}」, 상세 칸 「{condition}」");
+            string expectedReason = GrowthTree.SpendRefusal(run, s, GrowthNode.SpinPunch) ?? "";
+            bool named = expectedReason.Contains("포인트 더") || expectedReason.EndsWith(" 먼저") && expectedReason.Contains("인간 볼링");
+            // The longer reason under 「선행: …」 stays inside the condition box and the footer box (no spill over the rules).
+            var conditionText = detail?.Find("Condition")?.GetComponent<TMP_Text>();
+            var warning = RefusalText();
+            bool fits = conditionText != null && warning != null && Drawn(conditionText) && Drawn(warning)
+                && conditionText.textBounds.size.y <= conditionText.rectTransform.rect.height + 0.5f
+                && warning.textBounds.size.x <= warning.rectTransform.rect.width + 0.5f;
+            string sizes = $"상세 칸 글자 {conditionText?.fontSize:0.#} 높이 {conditionText?.textBounds.size.y:0.#}/{conditionText?.rectTransform.rect.height:0.#},"
+                + $" 아래 경고 글자 {warning?.fontSize:0.#} 폭 {warning?.textBounds.size.x:0.#}/{warning?.rectTransform.rect.width:0.#}";
+            yield return Capture("tree_refusal.png");
+            Check(run.GrowthRank(GrowthNode.SpinPunch) == 0 && reason == expectedReason && named && condition.Contains(expectedReason) && fits,
+                $"이어진 윗칸이 없는 회전 주먹 왼쪽 클릭 → 거부 「{reason}」(트리의 이유 「{expectedReason}」), 상세 칸 「{condition}」 ({sizes}): {shotPath}");
             yield return 1.6;
             Check(Refusal() == "", "거부 글자는 잠시 뒤 사라짐");
         }

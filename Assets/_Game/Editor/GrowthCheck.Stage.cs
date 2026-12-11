@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering.Universal;
 
 namespace DeliveryRider.Editor
 {
@@ -156,7 +157,10 @@ namespace DeliveryRider.Editor
         // A screenshot of the main camera at 1920×1080. Overlay canvases do not reach a camera render, so for the capture
         // only they are drawn by the main camera (camera space): switched one frame ahead so the canvases are rebuilt for
         // the camera by the player loop, rendered, then put back. Result in shotSaved / shotPath.
-        private static IEnumerator Capture(string fileName)
+        // Other sizes (1280×720, 12/11) pin the canvases to that screen instead. With phone, the hand-held phone (its own
+        // overlay camera, sized by the 640×480 batch screen otherwise) is drawn alone into a clear picture of the same
+        // size and laid over the world shot.
+        private static IEnumerator Capture(string fileName, int width = 1920, int height = 1080, bool phone = false)
         {
             shotSaved = false;
             shotPath = Path.Combine(ShotFolder, fileName);
@@ -164,7 +168,8 @@ namespace DeliveryRider.Editor
             if (camera == null) yield break;
             Directory.CreateDirectory(ShotFolder);
             if (File.Exists(shotPath)) File.Delete(shotPath);
-            var target = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32);
+            var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+            var phoneLayer = phone ? PhoneLayer.Begin(camera, width, height) : null;
             var changed = new List<(Canvas canvas, Camera camera, float plane)>();
             var previousTarget = camera.targetTexture;
             int previousMask = camera.cullingMask;
@@ -175,15 +180,14 @@ namespace DeliveryRider.Editor
                 if (!canvas.isRootCanvas) continue;
                 seen.Append($"{canvas.name}({canvas.renderMode},{canvas.scaleFactor:0.##}) ");
                 // Batch mode scales screen-sized canvases by the desktop display, not the capture target: pin each
-                // scaler to what a 1920×1080 screen would give, for the capture only.
+                // scaler to what a 1920×1080 (width×height) screen would give, for the capture only.
                 var scaler = canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
                 if (scaler != null && scaler.uiScaleMode == UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize)
                 {
                     scalers.Add((scaler, scaler.uiScaleMode, scaler.scaleFactor));
-                    var reference = scaler.referenceResolution;
-                    float logWidth = Mathf.Log(1920f / reference.x, 2f), logHeight = Mathf.Log(1080f / reference.y, 2f);
+                    float factor = CanvasFactorAt(canvas, width, height);
                     scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize;
-                    scaler.scaleFactor = Mathf.Pow(2f, Mathf.Lerp(logWidth, logHeight, scaler.matchWidthOrHeight));
+                    scaler.scaleFactor = factor;
                 }
                 if (canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
                 changed.Add((canvas, canvas.worldCamera, canvas.planeDistance));
@@ -203,15 +207,17 @@ namespace DeliveryRider.Editor
                 camera.Render();
                 var active = RenderTexture.active;
                 RenderTexture.active = target;
-                var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
-                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 image.Apply();
                 RenderTexture.active = active;
+                phoneLayer?.DrawOver(image);
                 File.WriteAllBytes(shotPath, image.EncodeToPNG());
                 Object.DestroyImmediate(image);
             }
             finally
             {
+                phoneLayer?.End();
                 camera.targetTexture = previousTarget;
                 camera.cullingMask = previousMask;
                 foreach (var (scaler, mode, factor) in scalers)
@@ -233,6 +239,109 @@ namespace DeliveryRider.Editor
             // Several work copies run their checks at once into the same folder: a copy under the project's own folder
             // name keeps this run's picture, and the log names that one.
             if (shotSaved) shotPath = OwnShotCopy(shotPath);
+        }
+
+        // The scale a canvas gets on a width×height screen (its scaler matching width or height).
+        internal static float CanvasFactorAt(Canvas canvas, int width, int height)
+        {
+            var scaler = canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
+            if (scaler == null || scaler.uiScaleMode != UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize) return canvas.scaleFactor;
+            var reference = scaler.referenceResolution;
+            float logWidth = Mathf.Log(width / reference.x, 2f), logHeight = Mathf.Log(height / reference.y, 2f);
+            return Mathf.Pow(2f, Mathf.Lerp(logWidth, logHeight, scaler.matchWidthOrHeight));
+        }
+
+        // The phone's overlay camera, for one capture: out of the world camera's stack, a base camera clearing to
+        // transparent into its own picture of the shot's size (so the phone canvas is laid out for that screen), then
+        // laid over the world shot by its alpha. Everything is put back in End.
+        private sealed class PhoneLayer
+        {
+            private Camera phoneCamera;
+            private UniversalAdditionalCameraData data, mainData;
+            private CameraRenderType type;
+            private CameraClearFlags clear;
+            private Color background;
+            private bool hdr, msaa;
+            private int stackIndex;
+            private RenderTexture target, previousTarget;
+
+            public static PhoneLayer Begin(Camera main, int width, int height)
+            {
+                var camera = GameObject.Find("PhoneCamera")?.GetComponent<Camera>();
+                if (camera == null) { Log("캡처: 폰 카메라 없음"); return null; }
+                var layer = new PhoneLayer
+                {
+                    phoneCamera = camera, data = camera.GetUniversalAdditionalCameraData(), mainData = main.GetUniversalAdditionalCameraData(),
+                    clear = camera.clearFlags, background = camera.backgroundColor, hdr = camera.allowHDR, msaa = camera.allowMSAA,
+                    previousTarget = camera.targetTexture,
+                };
+                layer.type = layer.data.renderType;
+                layer.stackIndex = layer.mainData.cameraStack.IndexOf(camera);
+                if (layer.stackIndex >= 0) layer.mainData.cameraStack.RemoveAt(layer.stackIndex);
+                layer.target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+                layer.data.renderType = CameraRenderType.Base;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                camera.allowHDR = false;
+                camera.allowMSAA = false;
+                camera.targetTexture = layer.target;
+                return layer;
+            }
+
+            public void DrawOver(Texture2D image)
+            {
+                var top = Draw(image.width, image.height, new Color(0f, 0f, 0f, 0f));
+                bool alpha = false;
+                foreach (var p in top) if (p.a < 250) { alpha = true; break; }
+                // A target without alpha: drawn again on magenta, which is left out instead.
+                if (!alpha) top = Draw(image.width, image.height, new Color(1f, 0f, 1f, 0f));
+                var under = image.GetPixels32();
+                for (int i = 0; i < under.Length; i++)
+                {
+                    var p = top[i];
+                    if (!alpha) { if (!(p.r > 250 && p.g < 6 && p.b > 250)) under[i] = p; continue; }
+                    if (p.a == 0) continue;
+                    // UI colours land premultiplied on the clear black: colour + what shows through.
+                    float keep = 1f - p.a / 255f;
+                    var u = under[i];
+                    under[i] = new Color32((byte)Mathf.Min(255f, p.r + u.r * keep), (byte)Mathf.Min(255f, p.g + u.g * keep),
+                        (byte)Mathf.Min(255f, p.b + u.b * keep), 255);
+                }
+                image.SetPixels32(under);
+                image.Apply();
+                Log($"캡처: 폰 카메라를 따로 그려 얹음 ({image.width}×{image.height}, {(alpha ? "투명 바탕" : "자홍 바탕 빼기")})");
+            }
+
+            private Color32[] Draw(int width, int height, Color clearTo)
+            {
+                phoneCamera.backgroundColor = clearTo;
+                phoneCamera.Render();
+                var active = RenderTexture.active;
+                RenderTexture.active = target;
+                var picture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                picture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                picture.Apply();
+                RenderTexture.active = active;
+                var pixels = picture.GetPixels32();
+                Object.DestroyImmediate(picture);
+                return pixels;
+            }
+
+            public void End()
+            {
+                if (phoneCamera != null)
+                {
+                    phoneCamera.targetTexture = previousTarget;
+                    phoneCamera.clearFlags = clear;
+                    phoneCamera.backgroundColor = background;
+                    phoneCamera.allowHDR = hdr;
+                    phoneCamera.allowMSAA = msaa;
+                    data.renderType = type;
+                    if (stackIndex >= 0 && mainData != null && !mainData.cameraStack.Contains(phoneCamera))
+                        mainData.cameraStack.Insert(Mathf.Min(stackIndex, mainData.cameraStack.Count), phoneCamera);
+                }
+                if (target != null) RenderTexture.ReleaseTemporary(target);
+            }
         }
 
         internal static string OwnShotCopy(string path)
