@@ -6,6 +6,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
@@ -142,7 +143,16 @@ namespace DeliveryRider.Editor
             Check(session.IsCallOpen && FirstRunGuide.Step == "Call", $"Tab → 콜 목록 + 「{FirstRunGuide.Shown}」");
             yield return Shot("guide_02_call.png");
             yield return Frozen("콜 받기 전");
-            Check(session.Candidates.Count > 0 && session.TryAcceptOrder(session.Candidates[0]), "콜 하나 받음");
+            // 12/11 사용자 재현: 받기 전에 Tab으로 닫았다가 다시 Tab으로 열고, 콜 목록의 「수락하기」를 눌러 받음.
+            Tap(UnityEngine.InputSystem.Key.Tab);
+            yield return For(() => !session.IsCallOpen && FirstRunGuide.Step == "Tab", 3);
+            Check(!session.IsCallOpen && FirstRunGuide.Step == "Tab", $"받기 전 Tab → 콜 목록 닫힘 + 「{FirstRunGuide.Shown}」");
+            yield return Shot("guide_02b_call_closed.png");
+            Tap(UnityEngine.InputSystem.Key.Tab);
+            yield return For(() => session.IsCallOpen && FirstRunGuide.Step == "Call", 3);
+            Check(session.IsCallOpen && FirstRunGuide.Step == "Call", $"다시 Tab → 콜 목록 + 「{FirstRunGuide.Shown}」");
+            yield return 1.0;
+            yield return ClickAccept();
 
             yield return For(() => FirstRunGuide.Step == "Clock", 4);
             string length = Mathf.RoundToInt((float)session.DayLengthSeconds) % 60 == 0 ? $"{Mathf.RoundToInt((float)session.DayLengthSeconds) / 60}분" : "초";
@@ -169,9 +179,10 @@ namespace DeliveryRider.Editor
             yield return Shot("guide_08_go.png");
             var before = rider.transform.position;
             Hold(UnityEngine.InputSystem.Key.W);
-            yield return 0.8;
+            yield return For(() => Flat(rider.transform.position - before).magnitude > 0.3f, 2);
             Hold();
-            Check(Flat(rider.transform.position - before).magnitude > 0.3f, $"풀린 뒤 W로 걸어짐 ({Flat(rider.transform.position - before).magnitude:0.00}m)");
+            Check(Flat(rider.transform.position - before).magnitude > 0.3f, $"풀린 뒤 W로 걸어짐 ({Flat(rider.transform.position - before).magnitude:0.00}m"
+                + $", 움직임 {session.CanMove}, 반응 {rider.ReactionState}, 멈춤 {session.IsGuideHold}, 배율 {Time.timeScale})");
 
             // To the store, then behind the customer: the guide holds where one punch delivers.
             Teleport(session.ActiveOrder.PickupPoint.position, Vector3.forward);
@@ -188,6 +199,7 @@ namespace DeliveryRider.Editor
                 Hold(UnityEngine.InputSystem.Key.W);
                 yield return For(() => FirstRunGuide.Step == "Deliver", 5);
                 Hold();
+                Log($"걸어간 뒤 손님까지 {Flat(session.ActiveOrder.Recipient.transform.position - rider.transform.position).magnitude:0.00}m, 단계 「{FirstRunGuide.Step}」");
             }
             Check(FirstRunGuide.Step == "Deliver" && session.IsGuideHold && session.CompletedCount == delivered,
                 $"칠 수 있는 거리에서 멈춤 + 「{FirstRunGuide.Shown}」");
@@ -263,6 +275,37 @@ namespace DeliveryRider.Editor
             Check(FirstRunGuide.Step == "" && hud.IsGrowthWindowOpen, "안내 닫힘, 트리 창은 그대로");
         }
 
+        // A click of the virtual mouse on the call list's first 「수락하기」, where it is on the screen (the phone's camera).
+        private static IEnumerator ClickAccept()
+        {
+            Button accept = null;
+            var phone = UnityEngine.Object.FindFirstObjectByType<RiderPhone>();
+            if (phone != null)
+                foreach (var button in phone.GetComponentsInChildren<Button>())
+                    if (button.name == "Accept" && button.IsInteractable()) { accept = button; break; }
+            if (accept == null) { Check(false, "콜 목록에 「수락하기」 단추가 없음"); yield break; }
+            var canvas = accept.GetComponentInParent<Canvas>().rootCanvas;
+            var eye = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var rect = (RectTransform)accept.transform;
+            Vector2 point = RectTransformUtility.WorldToScreenPoint(eye, rect.TransformPoint(rect.rect.center));
+            var hits = new List<RaycastResult>();
+            if (EventSystem.current != null) EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+            Log($"「수락하기」 화면 위치 ({point.x:0},{point.y:0}) / 화면 {Screen.width}×{Screen.height}, 맨 위에 맞는 것: "
+                + (hits.Count > 0 ? string.Join(", ", hits.GetRange(0, Mathf.Min(3, hits.Count)).ConvertAll(h => h.gameObject.name)) : "없음"));
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point }.WithButton(MouseButton.Left, true));
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point }.WithButton(MouseButton.Left, false));
+            yield return For(() => session.ActiveOrder != null, 3);
+            Check(session.ActiveOrder != null, "콜 목록의 「수락하기」를 마우스로 눌러 콜 받음");
+            if (session.ActiveOrder == null)
+            {
+                accept.onClick.Invoke();
+                Log("마우스 클릭이 안 닿아 단추를 직접 눌러 이어 감");
+            }
+        }
+
         private static IEnumerator ClickPaper(string shot)
         {
             Button start = null;
@@ -323,9 +366,9 @@ namespace DeliveryRider.Editor
                 var spot = at - forward * 4f;
                 if (!Physics.Raycast(spot + Vector3.up * 1.5f, Vector3.down, out var ground, 4f, ~0, QueryTriggerInteraction.Ignore)
                     || ground.rigidbody != null || Mathf.Abs(ground.point.y - at.y) > 0.8f) continue;
-                // Nothing in the way until close to the customer (their own body is in the way at the end).
-                if (Physics.Raycast(spot + Vector3.up, forward, 3.2f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                if (Physics.Raycast(spot + Vector3.up * 1.5f, -forward + Vector3.up * 0.25f, 3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                // Nothing in the way until close to the customer (their own body and the rider's do not count).
+                if (Blocked(spot + Vector3.up, forward, 3.2f, customer)) continue;
+                if (Blocked(spot + Vector3.up * 1.5f, (-forward + Vector3.up * 0.25f).normalized, 3f, customer)) continue;
                 Teleport(ground.point, forward);
                 var follow = main != null ? main.GetComponent<ThirdPersonCamera>() : null;
                 if (follow != null) typeof(ThirdPersonCamera).GetField("yaw", Any).SetValue(follow, Quaternion.LookRotation(forward).eulerAngles.y);
@@ -335,6 +378,14 @@ namespace DeliveryRider.Editor
             Log("손님 둘레에 빈자리가 없음");
         }
         private static Camera main => Camera.main;
+
+        private static bool Blocked(Vector3 from, Vector3 direction, float distance, Transform customer)
+        {
+            foreach (var hit in Physics.RaycastAll(from, direction, distance, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.transform.IsChildOf(customer) && !hit.transform.IsChildOf(rider.transform)
+                    && (hit.rigidbody == null || !hit.rigidbody.transform.IsChildOf(customer))) return true;
+            return false;
+        }
 
         private static void DropPhone(RiderPhoneRecovery phone)
         {
@@ -389,6 +440,32 @@ namespace DeliveryRider.Editor
                 }
             }
             Check(GrowthCheck.shotSaved, "캡처 " + (GrowthCheck.shotSaved ? GrowthCheck.shotPath : fileName + " 실패"));
+            FontCheck(fileName);
+        }
+
+        // Every character of the guide's labels is in that label's own font: none drawn from a fallback font, which
+        // would mix two typefaces in one line.
+        private static void FontCheck(string fileName)
+        {
+            var guide = UnityEngine.Object.FindFirstObjectByType<FirstRunGuide>();
+            if (guide == null) return;
+            var missing = new System.Text.StringBuilder();
+            var fonts = new SortedSet<string>();
+            int labels = 0;
+            var display = CartoonUiStyle.DisplayFont;
+            foreach (var text in guide.GetComponentsInChildren<TMPro.TMP_Text>())
+            {
+                labels++;
+                // Titles in the paper guide's title font (DeliveryTutorial: CartoonUiStyle.DisplayFont).
+                if (text.name == "Title" && text.font != display) missing.Append($"[제목 글꼴 {(text.font != null ? text.font.name : "-")}] ");
+                fonts.Add(text.font != null ? text.font.name : "없음");
+                foreach (char c in text.text)
+                    if (!char.IsWhiteSpace(c) && !char.IsControl(c) && (text.font == null || !text.font.HasCharacter(c, false, false)))
+                        missing.Append($"{c}({(text.font != null ? text.font.name : "-")}) ");
+            }
+            if (labels == 0) return;
+            Check(missing.Length == 0, $"{fileName}: 가이드 글 {labels}개의 모든 글자가 제 글꼴에 있음(대체 글꼴 0) · 글꼴 {string.Join("/", fonts)}"
+                + (missing.Length > 0 ? " — 빠짐: " + missing : ""));
         }
 
         private static void Hold(params UnityEngine.InputSystem.Key[] keys) { if (keyboard != null) InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys)); }

@@ -117,7 +117,9 @@ namespace DeliveryRider
                 left = Pad + 6f + 150f + 24f;
             }
             float top = Pad;
-            Place(Label(card, title, 38f, FontStyles.Normal, TextAlignmentOptions.Left).rectTransform, left, top, cardWidth - left - Pad, TitleHeight);
+            var heading = Label(card, title, 38f, FontStyles.Normal, TextAlignmentOptions.Left);
+            heading.name = "Title";
+            Place(heading.rectTransform, left, top, cardWidth - left - Pad, TitleHeight);
             top += TitleHeight + 8f;
             if (keys) KeyGrid(left, top);
             else if (lines > 0)
@@ -125,7 +127,7 @@ namespace DeliveryRider
             top += bodyHeight;
             if (page)
             {
-                var hint = Label(card, last ? "Space · 클릭으로 닫기" : "Space · 클릭으로 넘기기", 20f, FontStyles.Normal, TextAlignmentOptions.Right);
+                var hint = Label(card, last ? "Space / 클릭으로 닫기" : "Space / 클릭으로 넘기기", 20f, FontStyles.Normal, TextAlignmentOptions.Right);
                 hint.color = CartoonUiStyle.Muted;
                 Place(hint.rectTransform, left, top + 10f, cardWidth - left - Pad, HintHeight);
             }
@@ -144,7 +146,8 @@ namespace DeliveryRider
                 var plate = Fill("Key" + i, card, CartoonUiStyle.Mint, rounded);
                 Place(plate.rectTransform, x, y + 6f, 138f, 44f);
                 CartoonUiStyle.Frame(plate, false, 2f);
-                var cap = Label(plate.rectTransform, list[i, 0], 22f, FontStyles.Normal, TextAlignmentOptions.Center);
+                // The title font (Black Han Sans) has no 「·」: 「F · 클릭」 reads 「F / 클릭」 on the key.
+                var cap = Label(plate.rectTransform, list[i, 0].Replace(" · ", " / "), 22f, FontStyles.Normal, TextAlignmentOptions.Center);
                 Stretch(cap.rectTransform);
                 Place(Label(card, list[i, 1], 25f, FontStyles.Normal, TextAlignmentOptions.Left, bodyFont).rectTransform,
                     x + 152f, y + 6f, column - 160f, 44f);
@@ -414,10 +417,10 @@ namespace DeliveryRider
         private static TMP_Text Label(Transform parent, string value, float size, FontStyles style, TextAlignmentOptions alignment, TMP_FontAsset font = null)
         {
             var label = Rect("Label", parent).gameObject.AddComponent<TextMeshProUGUI>();
-            // The display font's atlas lacks some Korean (「클릭」): such a line uses the body font instead.
-            var display = CartoonUiStyle.DisplayFont;
-            if (font == null && display != null && display.HasCharacters(value, out _, false, false)) font = display;
-            if (font == null) font = fallbackFont;
+            // Like the 「오늘도 배달 가이드!」 paper: titles, keys and lines in the display font, bodies in the phone's body
+            // font. The display font is a baked atlas (CartoonUiInstaller 「Refresh Cartoon Display Font」 adds the
+            // Korean of the scripts); GuideCheck fails if a line would borrow a glyph from a fallback font.
+            if (font == null) font = CartoonUiStyle.DisplayFont != null ? CartoonUiStyle.DisplayFont : fallbackFont;
             if (font != null) label.font = font;
             label.fontStyle = style;
             label.color = CartoonUiStyle.Ink;

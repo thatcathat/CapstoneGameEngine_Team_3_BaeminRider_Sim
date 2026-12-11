@@ -16,14 +16,14 @@ MonoBehaviour:
   startWindow: {x: 10, y: 30}
   officerCount: 2
   spawnDistance: {x: 15, y: 60}
-  patrolSeconds: 45
-  chaseExtraSeconds: 20
+  patrolSeconds: 20
+  chaseExtraSeconds: 10
   leaveDistance: 35
   leaveSeconds: 12
   maximumStars: 5
   carChaseStars: 3
   hitCooldown: 0.6
-  escapeRadius: 40
+  escapeRadius: 25
   escapeSeconds: 8
   officerRunShare: 0.9
   carChaseSpeed: 13
