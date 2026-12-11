@@ -112,12 +112,17 @@ namespace DeliveryRider.Editor
             var one = SlotRect(1);
             var two = SlotRect(2);
             var three = SlotRect(3);
-            bool order = one != null && two != null && three != null && one.position.x < two.position.x && two.position.x < three.position.x
-                && InsideOverlay(one) && InsideOverlay(three) && OverlayPoint(three).x > 0f && OverlayPoint(one).y < 0f;
+            bool order = one != null && two != null && three != null && OverlayPoint(one).y > OverlayPoint(two).y && OverlayPoint(two).y > OverlayPoint(three).y
+                && InsideOverlay(one) && InsideOverlay(three) && OverlayPoint(three).x > 0f && OverlayPoint(three).y < 0f;
             Check(SlotsShown() == "123" && order && SlotKey(1) == "1" && SlotKey(2) == "2" && SlotKey(3) == "3",
-                $"스킬 셋: 오른쪽 아래에 1·2·3 칸이 키 순서로 보임 「{dayHud.SkillCardText}」");
-            Check(Dots(1) == 2 && Dots(2) == 1 && Dots(3) == 1 && HasFuel(3) && !HasFuel(1) && !HasFuel(2),
-                $"충전 점 = 최대 충전(무적 2회 → 2개, 불도저·제트팩 1개), 연료 막대는 제트팩만 (점 {Dots(1)}/{Dots(2)}/{Dots(3)})");
+                $"스킬 셋: 오른쪽 아래에 1·2·3 칸이 위에서 아래로 키 순서로 보임 「{dayHud.SkillCardText}」");
+            // The bolts left of each slot show the charges held now (max 2), so the skills are filled first; the fuel bar
+            // moved to the top center and exists only while the jetpack flies, never inside a slot.
+            rider.DevFillSkills();
+            yield return null;
+            yield return null;
+            Check(Bolts(1) == 2 && Bolts(2) == 1 && Bolts(3) == 1 && !HasFuel(1) && !HasFuel(2) && !HasFuel(3) && FuelGauge() == null,
+                $"충전 번개 = 지금 충전(가득 채움: 무적 2회 → 2개, 불도저·제트팩 1개), 연료 막대는 쓰기 전엔 없음 (번개 {Bolts(1)}/{Bolts(2)}/{Bolts(3)})");
 
             // The bulldozer is charged and switched on with its key (2) to see the seconds.
             GrowthTree.DevApply(BulldozerBuild);
@@ -125,15 +130,15 @@ namespace DeliveryRider.Editor
             yield return null;
             rider.DevFillSkills();
             yield return null;
-            int litBefore = LitDots(2);
+            int litBefore = Bolts(2);
             Tap(Key.Digit2);
             yield return WaitFor(() => rider.IsBulldozing, 1, "2로 불도저 켜기");
             yield return 0.3;
             string seconds = SlotSeconds(2);
             float left = rider.SkillSecondsLeft(GrowthNode.Bulldozer);
             bool parsed = float.TryParse(seconds, NumberStyles.Float, CultureInfo.InvariantCulture, out float shown);
-            Check(litBefore == 1 && parsed && Near(shown, left, 0.25f) && LitDots(2) == 0,
-                $"충전 1 → 점 1개 켜짐, 켜진 동안 2번 칸에 남은 초 「{seconds}」(실제 {left:0.0}초), 충전 점 꺼짐");
+            Check(litBefore == 1 && parsed && Near(shown, left, 0.25f) && Bolts(2) == 0,
+                $"충전 1 → 번개 1개 켜짐, 켜진 동안 2번 칸에 남은 초 「{seconds}」(실제 {left:0.0}초), 번개 꺼짐");
             yield return WaitFor(() => !rider.IsBulldozing, 7, "불도저 끝");
             yield return null;
             Check(SlotSeconds(2) == "", "꺼지면 남은 초가 사라짐");
@@ -155,7 +160,7 @@ namespace DeliveryRider.Editor
             typeof(RiderPhone).GetMethod("DeliverySituation", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 ?.Invoke(phone, new object[] { 3200, false, 2 });
             yield return 0.12;
-            float fuel = FuelFill(3);
+            float fuel = FuelFill();
             // Drawn, not only set: a box too low for its font makes the ellipsis hide the whole line.
             bool starsShown = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .Any(t => t.isActiveAndEnabled && t.text == "별 +2" && Drawn(t));
@@ -163,7 +168,7 @@ namespace DeliveryRider.Editor
             Check(phone != null && starsShown, "배달 완료 알림: 배달비 「+3,200원」 아래 「별 +2」");
             ReleaseKeys();
             Check(shotSaved && SlotsShown() == "123" && fuel > 0.05f && fuel < 0.99f,
-                $"스킬 HUD 캡처(스킬 셋, 제트팩 쓰는 중 연료 {fuel:P0}, 글자 하나): {shotPath}");
+                $"스킬 HUD 캡처(스킬 셋, 제트팩 쓰는 중 화면 위 가운데 연료 {fuel:P0}, 글자 하나): {shotPath}");
 
             // Stars beside the cash and the debt (12/10 사용자 요청): the Esc receipt and the phone's top bar under Tab.
             string stars = $"{session.Progress.Stars:N0}개";
@@ -904,19 +909,12 @@ namespace DeliveryRider.Editor
 
         private static string SlotKey(int key) => SlotRect(key)?.Find("KeyBadge/Key")?.GetComponent<TMP_Text>()?.text ?? "";
 
-        private static int Dots(int key)
+        // Charge bolts shown beside a slot (ChargeBolt0..1, enabled = one held charge).
+        private static int Bolts(int key)
         {
-            var dots = SlotRect(key)?.Find("Dots");
+            var slot = SlotRect(key);
             int count = 0;
-            if (dots != null) foreach (Transform dot in dots) if (dot.gameObject.activeSelf) count++;
-            return count;
-        }
-
-        private static int LitDots(int key)
-        {
-            var dots = SlotRect(key)?.Find("Dots");
-            int count = 0;
-            if (dots != null) foreach (Transform dot in dots) if (dot.gameObject.activeSelf && dot.Find("Fill") != null && dot.Find("Fill").gameObject.activeSelf) count++;
+            if (slot != null) foreach (Transform part in slot) if (part.name.StartsWith("ChargeBolt", StringComparison.Ordinal) && part.GetComponent<Image>().enabled) count++;
             return count;
         }
 
@@ -926,15 +924,14 @@ namespace DeliveryRider.Editor
             return seconds != null && seconds.gameObject.activeSelf ? seconds.GetComponent<TMP_Text>().text : "";
         }
 
-        private static bool HasFuel(int key)
-        {
-            var fuel = SlotRect(key)?.Find("Fuel");
-            return fuel != null && fuel.gameObject.activeSelf;
-        }
+        private static bool HasFuel(int key) => SlotRect(key)?.Find("Fuel") != null;
 
-        private static float FuelFill(int key)
+        // The jetpack fuel bar at the top center; only found while it is shown.
+        private static GameObject FuelGauge() => GameObject.Find("JetpackFuel");
+
+        private static float FuelFill()
         {
-            var fill = SlotRect(key)?.Find("Fuel/Fill") as RectTransform;
+            var fill = FuelGauge()?.transform.Find("Fill") as RectTransform;
             return fill != null && fill.gameObject.activeSelf ? fill.anchorMax.x : 0f;
         }
     }
