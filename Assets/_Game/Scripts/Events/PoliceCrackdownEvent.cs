@@ -155,18 +155,28 @@ namespace DeliveryRider
             if (cruiser != null)
             {
                 cruiser.StopSiren();
+                // A reported crackdown's car stopped on its lane drives off along it.
+                if (reported && cruiser.Parked) cruiser.Unpark();
                 if (cruiser.Chasing) cruiser.Drive(cruiser.transform.position + cruiser.transform.forward * 200f, settings.CarChaseSpeed * 0.6f, settings.CarTurnDegrees, true);
             }
         }
 
+        // Late or far, and off screen (user 12/11: nobody vanishes in front of the player); on screen past leaveMaxSeconds
+        // they go anyway.
         private void LeaveStep()
         {
-            bool late = Time.time - leaveStartedAt >= settings.LeaveSeconds;
+            float elapsed = Time.time - leaveStartedAt;
+            bool late = elapsed >= settings.LeaveSeconds, overdue = elapsed >= settings.LeaveMaxSeconds;
             var at = rider.transform.position;
             for (int i = officers.Count - 1; i >= 0; i--)
-                if (officers[i] == null || late || Flat(officers[i].transform.position - at).magnitude > settings.LeaveDistance)
-                { if (officers[i] != null) Destroy(officers[i].gameObject); officers.RemoveAt(i); }
-            if (cruiser != null && (late || Flat(cruiser.transform.position - at).magnitude > settings.LeaveDistance))
+            {
+                if (officers[i] != null && !overdue && (!late && Flat(officers[i].transform.position - at).magnitude <= settings.LeaveDistance
+                    || OnScreen(officers[i].transform.position))) continue;
+                if (officers[i] != null) Destroy(officers[i].gameObject);
+                officers.RemoveAt(i);
+            }
+            if (cruiser != null && (overdue || (late || Flat(cruiser.transform.position - at).magnitude > settings.LeaveDistance)
+                && !OnScreen(cruiser.transform.position)))
             { Destroy(cruiser.gameObject); cruiser = null; }
             if (officers.Count == 0 && cruiser == null) phase = Phase.Done;
         }
@@ -196,5 +206,18 @@ namespace DeliveryRider
         }
 
         private static Vector3 Flat(Vector3 value) => Vector3.ProjectOnPlane(value, Vector3.up);
+
+        // In front of the game camera, inside the view (with a margin) and not behind a wall or the ground.
+        public static bool OnScreen(Vector3 feet)
+        {
+            var camera = Camera.main;
+            if (camera == null) return false;
+            var point = feet + Vector3.up;
+            var view = camera.WorldToViewportPoint(point);
+            if (view.z <= 0f || view.z > 150f || view.x < -0.1f || view.x > 1.1f || view.y < -0.1f || view.y > 1.1f) return false;
+            // The zone walls are invisible (HazardPhysics.Everything leaves them out).
+            return !Physics.Linecast(camera.transform.position, point, out var hit, HazardPhysics.Everything, QueryTriggerInteraction.Ignore)
+                || hit.rigidbody != null || (hit.point - point).sqrMagnitude < 4f;
+        }
     }
 }

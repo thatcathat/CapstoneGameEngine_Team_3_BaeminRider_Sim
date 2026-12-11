@@ -200,8 +200,8 @@ namespace DeliveryRider.Editor
                 + $"사이렌 {police.Cruiser?.SirenOn}, 가장 가까운 경찰 {nearest:0.0}m, 화면 「{hud.StarText}」");
             var note = UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.EndsWith("경찰 출동"));
-            Check(note != null && PhoneShows(PoliceCrackdownEvent.ReportBody),
-                $"폰 알림 「{PoliceCrackdownEvent.ReportHead}」/「{PoliceCrackdownEvent.ReportBody}」 (제목 「{note?.text}」, 폰 있음 {session.HasPhone})");
+            Check(note != null && PhoneShows(PoliceCrackdownEvent.ReportWalkerBody),
+                $"폰 알림 「{PoliceCrackdownEvent.ReportHead}」/「{PoliceCrackdownEvent.ReportWalkerBody}」: 행인을 쳐서 왔다는 이유 (제목 「{note?.text}」, 폰 있음 {session.HasPhone})");
             yield return 1.5;
             yield return Capture("police_report.png");
             float since = Time.time;
@@ -213,11 +213,12 @@ namespace DeliveryRider.Editor
             yield return 0.3;
             Check(police.Stars == 0 && (police.IsLeaving || !police.IsActive),
                 $"ReportLeavesAfterEscape: 40m 넘게 도망 {Time.time - since:0.0}초 → ★{police.Stars}, 떠남 {police.IsLeaving || !police.IsActive} ({police.Status})");
-            yield return Until(() => !police.IsActive, 15, "신고 출동 경찰 떠남");
+            yield return Until(() => !police.IsActive, police.Settings.LeaveMaxSeconds + 5f, "신고 출동 경찰 떠남");
             yield return Ready();
             yield return Punch(NearestWalker());
             yield return 1.2;
             Check(!police.IsActive, $"ReportCooldown: 떠난 뒤 {police.Settings.ReportCooldown:0}초 안에는 행인을 쳐도 안 옴 ({police.Status})");
+            yield return LeavingPoliceVanishOffScreen();
             // 불도저 without 도미노 (its flight starts at the chain limit): the walker it throws is a misdeed as well.
             int counted = police.MisdeedsToday;
             GrowthTree.DevApply(BulldozerBuild);
@@ -232,6 +233,37 @@ namespace DeliveryRider.Editor
             GrowthTree.DevApply("");
             yield return Until(() => !rider.IsBulldozing, 15, "불도저 끝");
             police.ForcedRoll = null;
+        }
+
+        // User 12/11: leaving police no longer vanish in front of the player. Looked at, an officer past leaveSeconds stays;
+        // with the camera turned away it goes, and the reported crackdown's car drives off its lane instead of staying parked.
+        private static readonly FieldInfo CameraYaw = typeof(ThirdPersonCamera).GetField("yaw", Hidden);
+        private static IEnumerator LeavingPoliceVanishOffScreen()
+        {
+            typeof(PoliceCrackdownEvent).GetField("reportReadyAt", Hidden).SetValue(police, 0f);
+            yield return Ready();
+            bool came = police.ReportForDevelopment();
+            yield return 0.3;
+            var view = UnityEngine.Object.FindFirstObjectByType<ThirdPersonCamera>();
+            var watched = police.Officers.Count > 0 ? police.Officers[0] : null;
+            if (!came || view == null || watched == null) { Check(false, $"LeavingPoliceVanishOffScreen: 준비 안 됨 (출동 {came}, 카메라 {view != null})"); yield break; }
+            var toward = Flat(watched.transform.position - rider.transform.position);
+            CameraYaw.SetValue(view, Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg);
+            yield return 0.3;
+            bool inView = PoliceCrackdownEvent.OnScreen(watched.transform.position);
+            typeof(PoliceCrackdownEvent).GetMethod("BeginLeave", Hidden).Invoke(police, null);
+            typeof(PoliceCrackdownEvent).GetField("leaveStartedAt", Hidden).SetValue(police, Time.time - police.Settings.LeaveSeconds - 1f);
+            bool driving = police.Cruiser != null && !police.Cruiser.Parked;
+            yield return 0.5;
+            bool stayed = watched != null && police.Officers.Contains(watched);
+            toward = watched != null ? Flat(watched.transform.position - rider.transform.position) : toward;
+            CameraYaw.SetValue(view, Mathf.Atan2(-toward.x, -toward.z) * Mathf.Rad2Deg);
+            yield return 1.0;
+            bool gone = watched == null;
+            Check(inView && stayed && gone && driving,
+                $"LeavingPoliceVanishOffScreen: 떠날 시간이 지나도 화면에 보이는 경찰은 남음 {stayed}(보임 {inView}), 카메라를 돌리면 사라짐 {gone}, 경찰차는 서 있지 않고 차로로 떠남 {driving}");
+            typeof(PoliceCrackdownEvent).GetMethod("Finish", Hidden).Invoke(police, null);
+            yield return Away();
         }
 
         private static TrafficPedestrian NearestWalker()

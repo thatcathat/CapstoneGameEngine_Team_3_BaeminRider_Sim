@@ -10,7 +10,9 @@ namespace DeliveryRider
     // WASTED): they leave, and misdeeds bring nobody for reportCooldown.
     public sealed partial class PoliceCrackdownEvent
     {
-        public const string ReportHead = "🚨 신고 접수! 경찰 출동", ReportBody = "경찰이 쫓아와요. 멀리 도망치세요";
+        // The body says what was reported (user 12/11), so the rule is learnt in play.
+        public const string ReportHead = "🚨 신고 접수! 경찰 출동", ReportWalkerBody = "행인 폭행 신고! 멀리 도망치세요",
+            ReportCarBody = "차량 파손 신고! 멀리 도망치세요";
         // One punch that throws several walkers, or a car chain, is one misdeed.
         private const float MisdeedGap = 1f;
         private bool reported, checkpointToday;
@@ -23,16 +25,16 @@ namespace DeliveryRider
         // Checks: the roll used instead of a random one (0 always brings them while reportChance > 0, 1 never).
         public float? ForcedRoll { get; set; }
 
-        private void OnWalkerKnocked(TrafficPedestrian walker) => Misdeed();
+        private void OnWalkerKnocked(TrafficPedestrian walker) => Misdeed(ReportWalkerBody);
 
-        private void Misdeed()
+        private void Misdeed(string report)
         {
             if (!enabled || IsActive || session.Progress == null || session.IsSettled || session.IsDayClosed || session.IsPaused
                 || !session.HasDayStarted || day < settings.UnlockDay || Time.time < nextMisdeedAt) return;
             nextMisdeedAt = Time.time + MisdeedGap;
             MisdeedsToday++;
             if (Time.time < reportReadyAt) return;
-            if ((ForcedRoll ?? Random.value) < settings.ReportChance) BeginReport();
+            if ((ForcedRoll ?? Random.value) < settings.ReportChance) BeginReport(report);
         }
 
         // Developer tools: as if a misdeed had just been reported.
@@ -40,10 +42,10 @@ namespace DeliveryRider
         {
             if (!enabled || rider == null || session.IsSettled || session.IsDayClosed || session.IsPaused)
             { lastFailure = "일시정지·영업 마감·정산 중에는 부를 수 없습니다."; return false; }
-            return BeginReport();
+            return BeginReport(ReportWalkerBody);
         }
 
-        private bool BeginReport()
+        private bool BeginReport(string report)
         {
             Finish();
             nextAttempt = Time.time + 2f;
@@ -76,7 +78,7 @@ namespace DeliveryRider
             StarsRaisedAt = Time.time;
             escapeTime = 0f;
             StarsChanged?.Invoke(Stars);
-            Announced?.Invoke(ReportHead, ReportBody);
+            Announced?.Invoke(ReportHead, report);
             return true;
         }
     }

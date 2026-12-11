@@ -19,9 +19,11 @@ namespace DeliveryRider
         [Tooltip("Seconds on patrol before they leave; a chase goes on for up to chaseExtraSeconds more.")]
         [SerializeField, Min(1f)] private float patrolSeconds = 45f;
         [SerializeField, Min(0f)] private float chaseExtraSeconds = 20f;
-        [Tooltip("Leaving officers and car vanish once this far from the rider, or after leaveSeconds.")]
+        [Tooltip("Leaving officers and car vanish once this far from the rider, or after leaveSeconds, but only off screen (user 12/11).")]
         [SerializeField, Min(1f)] private float leaveDistance = 35f;
         [SerializeField, Min(1f)] private float leaveSeconds = 12f;
+        [Tooltip("Still on screen this long after leaving began: they vanish anyway.")]
+        [SerializeField, Min(1f)] private float leaveMaxSeconds = 60f;
         [Header("Checkpoint (user 12/10: on the rider's way, so they have to deal with it)")]
         [Tooltip("The checkpoint line crosses the street this far ahead of the rider, toward the delivery target.")]
         [SerializeField] private Vector2 checkpointDistance = new Vector2(25f, 40f);
@@ -91,6 +93,7 @@ namespace DeliveryRider
         public float ChaseExtraSeconds => chaseExtraSeconds;
         public float LeaveDistance => leaveDistance;
         public float LeaveSeconds => leaveSeconds;
+        public float LeaveMaxSeconds => leaveMaxSeconds;
         public int MaximumStars => maximumStars;
         public int CarChaseStars => carChaseStars;
         public float HitCooldown => hitCooldown;
