@@ -311,7 +311,7 @@ namespace DeliveryRider
             { position = particle.position, extra = particle.extra, rotation = rotation, scale = size, color = color };
         }
 
-        private static float Size(Life life, float t)
+        internal static float Size(Life life, float t)
         {
             switch (life)
             {

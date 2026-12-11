@@ -37,7 +37,7 @@ namespace DeliveryRider
         }
 
         // Icosphere of diameter one. Faceted keeps hard edges for rubble.
-        private static Mesh BuildSphere(int divisions, bool faceted)
+        internal static Mesh BuildSphere(int divisions, bool faceted)
         {
             float g = (1f + Mathf.Sqrt(5f)) * .5f;
             var points = new List<Vector3>
@@ -113,7 +113,7 @@ namespace DeliveryRider
         }
 
         // Upright tube: centred when capped, otherwise standing on the origin. uv.y runs from the foot to the top.
-        private static Mesh BuildTube(int sides, int rings, float foot, float top, float height, bool capped)
+        internal static Mesh BuildTube(int sides, int rings, float foot, float top, float height, bool capped)
         {
             var points = new List<Vector3>();
             var uvs = new List<Vector2>();

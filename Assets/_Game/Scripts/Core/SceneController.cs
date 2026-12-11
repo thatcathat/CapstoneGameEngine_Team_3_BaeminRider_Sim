@@ -19,6 +19,7 @@ namespace DeliveryRider
         public ESceneType currentScene { get; set; } = ESceneType.Title;
         public RunProgress Progress { get; set; }
         private bool loading, transitionRunning, failed;
+        private bool firstStart; // A new game has not been shown yet: its first day opens with the debt prologue.
         private LoadingScreenView view;
         private DeliverySession preparedSession;
         private string requestedScene;
@@ -85,6 +86,7 @@ namespace DeliveryRider
         {
             if (loading) return;
             RunProgress.DeleteSave(); Progress = new RunProgress(startDay, startingDebt);
+            firstStart = true;
             NextScene(ESceneType.GameScene);
         }
         public bool ContinueGame()
@@ -92,6 +94,7 @@ namespace DeliveryRider
             if (loading) return false;
             var saved = RunProgress.Load();
             if (saved == null) return false;
+            firstStart = false;
             Progress = saved; NextScene(ESceneType.GameScene); return true;
         }
         public void NextScene(ESceneType nextScene)
@@ -157,7 +160,8 @@ namespace DeliveryRider
             // Allow spawned actors' Start callbacks, camera and UI to prepare their first visible frame.
             yield return null;
             yield return null;
-            if (opening != null) { opening.Raise(); yield return null; }
+            if (opening != null) { opening.Raise(firstStart); yield return null; }
+            if (preparedSession != null) firstStart = false;
             yield return view.Finish();
         }
         private static T InScene<T>(Scene scene) where T : Component

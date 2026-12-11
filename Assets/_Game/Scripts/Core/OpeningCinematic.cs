@@ -55,7 +55,8 @@ namespace DeliveryRider
         private RectTransform topBar, bottomBar;
         private Image cover;
         private float time, skipTime = -1f;
-        private bool walking, finished;
+        private bool walking, finished, fromBlack;
+        private DebtPrologue prologue;
 
         private float Length => pathLength[pathLength.Length - 1];
         private float WalkSeconds => Length / WalkSpeed + WalkRamp;
@@ -87,10 +88,17 @@ namespace DeliveryRider
             return opening;
         }
 
-        // Once the scene's own objects have started: the open house, the walking copy and the first frame's view.
-        public void Raise()
+        // Once the scene's own objects have started: the open house, the walking copy and the first frame's view. A new
+        // game's first start plays the debt prologue before it.
+        public void Raise(bool firstStart)
         {
-            try { BuildWalker(); BuildHouse(); BuildBars(); }
+            try
+            {
+                BuildWalker();
+                BuildHouse();
+                BuildBars();
+                if (firstStart) prologue = DebtPrologue.Create(transform, lens, walker.gameObject, session.Progress.Debt);
+            }
             catch (Exception exception) { Debug.LogException(exception, this); Finish(); }
         }
 
@@ -98,10 +106,24 @@ namespace DeliveryRider
         {
             if (finished) { FadeBack(); return; }
             if (walker == null || cover == null) return;
+            if (prologue != null)
+            {
+                HideHud();
+                SetBars(0f);
+                if (prologue.Step()) return;
+                // The prologue ends in black; the walk fades in from there.
+                prologue.gameObject.SetActive(false);
+                Destroy(prologue.gameObject);
+                prologue = null;
+                fromBlack = true;
+                cover.color = Color.black;
+                return;
+            }
             if (!SceneController.IsLoading)
             {
                 // A long first frame must not jump ahead in the walk.
                 time += Mathf.Min(Time.deltaTime, .05f);
+                if (fromBlack && skipTime < 0f) cover.color = new Color(0f, 0f, 0f, 1f - Smooth(0f, .4f, time));
                 if (Interrupted() || time >= EndTime) { Finish(); return; }
                 if (skipTime < 0f && time > .3f && SkipPressed()) skipTime = 0f;
                 if (skipTime >= 0f)
