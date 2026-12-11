@@ -320,7 +320,6 @@ namespace DeliveryRider
             monkeyEscape.AddBinding("<Keyboard>/a");
             monkeyEscape.AddBinding("<Keyboard>/d");
             monkeyEscape.performed += OnMonkeyEscapePress;
-            recover = gameplay.AddAction("Recover", InputActionType.Button, "<Keyboard>/r");
             // 1·2·3: the growth tree's skills (무적 질주 · 불도저 · 제트팩). E: off and on the vehicle (RiderMotor.Vehicle.cs).
             CreateSkillInput();
             CreateVehicleInput();
@@ -384,7 +383,6 @@ namespace DeliveryRider
             UpdateSkills();
             UpdateMoves2();
             UpdateGiant();
-            if (CanLook && recover.WasPressedThisFrame()) RestoreSafePosition();
             if (session.CanPickup) session.TryPickup();
             if (session.CanMove && !IsCarried && punch.WasPressedThisFrame()) TryPunch();
             if (IsUfoPulling) jumpQueued = false;

@@ -115,6 +115,18 @@ namespace DeliveryRider
             session.NotifyPhoneAvailabilityChanged();
         }
 
+        // Esc 「긴급 탈출」: a dropped phone comes straight back to the rider's hand (user request 2026-12-11).
+        public bool ReturnToRider()
+        {
+            if (IsAvailable) return false;
+            IsAvailable = true;
+            requiresExit = false;
+            if (dropped != null) Destroy(dropped.gameObject);
+            dropped = null;
+            if (session != null) session.NotifyPhoneAvailabilityChanged();
+            return true;
+        }
+
         private void SpawnDroppedPhone()
         {
             dropped = Instantiate(droppedPhonePrefab, launchPoint, launchRotation).transform;

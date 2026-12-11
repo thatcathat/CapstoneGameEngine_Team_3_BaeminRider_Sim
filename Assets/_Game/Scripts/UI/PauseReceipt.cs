@@ -38,7 +38,7 @@ namespace DeliveryRider
         private static readonly string[,] Keys =
         {
             { "WASD", "이동" }, { "마우스", "시점" }, { "Space", "점프" }, { "F · 클릭", "주먹 · 전달" },
-            { "Tab", "콜 · 주문" }, { "M", "지도" }, { "R", "안전한 곳으로" }, { "Esc", "일시정지" },
+            { "Tab", "콜 · 주문" }, { "M", "지도" }, { "E", "탈것" }, { "Esc", "일시정지 · 긴급 탈출" },
         };
         private const int Shown = 5;
         private const float Side = 34f, Teeth = 8f, ReceiptBottomPadding = 24f;
@@ -219,6 +219,14 @@ namespace DeliveryRider
             c.Rule();
             if (useExpandedReceipt) c.Space(18f);
             c.Button(useExpandedReceipt ? "Esc를 눌러 계속 배달" : "계속 배달하기  Esc", Mint, Ink, 54f, () => session.TogglePause());
+            // 긴급 탈출 (2026-12-11): stuck, or the phone or food fell out of reach. Esc only (the R key was removed).
+            var rider = session.Player != null ? session.Player.GetComponent<RiderMotor>() : null;
+            if (rider != null && rider.CanEmergencyEscape)
+            {
+                if (useExpandedReceipt) c.Space(9f);
+                c.Button("긴급 탈출", Gray, Ink, 44f, () => { if (rider.EmergencyEscape()) session.TogglePause(); });
+                c.Text("끼었거나 폰·음식을 못 주울 때: 가까운 도로로 옮기고, 폰은 손에 돌아오고 음식은 옆에 놓여요", 15f, Faint, false, TextAlignmentOptions.Center);
+            }
             if (useExpandedReceipt) c.Space(9f);
             c.Button("설정", Gray, Ink, 48f, () => session.SetPauseSettingsOpen(true));
             if (useExpandedReceipt) c.Space(9f);

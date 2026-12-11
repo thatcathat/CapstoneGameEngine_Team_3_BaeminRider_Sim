@@ -47,7 +47,6 @@ namespace DeliveryRider
         public event Action<RiderReactionState> ReactionChanged;
         // World-space outgoing velocity, usable by a future ragdoll presenter.
         public event Action<Vector3> ReactionImpulse;
-        private InputAction recover;
         private RiderSafeRecovery safeRecovery;
         private Vector2 airMovement;
         private Vector3 collisionVelocity, pendingNormal, pendingVelocity, lastProgressPosition;
