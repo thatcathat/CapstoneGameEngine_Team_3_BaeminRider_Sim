@@ -5,7 +5,7 @@ import { at } from './fx-medium.js';
 import { puffs } from './fx.js';
 import { A } from './emotes-art.js';
 import { Rig, turnOf } from './intro-rig.js';
-import { street, room, bill, alarmClock, piggy, bag, rays, BAG, DEBT } from './intro-set.js';
+import { town, room, bill, alarmClock, piggy, bag, rays, BAG, DEBT } from './intro-set.js';
 
 const Q = THREE.Quaternion, mix = (a, b, k) => a.clone().lerp(b, k);
 const win = (a, b, c, d, t) => smooth(a, b, t) * (1 - smooth(c, d, t)); // a~b 에 올라와 c~d 에 사라진다
@@ -32,6 +32,7 @@ function dash() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+const LOUD = V(2.75, 4.7, -2.3); // 고함이 나오는 2층 창문(집 앞면)
 const WORN = -.03; // 등에 멘 가방 중심(게임: 키의 56% 높이)과 등뼈의 높이 차
 
 export class Intro {
@@ -43,9 +44,9 @@ export class Intro {
     this.lamp = new THREE.PointLight(0xffd79a, 7, 9, 1.5); s.add(this.lamp); this.camera = new THREE.PerspectiveCamera(45, 1, .05, 200);
     this.group = new THREE.Group(); s.add(this.group); this.mixers = []; this.particles = []; this.random = rng(5); this.t = 0; CURVATURE.value = 0;
   }
-  build() {
-    this.town = street(this.group); const h = this.home = new THREE.Group(); this.group.add(h);
-    this.set = room(h); this.paper = bill(h); this.clock = alarmClock(h); this.pig = piggy(h); this.bag = bag(h); this.rays = rays(h); this.spark = sparkle(); this.stroke = dash();
+  async build() {
+    this.town = await town(this.group); const h = this.home = new THREE.Group(); this.group.add(h);
+    this.set = room(this, h); this.paper = bill(h); this.clock = alarmClock(h); this.pig = piggy(h); this.bag = bag(h); this.rays = rays(h); this.spark = sparkle(); this.stroke = dash();
     this.old = new Rig(new Actor(this, 'Npc3', { clip: 'Idle' })); this.me = new Rig(new Actor(this, 'Rider_Default', { clip: 'Idle' })); this.birds = [0, 1, 2].map(() => new Actor(this, 'Pigeon', { clip: 'Fly' }));
     this.dust = puffs(this, { cap: 260 }); this.icons = [];
   }
@@ -61,19 +62,19 @@ export class Intro {
   }
 
   pose() {
-    const t = this.t, out = t < CUT.rage; this.n = 0; this.dust.clear(); this.town.g.visible = out; this.home.visible = this.lamp.visible = !out; this.old.a.show(!out); this.me.a.show(!out); this.birds.forEach(b => b.show(out));
-    const e = out ? 18 : 5; this.sun.position.set(...(out ? [-14, 24, 18] : [5, 9, 7])); this.sun.intensity = out ? 2.5 : 1.5;
+    const t = this.t, out = t < CUT.rage; this.n = 0; this.dust.clear(); this.town.set(out); this.home.visible = this.lamp.visible = !out; this.old.a.show(!out); this.me.a.show(!out); this.birds.forEach(b => b.show(out));
+    const e = out ? 18 : 5; this.sun.position.set(...(out ? [12, 20, 24] : [5, 9, 7])); this.sun.intensity = out ? 2.5 : 1.5;
     const c = this.sun.shadow.camera; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 70 }); c.updateProjectionMatrix();
     if (out) this.outside(t); else this.inside(t);
     this.icons.slice(this.n).forEach(m => m.visible = false);
   }
   outside(t) {
-    const w = wobble(YELL, t, 26, 5.5), town = this.town; town.home.scale.set(1 + .055 * w, 1 - .085 * w, 1 + .055 * w); const loud = clamp(pulse(YELL, t, 5)); town.light.color.set(0xffd06a).lerp(new THREE.Color(0xfffbe0), loud);
+    const w = wobble(YELL, t, 26, 5.5), home = this.town.home, k = V(1 + .055 * w, 1 - .085 * w, 1 + .055 * w), loud = clamp(pulse(YELL, t, 5));
+    home.scale.copy(k); home.position.set(2.4 * (k.x - 1), 0, 8.5 * (k.z - 1)); for (const m of this.town.lights) m.emissiveIntensity = .55 + .9 * loud; // 집 한가운데를 중심으로 들썩인다
     // 고함: 창문에서 뻗어 나오는 선
-    for (const q of YELL) { const k = (t - q) / .5; if (k > 0 && k < 1) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .2, r = 1 + 1.5 * (1 - (1 - k) ** 2); this.icon(this.stroke, V(1.65 + Math.cos(a) * r * 1.45, 4.3 + Math.sin(a) * r, -1.9), .75 * (1 - k * .6), a - Math.PI / 2, 1 - k ** 3); } }
-    town.trees.forEach((q, i) => q.rotation.z = (i ? -1 : 1) * .09 * wobble(YELL, t - .05, 20, 4)); town.neighbours.forEach((q, i) => q.rotation.z = (i ? -1 : 1) * .012 * w);
-    this.birds.forEach((b, i) => { const s = t - YELL[0] - .04 * i; b.p.set(-2.4 + i * .8, 8.02, -2.2); b.face(V(.3, 0, 1)); if (s > 0) { b.p.add(V(s * (i - 2.6) * 1.8, s * 4.6 - s * s * .4, s * 2.2)); b.face(V(i - 2.6, 0, 1)); } b.mixer.setTime(Math.max(0, s) * 2.4); });
-    for (const q of YELL) this.smoke(q, V(0, .2, -1.6), 12, 3.4, .8, .9);
+    for (const q of YELL) { const k = (t - q) / .5; if (k > 0 && k < 1) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .2, r = 1 + 1.5 * (1 - (1 - k) ** 2); this.icon(this.stroke, V(LOUD.x + Math.cos(a) * r * 1.45, LOUD.y + Math.sin(a) * r, LOUD.z + .4), .75 * (1 - k * .6), a - Math.PI / 2, 1 - k ** 3); } }
+    this.birds.forEach((b, i) => { const s = t - YELL[0] - .04 * i; b.p.set(-1.6 + i * .8, 6.88, -2.6); b.face(V(.3, 0, 1)); if (s > 0) { b.p.add(V(s * (i - 2.6) * 1.8, s * 4.6 - s * s * .4, s * 2.2)); b.face(V(i - 2.6, 0, 1)); } b.mixer.setTime(Math.max(0, s) * 2.4); });
+    for (const q of YELL) this.smoke(q, V(0, .1, -1.2), 12, 4.6, .7, .9);
   }
   // 발을 구를 때 방 안 물건이 튀는 높이
   bounce(t, late = 0) {
@@ -171,7 +172,7 @@ export class Intro {
   /* ===== 카메라 ===== */
   shot(t) {
     let pos, look, fov = 42, shake = 0;
-    if (t < CUT.rage) { const k = smooth(1.5, 2.7, t) ** 1.5; pos = mix(V(-1.2, 2.1, 17.2), V(-.6, 2.5, 15.6), smooth(0, 1.6, t)).lerp(V(1.65, 4.35, 2.1), k); look = mix(V(.2, 4.1, -2.3), V(1.65, 4.3, -2.3), k); shake = .12 * pulse(YELL, t, 7); }
+    if (t < CUT.rage) { const k = smooth(1.5, 2.7, t) ** 1.5; pos = mix(V(8.0, 1.9, 8.0), V(7.2, 2.2, 7.1), smooth(0, 1.6, t)).lerp(V(3.9, 4.7, 2.2), k); look = mix(V(.7, 3.9, -3.2), LOUD, k); fov = lerp(54, 42, k); shake = .12 * pulse(YELL, t, 7); }
     else if (t < CUT.bill) { const k = smooth(CUT.rage, 4.3, t), j = smooth(4.35, 4.6, t); pos = mix(V(.5, 1.35, 5.1), V(.35, 1.2, 4.3), k).add(V(0, .12 * j, 0)); look = mix(V(.2, .95, 0), V(.12, .95 + .14 * j, 0), k); fov = 40; shake = .07 * pulse(STOMP.slice(0, 3), t, 8) + .2 * pulse([4.95], t, 6); }
     else if (t < CUT.clock) { const k = smooth(5.5, 6.4, t); pos = mix(V(1.35, 1.12, .62), V(1.2, 1.12, .42), k).lerp(V(.95, 1.12, .36), smooth(7, 8.4, t)); look = mix(V(-.9, 1.3, -.12), V(-.75, 1.14, -.05), k); fov = 52; }
     else if (t < CUT.pig) { const k = smooth(8.5, 10.9, t); pos = mix(V(2.6, 1.0, .95), V(2.35, .78, .8), k); look = mix(V(-.4, 1.08, .05), V(-.2, 1.12, .08), k); fov = lerp(46, 52, k); shake = .022 + .05 * pulse([8.95, 10.2], t, 6); }

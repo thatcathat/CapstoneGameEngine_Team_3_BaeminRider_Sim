@@ -1,5 +1,6 @@
 // 오프닝에 쓰는 무대: 밖에서 본 빌라, 주인공의 방, 빚 문서, 자명종, 저금통, 배달 가방.
-import { THREE, V, lerp } from './core.js';
+import { THREE, V, lerp, Actor, texture } from './core.js';
+import { loadMap } from './start-map.js';
 
 export const DEBT = 100000; // 게임의 시작 빚(EconomySettings.startingDebt). 이식할 때는 설정값을 읽는다.
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...o });
@@ -18,77 +19,50 @@ function picture(w, h, paint) {
 const flat = (map, o = {}) => new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, ...o });
 const FONT = '"Black Han Sans","Malgun Gothic",sans-serif';
 
-/* ---------- 바깥: 고함에 맞춰 들썩이는 빌라 ---------- */
-export function street(scene) {
-  const g = new THREE.Group(); scene.add(g);
-  const glass = mat(0x4d6b7c, { roughness: .3 });
-  box(g, 60, .1, 30, 0, -.05, 13, 0x454a54, false); box(g, 60, .16, 5, 0, 0, .2, 0xcac4b8, false);
-  box(g, 60, .18, .25, 0, 0, 2.8, 0xada99f, false); box(g, 60, .1, 20, 0, -.04, -12, 0x8fae70, false);
-  for (let x = -18; x < 20; x += 3.2) box(g, 1.5, .02, .14, x, .012, 7, 0xf2edd9, false);
-  const house = (x, w, h, color, floors, skip) => {
-    const b = new THREE.Group(); b.position.set(x, 0, -2.3); g.add(b);
-    box(b, w, h, 6, 0, h / 2, -3, color); box(b, w + .3, .22, 6.3, 0, h + .1, -3, 0x6d665e);
-    for (let f = 0; f < floors; f++) for (const s of [-1, 1]) {
-      if (skip && f === 1 && s > 0) continue;
-      box(b, w * .3 + .16, 1.36, .06, s * w * .25, 1.75 + f * 2.5, .03, 0xf3ead6); box(b, w * .3, 1.2, .08, s * w * .25, 1.75 + f * 2.5, .04, glass);
-    }
-    return b;
-  };
-  const left = house(-7.6, 6.4, 5.6, 0x7fa6c4, 2), right = house(7.8, 6.6, 8, 0xc295ac, 3);
-  house(15.6, 7, 6, 0x86b285, 2); house(-15, 7, 7.6, 0xd8b36a, 3);
-  const home = house(0, 6.8, 7.8, 0xe0b36a, 3, true);
-  box(home, 1.3, 2.2, .1, -.1, 1.1, .08, 0x5f4433); box(home, 2, .14, .9, -.1, 2.42, .4, 0x4f8f86);
-  cyl(home, .55, 1, 2.1, 8.4, -2.4, 0x3f87c9); box(home, .06, 1.6, .06, -2.2, 8.6, -1, 0x555555); box(home, .9, .05, .05, -2.2, 9.2, -1, 0x555555);
-  // 2층 오른쪽: 불 켜진 창문
-  const light = new THREE.MeshBasicMaterial({ color: 0xffd977 }), frame = 0xf7efdb; box(home, 2.74, 1.8, .06, 1.65, 4.3, .04, frame); box(home, 2.5, 1.56, .02, 1.65, 4.3, .08, light, false); box(home, .07, 1.56, .04, 1.65, 4.3, .09, frame, false); box(home, 2.5, .07, .04, 1.65, 4.3, .09, frame, false);
-  const tree = x => {
-    const t = new THREE.Group(); t.position.set(x, 0, 1.3); cyl(t, .13, 2, 0, 1, 0, 0x73543c, .1);
-    const o = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), mat(0x659e54, { flatShading: true })); o.position.y = 2.7; o.castShadow = true; t.add(o); g.add(t); return t;
-  };
-  return { g, home, trees: [tree(-4.4), tree(5.6)], light, neighbours: [left, right] };
+/* ---------- 게임 마을: 주인공의 집과 골목. 시작 연출과 같은 맵 데이터이며 집만 따로 움직일 수 있게 나눈다 ---------- */
+const HOME = new THREE.Box3(V(-9.2, .02, -13.35), V(4.8, 12, -3.7)), DOOR = { x: 2.41, z: -5.83, half: .9, floor: .14 };
+const PAINT = {}; // 집에 쓰인 게임 재질의 색
+export async function town(scene) {
+  const map = await loadMap(), g = new THREE.Group(), home = new THREE.Group(), lights = []; scene.add(g); g.add(map, home);
+  for (const o of [...map.children]) {
+    PAINT[o.material.name] = o.material; const p = o.geometry.attributes.position, idx = o.geometry.index.array, mine = [], rest = [], c = V(), q = V();
+    for (let i = 0; i < idx.length; i += 3) { c.set(0, 0, 0); for (let k = 0; k < 3; k++) c.add(q.fromBufferAttribute(p, idx[i + k])); (HOME.containsPoint(c.divideScalar(3)) && o.material.name !== 'KIT_Wall_A9B5A1' ? mine : rest).push(idx[i], idx[i + 1], idx[i + 2]); }
+    if (!mine.length) continue;
+    const part = new THREE.Mesh(o.geometry.clone(), o.material); part.geometry.setIndex(mine); o.geometry.setIndex(rest); part.castShadow = part.receiveShadow = true; part.frustumCulled = false; home.add(part);
+    if (/Evening/.test(o.material.name)) { part.material = o.material.clone(); part.material.emissive = new THREE.Color(0xffc261); lights.push(part.material); }
+  }
+  // 닫힌 현관문(시작 연출의 그 문)과 그 안쪽
+  box(home, .09, 2.1, DOOR.half * 2, DOOR.x, 1.19, DOOR.z, PAINT['KIT_DistrictGlass_445E69']); box(home, .06, .42, .09, DOOR.x + .27, 1.19, DOOR.z + .75, PAINT['KIT_DistrictRoof_747E80']);
+  // 바깥: 집 앞면이 카메라를 본다. 안: 방이 실제 현관문 자리에 놓여 문과 창 밖으로 실제 골목이 보인다.
+  const set = out => { home.visible = out; g.rotation.y = out ? -Math.PI / 2 : Math.PI; g.position.set(...(out ? [-8.5, 0, -5.68] : [-.64, -DOOR.floor, -6.48])); };
+  return { g, home, lights, set };
 }
 
-/* ---------- 방 ---------- */
-export function room(scene) {
+/* ---------- 방: 집의 재질로 된 벽·바닥·문과 게임에 있는 가구 ---------- */
+export function room(stage, scene) {
   const g = new THREE.Group(), hop = []; scene.add(g); // hop: 발을 구를 때마다 튀는 물건
   const item = (o, k = 1, late = 0) => { hop.push({ o, y: o.position.y, k, late, r: o.rotation.z }); return o; };
-  const grp = (x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); g.add(o); return o; };
-  const wood = picture(512, 512, (c, w) => {
-    for (let i = 0; i < 8; i++) { c.fillStyle = ['#c4935b', '#cfa26c', '#bf8d55', '#cb9d66'][i % 4]; c.fillRect(0, i * 64, w, 64); c.fillStyle = '#a8794a'; c.fillRect(0, i * 64 + 62, w, 2); c.fillRect((i * 197) % 512, i * 64, 3, 62); }
-  });
-  wood.wrapS = wood.wrapT = THREE.RepeatWrapping; wood.repeat.set(1.6, 1.2);
-  box(g, 6.4, .1, 5.4, 0, -.05, .7, mat(0xffffff, { map: wood }), false);
-  const wall = mat(0xe9d9b4), trim = mat(0xb98d5e);
-  box(g, 6.4, 4, .1, 0, 2, -2, wall); box(g, .1, 4, 5, 3.05, 2, .45, wall);
-  box(g, .1, 4, .75, -3.05, 2, -1.62, wall); box(g, .1, 4, 3, -3.05, 2, 1.45, wall); box(g, .1, 1.8, 1.2, -3.05, 3.1, -.65, wall);
+  const inside = (name, color) => mat(PAINT[name]?.color ?? color), wall = inside('KIT_DistrictWall_DDD8C9', 0xddd8c9), trim = inside('KIT_DistrictFrame_DDD9CC', 0xddd9cc), wood = inside('KIT_DoorOchre_BE8B4A', 0xbe8b4a), dark = inside('KIT_DarkTrim_424B49', 0x424b49), glass = inside('KIT_DistrictGlass_445E69', 0x445e69), metal = inside('KIT_DistrictRoof_747E80', 0x747e80);
+  box(g, 6.4, .06, 5.4, 0, -.05, .7, dark, false); for (let i = 0; i < 18; i++) box(g, 6.3, .03, .29, 0, -.015, -1.83 + i * .3, wood, false);
+  // 뒷벽은 창문 자리를 비운다(밖의 실제 골목이 보인다)
+  const W = { x: -.35, y: 1.72, w: 1.6, h: 1.1 }, l = W.x - W.w / 2, r = W.x + W.w / 2;
+  box(g, l + 3.2, 4, .1, (l - 3.2) / 2, 2, -2, wall); box(g, 3.2 - r, 4, .1, (r + 3.2) / 2, 2, -2, wall); box(g, W.w, W.y - W.h / 2, .1, W.x, (W.y - W.h / 2) / 2, -2, wall); box(g, W.w, 4 - W.y - W.h / 2, .1, W.x, (4 + W.y + W.h / 2) / 2, -2, wall);
+  for (const s of [-1, 1]) { box(g, W.w + .16, .08, .16, W.x, W.y + s * W.h / 2, -1.98, trim); box(g, .08, W.h, .16, W.x + s * W.w / 2, W.y, -1.98, trim); } box(g, .05, W.h, .06, W.x, W.y, -1.98, trim);
+  box(g, .1, 4, 5, 3.05, 2, .45, wall); box(g, .1, 4, .75, -3.05, 2, -1.62, wall); box(g, .1, 4, 3, -3.05, 2, 1.45, wall); box(g, .1, 1.8, 1.2, -3.05, 3.1, -.65, wall);
   box(g, 6.3, .14, .04, 0, .07, -1.93, trim); box(g, .04, .14, 4.8, 2.98, .07, .45, trim);
-  // 창문
-  box(g, 1.7, 1.2, .05, -.35, 1.7, -1.95, 0xf8f1df); box(g, 1.52, 1.02, .06, -.35, 1.7, -1.94, new THREE.MeshBasicMaterial({ color: 0xa9dcf5 }), false); box(g, .06, 1.05, .08, -.35, 1.7, -1.93, 0xf8f1df);
-  // 현관문(왼쪽 벽). 바깥은 환한 빛
-  const out = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), new THREE.MeshBasicMaterial({ color: 0xfff6d8 })); out.position.set(-3.5, 1.2, -.65); out.rotation.y = Math.PI / 2; g.add(out);
-  const door = grp(-3.05, 0, -1.24); box(door, .07, 2.18, 1.18, 0, 1.1, .59, 0x5f8f86); box(door, .12, .05, .16, .05, 1.05, 1.02, 0xd9c88a);
-  // 벽: 빨간 동그라미투성이 달력과 독촉장
-  const cal = picture(200, 250, c => {
-    c.fillStyle = '#fffdf5'; c.fillRect(0, 0, 200, 250); c.fillStyle = '#d8452f'; c.fillRect(0, 0, 200, 46); 
-    c.strokeStyle = '#d8452f'; c.lineWidth = 4;
-    for (let i = 0; i < 20; i++) { const x = 28 + i % 5 * 36, y = 74 + (i / 5 | 0) * 46; c.fillStyle = '#5b5b5b'; c.fillRect(x - 7, y - 7, 14, 14); if (i > 8) { c.beginPath(); c.arc(x, y, 16, 0, 7); c.stroke(); } }
-  });
-  const calendar = new THREE.Mesh(new THREE.PlaneGeometry(.52, .65), mat(0xffffff, { map: cal })); calendar.position.set(.95, 1.75, -1.94); g.add(item(calendar, .25));
-  for (const [x, y, r] of [[1.5, 1.95, .08], [1.82, 1.6, -.12], [1.42, 1.5, -.05]]) {
-    const p = box(g, .26, .34, .012, x, y, -1.94, 0xfff3ea); p.rotation.z = r; box(p, .2, .05, .004, 0, .1, .008, 0xd8452f, false);
-    for (const q of [.01, -.05]) box(p, .18, .02, .004, 0, q, .008, 0x9a9a9a, false);
-  }
-  // 밥상과 컵라면
-  const table = grp(.35, 0, -1.25); box(table, 1.05, .05, .6, 0, .36, 0, 0x9c6a40); for (const x of [-.42, .42]) for (const z of [-.22, .22]) box(table, .05, .34, .05, x, .17, z, 0x7d5230); item(table, .7);
-  for (const [x, z, c] of [[-.2, .05, 0xd8452f], [.12, -.08, 0xf0a63a], [.33, .1, 0xd8452f]]) { const cup = grp(.35 + x, .385, -1.25 + z); cyl(cup, .055, .13, 0, .065, 0, c, .075); cyl(cup, .077, .012, 0, .132, 0, 0xfff8ea); item(cup, 1.6, .02); }
-  // 이부자리와 쌓인 고지서, 방석
-  const bed = grp(-2.05, 0, -1.45); box(bed, 1.5, .12, .85, 0, .06, 0, 0x9fb7d6); box(bed, .34, .13, .6, -.52, .17, 0, 0xfaf6ea); box(bed, .9, .08, .88, .26, .15, 0, 0x6f8fc0); item(bed, .35);
-  for (let i = 0; i < 7; i++) { const p = box(g, .3, .018, .22, -.75 + (i % 2) * .02, .02 + i * .02, -1.5, i % 3 ? 0xfdf7e8 : 0xf3b7a8); p.rotation.y = i * .7; item(p, .5 + i * .28, .01 * i); }
-  box(g, .9, .03, .75, 1.35, .015, .05, 0xc9574b);
-  // 흔들리는 전구
-  const bulb = grp(0, 2.95, .1); cyl(bulb, .012, 1.9, 0, .25, 0, 0x3a3a3a).castShadow = false; cyl(bulb, .2, .13, 0, -.72, 0, 0x4f8f86, .07);
+  // 현관문: 시작 연출에서 열리는 그 문(유리와 손잡이)
+  const door = new THREE.Group(); door.position.set(-3.05, 0, -1.24); g.add(door); box(door, .07, 2.18, 1.18, 0, 1.1, .59, glass); box(door, .05, .4, .06, .12, 1.1, 1.02, metal); for (const y of [.95, 1.25]) box(door, .12, .05, .05, .06, y, 1.02, metal);
+  // 게임 가구
+  const put = (name, x, z, yaw, k, y = 0, late = 0) => { const a = new Actor({ group: g, mixers: stage.mixers }, name); a.p.set(x, y, z); a.o.rotation.y = yaw; item(a.o, k, late); return a; };
+  const set = { fridge: put('Refriger', -2.35, -1.6, 0, .15), washer: put('Washing', -1.35, -1.6, 0, .3) };
+  // 아직 풀지 못한 이삿짐 상자
+  for (const [x, y, z, q, k, late] of [[.2, 0, -1.6, .08, .6, 0], [.86, 0, -1.55, -.12, .7, .01], [.5, 1, -1.6, .3, 1.1, .03]]) { const b = put('Box', x, z, q, k, 0, late); if (y) { b.p.y = b.size.y; hop.at(-1).y = b.size.y; } set.box = b; }
+  // 벽의 전단지: 게임에서 날아다니는 그 전단지
+  for (const [x, y, q] of [[.98, 1.95, .06], [1.5, 1.82, -.09]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.4, .56), mat(0xffffff, { map: texture('Assets/_Game/Art/UI/FlyerPrototype.png') })); p.position.set(x, y, -1.94); p.rotation.z = q; g.add(item(p, .2)); }
+  // 흔들리는 전등
+  const bulb = new THREE.Group(); bulb.position.set(0, 2.95, .1); g.add(bulb); cyl(bulb, .012, 1.9, 0, .25, 0, dark).castShadow = false; cyl(bulb, .2, .13, 0, -.72, 0, metal, .07);
   const b = new THREE.Mesh(new THREE.SphereGeometry(.07, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff0b8 })); b.position.y = -.8; bulb.add(b);
-  return { g, hop, bulb, door };
+  return { g, hop, bulb, door, set };
 }
 
 /* ---------- 소품 ---------- */

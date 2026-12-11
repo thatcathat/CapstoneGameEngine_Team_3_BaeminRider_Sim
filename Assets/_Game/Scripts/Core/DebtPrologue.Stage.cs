@@ -6,7 +6,8 @@ using UnityEngine.Rendering;
 
 namespace DeliveryRider
 {
-    // The prologue's two sets and its props, built from simple shapes while the loading screen still covers everything.
+    // The prologue's set and its props, built while the loading screen still covers everything. Outside is the town
+    // itself; the room wears the house's colours and holds furniture the game already has.
     // Places and turns are written as in Tools/IncidentViewer/intro-set.js, whose z points at the viewer; Along and Turn
     // are the only places that mirror them into Unity.
     public sealed partial class DebtPrologue
@@ -22,16 +23,17 @@ namespace DeliveryRider
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), EmissionMapId = Shader.PropertyToID("_EmissionMap");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness"), MetallicId = Shader.PropertyToID("_Metallic");
+        private static readonly Color WindowGlow = new Color32(255, 194, 97, 255);
         private const float PaperWidth = .82f, PaperLength = .9676f;
         private const int PaperRows = 24;
 
         private readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
         private readonly Dictionary<uint, Material> paints = new Dictionary<uint, Material>();
         private readonly List<Hopper> hoppers = new List<Hopper>();
-        private readonly Transform[] trees = new Transform[2], neighbours = new Transform[2], bells = new Transform[2];
+        private readonly Transform[] bells = new Transform[2];
         private readonly SpriteRenderer[] strokes = new SpriteRenderer[12];
         private Shader lit;
-        private Transform street, room, villa, bulb, door, clock, longHand, shortHand, hammer, pig, coin, paperRoll;
+        private Transform street, room, bulb, door, clock, longHand, shortHand, hammer, pig, coin, paperRoll;
         private Material windowLight;
         private Light lamp;
         private SpriteRenderer rays;
@@ -45,6 +47,9 @@ namespace DeliveryRider
         // ---- From the preview's right-handed space to Unity's
         private static Vector3 Along(float x, float y, float z) => new Vector3(x, y, -z);
         private Vector3 Place(float x, float y, float z) => transform.position + Along(x, y, z);
+        // The street scene faces the house front, which looks along the world's -x.
+        private static Vector3 StreetWay(float x, float y, float z) => new Vector3(-z, y, -x);
+        private Vector3 Street(float x, float y, float z) => middle + StreetWay(x, y, z + StreetLine);
         private static Quaternion Turn(float x, float y, float z) => Spin(x, Vector3.left) * Spin(y, Vector3.down) * Spin(z, Vector3.forward);
         private static Quaternion Spin(float radians, Vector3 axis) => Quaternion.AngleAxis(radians * Mathf.Rad2Deg, axis);
 
@@ -154,38 +159,22 @@ namespace DeliveryRider
             return part;
         }
 
-        // ---- Outside: the villa that jumps with every shout
+        // ---- Outside: the rider's own house, which jumps with every shout
         private void BuildStreet()
         {
             street = Group(transform, "Street", 0f, 0f, 0f);
-            Box(street, 60f, .1f, 30f, 0f, -.05f, 13f, 0x454a54, false);
-            Box(street, 60f, .16f, 5f, 0f, 0f, .2f, 0xcac4b8, false);
-            Box(street, 60f, .18f, .25f, 0f, 0f, 2.8f, 0xada99f, false);
-            Box(street, 60f, .1f, 20f, 0f, -.04f, -12f, 0x8fae70, false);
-            for (float x = -18f; x < 20f; x += 3.2f) Box(street, 1.5f, .02f, .14f, x, .012f, 7f, 0xf2edd9, false);
-            neighbours[0] = House(-7.6f, 6.4f, 5.6f, 0x7fa6c4, 2);
-            neighbours[1] = House(7.8f, 6.6f, 8f, 0xc295ac, 3);
-            House(15.6f, 7f, 6f, 0x86b285, 2);
-            House(-15f, 7f, 7.6f, 0xd8b36a, 3);
-            villa = House(0f, 6.8f, 7.8f, 0xe0b36a, 3, true);
-            Box(villa, 1.3f, 2.2f, .1f, -.1f, 1.1f, .08f, 0x5f4433);
-            Box(villa, 2f, .14f, .9f, -.1f, 2.42f, .4f, 0x4f8f86);
-            Tube(villa, .55f, .55f, 1f, 2.1f, 8.4f, -2.4f, 0x3f87c9);
-            Box(villa, .06f, 1.6f, .06f, -2.2f, 8.6f, -1f, 0x555555);
-            Box(villa, .9f, .05f, .05f, -2.2f, 9.2f, -1f, 0x555555);
-            // Second floor, right: the lit window the shouting comes from.
-            windowLight = Bright(0xffd06a);
-            Box(villa, 2.74f, 1.8f, .06f, 1.65f, 4.3f, .04f, 0xf7efdb);
-            Box(villa, 2.5f, 1.56f, .02f, 1.65f, 4.3f, .08f, windowLight, false);
-            Box(villa, .07f, 1.56f, .04f, 1.65f, 4.3f, .09f, 0xf7efdb, false);
-            Box(villa, 2.5f, .07f, .04f, 1.65f, 4.3f, .09f, 0xf7efdb, false);
-            var leaves = Keep(IncidentFx.BuildSphere(1, true));
-            for (int i = 0; i < trees.Length; i++)
+            // The town's sunlight reaches the room past this neighbour, which is behind every inside view.
+            var tall = GameObject.Find(TallNeighbour);
+            if (tall != null) tall.TryGetComponent(out neighbour);
+            // Its upstairs windows are lit.
+            var skins = (Material[])houseSkins.Clone();
+            for (int i = 0; i < skins.Length; i++)
             {
-                trees[i] = Group(street, "Tree", i == 0 ? -4.4f : 5.6f, 0f, 1.3f);
-                Tube(trees[i], .13f, .1f, 2f, 0f, 1f, 0f, 0x73543c);
-                Solid(trees[i], "Leaves", leaves, 0f, 2.7f, 0f, Paint(0x659e54), true).localScale = Vector3.one * 2.2f;
+                if (skins[i] == null || !skins[i].name.StartsWith("Evening_Window", StringComparison.Ordinal)) continue;
+                if (windowLight == null) windowLight = NewPaint(skins[i].GetColor(BaseColorId), 1f, null);
+                skins[i] = windowLight;
             }
+            house.sharedMaterials = skins;
             var stroke = Picture(64, 64, (x, y) =>
             {
                 float away = new Vector2(x - 31.5f, y - Mathf.Clamp(y, 12f, 52f)).magnitude;
@@ -196,105 +185,107 @@ namespace DeliveryRider
             for (int i = 0; i < strokes.Length; i++) strokes[i] = Cutout(street, "Shout", stroke);
         }
 
-        private Transform House(float x, float width, float height, uint color, int floors, bool lightRoom = false)
+        // ---- Inside: the rider's one room, in the house's own colours. Its door is where the house's front door is, so the
+        // real street shows through the door and the window.
+        private Material HousePaint(string skin, uint otherwise)
         {
-            var house = Group(street, "House", x, 0f, -2.3f);
-            Box(house, width, height, 6f, 0f, height / 2f, -3f, color);
-            Box(house, width + .3f, .22f, 6.3f, 0f, height + .1f, -3f, 0x6d665e);
-            for (int floor = 0; floor < floors; floor++)
-            for (int side = -1; side <= 1; side += 2)
-            {
-                if (lightRoom && floor == 1 && side > 0) continue;
-                float at = side * width * .25f, up = 1.75f + floor * 2.5f;
-                Box(house, width * .3f + .16f, 1.36f, .06f, at, up, .03f, 0xf3ead6);
-                Box(house, width * .3f, 1.2f, .08f, at, up, .04f, 0x4d6b7c);
-            }
-            return house;
+            foreach (var material in houseSkins)
+                if (material != null && material.name.StartsWith(skin, StringComparison.Ordinal) && material.HasProperty(BaseColorId))
+                    return NewPaint(material.GetColor(BaseColorId), 0f, null);
+            return Paint(otherwise);
         }
 
-        // ---- Inside: the rider's one room
         private void BuildRoom()
         {
             room = Group(transform, "Room", 0f, 0f, 0f);
-            var planks = new[] { Hex(0xc4935b), Hex(0xcfa26c), Hex(0xbf8d55), Hex(0xcb9d66) };
-            var wood = Picture(512, 512, (x, y) =>
+            Material wall = HousePaint("KIT_DistrictWall_DDD8C9", 0xddd8c9), trim = HousePaint("KIT_DistrictFrame", 0xddd9cc);
+            Material wood = HousePaint("KIT_DoorOchre", 0xbe8b4a), dark = HousePaint("KIT_DarkTrim", 0x424b49);
+            Material glass = HousePaint("KIT_DistrictGlass", 0x445e69), metal = HousePaint("KIT_DistrictRoof", 0x747e80);
+            // Floorboards with dark gaps.
+            Box(room, 6.4f, .06f, 5.4f, 0f, -.05f, .7f, dark, false);
+            for (int i = 0; i < 18; i++) Box(room, 6.3f, .03f, .29f, 0f, -.015f, -1.83f + i * .3f, wood, false);
+            // The back wall leaves its window open to the street.
+            const float x = -.35f, y = 1.72f, wide = 1.6f, high = 1.1f, left = x - wide / 2f, right = x + wide / 2f, sill = y - high / 2f, top = y + high / 2f;
+            Box(room, left + 3.2f, 4f, .1f, (left - 3.2f) / 2f, 2f, -2f, wall);
+            Box(room, 3.2f - right, 4f, .1f, (right + 3.2f) / 2f, 2f, -2f, wall);
+            Box(room, wide, sill, .1f, x, sill / 2f, -2f, wall);
+            Box(room, wide, 4f - top, .1f, x, (4f + top) / 2f, -2f, wall);
+            for (int side = -1; side <= 1; side += 2)
             {
-                int row = y / 64, from = row * 197 % 512;
-                return y % 64 >= 62 || x >= from && x < from + 3 ? Hex(0xa8794a) : planks[row % 4];
-            });
-            wood.wrapMode = TextureWrapMode.Repeat;
-            var floorPaint = NewPaint(Color.white, 0f, wood);
-            floorPaint.SetTextureScale(BaseMapId, new Vector2(1.6f, 1.2f));
-            Box(room, 6.4f, .1f, 5.4f, 0f, -.05f, .7f, floorPaint, false);
-            const uint wall = 0xe9d9b4, trim = 0xb98d5e, frame = 0xf8f1df;
-            Box(room, 6.4f, 4f, .1f, 0f, 2f, -2f, wall);
+                Box(room, wide + .16f, .08f, .16f, x, y + side * high / 2f, -1.98f, trim);
+                Box(room, .08f, high, .16f, x + side * wide / 2f, y, -1.98f, trim);
+            }
+            Box(room, .05f, high, .06f, x, y, -1.98f, trim);
             Box(room, .1f, 4f, 5f, 3.05f, 2f, .45f, wall);
             Box(room, .1f, 4f, .75f, -3.05f, 2f, -1.62f, wall);
             Box(room, .1f, 4f, 3f, -3.05f, 2f, 1.45f, wall);
             Box(room, .1f, 1.8f, 1.2f, -3.05f, 3.1f, -.65f, wall);
             Box(room, 6.3f, .14f, .04f, 0f, .07f, -1.93f, trim);
             Box(room, .04f, .14f, 4.8f, 2.98f, .07f, .45f, trim);
-            Box(room, 1.7f, 1.2f, .05f, -.35f, 1.7f, -1.95f, frame);
-            Box(room, 1.52f, 1.02f, .06f, -.35f, 1.7f, -1.94f, Bright(0xa9dcf5), false);
-            Box(room, .06f, 1.05f, .08f, -.35f, 1.7f, -1.93f, frame);
-            // The front door in the left wall, with daylight behind it.
-            Box(room, .02f, 2.6f, 1.5f, -3.5f, 1.2f, -.65f, Bright(0xfff6d8), false);
+            // The front door, of glass with a metal handle as on the house.
             door = Group(room, "Door", -3.05f, 0f, -1.24f);
-            Box(door, .07f, 2.18f, 1.18f, 0f, 1.1f, .59f, 0x5f8f86);
-            Box(door, .12f, .05f, .16f, .05f, 1.05f, 1.02f, 0xd9c88a);
-            // A calendar full of red rings and payment reminders.
-            var dates = Picture(200, 250, (x, y) =>
+            Box(door, .07f, 2.18f, 1.18f, 0f, 1.1f, .59f, glass);
+            Box(door, .05f, .4f, .06f, .12f, 1.1f, 1.02f, metal);
+            Box(door, .12f, .05f, .05f, .06f, .95f, 1.02f, metal);
+            Box(door, .12f, .05f, .05f, .06f, 1.25f, 1.02f, metal);
+            // What the moving truck carries in the game: a fridge, a washing machine and boxes never unpacked.
+            Furnish("MovingCargo_Fridge", -2.35f, 0f, -1.6f, 0f, .15f, 0f);
+            Furnish("MovingCargo_Washer", -1.35f, 0f, -1.6f, 0f, .3f, 0f);
+            float boxTop = Furnish("MovingCargo_Box", .2f, 0f, -1.6f, .08f, .6f, 0f);
+            Furnish("MovingCargo_Box", .86f, 0f, -1.55f, -.12f, .7f, .01f);
+            Furnish("MovingCargo_Box", .5f, boxTop, -1.6f, .3f, 1.1f, .03f);
+            // The flyers that blow about the streets.
+            var flyer = FindFlyer();
+            if (flyer != null)
             {
-                if (y < 46) return Hex(0xd8452f);
-                int column = Mathf.Clamp(Mathf.RoundToInt((x - 28) / 36f), 0, 4), row = Mathf.Clamp(Mathf.RoundToInt((y - 74) / 46f), 0, 3);
-                float dx = x - 28 - column * 36, dy = y - 74 - row * 46;
-                if (Mathf.Abs(dx) <= 7f && Mathf.Abs(dy) <= 7f) return Hex(0x5b5b5b);
-                return row * 5 + column > 8 && Mathf.Abs(new Vector2(dx, dy).magnitude - 16f) < 2f ? Hex(0xd8452f) : Hex(0xfffdf5);
-            });
-            Hop(Shape(PrimitiveType.Quad, room, new Vector3(.52f, .65f, 1f), .95f, 1.75f, -1.94f, NewPaint(Color.white, 0f, dates), false), .25f);
-            foreach (var note in new[] { new Vector3(1.5f, 1.95f, .08f), new Vector3(1.82f, 1.6f, -.12f), new Vector3(1.42f, 1.5f, -.05f) })
-            {
-                var sheet = Group(room, "Reminder", note.x, note.y, -1.94f);
-                sheet.localRotation = Turn(0f, 0f, note.z);
-                Box(sheet, .26f, .34f, .012f, 0f, 0f, 0f, 0xfff3ea);
-                Box(sheet, .2f, .05f, .004f, 0f, .1f, .008f, 0xd8452f, false);
-                Box(sheet, .18f, .02f, .004f, 0f, .01f, .008f, 0x9a9a9a, false);
-                Box(sheet, .18f, .02f, .004f, 0f, -.05f, .008f, 0x9a9a9a, false);
+                var print = NewPaint(Color.white, 0f, flyer);
+                for (int i = 0; i < 2; i++)
+                {
+                    var sheet = Shape(PrimitiveType.Quad, room, new Vector3(.4f, .56f, 1f), i == 0 ? .98f : 1.5f, i == 0 ? 1.95f : 1.82f, -1.94f, print, false);
+                    sheet.localRotation = Turn(0f, 0f, i == 0 ? .06f : -.09f);
+                    Hop(sheet, .2f);
+                }
             }
-            // The table with its cup noodles, the bedding, the pile of bills and the cushion.
-            var table = Group(room, "Table", .35f, 0f, -1.25f);
-            Box(table, 1.05f, .05f, .6f, 0f, .36f, 0f, 0x9c6a40);
-            for (int x = -1; x <= 1; x += 2)
-            for (int z = -1; z <= 1; z += 2) Box(table, .05f, .34f, .05f, x * .42f, .17f, z * .22f, 0x7d5230);
-            Hop(table, .7f);
-            for (int i = 0; i < 3; i++)
-            {
-                var cup = Group(room, "Noodles", .35f + new[] { -.2f, .12f, .33f }[i], .385f, -1.25f + new[] { .05f, -.08f, .1f }[i]);
-                Tube(cup, .055f, .075f, .13f, 0f, .065f, 0f, i == 1 ? 0xf0a63au : 0xd8452fu);
-                Tube(cup, .077f, .077f, .012f, 0f, .132f, 0f, 0xfff8ea);
-                Hop(cup, 1.6f, .02f);
-            }
-            var bed = Group(room, "Bedding", -2.05f, 0f, -1.45f);
-            Box(bed, 1.5f, .12f, .85f, 0f, .06f, 0f, 0x9fb7d6);
-            Box(bed, .34f, .13f, .6f, -.52f, .17f, 0f, 0xfaf6ea);
-            Box(bed, .9f, .08f, .88f, .26f, .15f, 0f, 0x6f8fc0);
-            Hop(bed, .35f);
-            for (int i = 0; i < 7; i++)
-            {
-                var bill = Box(room, .3f, .018f, .22f, -.75f + i % 2 * .02f, .02f + i * .02f, -1.5f, i % 3 > 0 ? 0xfdf7e8u : 0xf3b7a8u);
-                bill.localRotation = Turn(0f, i * .7f, 0f);
-                Hop(bill, .5f + i * .28f, .01f * i);
-            }
-            Box(room, .9f, .03f, .75f, 1.35f, .015f, .05f, 0xc9574b);
             bulb = Group(room, "Bulb", 0f, 2.95f, .1f);
             Tube(bulb, .012f, .012f, 1.9f, 0f, .25f, 0f, 0x3a3a3a, false);
-            Tube(bulb, .2f, .07f, .13f, 0f, -.72f, 0f, 0x4f8f86);
+            Tube(bulb, .2f, .07f, .13f, 0f, -.72f, 0f, 0x747e80);
             Ball(bulb, Vector3.one * .14f, 0f, -.8f, 0f, Bright(0xfff0b8));
             lamp = Group(room, "Lamp light", 0f, 2.05f, .1f).gameObject.AddComponent<Light>();
             lamp.type = LightType.Point;
             lamp.color = Hex(0xffd79a);
             lamp.range = 7f;
             lamp.intensity = 2f;
+        }
+
+        // Stands a copy of the moving truck's cargo here, facing the viewer, and tells how high its top is. The prefabs are
+        // loaded with the scene (MovingTruckEvent), so no link of its own is needed. A scene without them has an emptier room.
+        private float Furnish(string cargo, float x, float y, float z, float yaw, float reach, float late)
+        {
+            GameObject model = null;
+            foreach (var item in Resources.FindObjectsOfTypeAll<MovingTruckCargo>())
+                if (item.name == cargo && !item.gameObject.scene.IsValid()) { model = item.gameObject; break; }
+            if (model == null) { Debug.LogWarning("Prologue furniture is missing: " + cargo, this); return y; }
+            var holder = Group(room, cargo, 0f, 0f, 0f);
+            holder.gameObject.SetActive(false); // The copy's scripts are removed before any of them can start.
+            var copy = Copy(model, holder);
+            Performer.Strip(copy);
+            copy.SetActive(true);
+            holder.gameObject.SetActive(true);
+            holder.localRotation = Quaternion.LookRotation(Along(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)));
+            // Its own origin may be off its middle or its foot.
+            var parts = copy.GetComponentsInChildren<Renderer>();
+            if (parts.Length == 0) return y;
+            var size = parts[0].bounds;
+            foreach (var part in parts) size.Encapsulate(part.bounds);
+            holder.position += Place(x, y, z) - new Vector3(size.center.x, size.min.y, size.center.z);
+            Hop(holder, reach, late);
+            return y + size.size.y;
+        }
+
+        private static Texture2D FindFlyer()
+        {
+            foreach (var sprite in Resources.FindObjectsOfTypeAll<Sprite>()) if (sprite.name.StartsWith("FlyerPrototype", StringComparison.Ordinal)) return sprite.texture;
+            return null;
         }
 
         // ---- Props

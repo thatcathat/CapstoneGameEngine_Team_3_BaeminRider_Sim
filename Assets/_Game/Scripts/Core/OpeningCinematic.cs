@@ -15,9 +15,11 @@ namespace DeliveryRider
     [DefaultExecutionOrder(5)] // Right after ThirdPersonCamera, whose view it replaces until the hand-over.
     public sealed class OpeningCinematic : MonoBehaviour
     {
+        public const string OpenHouseName = "Open house";
         private const string HouseName = "C_Expanded_039", OpenHouseMesh = "StartHomeOpenDoor";
         // Metres from the scene's start point; x grows out of the door toward the road (world -x), z along the road.
         private static readonly Vector3 Origin = new Vector3(-72.41f, 0f, -107f);
+        private static readonly Vector2 HouseMiddle = new Vector2(-2.4f, -8.5f);
         private const float FloorHeight = .14f, DoorX = 2.41f, HingeZ = -6.73f, DoorWidth = 1.8f, DoorOpenDegrees = 88f;
         private static readonly Vector2[] Walk =
         {
@@ -45,7 +47,7 @@ namespace DeliveryRider
         private Mesh openHouse;
         private Vector3 startPoint;
         private Animator riderAnimator, walker;
-        private Transform actor, head, leaf;
+        private Transform actor, head, home, leaf;
         private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
         private readonly List<Canvas> hiddenCanvases = new List<Canvas>();
         private readonly List<Material> materials = new List<Material>();
@@ -97,7 +99,7 @@ namespace DeliveryRider
                 BuildWalker();
                 BuildHouse();
                 BuildBars();
-                if (firstStart) prologue = DebtPrologue.Create(transform, lens, walker.gameObject, session.Progress.Debt);
+                if (firstStart) prologue = DebtPrologue.Create(transform, lens, walker.gameObject, home, session.Progress.Debt);
             }
             catch (Exception exception) { Debug.LogException(exception, this); Finish(); }
         }
@@ -340,9 +342,13 @@ namespace DeliveryRider
         // ---- The house: shown through a copy of its mesh without the door, with a door that opens and an entrance hall
         private void BuildHouse()
         {
-            var open = new GameObject("Open house");
+            // Everything of the house hangs on one point in its middle, on the ground: the prologue makes it jump from there.
+            home = new GameObject("Home").transform;
+            home.SetParent(transform, false);
+            home.position = World(HouseMiddle.x, 0f, HouseMiddle.y);
+            var open = new GameObject(OpenHouseName);
             open.layer = house.gameObject.layer;
-            open.transform.SetParent(transform, false);
+            open.transform.SetParent(home, false);
             open.transform.SetPositionAndRotation(house.transform.position, house.transform.rotation);
             open.transform.localScale = house.transform.lossyScale;
             open.AddComponent<MeshFilter>().sharedMesh = openHouse;
@@ -353,7 +359,8 @@ namespace DeliveryRider
             Hide(house);
 
             var hall = new GameObject("Entrance hall").transform;
-            hall.SetParent(transform, false);
+            hall.SetParent(home, false);
+            hall.position = Vector3.zero;
             const float left = -6.93f, right = -4.73f, back = -1f, front = 2.32f, ceiling = 2.5f;
             var wall = Paint(new Color32(230, 207, 166, 255), .28f);
             Box(hall, new Vector3(back, .04f, left), new Vector3(front, FloorHeight, right), Paint(new Color32(168, 120, 72, 255), .22f));
@@ -375,7 +382,7 @@ namespace DeliveryRider
             lamp.intensity = 2f;
 
             leaf = new GameObject("Door").transform;
-            leaf.SetParent(transform, false);
+            leaf.SetParent(home, false);
             // The house's own glass (slot 1) and handle (slot 2) materials.
             var glass = skins.Length > 1 && skins[1] != null ? skins[1] : wall;
             var metal = skins.Length > 2 && skins[2] != null ? skins[2] : wall;

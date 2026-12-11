@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -6,12 +7,17 @@ namespace DeliveryRider
 {
     // The very first scene of a new game (user-approved HTML 「오프닝」, Tools/IncidentViewer/intro.html): a grandfather
     // storms about the debt, the last coin is not enough, so the rider shoulders the delivery bag and runs out of the
-    // door, where OpeningCinematic takes over. Presentation only, on a stage of its own far above the town, with the town
-    // standing still. Every picture is worked out from the time alone, with the preview's numbers. OpeningCinematic makes
+    // door, where OpeningCinematic takes over. Presentation only, at the rider's real house in the town, which stands
+    // still meanwhile: the house itself jumps with the shouts, and the room stands in its place, behind its front door. Every picture is worked out from the time alone, with the preview's numbers. OpeningCinematic makes
     // it, steps it after the sky and the game camera, and removes it.
     public sealed partial class DebtPrologue : MonoBehaviour
     {
-        private const float StageHeight = 1000f;
+        // From the middle of the house: the room's own middle, and how far out the preview's street scene has its z = 0.
+        private static readonly Vector3 RoomPlace = new Vector3(-1.76f, .14f, 2.02f);
+        private const float StreetLine = 8.08f;
+        // The window the shouting comes from, upstairs right, as the street scene counts.
+        private const float LoudX = 2.75f, LoudY = 4.7f, LoudZ = -2.3f;
+        private const string TallNeighbour = "C_Expanded_003";
         // Where the scenes change, in seconds.
         private const float Rage = 2.7f, Bill = 5.5f, Alarm = 8.5f, Savings = 11f, Bag = 14.1f, Wear = 16.1f, End = 20.6f;
         private const float SkipFadeSeconds = .18f;
@@ -33,6 +39,13 @@ namespace DeliveryRider
         private Light sun;
         private CurvedWorld bend;
         private IncidentFx fx;
+        private Transform home;
+        private Vector3 middle;
+        private MeshRenderer house;
+        private Material[] houseSkins;
+        private Renderer neighbour;
+        private readonly List<Renderer> movedAside = new List<Renderer>();
+        private bool asideDone;
         private Performer elder, hero;
         private readonly Transform[] birds = new Transform[3];
         private Transform deliveryBag;
@@ -48,15 +61,21 @@ namespace DeliveryRider
 
         // Behind the loading cover. The rider's model is copied from one whose scripts are already gone. Null when
         // something it shows is missing; the day then opens as usual.
-        public static DebtPrologue Create(Transform owner, Camera lens, GameObject riderModel, long debt)
+        public static DebtPrologue Create(Transform owner, Camera lens, GameObject riderModel, Transform home, long debt)
         {
             var sky = FindFirstObjectByType<DaySky>();
             var shader = Shader.Find("DeliveryRider/Curved Lit");
             var elderModel = FindElder();
-            if (sky == null || sky.Sun == null || shader == null || elderModel == null || riderModel == null) return null;
+            if (sky == null || sky.Sun == null || shader == null || elderModel == null || riderModel == null || home == null) return null;
+            var openHouse = home.Find(OpeningCinematic.OpenHouseName);
+            if (openHouse == null || !openHouse.TryGetComponent<MeshRenderer>(out var house)) return null;
             var prologue = new GameObject("Debt prologue").AddComponent<DebtPrologue>();
             prologue.transform.SetParent(owner, false);
-            prologue.transform.SetPositionAndRotation(new Vector3(lens.transform.position.x, StageHeight, lens.transform.position.z), Quaternion.identity);
+            prologue.transform.SetPositionAndRotation(home.position + RoomPlace, Quaternion.identity);
+            prologue.home = home;
+            prologue.middle = home.position;
+            prologue.house = house;
+            prologue.houseSkins = house.sharedMaterials;
             prologue.lens = lens;
             prologue.sun = sky.Sun;
             prologue.lit = shader;
@@ -68,7 +87,7 @@ namespace DeliveryRider
             try
             {
                 prologue.Build(elderModel, riderModel);
-                // The stage is flat: the world's bend would move the shapes but not the flat pictures and letters on them.
+                // Flat meanwhile: the world's bend would move the shapes but not the flat pictures and letters on them.
                 prologue.bend = lens.GetComponent<CurvedWorld>();
                 if (prologue.bend != null) prologue.bend.enabled = false;
                 prologue.ready = true;
@@ -179,6 +198,9 @@ namespace DeliveryRider
                 if (time >= End || skipTime >= SkipFadeSeconds) return false;
             }
             bool outside = time < Rage;
+            if (!asideDone && !SceneController.IsLoading) { asideDone = true; ClearStreet(); }
+            home.gameObject.SetActive(outside); // Inside, the room stands in its place.
+            if (neighbour != null) neighbour.forceRenderingOff = !outside;
             street.gameObject.SetActive(outside);
             room.gameObject.SetActive(!outside);
             elder.Show(!outside);
@@ -190,11 +212,41 @@ namespace DeliveryRider
             return true;
         }
 
+        // Cars and people who happen to stand before the street camera are not shown. Nothing moves meanwhile.
+        private void ClearStreet()
+        {
+            foreach (var car in FindObjectsByType<TrafficCar>(FindObjectsSortMode.None)) MoveAside(car);
+            foreach (var person in FindObjectsByType<TrafficPedestrian>(FindObjectsSortMode.None)) MoveAside(person);
+        }
+
+        private void MoveAside(Component item)
+        {
+            const float clear = 8f;
+            Vector3 from = Street(8f, 0f, 8f), along = Street(1f, 0f, -1.5f) - from, to = item.transform.position - from;
+            along.y = to.y = 0f;
+            float k = Mathf.Clamp01(Vector3.Dot(to, along) / along.sqrMagnitude);
+            if ((to - along * k).sqrMagnitude > clear * clear) return;
+            foreach (var part in item.GetComponentsInChildren<Renderer>())
+            {
+                if (part.forceRenderingOff) continue;
+                part.forceRenderingOff = true;
+                movedAside.Add(part);
+            }
+        }
+
         private static bool SkipPressed() => Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame
             || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 
         private void OnDestroy()
         {
+            foreach (var part in movedAside) if (part != null) part.forceRenderingOff = false;
+            if (neighbour != null) neighbour.forceRenderingOff = false;
+            if (house != null) house.sharedMaterials = houseSkins;
+            if (home != null)
+            {
+                home.localScale = Vector3.one;
+                home.gameObject.SetActive(true);
+            }
             foreach (var item in made) if (item != null) Destroy(item);
             if (lens == null) return;
             if (bend != null) bend.enabled = true;
@@ -204,14 +256,16 @@ namespace DeliveryRider
             if (!SceneController.IsLoading) Time.timeScale = 1f;
         }
 
-        // DaySky writes the same values every frame, so the town has its own light back once this stops.
+        // DaySky writes the same values every frame, so the town has its own light back once this stops. The street keeps
+        // the day's own light; it only comes from where it falls on the front of the house.
         private void SetLight(bool outside)
         {
-            sun.transform.rotation = Quaternion.LookRotation(-(outside ? Along(-14f, 24f, 18f) : Along(5f, 9f, 7f)));
-            sun.color = Hex(0xffdcb4);
-            sun.intensity = outside ? 1.05f : .7f;
+            sun.transform.rotation = Quaternion.LookRotation(-(outside ? StreetWay(12f, 20f, 24f) : Along(5f, 9f, 7f)));
             sun.cookie = null; // No cloud shadows.
-            RenderSettings.ambientLight = outside ? new Color(.74f, .76f, .8f) : new Color(.74f, .72f, .7f);
+            if (outside) return;
+            sun.color = Hex(0xffdcb4);
+            sun.intensity = .7f;
+            RenderSettings.ambientLight = new Color(.74f, .72f, .7f);
         }
 
         // ---- Timing
@@ -272,8 +326,8 @@ namespace DeliveryRider
         private void PoseStreet()
         {
             float w = Wobble(Yells, time, 26f, 5.5f);
-            villa.localScale = new Vector3(1f + .055f * w, 1f - .085f * w, 1f + .055f * w);
-            windowLight.SetColor(EmissionId, Color.Lerp(Hex(0xffd06a), Hex(0xfffbe0), Pulse(Yells, time, 5f)).linear);
+            home.localScale = new Vector3(1f + .055f * w, 1f - .085f * w, 1f + .055f * w);
+            if (windowLight != null) windowLight.SetColor(EmissionId, WindowGlow.linear * (.55f + .9f * Mathf.Clamp01(Pulse(Yells, time, 5f))));
             int shown = 0;
             foreach (float yell in Yells)
             {
@@ -284,31 +338,25 @@ namespace DeliveryRider
                 {
                     float angle = shown / 12f * 2f * Mathf.PI + .2f;
                     var stroke = strokes[shown];
-                    stroke.transform.SetPositionAndRotation(Place(1.65f + Mathf.Cos(angle) * far * 1.45f, 4.3f + Mathf.Sin(angle) * far, -1.9f),
+                    stroke.transform.SetPositionAndRotation(Street(LoudX + Mathf.Cos(angle) * far * 1.45f, LoudY + Mathf.Sin(angle) * far, LoudZ + .4f),
                         lens.transform.rotation * Spin(angle - Mathf.PI / 2f, Vector3.forward));
                     stroke.transform.localScale = Vector3.one * (.75f * (1f - k * .6f));
                     stroke.color = new Color(1f, 1f, 1f, 1f - k * k * k);
                 }
             }
             for (int i = 0; i < strokes.Length; i++) strokes[i].enabled = i < shown;
-            for (int i = 0; i < 2; i++)
-            {
-                int way = i == 0 ? 1 : -1;
-                trees[i].localRotation = Turn(0f, 0f, way * .09f * Wobble(Yells, time - .05f, 20f, 4f));
-                neighbours[i].localRotation = Turn(0f, 0f, way * .012f * w);
-            }
             for (int i = 0; i < birds.Length && birds[i] != null; i++)
             {
                 float s = time - Yells[0] - .04f * i;
                 bool flying = s > 0f;
-                var place = Place(-2.4f + i * .8f, 8.02f, -2.2f);
-                if (flying) place += Along(s * (i - 2.6f) * 1.8f, s * 4.6f - s * s * .4f, s * 2.2f);
-                birds[i].SetPositionAndRotation(place, Quaternion.LookRotation(Along(flying ? i - 2.6f : .3f, 0f, 1f)));
+                var place = Street(-1.6f + i * .8f, 6.88f, -2.6f);
+                if (flying) place += StreetWay(s * (i - 2.6f) * 1.8f, s * 4.6f - s * s * .4f, s * 2.2f);
+                birds[i].SetPositionAndRotation(place, Quaternion.LookRotation(StreetWay(flying ? i - 2.6f : .3f, 0f, 1f)));
                 var animator = birds[i].GetComponentInChildren<Animator>();
                 animator.Play(flying ? FlyState : IdleState, 0, flying ? Mathf.Repeat(s * 3f, 1f) : i * .3f);
                 animator.Update(0f);
             }
-            foreach (float yell in Yells) Smoke(yell, Place(0f, .2f, -1.6f), 12, 3.4f, .8f, .9f);
+            foreach (float yell in Yells) Smoke(yell, Street(0f, .1f, -1.2f), 12, 4.6f, .7f, .9f);
         }
 
         // ---- 2 to 7: inside
@@ -613,13 +661,15 @@ namespace DeliveryRider
         // ---- The camera
         private void PoseCamera()
         {
-            Vector3 from, to;
+            Vector3 from, to, sideways = Vector3.right;
             float fov = 42f, shake = 0f, t = time;
             if (t < Rage)
             {
                 float k = Mathf.Pow(Smooth(1.5f, 2.7f, t), 1.5f);
-                from = Vector3.Lerp(Vector3.Lerp(Along(-1.2f, 2.1f, 17.2f), Along(-.6f, 2.5f, 15.6f), Smooth(0f, 1.6f, t)), Along(1.65f, 4.35f, 2.1f), k);
-                to = Vector3.Lerp(Along(.2f, 4.1f, -2.3f), Along(1.65f, 4.3f, -2.3f), k);
+                from = Vector3.Lerp(Vector3.Lerp(Street(8f, 1.9f, 8f), Street(7.2f, 2.2f, 7.1f), Smooth(0f, 1.6f, t)), Street(3.9f, 4.7f, 2.2f), k) - transform.position;
+                to = Vector3.Lerp(Street(.7f, 3.9f, -3.2f), Street(LoudX, LoudY, LoudZ), k) - transform.position;
+                fov = Mix(54f, 42f, k);
+                sideways = Vector3.back; // Along the house front.
                 shake = .12f * Pulse(Yells, t, 7f);
             }
             else if (t < Bill)
@@ -668,7 +718,7 @@ namespace DeliveryRider
                 shake = .06f * Pulse(Loaded, t, 7f);
             }
             shake *= GameSettings.ShakeScale;
-            from += new Vector3(Mathf.Sin(t * 113f), Mathf.Sin(t * 157f + 1f), 0f) * shake;
+            from += (sideways * Mathf.Sin(t * 113f) + Vector3.up * Mathf.Sin(t * 157f + 1f)) * shake;
             lens.transform.SetPositionAndRotation(transform.position + from, Quaternion.LookRotation(to - from));
             lens.nearClipPlane = .05f;
             // A narrow window still shows both sides of each picture.
