@@ -174,11 +174,14 @@ namespace DeliveryRider
         private static bool SkipPressed() => Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame
             || Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 
+        // Once the receipt has landed, the new-game guide (FirstRunGuide, drawn over the settlement) keeps its own canvas:
+        // it switches it on every frame, so switching it off here every .25 s made its spotlight and cards blink (12/11).
         private void HideHud()
         {
             foreach (var other in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
                 if (other.enabled && other.isRootCanvas && other.renderMode != RenderMode.WorldSpace && other != hud.SettlementCanvas
-                    && other != canvas && other.gameObject.scene == gameObject.scene) other.enabled = false;
+                    && other != canvas && other.gameObject.scene == gameObject.scene
+                    && (!landed || !other.TryGetComponent<FirstRunGuide>(out _))) other.enabled = false;
         }
 
         // ---- The camera
