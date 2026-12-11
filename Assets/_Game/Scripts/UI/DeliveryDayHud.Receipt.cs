@@ -141,6 +141,7 @@ namespace DeliveryRider
                 label.fontSizeMin = 12f;
                 label.fontSizeMax = label.fontSize = size;
             }
+            CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             receiptButtons.Add(rect);
         }
 

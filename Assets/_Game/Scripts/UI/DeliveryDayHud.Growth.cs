@@ -404,6 +404,7 @@ namespace DeliveryRider
             var button = obj.GetComponent<Button>();
             button.targetGraphic = image;
             CartoonUiStyle.Button(button);
+            CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
             var colors = button.colors;
             colors.disabledColor = Color.white;
             button.colors = colors;
@@ -427,6 +428,7 @@ namespace DeliveryRider
             Unframe(button.image);
             button.image.color = Color.clear; // Keep the full hit area, but draw only ink.
             button.targetGraphic = button.GetComponentInChildren<TMP_Text>(true);
+            CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Link);
             var colors = button.colors;
             colors.highlightedColor = new Color(.49f, .90f, .76f);
             colors.selectedColor = new Color(.61f, .93f, .81f);

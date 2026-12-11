@@ -419,6 +419,7 @@ namespace DeliveryRider
                     onClick();
                 });
                 CartoonUiStyle.Button(button);
+                CartoonButtonFeedback.Configure(button, CartoonButtonFeedback.Style.Paper);
                 Label(rect, label, 19f, ink, true, TextAlignmentOptions.Center);
             }
 
