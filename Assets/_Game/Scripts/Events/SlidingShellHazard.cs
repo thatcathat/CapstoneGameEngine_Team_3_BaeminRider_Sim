@@ -110,13 +110,11 @@ namespace DeliveryRider
             elapsed += Time.fixedDeltaTime;
             Vector3 riderPosition = rider.transform.position;
             Vector3 origin = transform.TransformPoint(pileOffset);
-            Vector3 offset = riderPosition - origin;
-            float horizontalDistanceSquared = offset.x * offset.x + offset.z * offset.z;
+            float horizontalDistanceSquared = HorizontalDistanceSquared(riderPosition - origin);
             switch (phase)
             {
                 case Phase.Ready:
-                    if ((slot == null || slot.StrikeAllowed) && Mathf.Abs(offset.y) < 3f &&
-                        horizontalDistanceSquared < activationDistance * activationDistance)
+                    if ((slot == null || slot.StrikeAllowed) && horizontalDistanceSquared < activationDistance * activationDistance)
                         BeginWave(origin);
                     break;
                 case Phase.Sliding:
@@ -126,9 +124,9 @@ namespace DeliveryRider
                     {
                         var shell = shells[i];
                         if (!shell.gameObject.activeSelf) continue;
-                        if ((shell.position - riderPosition).sqrMagnitude < limitSquared)
+                        if (HorizontalDistanceSquared(shell.position - riderPosition) < limitSquared)
                             Move(shell, slideSpeed * mudMotions[i].AtFeet(shell.position - Vector3.up * radius, Time.fixedDeltaTime) * Time.fixedDeltaTime, ref bounces[i]);
-                        if ((shell.position - riderPosition).sqrMagnitude >= limitSquared)
+                        if (HorizontalDistanceSquared(shell.position - riderPosition) >= limitSquared)
                             shell.gameObject.SetActive(false);
                         anyActive |= shell.gameObject.activeSelf;
                     }
@@ -141,6 +139,8 @@ namespace DeliveryRider
                     break;
             }
         }
+
+        private static float HorizontalDistanceSquared(Vector3 offset) => offset.x * offset.x + offset.z * offset.z;
 
         private void BeginWave(Vector3 origin)
         {

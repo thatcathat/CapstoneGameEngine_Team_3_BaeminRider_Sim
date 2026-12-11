@@ -1,6 +1,4 @@
 using UnityEngine;
-using UnityEngine.Splines;
-using Unity.Mathematics;
 namespace DeliveryRider
 {
     [DefaultExecutionOrder(100)]
@@ -8,20 +6,34 @@ namespace DeliveryRider
     public sealed partial class RunningCrewHazard : MonoBehaviour, IPlacedHazard, ISimulationPriority
     {
         private SimulationUpdateGate simulation;
-        bool ISimulationPriority.RequiresFullSimulation => running;
+        bool ISimulationPriority.RequiresFullSimulation => IsRunning;
         public const int Columns = 7;
         public const int Rows = 3;
         public const int RunnerCount = Columns * Rows;
+        public const float RunSpeed = 9.9f; // 1.1 times the 9 m/s default on-foot speed.
         private const float RunnerRadius = 0.35f;
+        private const float PrefabSidewalkWidth = 3f;
+        private const float PrefabHalfSpan = 4f + PrefabSidewalkWidth - RunnerRadius;
+        private const float StartSidePadding = 1f;
         private const float RunnerUpperSphere = 1.5f;
         private const float ContactSkin = 0.02f;
         private const int RiderContactPasses = 3;
 
+        private struct RunnerMotion
+        {
+            public bool Active;
+            public int Path;
+            public float Along;
+            public float LateralRatio;
+            public WetMudHazard.GroundMotion Mud;
+        }
+
         [SerializeField] private Transform[] runners = System.Array.Empty<Transform>();
-        [SerializeField] private float speedMultiplier = 1.2f, disappearDistance = 20f;
+        [SerializeField] private float disappearDistance = 20f;
         [UnityEngine.Serialization.FormerlySerializedAs("spawnBehind")]
         [SerializeField, Min(0.1f)] private float spawnAhead = 15f;
-        [SerializeField, Min(0.1f)] private float rowSpacing = 2.4f;
+        [SerializeField, HideInInspector] private float rowSpacing = 2.4f; // Legacy formation before prefab migration.
+        [SerializeField, HideInInspector] private bool usePrefabFormation;
         [SerializeField, Min(0f)] private float pushAcceleration = 45f;
         [SerializeField] private float carThrowMultiplier = 1.6f, carLiftMultiplier = 0.8f;
         private DeliverySession session;
@@ -32,17 +44,19 @@ namespace DeliveryRider
         private TrafficNetwork traffic;
         private RoadNetwork ground;
         private RoadSurface[] roads;
+        private RoadSurface[] roadByPath;
         private HazardZoneFilter zones;
         private CharacterModelVisual[] models;
         private readonly Collider[] overlaps = new Collider[64];
         private readonly RaycastHit[] sweeps = new RaycastHit[64];
         private readonly Vector3[] runnerStarts = new Vector3[RunnerCount];
-        private int path = -1;
-        private float along, speed, retryAt;
-        private bool running, spent;
-        public bool IsRunning => running;
-        public Vector3 Center => center;
-        private Vector3 center;
+        private readonly Vector3[] formationOffsets = new Vector3[RunnerCount];
+        private readonly RunnerMotion[] motions = new RunnerMotion[RunnerCount];
+        private int activeRunners;
+        private float retryAt;
+        private bool spent;
+        public bool IsRunning => activeRunners > 0;
+        public Vector3 Center { get; private set; }
         public void Place(DeliverySession owner, RoadNetwork roadGround, HazardCandidate spot)
         {
             session = owner; ground = roadGround;
@@ -63,9 +77,15 @@ namespace DeliveryRider
             if (rider == null || traffic == null || ground == null || runners.Length != RunnerCount) { enabled = false; return; }
             playerBody = rider.GetComponent<Rigidbody>(); playerShape = rider.GetComponent<CapsuleCollider>();
             roads = new RoadSurface[ground.Roads.Count]; for (int i=0;i<roads.Length;i++) roads[i]=ground.Roads[i];
+            roadByPath = new RoadSurface[traffic.PathCount];
             zones = new HazardZoneFilter(session.ZoneMap, session.IsZoneOpen);
             models = GetComponentsInChildren<CharacterModelVisual>(true);
-            foreach(var runner in runners) runner.gameObject.SetActive(false);
+            for (int i = 0; i < runners.Length; i++)
+            {
+                var runner = runners[i];
+                formationOffsets[i] = runner.localPosition;
+                runner.gameObject.SetActive(false);
+            }
             PrepareVisual();
         }
         private bool Touching() => Physics.ComputePenetration(trigger, transform.position, transform.rotation, playerShape, playerShape.transform.position, playerShape.transform.rotation, out _, out _);
@@ -73,32 +93,37 @@ namespace DeliveryRider
         {
             if (session == null) return;
             foreach(var model in models ?? System.Array.Empty<CharacterModelVisual>()) model.SetPaused(session.IsPaused || session.IsSettled);
-            if (session.IsSettled) Finish();
+            if (session.IsSettled && IsRunning) Finish();
         }
-        private WetMudHazard.GroundMotion mudMotion;
         private void FixedUpdate()
         {
             if (rider == null || session.IsPaused || session.IsSettled) return;
-            if (!running && !simulation.IsNear(session, transform.position)) return;
-            if (!running)
+            if (!IsRunning)
             {
+                if (!simulation.IsNear(session, transform.position)) return;
                 if (spent) { if (!Touching()) spent = false; return; }
                 if (Time.time >= retryAt && Touching()) { retryAt=Time.time+0.5f; Begin(); }
                 return;
             }
-            if (DisasterDanger.IsUrgent(center) || Vector3.Distance(center, rider.transform.position) >= disappearDistance) { Vanish(); return; }
-            float travel = speed * mudMotion.AtFeet(center, Time.fixedDeltaTime) * Time.fixedDeltaTime;
-            for(int guard=0;travel>0f && guard<12;guard++)
+
+            bool pushRider = !playerBody.isKinematic && playerShape.enabled && !rider.IsCarried && !rider.IsRecovering
+                && !rider.IsStarActive;
+            Bounds riderBounds = pushRider ? playerShape.bounds : default;
+            Vector3 playerPosition = rider.transform.position;
+            float dt = Time.fixedDeltaTime;
+            for (int i = 0; i < runners.Length; i++)
+                if (motions[i].Active) runnerStarts[i] = runners[i].position;
+
+            var total = Vector3.zero;
+            for (int i = 0; i < runners.Length; i++)
             {
-                var lane=traffic.Path(path);
-                float step=Mathf.Min(travel,Mathf.Max(0f,lane.length-along)); along+=step; travel-=step;
-                if(along<lane.length-0.001f) break;
-                int next=NextPath(path); if(next<0) { Vanish(); return; } path=next; along=0f;
+                if (!motions[i].Active) continue;
+                AdvanceRunner(i, dt, playerPosition, pushRider, riderBounds);
+                if (motions[i].Active) total += runners[i].position;
             }
-            traffic.Sample(path,along,out var point,out var forward);
-            if(!traffic.IsPathOpen(path) || !zones.PointOpen(point)) { Vanish(); return; }
-            if (DisasterDanger.IsUrgent(point)) { Vanish(); return; }
-            Layout(point,forward,true);
+            if (!IsRunning) { Finish(); return; }
+            Center = total / activeRunners;
+            if (pushRider) PushRider(riderBounds);
         }
         private void Begin()
         {
@@ -120,13 +145,31 @@ namespace DeliveryRider
                 }
             }
             if(choice<0) return;
-            traffic.Sample(choice,distance,out var point,out var forward);
-            if(Vector3.Dot(point-rider.transform.position,heading)<=0f || !zones.PointOpen(point)) return;
-            path=choice;along=distance;speed=rider.BaseSpeed*speedMultiplier;
-            Layout(point,forward,false);
-            if(Vector3.Distance(center,rider.transform.position)>=disappearDistance) return;
-            running=true;
-            foreach(var runner in runners) runner.gameObject.SetActive(true);
+            if (!TryRoadFrame(choice, distance, out var origin, out var forward, out var road)) return;
+            if (Vector3.Dot(origin - rider.transform.position, heading) <= 0f || !zones.PointOpen(origin)) return;
+            if (Vector3.Distance(origin, rider.transform.position) >= disappearDistance) return;
+
+            Center = origin;
+            float halfSpan = RoadHalfSpan(road);
+            float startHalfSpan = halfSpan + StartSidePadding;
+            var right = Vector3.Cross(Vector3.up, forward);
+            var rotation = Quaternion.LookRotation(forward);
+            for (int i = 0; i < runners.Length; i++)
+            {
+                var offset = usePrefabFormation ? formationOffsets[i] : LegacyFormationOffset(i, halfSpan, road.SidewalkWidth);
+                float lateral = offset.x / (usePrefabFormation ? PrefabHalfSpan : halfSpan) * startHalfSpan;
+                var start = origin + right * lateral + forward * offset.z;
+                runners[i].SetPositionAndRotation(ground.OnGround(start, 0.1f), rotation);
+                motions[i] = new RunnerMotion
+                {
+                    Active = true,
+                    Path = choice,
+                    Along = distance + offset.z,
+                    LateralRatio = lateral / halfSpan
+                };
+                runners[i].gameObject.SetActive(true);
+            }
+            activeRunners = runners.Length;
             foreach(var model in models) model.SetMotion(CharacterModelVisual.Motion.Run);
             ShowStart();
         }
@@ -142,45 +185,137 @@ namespace DeliveryRider
             }
             return best;
         }
-        private void Layout(Vector3 point,Vector3 forward,bool contact)
+        public Vector3 DefaultPrefabPosition(int index) => LegacyFormationOffset(index, PrefabHalfSpan, PrefabSidewalkWidth);
+
+        private Vector3 LegacyFormationOffset(int index, float halfSpan, float sidewalkWidth)
         {
-            // Project the traffic lane onto the carriageway centre, then span its two sidewalks.
-            RoadSurface road=null;float best=float.PositiveInfinity;
-            foreach(var candidate in roads)
+            int column = index % Columns;
+            int row = index / Columns;
+            float rowOffset = row - (Rows - 1) * 0.5f;
+            float rowStagger = sidewalkWidth * 0.2f;
+            float columnSpacing = (halfSpan - rowStagger) * 2f / (Columns - 1);
+            float lateral = (column - (Columns - 1) * 0.5f) * columnSpacing + rowOffset * rowStagger;
+            float zigzag = ((column + row) % 2 == 0 ? -0.12f : 0.12f) * rowSpacing;
+            return new Vector3(lateral, 0f, -(rowOffset * rowSpacing + zigzag));
+        }
+
+        private void AdvanceRunner(int index, float dt, Vector3 playerPosition, bool pushRider, Bounds riderBounds)
+        {
+            ref var motion = ref motions[index];
+            Vector3 start = runnerStarts[index];
+            Vector3 playerOffset = start - playerPosition;
+            float horizontalDistanceSquared = playerOffset.x * playerOffset.x + playerOffset.z * playerOffset.z;
+            if (horizontalDistanceSquared >= disappearDistance * disappearDistance || DisasterDanger.IsUrgent(start))
             {
-                if(candidate.Kind!=RoadKind.Main)continue;
-                float d=candidate.DistanceToCentre(point);if(d<best){best=d;road=candidate;}
+                VanishRunner(index);
+                return;
             }
-            if(road==null) { if(contact)Finish();return; }
-            SplineUtility.GetNearestPoint(road.Container.Spline,(float3)road.Container.transform.InverseTransformPoint(point),out float3 nearest,out _,4,2);
-            center=ground.OnGround(road.Container.transform.TransformPoint(nearest),0.1f);
-            // Leave room for rows to stagger while keeping the outside columns on the sidewalks.
-            float rowStagger = road.SidewalkWidth * 0.2f;
-            float sidewalkInset = Mathf.Min(RunnerRadius, road.SidewalkWidth * 0.5f);
-            float halfSpan = road.HalfWidth + road.SidewalkWidth - sidewalkInset - rowStagger;
-            float columnSpacing = halfSpan * 2f / (Columns - 1);
-            var right = Vector3.Cross(Vector3.up, forward).normalized;
-            var rotation = Quaternion.LookRotation(forward);
-            // The ★ skill (growth tree) runs straight through the crew.
-            bool pushRider = contact && !playerBody.isKinematic && playerShape.enabled && !rider.IsCarried && !rider.IsRecovering
-                && !rider.IsStarActive;
-            Bounds riderBounds = pushRider ? playerShape.bounds : default;
-            for(int i=0;i<runners.Length;i++)
+
+            float travel = RunSpeed * motion.Mud.AtFeet(start, dt) * dt;
+            int nextPath = motion.Path;
+            float nextAlong = motion.Along;
+            if (!AdvancePath(ref nextPath, ref nextAlong, travel)
+                || !TryRoadFrame(nextPath, nextAlong, out var origin, out var forward, out var road))
             {
-                int column = i % Columns;
-                int row = i / Columns;
-                float rowOffset = row - (Rows - 1) * 0.5f;
-                float lateral = (column - (Columns - 1) * 0.5f) * columnSpacing + rowOffset * rowStagger;
-                float zigzag = ((column + row) % 2 == 0 ? -0.12f : 0.12f) * rowSpacing;
-                float longitudinal = rowOffset * rowSpacing + zigzag;
-                var pos = center + right * lateral - forward * longitudinal;
-                runnerStarts[i] = runners[i].position;
-                if (pushRider) pos = YieldToBlockedRider(runnerStarts[i], pos, forward, riderBounds);
-                pos = ground.OnGround(pos, 0.1f);
-                runners[i].SetPositionAndRotation(pos, rotation);
-                if (contact) ThrowCars(runnerStarts[i], pos, forward);
+                VanishRunner(index);
+                return;
             }
-            if (pushRider) PushRider(riderBounds);
+
+            var right = Vector3.Cross(Vector3.up, forward);
+            var goal = origin + right * (motion.LateralRatio * RoadHalfSpan(road));
+            goal.y = start.y;
+            var target = Vector3.MoveTowards(start, goal, travel);
+            target = KeepRunnerSpacing(index, start, target);
+            if (pushRider) target = YieldToBlockedRider(start, target, forward, riderBounds);
+            var position = ground.OnGround(target, 0.1f);
+            if (!zones.PointOpen(position) || DisasterDanger.IsUrgent(position))
+            {
+                VanishRunner(index);
+                return;
+            }
+
+            // Commit only the progress this runner could cover. A blocked runner can fall behind.
+            var routeStep = goal - start;
+            float fraction = routeStep.sqrMagnitude > 0.000001f
+                ? Mathf.Clamp01(Vector3.Dot(target - start, routeStep) / routeStep.sqrMagnitude) : 1f;
+            if (fraction >= 0.999f)
+            {
+                motion.Path = nextPath;
+                motion.Along = nextAlong;
+            }
+            else AdvancePath(ref motion.Path, ref motion.Along, travel * fraction);
+
+            runners[index].SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+            ThrowCars(start, position, forward);
+        }
+
+        private bool AdvancePath(ref int path, ref float along, float travel)
+        {
+            along += travel;
+            for (int i = 0; i < 12 && traffic.IsPathOpen(path); i++)
+            {
+                float length = traffic.Path(path).length;
+                if (along < length) return true;
+                along -= length;
+                path = NextPath(path);
+            }
+            return false;
+        }
+
+        private static float RoadHalfSpan(RoadSurface road)
+            => road.HalfWidth + road.SidewalkWidth - Mathf.Min(RunnerRadius, road.SidewalkWidth * 0.5f);
+
+        private bool TryRoadFrame(int path, float along, out Vector3 origin, out Vector3 forward, out RoadSurface road)
+        {
+            var lane = traffic.Path(path);
+            road = roadByPath[path];
+            if (road == null)
+            {
+                // Use the middle of a lane to resolve its road away from junction edges, then reuse that association.
+                traffic.Sample(path, lane.length * 0.5f, out var midpoint, out _);
+                float closest = float.PositiveInfinity;
+                foreach (var candidate in roads)
+                {
+                    if (candidate.Kind != RoadKind.Main) continue;
+                    float distance = candidate.DistanceToCentre(midpoint);
+                    if (distance >= closest) continue;
+                    closest = distance;
+                    road = candidate;
+                }
+                roadByPath[path] = road;
+            }
+
+            traffic.Sample(path, along, out origin, out forward);
+            if (road == null) return false;
+            forward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            if (forward == Vector3.zero) forward = Vector3.forward;
+            // TrafficNetworkInstaller bakes its lanes a quarter of the carriageway width to the right.
+            origin -= Vector3.Cross(Vector3.up, forward) * (road.HalfWidth * 0.5f);
+            if (along < 0f) origin += forward * along;
+            return true;
+        }
+
+        private Vector3 KeepRunnerSpacing(int index, Vector3 start, Vector3 target)
+        {
+            var step = target - start;
+            float distance = step.magnitude;
+            if (distance <= 0f) return target;
+
+            var direction = step / distance;
+            const float clearance = RunnerRadius * 2f + ContactSkin;
+            for (int i = 0; i < runners.Length; i++)
+            {
+                if (i == index || !motions[i].Active) continue;
+                var offset = runnerStarts[i] - start;
+                if (Mathf.Abs(offset.y) >= RunnerUpperSphere) continue;
+                offset.y = 0f;
+                float ahead = Vector3.Dot(offset, direction);
+                if (ahead <= 0f || ahead >= distance + clearance) continue;
+                float lateralSquared = offset.sqrMagnitude - ahead * ahead;
+                if (lateralSquared >= clearance * clearance) continue;
+                distance = Mathf.Min(distance, Mathf.Max(0f, ahead - Mathf.Sqrt(clearance * clearance - lateralSquared)));
+            }
+            return start + direction * distance;
         }
 
         // If another wall stopped the rider's previous step, keep the runner from advancing further into them.
@@ -197,7 +332,7 @@ namespace DeliveryRider
             float overlap = Mathf.Sqrt(radiusSquared) - distance;
             if (overlap <= ContactSkin * 2f) return target;
             Vector3 normal = distance > 0.001f ? offset / distance : -forward;
-            float outwardStep = Mathf.Min(overlap, speed * Time.fixedDeltaTime);
+            float outwardStep = Mathf.Min(overlap, RunSpeed * Time.fixedDeltaTime);
             float nextStep = Vector3.Dot(target - start, normal);
             return target + normal * Mathf.Max(0f, outwardStep - nextStep);
         }
@@ -221,6 +356,7 @@ namespace DeliveryRider
                 Vector3 beforePass = resolved;
                 for (int i = 0; i < runners.Length; i++)
                 {
+                    if (!motions[i].Active) continue;
                     Vector3 start = runnerStarts[i];
                     Vector3 end = runners[i].position;
                     float radiusSquared = ContactRadiusSquared(combinedRadius, riderBottom, riderTop, start.y, end.y);
@@ -278,23 +414,47 @@ namespace DeliveryRider
             {
                 int hits = Physics.CapsuleCastNonAlloc(before + Vector3.up * RunnerRadius, before + Vector3.up * RunnerUpperSphere,
                     RunnerRadius, delta.normalized, sweeps, delta.magnitude, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < hits; i++) ThrowCar(sweeps[i].collider, forward);
+                for (int i = 0; i < hits; i++) ThrowCar(sweeps[i].collider, position, forward);
             }
             int count = Physics.OverlapCapsuleNonAlloc(position + Vector3.up * RunnerRadius, position + Vector3.up * RunnerUpperSphere,
                 RunnerRadius, overlaps, HazardPhysics.Everything, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++) ThrowCar(overlaps[i], forward);
+            for (int i = 0; i < count; i++) ThrowCar(overlaps[i], position, forward);
         }
 
-        private void ThrowCar(Collider target, Vector3 forward)
+        private void ThrowCar(Collider target, Vector3 position, Vector3 forward)
         {
             var body = target.attachedRigidbody;
             if (body == null || !body.TryGetComponent<TrafficCar>(out var car) || car.IsWrecked) return;
-            var away = Vector3.ProjectOnPlane(body.position - center, Vector3.up).normalized;
-            car.TryThrow((forward * 0.7f + away * 0.6f).normalized * speed * carThrowMultiplier + Vector3.up * speed * carLiftMultiplier,
+            var away = Vector3.ProjectOnPlane(body.position - position, Vector3.up).normalized;
+            car.TryThrow((forward * 0.7f + away * 0.6f).normalized * RunSpeed * carThrowMultiplier + Vector3.up * RunSpeed * carLiftMultiplier,
                 UnityEngine.Random.onUnitSphere * Mathf.PI * 2f);
         }
-        private void Finish(){
-            GetComponent<HazardSlot>()?.CompleteEncounter();running=false;spent=true;foreach(var runner in runners)if(runner!=null)runner.gameObject.SetActive(false);}
-        private void OnDisable()=>Finish();
+
+        private void VanishRunner(int index)
+        {
+            var runner = runners[index];
+            if (fx != null) fx.SmallPoof(runner.position);
+            motions[index].Active = false;
+            activeRunners--;
+            runner.gameObject.SetActive(false);
+        }
+
+        private void Finish()
+        {
+            for (int i = 0; i < runners.Length; i++)
+            {
+                if (!motions[i].Active) continue;
+                motions[i].Active = false;
+                runners[i].gameObject.SetActive(false);
+            }
+            activeRunners = 0;
+            spent = true;
+            GetComponent<HazardSlot>()?.CompleteEncounter();
+        }
+
+        private void OnDisable()
+        {
+            if (IsRunning) Finish();
+        }
     }
 }

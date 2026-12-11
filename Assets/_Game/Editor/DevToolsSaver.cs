@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,7 +10,7 @@ namespace DeliveryRider.Editor
 {
     // Editor side of the developer tools' save button. Settings assets and prefabs are written at once. The scene in
     // Play Mode is a throwaway copy, so scene values wait in SessionState until Play Mode ends; they are then written to
-    // the open scene, which is saved.
+    // their source scene, even if Play Mode loaded it from the title screen.
     [InitializeOnLoad]
     public static class DevToolsSaver
     {
@@ -43,7 +44,7 @@ namespace DeliveryRider.Editor
             int assets = 0, sceneValues = 0;
             foreach (var change in changes)
             {
-                if (change.Source is Component component && component.gameObject.scene.IsValid())
+                if (change.Source is Component component && !EditorUtility.IsPersistent(component))
                 {
                     var entry = new SceneValue
                     {
@@ -70,7 +71,11 @@ namespace DeliveryRider.Editor
                 else AssetDatabase.SaveAssetIfDirty(change.Source);
                 assets++;
             }
-            foreach (var prefab in prefabs) PrefabUtility.SavePrefabAsset(prefab);
+            foreach (var prefab in prefabs)
+            {
+                PrefabUtility.SavePrefabAsset(prefab, out bool saved);
+                if (!saved) throw new InvalidOperationException($"{prefab.name}: prefab could not be saved.");
+            }
             SessionState.SetString(PendingKey, JsonUtility.ToJson(pending));
             return $"저장했습니다. 설정·프리팹 값 {assets}개는 바로 기록했고, 씬 값 {sceneValues}개는 Play를 끝내면 씬에 기록합니다.";
         }
@@ -78,36 +83,77 @@ namespace DeliveryRider.Editor
         private static void OnPlayModeChanged(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.ExitingPlayMode) DevTuningSession.EndSession();
-            if (state != PlayModeStateChange.EnteredEditMode) return;
+            if (state == PlayModeStateChange.EnteredEditMode) EditorApplication.delayCall += SavePendingSceneValues;
+        }
+
+        private static void SavePendingSceneValues()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var pending = Load();
             if (pending.values.Count == 0) return;
-            SessionState.EraseString(PendingKey);
-            var scenes = new HashSet<Scene>();
+
+            var remaining = new Pending();
             int written = 0;
-            foreach (var entry in pending.values)
-            {
-                var component = FindComponent(entry);
-                var data = component != null ? new SerializedObject(component) : null;
-                if (data == null || !Assign(data.FindProperty(entry.propertyPath), entry.value))
-                {
-                    Debug.LogWarning($"Dev tools: {entry.objectPath} {entry.propertyPath} was not found in the scene and is not saved.");
-                    continue;
-                }
-                data.ApplyModifiedProperties();
-                scenes.Add(component.gameObject.scene);
-                written++;
-            }
-            foreach (var scene in scenes)
-            {
-                EditorSceneManager.MarkSceneDirty(scene);
-                EditorSceneManager.SaveScene(scene);
-            }
+            foreach (var group in pending.values.GroupBy(entry => entry.scene))
+                written += SaveSceneValues(group.Key, group, remaining.values);
+
+            if (remaining.values.Count == 0) SessionState.EraseString(PendingKey);
+            else SessionState.SetString(PendingKey, JsonUtility.ToJson(remaining));
             Debug.Log($"Dev tools: {written} scene values saved after Play Mode.");
         }
 
-        private static Component FindComponent(SceneValue entry)
+        private static int SaveSceneValues(string path, IEnumerable<SceneValue> entries, List<SceneValue> remaining)
         {
-            var scene = SceneManager.GetSceneByPath(entry.scene);
+            var scene = SceneManager.GetSceneByPath(path);
+            var activeScene = SceneManager.GetActiveScene();
+            bool openedHere = !scene.isLoaded;
+            bool removeAfterSave = !scene.IsValid();
+            var skipped = new List<SceneValue>();
+            int written = 0;
+            try
+            {
+                if (openedHere) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                foreach (var entry in entries)
+                {
+                    var component = FindComponent(scene, entry);
+                    var data = component != null ? new SerializedObject(component) : null;
+                    if (data == null || !Assign(data.FindProperty(entry.propertyPath), entry.value))
+                    {
+                        Debug.LogWarning($"Dev tools: {entry.objectPath} {entry.propertyPath} was not found in {path}. The value is still pending.");
+                        skipped.Add(entry);
+                        continue;
+                    }
+                    data.ApplyModifiedProperties();
+                    written++;
+                }
+
+                if (written > 0)
+                {
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("The scene could not be saved.");
+                }
+                remaining.AddRange(skipped);
+                return written;
+            }
+            catch (Exception error)
+            {
+                remaining.AddRange(entries);
+                Debug.LogWarning($"Dev tools: could not save pending values to {path}. {error.Message}");
+                return 0;
+            }
+            finally
+            {
+                if (openedHere && scene.IsValid() && scene.isLoaded)
+                {
+                    if (activeScene.IsValid() && activeScene.isLoaded && SceneManager.GetActiveScene() != activeScene)
+                        SceneManager.SetActiveScene(activeScene);
+                    EditorSceneManager.CloseScene(scene, removeAfterSave);
+                }
+            }
+        }
+
+        private static Component FindComponent(Scene scene, SceneValue entry)
+        {
             var type = Type.GetType(entry.componentType);
             if (!scene.isLoaded || type == null) return null;
             int slash = entry.objectPath.IndexOf('/');

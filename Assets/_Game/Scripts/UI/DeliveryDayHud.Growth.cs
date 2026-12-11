@@ -222,6 +222,8 @@ namespace DeliveryRider
             var back = BottomButton("GrowthBackToSettlement", 32f, 256f, "정산으로 돌아가기", CartoonUiStyle.Paper, look);
             back.onClick.AddListener(CloseGrowthWindow);
             growthNextDay = BottomButton("GrowthNextDay", 932f, 276f, "다음 날 시작", CartoonUiStyle.Mint, look);
+            growthNextDay.onClick.RemoveListener(PlayResultClick);
+            growthNextDay.onClick.AddListener(PlayNextDayClick);
             growthNextDay.onClick.AddListener(session.ContinueToNextDay);
         }
 

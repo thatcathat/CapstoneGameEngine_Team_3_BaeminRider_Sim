@@ -42,11 +42,11 @@ namespace DeliveryRider
         private const float LidFlight = 1.25f, LidGravity = 22f, LidWobble = .75f, LidFlips = 3f;
         private MeshRenderer opening;
         private bool CanStrike => slot == null || slot.StrikeAllowed;
+        internal bool IsManholeOrHydrant => kind is GroundHazardKind.Manhole or GroundHazardKind.Hydrant;
 
         // Manhole/hydrant launches keep both carried items, including hazards without planner slot metadata.
         internal static bool KeepsCarriedItems(Object source)
-            => source is UfoHazard || source is GroundContactHazard hazard
-                && (hazard.kind == GroundHazardKind.Manhole || hazard.kind == GroundHazardKind.Hydrant);
+            => source is UfoHazard || source is GroundContactHazard { IsManholeOrHydrant: true };
 
         public void Place(DeliverySession owner, RoadNetwork ground, HazardCandidate spot) => session = owner;
 

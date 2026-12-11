@@ -87,7 +87,7 @@ namespace DeliveryRider
 
         private AccidentSurfaceContact wallCueContact, floorCueContact;
         private AccidentSurfaceCue wallCue, floorCue;
-        private UnityEngine.Object accidentFxSource;
+        private UnityEngine.Object activeAccidentSource;
         private float accidentFxStartedAt;
 
         private void InitializeCollisionMaterials()
@@ -128,6 +128,7 @@ namespace DeliveryRider
             if (state != RiderReactionState.Normal) { ClearMonkeyCarry(); ClearDinosaurCarry(); ClearUfoCarry(); }
             if (state != RiderReactionState.Normal) ClearChickenAttachments();
             trafficRecoveryActive = state == RiderReactionState.Airborne || state == RiderReactionState.Rolling || state == RiderReactionState.GettingUp;
+            if (!trafficRecoveryActive) activeAccidentSource = null;
             if (ReactionState == state) return;
             bool enteringAccident = trafficRecoveryActive &&
                 (ReactionState == RiderReactionState.Normal || ReactionState == RiderReactionState.Sliding);
@@ -150,7 +151,7 @@ namespace DeliveryRider
             jumpQueued = false;
             reactionStartedAt = Time.time;
             accidentFxStartedAt = Time.time;
-            accidentFxSource = accidentSource;
+            activeAccidentSource = accidentSource;
             wallCueContact = floorCueContact = default;
             wallCue = floorCue = default;
             noProgressTime = 0f;
@@ -182,7 +183,6 @@ namespace DeliveryRider
             normalJumpActive = false;
             pendingStrength = noProgressTime = 0f;
             wallCueContact = floorCueContact = default;
-            accidentFxSource = null;
             supportContactAt = float.NegativeInfinity;
             IsReactionGrounded = false;
             if (ReactionState == RiderReactionState.Normal && !continueAccident) OnAccidentEnded();
@@ -333,8 +333,8 @@ namespace DeliveryRider
             if (!CanShowAccidentSurfaceCue() || collision.rigidbody != null) return;
             var obstacle = collision.collider;
             if (obstacle == null) return;
-            var source = accidentFxSource as Component;
-            var sourceObject = accidentFxSource as GameObject;
+            var source = activeAccidentSource as Component;
+            var sourceObject = activeAccidentSource as GameObject;
             var sourceRoot = source != null ? source.transform : sourceObject != null ? sourceObject.transform : null;
             if (sourceRoot != null && obstacle.transform.IsChildOf(sourceRoot)) return;
 

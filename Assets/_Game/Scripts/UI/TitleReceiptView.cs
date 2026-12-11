@@ -26,11 +26,17 @@ namespace DeliveryRider
         private Vector2 lastCanvasSize;
         private GameObject previousSelection;
         public bool ModalOpen => settingsPanel != null && settingsPanel.activeSelf || quitPanel != null && quitPanel.activeSelf;
+        private static void PlayUiClick() => AudioManager.Instance?.PlaySFX("ui_click");
 
         public void Initialize(TitleUI title, Button startButton, Button continueButton, Button quitButton, long startingDebt)
         {
             if (initialized) return;
             initialized = true; owner = title; start = startButton; continueGame = continueButton; quit = quitButton;
+            foreach (var button in new[] { continueGame, settingsButton, quit })
+                if (button != null && button.GetComponent<TitleStartHoverAudio>() == null)
+                    button.gameObject.AddComponent<TitleStartHoverAudio>();
+            foreach (var button in new[] { settingsButton, settingsClose, settingsDone, districtButton, screenButton, motionButton })
+                if (button != null) button.onClick.AddListener(PlayUiClick);
             var saved = RunProgress.Load();
             continueGame.interactable = saved != null;
             continueCaption.text = saved != null ? $"마지막 기록 · {saved.Day}일차" : "저장된 배달 기록이 없어요";

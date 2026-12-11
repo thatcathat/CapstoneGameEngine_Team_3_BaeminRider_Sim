@@ -441,9 +441,10 @@ MonoBehaviour:
   walkSpeed: 2.6
   spacing: 1.1
   hitRadius: 0.7
-  bounceImpulse: 18.8
-  bounceLift: 15.6
+  bounceImpulse: 10
+  bounceLift: 10
   recoverySeconds: 0.8
+  secondCallDelay: 0.65
 --- !u!1 &2631520743083561295
 GameObject:
   m_ObjectHideFlags: 0

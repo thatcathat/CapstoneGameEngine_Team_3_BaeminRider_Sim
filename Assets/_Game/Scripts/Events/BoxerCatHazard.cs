@@ -117,9 +117,16 @@ namespace DeliveryRider
         public bool ReceivePunch(Vector3 direction)
         {
             if (session == null || session.IsPaused || session.IsSettled || phase == Phase.Wander || phase == Phase.Rest) return false;
+            int punchRank = session.Growth.Rank(GrowthNode.PowerPunch);
+            int requiredHits = punchRank >= GrowthTree.Info(GrowthNode.PowerPunch).MaxRank ? 1 : 2;
             hits++;
-            AudioManager.Instance?.PlaySFX3D(hits >= 3 ? "cat_ko" : "cat_hit", transform.position);
-            if (hits >= 3) ResetCat();
+            bool knockedOut = hits >= requiredHits;
+            AudioManager.Instance?.PlaySFX3D(knockedOut ? "cat_ko" : "cat_hit", transform.position);
+            if (knockedOut)
+            {
+                knockedOutAt = Time.time;
+                ResetCat();
+            }
             return true;
         }
         private bool Clear(Vector3 direction, float distance, bool includeZoneBarriers = false)
@@ -277,7 +284,7 @@ namespace DeliveryRider
             if (phase == Phase.Wander)
             {
                 TickWander(dt);
-                if (distance <= detectionRadius && Mathf.Abs(rider.transform.position.y - transform.position.y) < 3f && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
+                if (distance <= detectionRadius && Clear(toward.normalized, distance)) { phase = Phase.Rise; timer = 0.8f; AudioManager.Instance?.PlaySFX3D("cat_ready", transform.position); }
                 return;
             }
             if (Flat(transform.position - home).magnitude >= leash) { ResetCat(); return; }

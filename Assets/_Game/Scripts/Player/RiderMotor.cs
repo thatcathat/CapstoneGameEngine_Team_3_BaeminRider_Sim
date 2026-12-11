@@ -269,9 +269,11 @@ namespace DeliveryRider
             if (IsAirCarried) return false;
             if (zoneHopping || source == null || session == null || session.IsPaused || session.IsMapOpen || session.IsSettled) return false;
             bool chain = lastHazard != null && lastHazard != source && Time.time - lastHazardHitAt <= 8;
-            if (Time.time - lastHazardHitAt < 0.35f) return false;
+            bool followsVehicleImpact = IsRecovering && activeAccidentSource is (TrafficCar or MovingTruck)
+                && source is GroundContactHazard { IsManholeOrHydrant: true };
+            if (!followsVehicleImpact && Time.time - lastHazardHitAt < 0.35f) return false;
             bool jumpRecontact = allowJumpRecontact && source == lastHazard && normalJumpActive && playerJump;
-            if (!chain && (IsRecovering || (Time.time < nextTrafficHitAt && !jumpRecontact))) return false;
+            if (!chain && !followsVehicleImpact && (IsRecovering || (Time.time < nextTrafficHitAt && !jumpRecontact))) return false;
             hazardChainCount = chain ? hazardChainCount + 1 : 1;
             lastHazard = source;
             lastHazardHitAt = Time.time;
