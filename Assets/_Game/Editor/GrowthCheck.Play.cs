@@ -19,7 +19,7 @@ namespace DeliveryRider.Editor
         private const string PresetB = "feet=3,jump=3,reach=3,power=3,air=3,redirect=3,animal=2,car=2";
         private const string PresetC = "phone=3,food=3,getup=3,feet=1,air=3,landing=1,redirect=3,time=3,boost=3";
         private static readonly long[] StarsAtStart = { 0, 12, 35, 55 };
-        private static readonly float[] SpeedAtStart = { 12f, 15f, 18f, 22f };
+        private static readonly float[] SpeedAtStart = { 9f, 15f, 18f, 22f }; // 뚜벅이 9 m/s (user 12/11)
         private static readonly string[] VehicleAtStart = { "뚜벅이", "인라인", "자전거", "오토바이" };
         private static int phase, expectDay;
         private static bool restored, sawAirborne, sawRoll;
