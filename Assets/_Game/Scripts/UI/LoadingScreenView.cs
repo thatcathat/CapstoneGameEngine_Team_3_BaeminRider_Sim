@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace DeliveryRider
 {
-    public sealed class LoadingScreenView : MonoBehaviour
+    public sealed partial class LoadingScreenView : MonoBehaviour
     {
         [SerializeField] private CanvasGroup group;
         [SerializeField] private RectTransform cover, paper, stamp;
@@ -18,11 +18,11 @@ namespace DeliveryRider
         [SerializeField] private AudioSource effects;
         [SerializeField] private AudioClip feedSound, stampSound, tearSound;
 
-        private const float PreApprovalTravel = 0.76f, LeadInTravel = 0.25f, FeedStep = 5f, FeedInterval = 0.095f;
+        private const float FeedInterval = 0.095f;
         // A stalled scene-load frame must not finish the presentation before the next draw.
         private static float AnimationDelta => Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-        private UnityEngine.UI.Image backdropImage;
-        private float progress, shownTravel, shownAt, nextFeedAt;
+        private Image backdropImage;
+        private float progress, nextFeedAt;
         private bool failed, ready, leaving, shiftDetailsReady;
 
         public void Configure(CanvasGroup canvasGroup, RectTransform backdrop, RectTransform receipt, RectTransform seal,
@@ -35,7 +35,11 @@ namespace DeliveryRider
             effects = soundSource; feedSound = feed; stampSound = mark; tearSound = tear;
         }
 
-        private void Awake() => backdropImage = cover.GetComponent<UnityEngine.UI.Image>();
+        private void Awake()
+        {
+            backdropImage = cover.GetComponent<Image>();
+            BuildPrinter();
+        }
 
         public void Bind(Action retryAction, Action titleAction)
         {
@@ -49,25 +53,24 @@ namespace DeliveryRider
             failed = ready = leaving = false;
             shiftDetailsReady = !game;
             errorActions.SetActive(false);
-            waitHint.gameObject.SetActive(false);
             stamp.gameObject.SetActive(false);
             paper.gameObject.SetActive(true);
             paper.localRotation = Quaternion.identity;
             paper.localScale = Vector3.one;
             SetCoverOpacity(1f);
-            progress = shownTravel = 0f;
-            shownAt = nextFeedAt = Time.unscaledTime;
+            progress = 0f;
+            nextFeedAt = Time.unscaledTime;
             heading.text = game ? "배달 준비표" : "배달 센터";
             context.text = place;
             equipment.text = game ? "" : "업무 · 타이틀로 이동";
             balance.text = game ? "" : "오늘도 무사 배달!";
-            checklist.text = game ? "동네 지도  /  교통\n행인  /  오늘의 거리" : "메뉴 화면 준비";
             approval.text = game ? "출발 승인" : "준비 완료";
             effects.Stop();
             group.alpha = immediate ? 1f : 0f;
             group.blocksRaycasts = true;
             group.interactable = true;
-            DrawPaper();
+            ResetPrinter(game);
+            DrawPrinter();
         }
 
         public void SetShiftDetails(int day, string vehicle, long cash, long stars)
@@ -78,17 +81,6 @@ namespace DeliveryRider
         }
 
         public void SetProgress(float value) => progress = Mathf.Max(progress, Mathf.Clamp01(value));
-
-        private float ViewHeight => ((RectTransform)group.transform).rect.height;
-
-        private void DrawPaper()
-        {
-            // At rest the sheet is centered and 76% of the viewport height. At zero its top is just below the screen.
-            float travelDistance = (ViewHeight + paper.rect.height) * 0.5f + FeedStep;
-            float remaining = (1f - shownTravel) * travelDistance;
-            if (!ready || shownTravel < 1f) remaining = Mathf.Ceil(remaining / FeedStep) * FeedStep;
-            paper.anchoredPosition = Vector2.down * remaining;
-        }
 
         public IEnumerator Present()
         {
@@ -108,25 +100,33 @@ namespace DeliveryRider
         {
             // Only the finished load can reveal the last line and barcode.
             ready = true;
-            waitHint.gameObject.SetActive(false);
-            while (shownTravel < 1f) yield return null;
+            readyAt = clock;
+            while (!Printed) yield return null;
+            for (float elapsed = 0f; elapsed < 0.1f; elapsed += AnimationDelta) yield return null;
+            stampAt = clock;
             stamp.gameObject.SetActive(true);
             PlayEffect(stampSound, 0.62f);
-            const float stampHold = 0.35f;
+            const float stampHold = 0.5f;
             for (float elapsed = 0f; elapsed < stampHold; elapsed += AnimationDelta)
             {
-                stamp.localScale = Vector3.one * Mathf.Lerp(1.24f, 1f, Mathf.Clamp01(elapsed / 0.095f));
+                float k = Mathf.Clamp01(elapsed / 0.1f);
+                stamp.localScale = Vector3.one * Mathf.Lerp(1.7f, 1f, k * k);
                 yield return null;
             }
             stamp.localScale = Vector3.one;
             PlayEffect(tearSound, 0.48f);
             leaving = true;
-            yield return FlyReceipt(paper, (RectTransform)group.transform, SetCoverOpacity);
+            leftAt = clock;
+            // It leaves from where it was printed, at the size it was printed.
+            var area = (RectTransform)group.transform;
+            Vector2 start = (Vector2)area.InverseTransformPoint(paper.TransformPoint(paper.rect.center)) - area.rect.center;
+            yield return FlyReceipt(paper, area, SetCoverOpacity, start, stage.localScale.x);
             group.blocksRaycasts = false;
             gameObject.SetActive(false);
         }
 
-        internal static IEnumerator FlyReceipt(RectTransform paper, RectTransform area, Action<float> coverOpacity = null)
+        internal static IEnumerator FlyReceipt(RectTransform paper, RectTransform area, Action<float> coverOpacity = null,
+            Vector2 start = default, float shownScale = 1f)
         {
             const float duration = 0.62f;
             var size = paper.rect.size;
@@ -135,7 +135,7 @@ namespace DeliveryRider
             try
             {
                 float focal = area.rect.height / (2f * Mathf.Tan(ReceiptSheet.FieldOfView * 0.5f * Mathf.Deg2Rad));
-                float rest = focal / Mathf.Max(1f, size.y);
+                float rest = focal / Mathf.Max(1f, size.y * shownScale);
                 if (page != null)
                 {
                     flight = new GameObject("Departing receipt", typeof(RectTransform)).AddComponent<ReceiptSheet>();
@@ -154,7 +154,7 @@ namespace DeliveryRider
                     float lift = Smooth(0f, 0.26f, t);
                     float travel = Mathf.Pow(Mathf.InverseLerp(0.08f, 1f, t), 2f);
                     float distance = rest * (1f - 0.09f * lift + 1.3f * travel);
-                    var center = new Vector2(area.rect.width * 0.72f, area.rect.height * 0.72f) * travel;
+                    var center = new Vector2(area.rect.width * 0.72f, area.rect.height * 0.72f) * travel + start * (1f - travel);
                     center += new Vector2(-0.02f * area.rect.width, 0.045f * area.rect.height) * lift * (1f - travel);
                     if (flight != null)
                     {
@@ -275,28 +275,18 @@ namespace DeliveryRider
             group.alpha = 1f;
             group.blocksRaycasts = true;
             SetCoverOpacity(1f);
-            paper.gameObject.SetActive(false);
-            waitHint.gameObject.SetActive(false);
+            stage.gameObject.SetActive(false);
             errorActions.SetActive(true);
             retry.Select();
         }
 
         private void Update()
         {
-            if (failed || leaving) return;
-            float target = ready ? 1f : Mathf.Lerp(LeadInTravel, PreApprovalTravel, progress);
-            // The shift snapshot must be filled before its first line reaches the screen edge.
-            if (!shiftDetailsReady) target = Mathf.Min(target, 0.29f);
-            float previous = shownTravel;
-            shownTravel = Mathf.MoveTowards(shownTravel, target, AnimationDelta * 1.45f);
-            if (shownTravel > previous && Time.unscaledTime >= nextFeedAt)
-            {
-                nextFeedAt = Time.unscaledTime + FeedInterval;
-                PlayEffect(feedSound, 0.25f);
-            }
-            DrawPaper();
-            if (!ready && !waitHint.gameObject.activeSelf && Time.unscaledTime - shownAt > 1.2f)
-                waitHint.gameObject.SetActive(true);
+            if (failed) return;
+            float step = AnimationDelta;
+            clock += step;
+            if (!leaving) Print(step);
+            DrawPrinter();
         }
 
         private void PlayEffect(AudioClip clip, float volume)

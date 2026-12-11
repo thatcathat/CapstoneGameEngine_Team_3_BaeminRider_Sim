@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>로딩 화면 시안</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:"Black Han Sans";src:url(../../Assets/_Game/Art/Fonts/DeliveryCartoon/BlackHanSans-Regular.ttf)}
+@font-face{font-family:"Noto KR";src:url(../../Assets/_Game/Art/Fonts/NotoSansKR-Regular.otf)}
+:root{--bg:#f3f1ea;--panel:#fffdf7;--ink:#24303a;--mut:#5d6870;--line:#dcd7c9;--on:#12806f}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:14px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#stage{position:relative;overflow:hidden;background:#263531}#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+button,select{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+button[aria-pressed=true],button[aria-current=true]{background:var(--on);border-color:var(--on);color:#fff}
+.seg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;color:var(--mut)}
+#marks{flex-basis:100%}#time{flex:1 1 140px;min-width:90px;accent-color:var(--on)}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" role="img" aria-label="영수증 기계가 준비표를 찍어 내는 로딩 화면"></canvas></div>
+<div id="bar">
+  <div class="seg" id="marks"></div>
+  <div class="seg" data-key="kind">가는 곳 <button data-v="game">게임 시작</button><button data-v="title">타이틀로</button></div>
+  <div class="seg" data-key="total">로딩 시간 <button data-v="1.2">짧게</button><button data-v="4">보통</button><button data-v="9">길게</button></div>
+  <div class="seg" data-key="freeze">씬 켜는 순간 <button data-v="0">매끄럽게</button><button data-v="0.7">0.7초 멈춤</button></div>
+  <button id="replay">처음부터</button><button id="play">멈춤</button>
+  <input id="time" type="range" min="0" max="1" step=".01" value="0" aria-label="재생 위치">
+</div>
+<script type="module">
+import { plan, draw, forget } from './loading.js';
+const $ = id => document.getElementById(id), set = { kind: 'game', total: 4, freeze: 0 }; let p, t = 0, playing = true, last = 0, ready = false;
+function build() {
+  p = plan(set.kind, set.total, set.freeze); $('time').max = p.end + p.freeze;
+  $('marks').replaceChildren(...p.marks.map(([name, at]) => { const b = document.createElement('button'); b.textContent = name; b.dataset.at = at > p.open ? at + p.freeze : at; b.onclick = () => { t = +b.dataset.at; go(true); }; return b; }));
+  document.querySelectorAll('[data-key]').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(set[s.dataset.key]))));
+}
+const go = on => { playing = on; $('play').textContent = on ? '멈춤' : '재생'; };
+document.querySelectorAll('[data-key]').forEach(s => s.onclick = e => { const v = e.target.dataset.v; if (v == null) return; const k = s.dataset.key; set[k] = typeof set[k] === 'number' ? +v : v; build(); t = 0; go(true); });
+$('replay').onclick = () => { t = 0; go(true); }; $('play').onclick = () => go(!playing); $('time').oninput = e => { go(false); t = +e.target.value; };
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!ready) return; const end = p.end + p.freeze;
+  if (playing) { t += dt; if (t > end + 1) t = 0; } // 끝나면 1초 쉬고 다시
+  show();
+}
+function show() { draw($('c'), p, t); $('time').value = t; const i = p.marks.findLastIndex((m, j) => t >= +$('marks').children[j].dataset.at); [...$('marks').children].forEach((b, j) => b.setAttribute('aria-current', j === i)); }
+window.L = { set(o) { Object.assign(set, o); build(); }, at(v) { go(false); t = v; show(); return p; } };
+build(); await Promise.all([document.fonts.load('40px "Black Han Sans"', '배달'), document.fonts.load('20px "Noto KR"', '가')]); forget(); ready = true; requestAnimationFrame(frame);
+</script>
+</body>
+</html>

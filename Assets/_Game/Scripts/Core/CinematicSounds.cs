@@ -7,11 +7,14 @@ namespace DeliveryRider
         private readonly (float at, string id)[] cues;
         private int next;
 
+        // All of them together, on top of each sound's own volume.
+        public float Volume { get; set; } = 1f;
+
         public CinematicSounds(params (float at, string id)[] cues) => this.cues = cues;
 
         public void Play(float time)
         {
-            for (; next < cues.Length && time >= cues[next].at; next++) AudioManager.Instance?.PlaySFX(cues[next].id);
+            for (; next < cues.Length && time >= cues[next].at; next++) AudioManager.Instance?.PlaySFX(cues[next].id, gain: Volume);
         }
 
         // After a skip, in black: what still sounds ends, and what was skipped stays silent.

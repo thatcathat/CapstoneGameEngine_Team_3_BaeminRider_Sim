@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -102,7 +102,21 @@ namespace DeliveryRider
             if (loading) return;
             requestedScene = nextScene == ESceneType.GameScene ? gameSceneName : "TitleScene";
             BeginLoading(requestedScene, false); transitionRunning = true;
+            if (nextScene == ESceneType.GameScene) ShowKnownShift();
             StartCoroutine(Guard(LoadScene(requestedScene)));
+        }
+        // The next morning and a new game are known before their scene is, so the printer need not wait for it. Otherwise
+        // the vehicle's name comes with the scene (PrepareScene).
+        private void ShowKnownShift()
+        {
+            var leaving = FindFirstObjectByType<DeliverySession>();
+            if (leaving != null && leaving.Progress != null && leaving.Progress == Progress)
+            {
+                int tier = leaving.TomorrowVehicleTier;
+                view.SetShiftDetails(leaving.Progress.Day, tier == 0 ? "도보" : leaving.VehicleName(tier), leaving.Progress.Cash, leaving.Progress.Stars);
+            }
+            else if (firstStart && Progress != null && Progress.Stars == 0)
+                view.SetShiftDetails(Progress.Day, "도보", Progress.Cash, Progress.Stars);
         }
         private void BeginLoading(string destination, bool immediate)
         {

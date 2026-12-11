@@ -12,6 +12,6 @@ namespace DeliveryRider
             (6.25f, "opening_paper"), (6.3f, "opening_count"), (6.4f, "opening_paper"), (6.46f, "opening_count"), (6.55f, "opening_paper"),
             (6.62f, "opening_count"), (6.78f, "opening_count"), (6.94f, "opening_count"), (7.08f, "opening_count"),
             (8.65f, "opening_alarm"), (11.1f, "opening_piggy"), (12.3f, "opening_coin"), (Outburst[0], "opening_shout"), (14.15f, "opening_shine"),
-            (Wear + .45f, "opening_bag_lift"), (Loaded[0], "opening_bag_on"), (18.5f, "opening_proud"), (19.2f, "opening_door"), (19.34f, "opening_run"));
+            (Wear + .45f, "opening_bag_lift"), (Loaded[0], "opening_bag_on"), (18.5f, "opening_proud"), (19.2f, "opening_door"), (19.34f, "opening_run")) { Volume = .5f };
     }
 }

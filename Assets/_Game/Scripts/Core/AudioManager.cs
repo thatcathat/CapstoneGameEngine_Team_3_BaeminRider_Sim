@@ -20,7 +20,7 @@ namespace DeliveryRider
         private readonly float[] weights = new float[2], from = new float[2], clipVolumes = new float[2];
         private readonly string[] musicIds = new string[2];
         private AudioSource[] effects;
-        private float[] effectVolumes;
+        private float[] effectVolumes, effectGains;
         private string[] effectIds;
         private bool[] persistentEffects;
         private int target = -1;
@@ -32,7 +32,7 @@ namespace DeliveryRider
             public GameAudioSettings.Sound Sound;
             public Vector3 Position;
             public bool Spatial;
-            public float Due;
+            public float Due, Gain;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -64,6 +64,7 @@ namespace DeliveryRider
             for (int i = 0; i < music.Length; i++) music[i] = CreateSource("BGM " + i, true);
             effects = new AudioSource[settings.SfxChannels];
             effectVolumes = new float[effects.Length];
+            effectGains = new float[effects.Length];
             effectIds = new string[effects.Length];
             persistentEffects = new bool[effects.Length];
             for (int i = 0; i < effects.Length; i++) effects[i] = CreateSource("SFX " + i, false);
@@ -115,7 +116,7 @@ namespace DeliveryRider
                 source.pitch = sound.Pitch;
                 source.minDistance = sound.MinDistance; source.maxDistance = sound.MaxDistance;
                 source.outputAudioMixerGroup = settings.SfxOutput;
-                effectVolumes[i] = sound.Volume; persistentEffects[i] = sound.PersistAcrossScenes;
+                effectVolumes[i] = sound.Volume * effectGains[i]; persistentEffects[i] = sound.PersistAcrossScenes;
             }
             for (int i = pending.Count - 1; i >= 0; i--)
             {
@@ -212,17 +213,18 @@ namespace DeliveryRider
             fading = t < 1;
         }
 
-        public void PlaySFX(string id, float delay = 0) => RequestSfx(id, Vector3.zero, false, delay);
+        // gain is on top of the sound's own volume.
+        public void PlaySFX(string id, float delay = 0, float gain = 1) => RequestSfx(id, Vector3.zero, false, delay, gain);
         public void PlaySFX3D(string id, Vector3 position, float delay = 0) => RequestSfx(id, position, true, delay);
 
         private readonly Dictionary<string, float> nextEffectAt = new Dictionary<string, float>();
 
-        private void RequestSfx(string id, Vector3 position, bool spatial, float delay)
+        private void RequestSfx(string id, Vector3 position, bool spatial, float delay, float gain = 1)
         {
             if (!initialized) return;
             var sound = Find(sfx, id);
             if (sound == null) return;
-            var request = new PendingSound { Sound = sound, Position = position, Spatial = spatial, Due = Time.unscaledTime + Mathf.Max(0, delay) };
+            var request = new PendingSound { Sound = sound, Position = position, Spatial = spatial, Due = Time.unscaledTime + Mathf.Max(0, delay), Gain = gain };
             if (delay <= 0) Emit(request);
             else if (pending.Count < settings.MaxPendingSfx) pending.Add(request);
         }
@@ -242,10 +244,11 @@ namespace DeliveryRider
                 source.maxDistance = sound.MaxDistance;
                 source.pitch = sound.Pitch;
                 source.clip = sound.Clip;
-                effectVolumes[i] = sound.Volume;
+                effectGains[i] = request.Gain;
+                effectVolumes[i] = sound.Volume * request.Gain;
                 effectIds[i] = sound.Id;
                 persistentEffects[i] = sound.PersistAcrossScenes;
-                source.volume = sound.Volume * sfxVolume;
+                source.volume = effectVolumes[i] * sfxVolume;
                 source.mute = muted;
                 source.Play();
                 nextEffectAt[sound.Id] = Time.unscaledTime + sound.MinimumInterval;
