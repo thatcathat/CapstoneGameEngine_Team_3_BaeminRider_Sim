@@ -42,7 +42,7 @@ namespace DeliveryRider
         [Tooltip("Wanted stars they arrive with (user 12/11: 등장부터 별1개).")]
         [SerializeField, Range(1, 5)] private int reportStars = 1;
         [Tooltip("The police car stops on a lane this far from the rider (nearest, farthest), ahead of the camera; the officers get out and run.")]
-        [SerializeField] private Vector2 reportDistance = new Vector2(18f, 30f);
+        [SerializeField] private Vector2 reportDistance = new Vector2(15f, 23f);
         [Tooltip("After the police leave, misdeeds bring nobody for this many seconds. Test value.")]
         [SerializeField, Min(0f)] private float reportCooldown = 60f;
         [Tooltip("The once-a-day checkpoint at a random moment in startWindow: chance per day (user 12/11: the random event off, 0).")]

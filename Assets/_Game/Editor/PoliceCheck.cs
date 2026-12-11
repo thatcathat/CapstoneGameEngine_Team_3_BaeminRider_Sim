@@ -212,7 +212,7 @@ namespace DeliveryRider.Editor
             }
             yield return 0.3;
             Check(police.Stars == 0 && (police.IsLeaving || !police.IsActive),
-                $"ReportLeavesAfterEscape: 40m 넘게 도망 {Time.time - since:0.0}초 → ★{police.Stars}, 떠남 {police.IsLeaving || !police.IsActive} ({police.Status})");
+                $"ReportLeavesAfterEscape: {police.Settings.EscapeRadius:0}m 넘게 도망 {Time.time - since:0.0}초 → ★{police.Stars}, 떠남 {police.IsLeaving || !police.IsActive} ({police.Status})");
             yield return Until(() => !police.IsActive, police.Settings.LeaveMaxSeconds + 5f, "신고 출동 경찰 떠남");
             yield return Ready();
             yield return Punch(NearestWalker());
@@ -561,7 +561,7 @@ namespace DeliveryRider.Editor
             yield return 0.1;
             shown = hud.StarText;
             Check(stars >= 1 && police.Stars == 0 && shown == "수배 해제" && Time.time - since >= police.Settings.EscapeSeconds,
-                $"EscapeClearsStars: ★{stars}에서 경찰과 40m 넘게 떨어져 {Time.time - since:0.0}초 → ★{police.Stars}, 화면 「{shown}」");
+                $"EscapeClearsStars: ★{stars}에서 경찰과 {police.Settings.EscapeRadius:0}m 넘게 떨어져 {Time.time - since:0.0}초 → ★{police.Stars}, 화면 「{shown}」");
         }
 
         // The barriers and the parked car are not on the lanes' books: an ordinary car on the oncoming lane, and one behind
