@@ -36,6 +36,8 @@ namespace DeliveryRider
         private RectTransform callsPanel, callMapCard;
         private GameObject hintPanel;
         private TMP_Text callsTitle, wideCallsTitle, callWalletDay, callWalletCash, callWalletDebt;
+        // 「★ 39」 at the end of every wallet band (call, order, map): the stars hidden with the status bar (user 12/11).
+        private readonly System.Collections.Generic.List<TMP_Text> walletStars = new System.Collections.Generic.List<TMP_Text>();
         private RectTransform callPortraitHeader, callPortraitFooter, callWideHeader;
         private Sprite callMegaphoneSprite, callCoinSprite, callBadgeGlossSprite;
         private bool usePortraitCallCards;
@@ -216,14 +218,17 @@ namespace DeliveryRider
             var wallet = Panel("Wallet", parent, SoftGray, 12f, applyStyle: false);
             Band(wallet.rectTransform, 0f, height);
             var day = CallLabel("ShiftDay", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
-                new Vector2(0.018f, 0f), new Vector2(0.28f, 1f));
+                new Vector2(0.018f, 0f), new Vector2(0.165f, 1f));
             var cash = CallLabel("WalletCash", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
-                new Vector2(0.29f, 0f), new Vector2(0.63f, 1f));
+                new Vector2(0.175f, 0f), new Vector2(0.505f, 1f));
             var debt = CallLabel("WalletDebt", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
-                new Vector2(0.64f, 0f), new Vector2(0.98f, 1f));
+                new Vector2(0.513f, 0f), new Vector2(0.82f, 1f));
+            walletStars.Add(CallLabel("WalletStars", wallet.rectTransform, textSize, TextAlignmentOptions.Center,
+                new Vector2(0.828f, 0f), new Vector2(0.98f, 1f)));
             var dividerColor = new Color32(194, 200, 181, 255);
-            CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.283f, 0.25f), new Vector2(0.289f, 0.75f));
-            CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.631f, 0.25f), new Vector2(0.637f, 0.75f));
+            CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.168f, 0.25f), new Vector2(0.174f, 0.75f));
+            CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.506f, 0.25f), new Vector2(0.512f, 0.75f));
+            CallPanel("Divider", wallet.rectTransform, dividerColor, 1f, new Vector2(0.821f, 0.25f), new Vector2(0.827f, 0.75f));
             return (day, cash, debt);
         }
 

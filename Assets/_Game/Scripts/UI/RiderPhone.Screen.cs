@@ -61,6 +61,7 @@ namespace DeliveryRider
                     if (callWalletDebt != null) callWalletDebt.text = $"빚 {run.Debt:N0}원";
                     if (orderWalletDebt != null) orderWalletDebt.text = $"빚 {run.Debt:N0}원";
                     if (mapWalletDebt != null) mapWalletDebt.text = $"빚 {run.Debt:N0}원";
+                    foreach (var stars in walletStars) stars.text = $"★ {run.Stars:N0}";
                     statusRight.text = $"별 {run.Stars:N0}개 · 빚 {run.Debt:N0}원";
                 }
             }
