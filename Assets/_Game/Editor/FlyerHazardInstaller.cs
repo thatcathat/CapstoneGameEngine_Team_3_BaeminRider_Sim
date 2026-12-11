@@ -18,6 +18,7 @@ namespace DeliveryRider.Editor
         private const string SettingsPath = "Assets/_Game/Settings/MyeongjiHazardSpawnSettingsExpanded.asset";
         private const string PaperMaterialPath = "Assets/_Game/Art/UI/FlyerWorldPaper.mat";
         private const string SpritePath = "Assets/_Game/Art/UI/FlyerPrototype.png";
+        private const float PaperPixelsPerUnit = 1760f; // The 1024 x 1440 picture is a .58 x .82 m sheet.
         private const string AudioPath = "Assets/_Game/Resources/GameAudioSettings.asset";
         private const string HazardName = "FlyerHazard_C_Alley";
         private const string OverlayName = "FlyerOcclusion";
@@ -31,13 +32,13 @@ namespace DeliveryRider.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Edit Mode required.");
             var importer = AssetImporter.GetAtPath(SpritePath) as TextureImporter;
             if (importer == null) throw new InvalidOperationException("Flyer art is missing.");
-            if (importer.textureType != TextureImporterType.Sprite || importer.spritePixelsPerUnit != 220f)
+            if (importer.textureType != TextureImporterType.Sprite || importer.spritePixelsPerUnit != PaperPixelsPerUnit)
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
-                importer.spritePixelsPerUnit = 220f;
+                importer.spritePixelsPerUnit = PaperPixelsPerUnit;
                 importer.alphaIsTransparency = true;
-                importer.mipmapEnabled = false;
+                importer.mipmapEnabled = true;
                 importer.SaveAndReimport();
             }
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpritePath);
