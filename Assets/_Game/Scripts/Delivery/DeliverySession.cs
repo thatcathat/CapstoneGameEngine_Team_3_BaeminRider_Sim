@@ -651,7 +651,8 @@ namespace DeliveryRider
 
         private void RefreshBgm()
         {
-            // The opening stays without music; the ending keeps the day's track until the result screen opens.
+            // The cinematics start their own music: the opening with its first picture (OpeningCinematic), the
+            // ending as the receipt lands (EndingCinematic). Skipping either comes here.
             if (SceneController.IsLoading || IsOpening || IsEnding) return;
             AudioManager.Instance?.PlayBGM(IsSettled ? "BGM_result" : "BGM_Ingame");
         }

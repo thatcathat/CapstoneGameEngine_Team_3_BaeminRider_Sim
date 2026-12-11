@@ -140,7 +140,9 @@ namespace DeliveryRider
                 time += step;
                 if (skipTime < 0f && time > .3f && SkipPressed()) skipTime = 0f;
                 else if (skipTime >= 0f) skipTime += step;
+                if (skipTime >= SkipFadeSeconds) sounds.Skip(); // No alarm clock may ring on in the street.
                 if (time >= End || skipTime >= SkipFadeSeconds) return false;
+                if (skipTime < 0f) sounds.Play(time);
             }
             bool outside = time < Rage;
             if (!asideDone && !SceneController.IsLoading) { asideDone = true; ClearStreet(); }

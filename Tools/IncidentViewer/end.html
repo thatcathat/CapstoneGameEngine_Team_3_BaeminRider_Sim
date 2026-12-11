@@ -39,6 +39,8 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 </div>
 <script type="module">
 import { loadModels, clamp } from './core.js';
+import { SceneSound, soundBar } from './scene-sound.js';
+import { FINISH } from './day-sound.js';
 import { Ending, DURATION, LAND } from './end.js';
 import { BUTTONS, label } from './end-receipt.js';
 const $ = id => document.getElementById(id), view = new Ending($('c')), READY = LAND + .8, buttons = {};
@@ -64,12 +66,13 @@ $('c').onpointerdown = e => { drag = [e.clientX, e.clientY]; $('c').setPointerCa
 $('c').onpointermove = e => { if (!drag || !ready || view.t > LAND - .5) return; const f = view.free ??= { ...view.last }; f.yaw += (e.clientX - drag[0]) * .004; f.pitch = clamp(f.pitch + (e.clientY - drag[1]) * .004, -1.5, 1.5); drag = [e.clientX, e.clientY]; };
 $('c').onpointerup = $('c').onpointercancel = () => { drag = null; view.free = null; };
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.matches('button,select,input')) { e.preventDefault(); setPlay(!playing); } });
+const sound = new SceneSound(...FINISH); soundBar($('bar'), sound, { restart, pause: () => setPlay(false) });
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; if (!ready) return;
-  if (playing) { view.t = Math.min(DURATION, view.t + dt * speed); if (view.t >= DURATION) setPlay(false); } draw();
+  if (playing) { view.t = Math.min(DURATION, view.t + dt * speed); if (view.t >= DURATION) setPlay(false); } draw(); sound.step(view.t, playing, speed);
 }
 requestAnimationFrame(frame);
-window.V = { view, at(t, v) { if (v) look(v); setPlay(false); view.free = null; view.t = t; draw(); } };
+window.V = { view, sound, at(t, v) { if (v) look(v); setPlay(false); view.free = null; view.t = t; draw(); } };
 try {
   await Promise.all([document.fonts.load('20px "Black Han Sans"', '가'), document.fonts.load('20px "Noto KR"', '가')]);
   await loadModels(['Rider_Default', 'Npc2', 'Npc4', 'Car_Npc1', 'Car_Npc2'], (n, all) => $('load').textContent = `동네를 불러오는 중 ${n}/${all}`);

@@ -36,6 +36,20 @@ namespace DeliveryRider
             new Word { start = Land + .46f, picture = "Clang", width = 521f, x = .66f, y = -.36f, size = .7f, tilt = -8f },
         };
 
+        // The steps are where the rider's feet come down. The result screen's music plays on underneath.
+        private readonly CinematicSounds sounds = new CinematicSounds(
+            (.2f, "ending_clock_tick"), (.36f, "ending_foot_tap"), (.64f, "step_street_far_1"), (.7f, "ending_clock_tick"), (.78f, "ending_foot_tap"),
+            (1.2f, "step_street_far_2"), (1.2f, "ending_foot_tap"), (1.2f, "ending_clock_tick"), (1.62f, "ending_foot_tap"), (1.7f, "ending_clock_tick"),
+            (1.8f, "step_street_far_1"), (2.05f, "ending_notice"), (2.36f, "step_street_far_2"),
+            (2.8f, "step_street_1"), (3.54f, "step_street_2"), (4.24f, "step_street_1"), (4.66f, "step_street_2"), (5.18f, "step_street_1"), (5.72f, "step_street_2"),
+            (7.25f, "ending_glint"), (8.45f, "ending_gun_spin"), (9.35f, "ending_gun_cock"), (First, "ending_money"),
+            (16.03f, "ending_clock_fall"), (16.05f, "ending_soul"), (18.85f, "ending_gun_empty"),
+            (Flip, "ending_coin_flick"), (Land, "ending_coin_head"), (Land + .46f, "ending_coin_heap"), (Stamp, "ending_stamp"),
+            (23.46f, "step_street_mid_1"), (24.1f, "step_street_mid_2"), (24.66f, "step_street_mid_1"), (25.24f, "step_street_mid_2"), (Fall + .45f, "ending_fall"),
+            (25.84f, "step_street_far_1"), (26.42f, "step_street_far_2"), (26.96f, "step_street_far_1"),
+            // With the card (DeliveryDayHud.Receipt, EndingWait).
+            (End + 1.25f, "ending_fanfare"));
+
         private DeliverySession session;
         private DeliveryDayHud hud;
         private DaySky sky;
@@ -76,6 +90,7 @@ namespace DeliveryRider
                 Destroy(payoff.gameObject);
                 return false;
             }
+            AudioManager.Instance?.PlaySFX("ending_receipt_tear");
             // The day's end has nothing left to do: its camera rests, and HideHud takes over from its own.
             var dayEnd = FindFirstObjectByType<EndingCinematic>();
             if (dayEnd != null) dayEnd.enabled = false;
@@ -130,8 +145,10 @@ namespace DeliveryRider
                 // A skip goes through black too.
                 if (skipped < 0f && time > .3f && time < End - 1f && SkipPressed()) skipped = 0f;
                 if (skipped >= 0f) cover.color = new Color(0f, 0f, 0f, Mathf.Clamp01((skipped += step) / SkipFadeSeconds));
+                if (skipped >= SkipFadeSeconds) sounds.Skip(End);
                 if (time >= End || skipped >= SkipFadeSeconds) ShowCard();
             }
+            if (skipped < 0f || phase == Phase.Card) sounds.Play(time);
             Pose();
         }
 
